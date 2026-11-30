@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Coordinator-side JDBC snapshot split gauges consumed by the DataSync Flink REST collector. */
 public final class JdbcSourceEnumeratorMetrics {
 
+    private final MetricGroup rootMetricGroup;
     private final AtomicLong processed = new AtomicLong();
     private final AtomicLong remaining = new AtomicLong();
     private final AtomicLong finished = new AtomicLong();
@@ -73,7 +74,10 @@ public final class JdbcSourceEnumeratorMetrics {
         String table = tableId == null ? "" : value(tableId.table());
         String key = catalog + "." + schema + "." + table;
         return tableMetrics.computeIfAbsent(key, ignored -> new TableMetrics(
-                new MetricGroupPath(catalog, schema, table)));
+                rootMetricGroup
+                        .addGroup("namespace", catalog)
+                        .addGroup("schema", schema)
+                        .addGroup("table", table)));
     }
 
     private static String value(String value) {
@@ -86,8 +90,7 @@ public final class JdbcSourceEnumeratorMetrics {
         private final AtomicLong remaining = new AtomicLong();
         private final AtomicLong finished = new AtomicLong();
 
-        private TableMetrics(MetricGroupPath path) {
-            MetricGroup group = path.create();
+        private TableMetrics(MetricGroup group) {
             group.gauge("numSnapshotSplitsProcessed", processed::get);
             group.gauge("numSnapshotSplitsRemaining", remaining::get);
             group.gauge("numSnapshotSplitsFinished", finished::get);
@@ -107,25 +110,4 @@ public final class JdbcSourceEnumeratorMetrics {
         }
     }
 
-    private final class MetricGroupPath {
-
-        private final String catalog;
-        private final String schema;
-        private final String table;
-
-        private MetricGroupPath(String catalog, String schema, String table) {
-            this.catalog = catalog;
-            this.schema = schema;
-            this.table = table;
-        }
-
-        private MetricGroup create() {
-            return rootMetricGroup
-                    .addGroup("namespace", catalog)
-                    .addGroup("schema", schema)
-                    .addGroup("table", table);
-        }
-    }
-
-    private MetricGroup rootMetricGroup;
 }
