@@ -88,51 +88,46 @@ function RemoteShellTaskWorkspace({
   }, [dataSources, form.datasource]);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
-      <div className="shrink-0 border-b border-[#e5e7eb] bg-white px-4 py-3">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-2">
-          <label className="w-[112px] shrink-0 text-xs font-medium text-[#344054]">
-            SSH 数据源 <span className="text-[#d92d20]">*</span>
-          </label>
-          <div className="min-w-0 w-full max-w-[520px]">
-            <DataSyncSearchableSelect
-              value={form.datasource || null}
-              options={dataSourceOptions}
-              ariaLabel="SSH 数据源"
-              placeholder="请选择 SSH 数据源"
-              searchPlaceholder="搜索 SSH 数据源名称"
-              emptyText={dataSourcesLoading ? "正在加载 SSH 数据源..." : "暂无 SSH 数据源，请先在数据源管理中创建"}
-              disabled={readOnly}
-              refreshing={dataSourcesLoading}
-              onRefresh={onRefreshDataSources}
-              onValueChange={(value) => updateField("datasource", value)}
-            />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white p-3">
+      <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-[var(--yak-components-panel-border)] bg-white">
+        <header className="flex min-h-[56px] shrink-0 items-center border-b border-[#edf0f3] px-4 py-2">
+          <div className="flex min-w-0 w-full flex-wrap items-center gap-x-3 gap-y-2">
+            <label className="w-[92px] shrink-0 text-xs font-medium text-[#344054]">
+              SSH 数据源 <span className="text-[#d92d20]">*</span>
+            </label>
+            <div className="w-full min-w-0 max-w-[420px]">
+              <DataSyncSearchableSelect
+                value={form.datasource || null}
+                options={dataSourceOptions}
+                ariaLabel="SSH 数据源"
+                placeholder="请选择 SSH 数据源"
+                searchPlaceholder="搜索 SSH 数据源名称"
+                emptyText={dataSourcesLoading ? "正在加载 SSH 数据源..." : "暂无 SSH 数据源，请先在数据源管理中创建"}
+                disabled={readOnly}
+                refreshing={dataSourcesLoading}
+                onRefresh={onRefreshDataSources}
+                onValueChange={(value) => updateField("datasource", value)}
+              />
+            </div>
+            {dataSourcesError ? (
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={onRefreshDataSources}
+                className="text-[11px] text-[#315efb] hover:underline disabled:opacity-50"
+              >
+                SSH 数据源加载失败，点击重试
+              </button>
+            ) : null}
           </div>
-          <span className="text-[11px] text-[#98a1ad]">
-            连接凭据由数据源管理统一维护
-          </span>
-        </div>
-        {dataSourcesError ? (
-          <div className="mx-auto mt-1 w-full max-w-[1120px] pl-[124px]">
-            <button
-              type="button"
-              disabled={readOnly}
-              onClick={onRefreshDataSources}
-              className="text-[11px] text-[#315efb] hover:underline disabled:opacity-50"
-            >
-              SSH 数据源列表加载失败，点击重试
-            </button>
-          </div>
-        ) : null}
-      </div>
+        </header>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-3">
-        <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-[var(--yak-components-panel-border)] bg-white">
-          <header className="flex h-9 shrink-0 items-center justify-between border-b border-[#edf0f3] px-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#edf0f3] px-3">
             <span className="text-xs font-medium text-[#344054]">远程 Shell 脚本</span>
             <span className="text-[11px] text-[#98a1ad]">Bash</span>
-          </header>
-          <div className="min-h-0 min-w-0 flex-1">
+          </div>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <ScriptEditorPanel
               rawScript={form.rawScript}
               readOnly={readOnly}
@@ -141,8 +136,8 @@ function RemoteShellTaskWorkspace({
               scriptLabel="RemoteShell"
             />
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
