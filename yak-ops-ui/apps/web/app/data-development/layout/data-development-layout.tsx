@@ -15,7 +15,6 @@ const DATA_DEVELOPMENT_SECTIONS = new Set<DataDevelopmentSection>([
   "development",
   "manual",
   "backfill",
-  "lineage",
   "task-instances",
   "parameters",
   "catalog",
