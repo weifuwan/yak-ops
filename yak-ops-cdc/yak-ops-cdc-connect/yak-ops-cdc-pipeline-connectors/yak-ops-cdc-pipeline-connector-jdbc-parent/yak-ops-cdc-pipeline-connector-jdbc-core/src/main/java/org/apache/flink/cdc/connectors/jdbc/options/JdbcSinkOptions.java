@@ -65,7 +65,7 @@ public class JdbcSinkOptions {
     public static final ConfigOption<Long> WRITE_BATCH_INTERVAL_MS =
             ConfigOptions.key("write.batch.interval.ms")
                     .longType()
-                    .defaultValue(0L)
+                    .defaultValue(1000L)
                     .withDescription(
                             "The flush interval mills, over this time, asynchronous threads will flush data. Can be set to '0' to disable it.");
 
