@@ -300,10 +300,17 @@ function withDefaultCheckpointConfig(definition: PipelineDefinition): PipelineDe
   if (configured !== undefined && configured !== null && !object(configured)) {
     throw new Error("pipeline.flink-conf 必须是对象");
   }
-  definition.pipeline["flink-conf"] = {
+  const flinkConf = {
     ...DEFAULT_CHECKPOINT_CONFIG,
     ...(object(configured) ? configured : {}),
   };
+  const retainedCheckpoints = Number(
+    flinkConf["execution.checkpointing.num-retained"],
+  );
+  if (Number.isInteger(retainedCheckpoints) && retainedCheckpoints < 3) {
+    flinkConf["execution.checkpointing.num-retained"] = 3;
+  }
+  definition.pipeline["flink-conf"] = flinkConf;
   return definition;
 }
 
