@@ -19,6 +19,12 @@ public final class JdbcSourceReaderMetrics {
         this.snapshotRecords = metricGroup.counter("numSnapshotRecords");
     }
 
+    public void registerTable(TableId tableId) {
+        if (tableId != null) {
+            tableCounters.computeIfAbsent(tableId, this::createTableCounter);
+        }
+    }
+
     public void recordRead(TableId tableId) {
         snapshotRecords.inc();
         if (tableId != null) {
