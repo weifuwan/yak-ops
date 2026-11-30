@@ -146,8 +146,11 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         }
 
         List<DataSyncTableMetrics> tables = new ArrayList<>();
-        List<DataSyncOffsetPoint> offsetPoints = new ArrayList<>(
-                offsetPointDao.queryLatestByExecutionId(report.getExecutionId(), 300));
+        List<DataSyncOffsetPoint> latestOffsetPoints =
+                offsetPointDao.queryLatestByExecutionId(report.getExecutionId(), 300);
+        List<DataSyncOffsetPoint> offsetPoints = latestOffsetPoints == null
+                ? new ArrayList<>()
+                : new ArrayList<>(latestOffsetPoints);
         Collections.reverse(offsetPoints);
         boolean finalized = Boolean.TRUE.equals(report.getFinalized());
         for (DataSyncTableReport tableReport : tableReportDao.queryByExecutionId(report.getExecutionId())) {
