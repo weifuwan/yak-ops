@@ -82,13 +82,13 @@ public final class JdbcSourceEnumeratorMetrics {
     }
 
     private TableMetrics tableMetrics(TableId tableId) {
-        String catalog = tableId == null ? "" : value(tableId.catalog());
-        String schema = tableId == null ? "" : value(tableId.schema());
-        String table = tableId == null ? "" : value(tableId.table());
-        String key = catalog + "." + schema + "." + table;
+        String namespace = tableId == null ? "" : value(tableId.getNamespace());
+        String schema = tableId == null ? "" : value(tableId.getSchemaName());
+        String table = tableId == null ? "" : value(tableId.getTableName());
+        String key = namespace + "." + schema + "." + table;
         return tableMetrics.computeIfAbsent(key, ignored -> new TableMetrics(
                 rootMetricGroup
-                        .addGroup("namespace", catalog)
+                        .addGroup("namespace", namespace)
                         .addGroup("schema", schema)
                         .addGroup("table", table)));
     }
