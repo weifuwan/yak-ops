@@ -15,6 +15,7 @@ import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 import io.yak.ops.dao.repository.DataSyncTableReportDao;
+import io.yak.ops.dao.repository.DataSyncOffsetPointDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
@@ -35,6 +36,8 @@ class DataSyncExecutionReportServiceImplTest {
     private DataSyncExecutionReportDao executionReportDao;
     @Mock
     private DataSyncTableReportDao tableReportDao;
+    @Mock
+    private DataSyncOffsetPointDao offsetPointDao;
     @Mock
     private TaskInstanceDao taskInstanceDao;
     @Mock
