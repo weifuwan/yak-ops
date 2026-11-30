@@ -173,9 +173,13 @@ function resolveBatchStages(report: DataSyncBatchReport, steps: DataSyncStep[]):
 }
 
 /** Sampling age is checked even when polling fails and the last response remains on screen. */
-export function useObservationStale(status: DataSyncInstanceStatus, observedAt?: string) {
+export function useObservationStale(
+  status: DataSyncInstanceStatus,
+  observedAt?: string,
+  enabled = true,
+) {
   const [now, setNow] = useState(Date.now());
-  const active = ["SUBMITTED_SUCCESS", "DISPATCH", "RUNNING_EXECUTION", "DELAY_EXECUTION", "NEED_FAULT_TOLERANCE"].includes(
+  const active = enabled && ["SUBMITTED_SUCCESS", "DISPATCH", "RUNNING_EXECUTION", "DELAY_EXECUTION", "NEED_FAULT_TOLERANCE"].includes(
     status,
   );
   useEffect(() => {
@@ -183,6 +187,7 @@ export function useObservationStale(status: DataSyncInstanceStatus, observedAt?:
     const timer = window.setInterval(() => setNow(Date.now()), 2000);
     return () => window.clearInterval(timer);
   }, [active]);
+  if (!enabled) return false;
   return (
     status === "NEED_FAULT_TOLERANCE" || (active && (!observedAt || now - Date.parse(observedAt) > 10000))
   );
@@ -271,7 +276,7 @@ export function ExecutionStages({
     summary?.stages.map((stage) => stage.step) ??
     ["FULL", "INCREMENTAL"];
   const observedAt = summary?.observedAt ?? batchReport?.observedAt;
-  const stale = useObservationStale(status, observedAt);
+  const stale = useObservationStale(status, observedAt, !compact);
   const resolvedStages = summary
     ? resolveSummaryStages(summary, stageSteps)
     : batchReport
@@ -288,15 +293,27 @@ export function ExecutionStages({
     <div className={compact ? "space-y-1" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
       {visibleSteps.map((step) => (
         <div key={step} className="min-w-0">
-          <StageProgress
-            stage={resolvedStages?.find((stage) => stage.step === step)}
-            status={status}
-            stale={stale}
-            label={LABELS[step]}
-          />
-          <div className={compact ? "mt-1 text-xs" : "mt-2 text-sm font-medium"}>
-            {LABELS[step]}
-          </div>
+          {compact ? (
+            <>
+              <div className="mb-1 text-xs">{LABELS[step]}</div>
+              <StageProgress
+                stage={resolvedStages?.find((stage) => stage.step === step)}
+                status={status}
+                stale={stale}
+                label={LABELS[step]}
+              />
+            </>
+          ) : (
+            <>
+              <StageProgress
+                stage={resolvedStages?.find((stage) => stage.step === step)}
+                status={status}
+                stale={stale}
+                label={LABELS[step]}
+              />
+              <div className="mt-2 text-sm font-medium">{LABELS[step]}</div>
+            </>
+          )}
         </div>
       ))}
     </div>
