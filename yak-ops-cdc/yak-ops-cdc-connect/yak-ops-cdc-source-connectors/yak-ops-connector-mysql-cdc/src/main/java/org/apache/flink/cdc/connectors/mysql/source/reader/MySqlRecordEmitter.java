@@ -88,8 +88,6 @@ public class MySqlRecordEmitter<T> implements RecordEmitter<SourceRecords, T, My
             if (includeSchemaChanges) {
                 BinlogOffset position = RecordUtils.getBinlogPosition(element);
                 splitState.asBinlogSplitState().setStartingOffset(position);
-            sourceReaderMetrics.updateSourceOffset(
-                    SOURCE_OFFSET_RESOLVER.resolve(element.sourcePartition(), element.sourceOffset()));
                 emitElement(element, output);
             }
         } else if (RecordUtils.isDataChangeRecord(element)) {
@@ -116,6 +114,8 @@ public class MySqlRecordEmitter<T> implements RecordEmitter<SourceRecords, T, My
         if (splitState.isBinlogSplitState()) {
             BinlogOffset position = RecordUtils.getBinlogPosition(element);
             splitState.asBinlogSplitState().setStartingOffset(position);
+            sourceReaderMetrics.updateSourceOffset(
+                    SOURCE_OFFSET_RESOLVER.resolve(element.sourcePartition(), element.sourceOffset()));
         }
     }
 
