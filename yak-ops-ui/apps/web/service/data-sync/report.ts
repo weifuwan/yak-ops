@@ -98,9 +98,7 @@ export function readExecutionReport(
         !["FULL", "INCREMENTAL"].includes(table.step) ||
         table.progressUnit !== "SPLITS" ||
         !["WAITING", "RUNNING", "FINISHED", "FAILED", "CANCELED"].includes(table.status) ||
-        ![table.readRows, table.committedRows, table.completedSplits].every(
-          (value) => Number.isSafeInteger(value) && value >= 0,
-        ) ||
+        ![table.readRows, table.committedRows, table.completedSplits].every(nullableCount) ||
         (table.progressPercent !== null &&
           (!Number.isInteger(table.progressPercent) ||
             table.progressPercent < 0 ||
