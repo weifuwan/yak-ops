@@ -45,6 +45,9 @@ public class DataSyncReportRequest {
 
     private List<DataSyncTableMetrics> tables;
 
+    /** Latest source database positions observed by the CDC SourceReaders. */
+    private List<DataSyncSourceOffset> offsets;
+
     /** Latest completed checkpoint observed by the Worker. */
     private DataSyncRecoveryPointReport recoveryPoint;
 
