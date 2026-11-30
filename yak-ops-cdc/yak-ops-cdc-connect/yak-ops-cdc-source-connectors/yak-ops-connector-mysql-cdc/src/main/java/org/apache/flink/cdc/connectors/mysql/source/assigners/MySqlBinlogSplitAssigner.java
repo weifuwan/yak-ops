@@ -1,5 +1,6 @@
 package org.apache.flink.cdc.connectors.mysql.source.assigners;
 
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.BinlogPendingSplitsState;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.PendingSplitsState;
 import org.apache.flink.cdc.connectors.mysql.source.config.MySqlSourceConfig;
@@ -26,6 +27,7 @@ public class MySqlBinlogSplitAssigner implements MySqlSplitAssigner {
     private final MySqlSourceConfig sourceConfig;
 
     private boolean isBinlogSplitAssigned;
+    private SourceEnumeratorMetrics enumeratorMetrics;
 
     public MySqlBinlogSplitAssigner(MySqlSourceConfig sourceConfig) {
         this(sourceConfig, false);
@@ -43,6 +45,16 @@ public class MySqlBinlogSplitAssigner implements MySqlSplitAssigner {
     }
 
     @Override
+    public void initEnumeratorMetrics(SourceEnumeratorMetrics metrics) {
+        this.enumeratorMetrics = metrics;
+        if (isBinlogSplitAssigned) {
+            enumeratorMetrics.enterStreamReading();
+        } else {
+            enumeratorMetrics.exitStreamReading();
+        }
+    }
+
+    @Override
     public void open() {}
 
     @Override
@@ -51,6 +63,9 @@ public class MySqlBinlogSplitAssigner implements MySqlSplitAssigner {
             return Optional.empty();
         } else {
             isBinlogSplitAssigned = true;
+            if (enumeratorMetrics != null) {
+                enumeratorMetrics.enterStreamReading();
+            }
             return Optional.of(createBinlogSplit());
         }
     }
@@ -74,6 +89,9 @@ public class MySqlBinlogSplitAssigner implements MySqlSplitAssigner {
     public void addSplits(Collection<MySqlSplit> splits) {
         // we don't store the split, but will re-create binlog split later
         isBinlogSplitAssigned = false;
+        if (enumeratorMetrics != null) {
+            enumeratorMetrics.exitStreamReading();
+        }
     }
 
     @Override

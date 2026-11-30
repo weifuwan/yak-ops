@@ -5,6 +5,7 @@ import org.apache.flink.api.connector.source.SourceEvent;
 import org.apache.flink.api.connector.source.SplitEnumerator;
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
 import org.apache.flink.cdc.common.annotation.Internal;
+import org.apache.flink.cdc.connectors.base.source.metrics.DefaultSourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.MySqlHybridSplitAssigner;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.MySqlSplitAssigner;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.PendingSplitsState;
@@ -83,6 +84,8 @@ public class MySqlSourceEnumerator implements SplitEnumerator<MySqlSplit, Pendin
 
     @Override
     public void start() {
+        splitAssigner.initEnumeratorMetrics(
+                new DefaultSourceEnumeratorMetrics(context.metricGroup()));
         splitAssigner.open();
         requestBinlogSplitUpdateIfNeed();
         this.context.callAsync(

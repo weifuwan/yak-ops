@@ -1,6 +1,7 @@
 package org.apache.flink.cdc.connectors.mysql.source.assigners;
 
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.HybridPendingSplitsState;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.PendingSplitsState;
 import org.apache.flink.cdc.connectors.mysql.source.config.MySqlSourceConfig;
@@ -54,6 +55,7 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
     private long binlogAssignmentGeneration;
 
     private final MySqlSnapshotSplitAssigner snapshotSplitAssigner;
+    private SourceEnumeratorMetrics enumeratorMetrics;
 
     public MySqlHybridSplitAssigner(
             MySqlSourceConfig sourceConfig,
@@ -127,6 +129,18 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
     }
 
     @Override
+    public void initEnumeratorMetrics(SourceEnumeratorMetrics metrics) {
+        this.enumeratorMetrics = metrics;
+        snapshotSplitAssigner.initEnumeratorMetrics(metrics);
+        if (isBinlogSplitAssigned) {
+            metrics.exitSnapshotPhase();
+            metrics.enterStreamReading();
+        } else {
+            metrics.exitStreamReading();
+        }
+    }
+
+    @Override
     public void open() {
         snapshotSplitAssigner.open();
     }
@@ -138,9 +152,15 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
             return Optional.empty();
         }
         if (snapshotSplitAssigner.noMoreSplits()) {
+            if (enumeratorMetrics != null) {
+                enumeratorMetrics.exitSnapshotPhase();
+            }
             // binlog split assigning
             if (isBinlogSplitAssigned) {
                 // no more splits for the assigner
+                if (enumeratorMetrics != null) {
+                    enumeratorMetrics.enterStreamReading();
+                }
                 return Optional.empty();
             } else if (AssignerStatus.isInitialAssigningFinished(
                     snapshotSplitAssigner.getAssignerStatus())) {
@@ -148,11 +168,17 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
                 // assigning the binlog split. Otherwise, records emitted from binlog split
                 // might be out-of-order in terms of same primary key with snapshot splits.
                 isBinlogSplitAssigned = true;
+                if (enumeratorMetrics != null) {
+                    enumeratorMetrics.enterStreamReading();
+                }
                 return Optional.of(createBinlogSplit());
             } else if (AssignerStatus.isNewlyAddedAssigningFinished(
                     snapshotSplitAssigner.getAssignerStatus())) {
                 // do not need to create binlog, but send event to wake up the binlog reader
                 isBinlogSplitAssigned = true;
+                if (enumeratorMetrics != null) {
+                    enumeratorMetrics.enterStreamReading();
+                }
                 return Optional.empty();
             } else {
                 // binlog split is not ready by now
@@ -190,6 +216,14 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
                 // re-create it later. Mark it unassigned and invalidate any in-flight assembly.
                 isBinlogSplitAssigned = false;
                 onBinlogReaderReset();
+            }
+        }
+        if (enumeratorMetrics != null) {
+            if (!snapshotSplits.isEmpty()) {
+                enumeratorMetrics.exitStreamReading();
+                enumeratorMetrics.enterSnapshotPhase();
+            } else if (!splits.isEmpty()) {
+                enumeratorMetrics.exitStreamReading();
             }
         }
         snapshotSplitAssigner.addSplits(snapshotSplits);
@@ -280,11 +314,19 @@ public class MySqlHybridSplitAssigner implements MySqlSplitAssigner {
     @Override
     public void startAssignNewlyAddedTables() {
         snapshotSplitAssigner.startAssignNewlyAddedTables();
+        if (enumeratorMetrics != null) {
+            enumeratorMetrics.exitStreamReading();
+            enumeratorMetrics.enterSnapshotPhase();
+        }
     }
 
     @Override
     public void onBinlogSplitUpdated() {
         snapshotSplitAssigner.onBinlogSplitUpdated();
+        if (enumeratorMetrics != null) {
+            enumeratorMetrics.exitSnapshotPhase();
+            enumeratorMetrics.enterStreamReading();
+        }
     }
 
     @Override

@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.mysql.source.assigners;
 
 import org.apache.flink.api.common.state.CheckpointListener;
 import org.apache.flink.cdc.common.annotation.Internal;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.PendingSplitsState;
 import org.apache.flink.cdc.connectors.mysql.source.offset.BinlogOffset;
 import org.apache.flink.cdc.connectors.mysql.source.split.FinishedSnapshotSplitInfo;
@@ -20,6 +21,9 @@ import java.util.Optional;
  */
 @Internal
 public interface MySqlSplitAssigner extends Closeable {
+
+    /** Initializes the shared metrics contract before the assigner is opened. */
+    default void initEnumeratorMetrics(SourceEnumeratorMetrics metrics) {}
 
     /**
      * Called to open the assigner to acquire any resources, like threads or network connections.

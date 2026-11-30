@@ -12,6 +12,7 @@ import org.apache.flink.cdc.connectors.base.source.meta.offset.OffsetFactory;
 import org.apache.flink.cdc.connectors.base.source.meta.split.FinishedSnapshotSplitInfo;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceSplitBase;
 import org.apache.flink.cdc.connectors.base.source.meta.split.StreamSplit;
+import org.apache.flink.cdc.connectors.base.source.metrics.DefaultSourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
 import org.apache.flink.util.CollectionUtil;
 
@@ -76,7 +77,7 @@ public class StreamSplitAssigner implements SplitAssigner {
 
     @Override
     public void open() {
-        this.enumeratorMetrics = new SourceEnumeratorMetrics(enumeratorContext.metricGroup());
+        this.enumeratorMetrics = new DefaultSourceEnumeratorMetrics(enumeratorContext.metricGroup());
         if (isStreamSplitAssigned) {
             enumeratorMetrics.enterStreamReading();
         } else {

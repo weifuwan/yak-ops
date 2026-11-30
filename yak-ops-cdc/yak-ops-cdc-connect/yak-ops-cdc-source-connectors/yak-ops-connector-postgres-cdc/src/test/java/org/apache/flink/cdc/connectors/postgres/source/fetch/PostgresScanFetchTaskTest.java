@@ -24,7 +24,7 @@ import org.apache.flink.cdc.connectors.base.source.meta.offset.OffsetFactory;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SnapshotSplit;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceRecords;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceSplitBase;
-import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
+import org.apache.flink.cdc.connectors.base.source.metrics.DefaultSourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.base.source.reader.external.AbstractScanFetchTask;
 import org.apache.flink.cdc.connectors.base.source.reader.external.FetchTask;
 import org.apache.flink.cdc.connectors.base.source.reader.external.IncrementalSourceScanFetcher;
@@ -434,7 +434,7 @@ class PostgresScanFetchTaskTest extends PostgresTestBase {
                         sourceDialect,
                         offsetFactory);
         snapshotSplitAssigner.initEnumeratorMetrics(
-                new SourceEnumeratorMetrics(
+                new DefaultSourceEnumeratorMetrics(
                         UnregisteredMetricsGroup.createSplitEnumeratorMetricGroup()));
         snapshotSplitAssigner.open();
         List<SnapshotSplit> snapshotSplitList = new ArrayList<>();

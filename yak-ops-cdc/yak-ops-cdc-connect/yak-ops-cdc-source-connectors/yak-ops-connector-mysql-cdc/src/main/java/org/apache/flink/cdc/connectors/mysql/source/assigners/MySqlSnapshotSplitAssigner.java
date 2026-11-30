@@ -1,6 +1,8 @@
 package org.apache.flink.cdc.connectors.mysql.source.assigners;
 
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
+import org.apache.flink.cdc.connectors.base.source.metrics.DefaultSourceEnumeratorMetrics;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceEnumeratorMetrics;
 import org.apache.flink.cdc.connectors.mysql.debezium.DebeziumUtils;
 import org.apache.flink.cdc.connectors.mysql.schema.MySqlSchema;
 import org.apache.flink.cdc.connectors.mysql.source.assigners.state.ChunkSplitterState;
@@ -88,6 +90,7 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
     private MySqlChunkSplitter chunkSplitter;
     private boolean isTableIdCaseSensitive;
     private ExecutorService executor;
+    private SourceEnumeratorMetrics enumeratorMetrics;
 
     @Nullable private Long checkpointIdToFinish;
 
@@ -176,7 +179,33 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
     }
 
     @Override
+    public void initEnumeratorMetrics(SourceEnumeratorMetrics metrics) {
+        this.enumeratorMetrics = metrics;
+        metrics.enterSnapshotPhase();
+        metrics.exitStreamReading();
+        metrics.registerMetrics(
+                alreadyProcessedTables::size, assignedSplits::size, remainingSplits::size);
+        metrics.addNewTables(computeTablesPendingSnapshot());
+        for (MySqlSchemalessSnapshotSplit split : remainingSplits) {
+            metrics.getTableMetrics(split.getTableId()).addNewSplit(split.splitId());
+        }
+        for (MySqlSchemalessSnapshotSplit split : assignedSplits.values()) {
+            metrics.getTableMetrics(split.getTableId()).addProcessedSplit(split.splitId());
+        }
+        for (String splitId : splitFinishedOffsets.keySet()) {
+            MySqlSchemalessSnapshotSplit split = assignedSplits.get(splitId);
+            if (split != null) {
+                metrics.getTableMetrics(split.getTableId()).addFinishedSplit(splitId);
+            }
+        }
+    }
+
+    @Override
     public void open() {
+        if (enumeratorMetrics == null) {
+            initEnumeratorMetrics(
+                    new DefaultSourceEnumeratorMetrics(enumeratorContext.metricGroup()));
+        }
         shouldEnterProcessingBacklog();
         chunkSplitter.open();
         discoveryCaptureTables();
@@ -193,6 +222,7 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                 final List<TableId> discoverTables =
                         DebeziumUtils.discoverCapturedTables(jdbc, sourceConfig);
                 this.remainingTables.addAll(discoverTables);
+                enumeratorMetrics.addNewTables(discoverTables.size());
                 this.isTableIdCaseSensitive = DebeziumUtils.isTableIdCaseSensitive(jdbc);
             } catch (Exception e) {
                 throw new FlinkRuntimeException("Failed to discovery tables to capture", e);
@@ -210,6 +240,7 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                         DebeziumUtils.discoverCapturedTables(jdbc, sourceConfig);
                 discoverTables.removeAll(alreadyProcessedTables);
                 this.remainingTables.addAll(discoverTables);
+                enumeratorMetrics.addNewTables(discoverTables.size());
                 this.isTableIdCaseSensitive = DebeziumUtils.isTableIdCaseSensitive(jdbc);
             } catch (Exception e) {
                 throw new FlinkRuntimeException(
@@ -279,6 +310,9 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                     LOG.info("Found newly added tables, start capture newly added tables process");
 
                     remainingTables.addAll(newlyAddedTables);
+                    enumeratorMetrics.addNewTables(newlyAddedTables.size());
+                    enumeratorMetrics.exitStreamReading();
+                    enumeratorMetrics.enterSnapshotPhase();
                     this.startAssignNewlyAddedTables();
                 }
             } catch (Exception e) {
@@ -322,9 +356,11 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                     tableSchemas.putAll(tableSchema);
                 }
 
+                List<String> splitIds = new ArrayList<>();
                 for (MySqlSnapshotSplit split : splits) {
                     MySqlSchemalessSnapshotSplit schemalessSnapshotSplit =
                             split.toSchemalessSnapshotSplit();
+                    splitIds.add(schemalessSnapshotSplit.splitId());
                     if (sourceConfig.isAssignUnboundedChunkFirst() && split.getSplitEnd() == null) {
                         // assign unbounded split first
                         remainingSplits.add(0, schemalessSnapshotSplit);
@@ -334,6 +370,7 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                 }
 
                 chunkNum += splits.size();
+                enumeratorMetrics.getTableMetrics(nextTable).addNewSplits(splitIds);
                 if (!chunkSplitter.hasNextChunk()) {
                     remainingTables.remove(nextTable);
                 }
@@ -360,6 +397,9 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
                 remainingSplits.remove(split);
                 assignedSplits.put(split.splitId(), split);
                 addAlreadyProcessedTablesIfNotExists(split.getTableId());
+                enumeratorMetrics
+                        .getTableMetrics(split.getTableId())
+                        .finishProcessSplit(split.splitId());
                 return Optional.of(
                         split.toMySqlSnapshotSplit(tableSchemas.get(split.getTableId())));
             } else if (!remainingTables.isEmpty()) {
@@ -411,6 +451,12 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
     @Override
     public void onFinishedSplits(Map<String, BinlogOffset> splitFinishedOffsets) {
         this.splitFinishedOffsets.putAll(splitFinishedOffsets);
+        for (String splitId : splitFinishedOffsets.keySet()) {
+            MySqlSchemalessSnapshotSplit split = assignedSplits.get(splitId);
+            if (split != null) {
+                enumeratorMetrics.getTableMetrics(split.getTableId()).addFinishedSplit(splitId);
+            }
+        }
         if (allSnapshotSplitsFinished()) {
             enumeratorContext.setIsProcessingBacklog(false);
             if (AssignerStatus.isAssigningSnapshotSplits(assignerStatus)) {
@@ -438,6 +484,14 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
             // because they are failed
             assignedSplits.remove(split.splitId());
             splitFinishedOffsets.remove(split.splitId());
+            if (enumeratorMetrics != null) {
+                enumeratorMetrics
+                        .getTableMetrics(split.asSnapshotSplit().getTableId())
+                        .reprocessSplit(split.splitId());
+                enumeratorMetrics
+                        .getTableMetrics(split.asSnapshotSplit().getTableId())
+                        .removeFinishedSplit(split.splitId());
+            }
         }
     }
 
@@ -526,7 +580,22 @@ public class MySqlSnapshotSplitAssigner implements MySqlSplitAssigner {
     private void addAlreadyProcessedTablesIfNotExists(TableId tableId) {
         if (!alreadyProcessedTables.contains(tableId)) {
             alreadyProcessedTables.add(tableId);
+            enumeratorMetrics.startSnapshotTables(1);
         }
+    }
+
+    private int computeTablesPendingSnapshot() {
+        int pendingTables = remainingTables.size();
+        Set<TableId> tablesWithRemainingSplits = new HashSet<>();
+        for (MySqlSchemalessSnapshotSplit split : remainingSplits) {
+            TableId tableId = split.getTableId();
+            if (!alreadyProcessedTables.contains(tableId)
+                    && !remainingTables.contains(tableId)
+                    && tablesWithRemainingSplits.add(tableId)) {
+                pendingTables++;
+            }
+        }
+        return pendingTables;
     }
 
     private void waitTableDiscoveryReady() {

@@ -1,7 +1,7 @@
 package org.apache.flink.cdc.connectors.mysql.source.reader;
 
 import org.apache.flink.api.connector.source.SourceOutput;
-import org.apache.flink.cdc.connectors.mysql.source.metrics.MySqlSourceReaderMetrics;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceReaderMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.offset.BinlogOffset;
 import org.apache.flink.cdc.connectors.mysql.source.split.MySqlSplit;
 import org.apache.flink.cdc.connectors.mysql.source.split.MySqlSplitState;
@@ -34,7 +34,7 @@ public class MySqlRecordEmitter<T> implements RecordEmitter<SourceRecords, T, My
             new FlinkJsonTableChangeSerializer();
 
     private final DebeziumDeserializationSchema<T> debeziumDeserializationSchema;
-    private final MySqlSourceReaderMetrics sourceReaderMetrics;
+    private final SourceReaderMetrics sourceReaderMetrics;
     private final boolean includeSchemaChanges;
     private final boolean includeHeartbeatEvents;
     private final boolean includeTransactionMetadataEvents;
@@ -42,7 +42,7 @@ public class MySqlRecordEmitter<T> implements RecordEmitter<SourceRecords, T, My
 
     public MySqlRecordEmitter(
             DebeziumDeserializationSchema<T> debeziumDeserializationSchema,
-            MySqlSourceReaderMetrics sourceReaderMetrics,
+            SourceReaderMetrics sourceReaderMetrics,
             boolean includeSchemaChanges,
             boolean includeHeartbeatEvents,
             boolean includeTransactionMetadataEvents) {
@@ -113,6 +113,7 @@ public class MySqlRecordEmitter<T> implements RecordEmitter<SourceRecords, T, My
     }
 
     private void emitElement(SourceRecord element, SourceOutput<T> output) throws Exception {
+        sourceReaderMetrics.markRecord();
         sourceReaderMetrics.updateRecordCounters(element);
         outputCollector.output = output;
         outputCollector.currentMessageTimestamp = RecordUtils.getMessageTimestamp(element);
