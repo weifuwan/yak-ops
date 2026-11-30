@@ -218,6 +218,13 @@ function defaultTaskParams(
         localParams: [],
         workflowDefinitionCode: 0,
       };
+    case "REMOTESHELL":
+      return {
+        type: "SSH",
+        datasource: 0,
+        rawScript: buildScriptTaskCommentTemplate(createdBy),
+        localParams: [],
+      };
     case "SHELL":
       return {
         rawScript: buildScriptTaskCommentTemplate(createdBy),
