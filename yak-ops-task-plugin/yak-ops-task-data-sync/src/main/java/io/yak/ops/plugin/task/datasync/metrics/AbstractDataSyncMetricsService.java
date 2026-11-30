@@ -28,14 +28,18 @@ public abstract class AbstractDataSyncMetricsService implements DataSyncMetricsS
 
     @Override
     public final DataSyncExecutionSnapshot collect(DataSyncExecutionHandle handle) throws Exception {
-        Map<String, Long> metrics = collectRawMetrics(handle);
+        DataSyncRawMetrics raw = collectRawMetrics(handle);
+        Map<String, Long> metrics = raw == null ? Collections.emptyMap() : raw.getCounters();
         List<DataSyncTableMapping> mappings = handle == null || handle.getTableMappings() == null
                 ? Collections.emptyList()
                 : handle.getTableMappings();
-        return aggregate(metrics, System.currentTimeMillis(), mappings);
+        return aggregate(metrics, System.currentTimeMillis(), mappings).toBuilder()
+                .sourceOffsets(raw == null || raw.getSourceOffsets() == null
+                        ? Collections.emptyList() : raw.getSourceOffsets())
+                .build();
     }
 
-    protected abstract Map<String, Long> collectRawMetrics(DataSyncExecutionHandle handle) throws Exception;
+    protected abstract DataSyncRawMetrics collectRawMetrics(DataSyncExecutionHandle handle) throws Exception;
 
     private DataSyncExecutionSnapshot aggregate(
                                                 Map<String, Long> metrics, long collectedAt,
