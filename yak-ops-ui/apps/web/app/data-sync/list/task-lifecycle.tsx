@@ -75,6 +75,10 @@ export interface DataSyncTaskRuntimeAction {
   onClick: () => void;
 }
 
+export interface DataSyncTaskRuntimeMenuAction extends DataSyncTaskRuntimeAction {
+  key: string;
+}
+
 interface DataSyncTaskLifecycleActionsProps {
   record: DataSyncTaskRecord;
   activeInstance?: Pick<DataSyncInstanceRecord, "id" | "status">;
@@ -82,6 +86,7 @@ interface DataSyncTaskLifecycleActionsProps {
   workflowActive?: boolean;
   actionKey?: string;
   runtimeAction?: DataSyncTaskRuntimeAction;
+  runtimeMenuActions?: DataSyncTaskRuntimeMenuAction[];
   onRun?: (record: DataSyncTaskRecord) => void;
   onPublish: (record: DataSyncTaskRecord) => void;
   onUnpublish: (record: DataSyncTaskRecord) => void;
@@ -98,6 +103,7 @@ export function DataSyncTaskLifecycleActions({
   workflowActive = false,
   actionKey,
   runtimeAction,
+  runtimeMenuActions = [],
   onRun,
   onPublish,
   onUnpublish,
@@ -172,6 +178,20 @@ export function DataSyncTaskLifecycleActions({
           <Ellipsis className="h-3.5 w-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="bottom" align="end" className="w-36">
+          {runtimeMenuActions.length > 0 ? (
+            <>
+              {runtimeMenuActions.map((action) => (
+                <DropdownMenuItem
+                  key={action.key}
+                  disabled={action.disabled || Boolean(actionKey)}
+                  onClick={action.onClick}
+                >
+                  {action.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           <DropdownMenuItem onClick={() => onAlertConfig(record)}>
             告警配置
           </DropdownMenuItem>
