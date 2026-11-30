@@ -221,7 +221,7 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
         const statusText = waiting
           ? "启动中"
           : instance?.status === "RUNNING_EXECUTION"
-            ? "运行中"
+            ? undefined
             : workflow
               ? workflowStatusText(workflow.state)
               : "暂无执行";
@@ -264,7 +264,9 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
             title="查看本次执行"
             onClick={() => navigate(`/data-sync/${record.id}/detail?executionId=${instance.id}`)}
           >
-            <div className="mb-1 text-xs text-[var(--yak-components-tab-text-hover)]">{statusText}</div>
+            {statusText ? (
+              <div className="mb-1 text-xs text-[var(--yak-components-tab-text-hover)]">{statusText}</div>
+            ) : null}
             {summary || batchReport ? (
               <ExecutionStages
                 compact
@@ -274,11 +276,14 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
                 batchReport={batchReport}
               />
             ) : (
-              <ExecutionProgressBar
-                status={instance.status}
-                percent={instance.progressPercent}
-                realtime={record.syncType === "REALTIME"}
-              />
+              <>
+                <div className="mb-1 text-xs text-[var(--yak-components-tab-text-hover)]">执行进度</div>
+                <ExecutionProgressBar
+                  status={instance.status}
+                  percent={instance.progressPercent}
+                  realtime={record.syncType === "REALTIME"}
+                />
+              </>
             )}
           </button>
         );
