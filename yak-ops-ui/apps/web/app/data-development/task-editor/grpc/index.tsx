@@ -113,7 +113,6 @@ function GrpcTaskWorkspace({
   const checkConditionItems = {
     STATUS_CODE_DEFAULT: "默认状态码（OK）",
     STATUS_CODE_CUSTOM: "自定义状态码",
-    STATUS_CODE_DESCRIPTION_CONTAIN: "状态描述包含（暂不支持）",
   };
 
   return (
@@ -170,7 +169,7 @@ function GrpcTaskWorkspace({
               </Select>
             </GrpcField>
 
-            <GrpcField label="连接超时">
+            <GrpcField label="调用超时">
               <div className="flex items-center gap-2">
                 <Input
                   size="small"
@@ -181,7 +180,7 @@ function GrpcTaskWorkspace({
                   value={form.grpcConnectTimeoutMs}
                   disabled={readOnly}
                   onChange={(event) => updateField("grpcConnectTimeoutMs", event.target.value)}
-                  aria-label="gRPC 连接超时"
+                  aria-label="gRPC 调用超时"
                   className="min-w-0 flex-1"
                 />
                 <span className="shrink-0 text-xs text-[var(--yak-components-muted-text)]">毫秒</span>
@@ -249,17 +248,13 @@ function GrpcTaskWorkspace({
                 value={form.grpcCheckCondition}
                 disabled={readOnly}
                 onValueChange={(value) => {
-                  if (
-                    value === "STATUS_CODE_DEFAULT" ||
-                    value === "STATUS_CODE_CUSTOM" ||
-                    value === "STATUS_CODE_DESCRIPTION_CONTAIN"
-                  ) {
+                  if (value === "STATUS_CODE_DEFAULT" || value === "STATUS_CODE_CUSTOM") {
                     updateField("grpcCheckCondition", value);
                   }
                 }}
               >
                 <SelectTrigger variant="outlined" className="w-full" aria-label="gRPC 响应检查方式">
-                  <SelectValue placeholder="选择检查方式" />
+                  <SelectValue placeholder={form.grpcCheckCondition === "STATUS_CODE_DESCRIPTION_CONTAIN" ? "该检查方式暂不支持，请重新选择" : "选择检查方式"} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="STATUS_CODE_DEFAULT">
@@ -268,10 +263,6 @@ function GrpcTaskWorkspace({
                   </SelectItem>
                   <SelectItem value="STATUS_CODE_CUSTOM">
                     <SelectItemText>自定义状态码</SelectItemText>
-                    <SelectItemIndicator />
-                  </SelectItem>
-                  <SelectItem value="STATUS_CODE_DESCRIPTION_CONTAIN">
-                    <SelectItemText>状态描述包含（暂不支持）</SelectItemText>
                     <SelectItemIndicator />
                   </SelectItem>
                 </SelectContent>
