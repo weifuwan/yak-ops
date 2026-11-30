@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, CollapseSection, Field, FieldLabel, toast } from "@yak-ops/yak-ui";
 
@@ -41,7 +41,7 @@ function ProcedureField({
   align = "center",
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
   required?: boolean;
   align?: "center" | "start";
 }) {
