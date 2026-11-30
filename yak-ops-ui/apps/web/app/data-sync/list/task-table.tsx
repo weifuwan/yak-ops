@@ -4,7 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { ExecutionProgressBar } from "../execution/execution-progress-bar";
 import { ExecutionStages } from "../execution/execution-stages";
 import { TaskRoute } from "./task-route";
-import { DataSyncTaskLifecycleActions, DataSyncTaskStatusIndicator } from "./task-lifecycle";
+import {
+  DataSyncTaskLifecycleActions,
+  DataSyncTaskStatusIndicator,
+  type DataSyncTaskRuntimeMenuAction,
+} from "./task-lifecycle";
 import { readExecutionReport } from "@/service/data-sync/report";
 import { canManageTaskDefinition } from "@/service/data-sync/execution";
 import {
@@ -14,10 +18,7 @@ import {
   type DataSyncTaskInstanceRecord,
   type DataSyncWorkflowInstance,
 } from "@/service/data-sync";
-import {
-  dataSyncInstanceActionLabel,
-  type DataSyncTaskRuntimeMenuAction,
-} from "../components/instance-action-dialog";
+import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
 import type { DataSourceRecord } from "@/service/datasource";
 import type { UserRecord } from "@/service/user";
 import type {
@@ -383,12 +384,6 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
             runtimeMenuActions={(() => {
               const latest = latestByTask.get(record.id);
               if (!latest) return [];
-              const primary = latest.availableActions?.find((action) =>
-                action === "STOP" ||
-                action === "RESUME" ||
-                action === "RECOVER_FAILURE" ||
-                action === "RERUN",
-              );
               const ordered: DataSyncInstanceAction[] = ["STOP", "RESUME", "RECOVER_FAILURE", "RERUN"];
               const primaryAction: DataSyncInstanceAction | undefined =
                 ordered.find((action) => latest.availableActions?.includes(action));
