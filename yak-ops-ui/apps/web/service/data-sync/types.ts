@@ -18,10 +18,10 @@ export interface DataSyncTableResult {
   status: "WAITING" | "RUNNING" | "FINISHED" | "FAILED" | "CANCELED";
   progressPercent: number | null;
   progressUnit: "SPLITS";
-  readRows: number;
-  committedRows: number;
+  readRows: number | null;
+  committedRows: number | null;
   plannedSplits: number | null;
-  completedSplits: number;
+  completedSplits: number | null;
   failureCode: string | null;
   plannedTables?: number | null;
   completedTables?: number | null;
