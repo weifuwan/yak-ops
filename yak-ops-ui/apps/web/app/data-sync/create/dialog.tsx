@@ -2,7 +2,7 @@ import { Button, Checkbox, Field, FieldLabel, Input, Modal } from "@yak-ops/yak-
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { COMMON_DB_OPTIONS } from "@/app/datasource/constants";
+import { COMMON_DB_OPTIONS, normalizeDataSourceType } from "@/app/datasource/constants";
 import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -63,17 +63,19 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const allowedSourceTypes = syncType === "REALTIME"
     ? capabilities?.realtimeSourceTypes ?? []
     : capabilities?.offlineSourceTypes ?? [];
-  const allowedSourceTypesKey = allowedSourceTypes.join("|");
+  const normalizedSourceTypes = allowedSourceTypes.map(normalizeDataSourceType);
+  const allowedSourceTypesKey = normalizedSourceTypes.join("|");
+  const normalizedSinkTypes = (capabilities?.sinkTypes ?? []).map(normalizeDataSourceType);
   const sourceOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    allowedSourceTypes.includes(option.value),
+    normalizedSourceTypes.includes(option.value),
   );
   const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    (capabilities?.sinkTypes ?? []).includes(option.value),
+    normalizedSinkTypes.includes(option.value),
   );
   const supported = Boolean(
     capabilities &&
-      allowedSourceTypes.includes(sourceType) &&
-      capabilities.sinkTypes.includes(targetType),
+      normalizedSourceTypes.includes(normalizeDataSourceType(sourceType)) &&
+      normalizedSinkTypes.includes(normalizeDataSourceType(targetType)),
   );
   const ready = supported && (
     syncType === "OFFLINE"
