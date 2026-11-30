@@ -68,12 +68,6 @@ export type WorkflowWorkbenchTab =
     }
   | {
       id: string;
-      kind: "workflow-lineage";
-      workflow: WorkflowDefinitionRecord;
-      title: string;
-    }
-  | {
-      id: string;
       kind: "task-instance";
       record: TaskInstanceRecord;
       title: string;
@@ -111,7 +105,6 @@ type DataDevelopmentWorkbenchContextValue = {
   ) => void;
   openAuditRecord: (record: AuditRecord, title?: string) => void;
   openBackfillWorkflow: (workflow: WorkflowDefinitionRecord) => void;
-  openWorkflowLineage: (workflow: WorkflowDefinitionRecord) => void;
   openTaskInstanceRecord: (record: TaskInstanceRecord) => void;
   openProjectParameter: (record: ProjectParameterRecord | null) => void;
   updateTaskTab: (id: string, task: WorkflowTaskRecord) => void;
@@ -295,14 +288,6 @@ export function DataDevelopmentWorkbenchProvider({ children }: PropsWithChildren
       title: "补数 · " + workflow.name,
     });
 
-  const openWorkflowLineage = (workflow: WorkflowDefinitionRecord) =>
-    openTab({
-      id: "workflow-lineage:" + workflow.code,
-      kind: "workflow-lineage",
-      workflow,
-      title: "依赖 · " + workflow.name,
-    });
-
   const openTaskInstanceRecord = (record: TaskInstanceRecord) =>
     openTab({
       id: "task-instance:" + record.id,
@@ -443,7 +428,6 @@ export function DataDevelopmentWorkbenchProvider({ children }: PropsWithChildren
     openCatalogTable,
     openAuditRecord,
     openBackfillWorkflow,
-    openWorkflowLineage,
     openTaskInstanceRecord,
     openProjectParameter,
     updateTaskTab,
