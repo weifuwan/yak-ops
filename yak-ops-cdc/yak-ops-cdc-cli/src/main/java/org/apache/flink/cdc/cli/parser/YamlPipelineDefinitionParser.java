@@ -668,19 +668,28 @@ public class YamlPipelineDefinitionParser implements PipelineDefinitionParser {
             throws IOException {
         FileSystem fileSystem = FileSystem.get(pipelineDefPath.toUri());
         try (FSDataInputStream pipelineInStream = fileSystem.open(pipelineDefPath)) {
-            JsonNode pipelineDefJsonNode = mapper.readTree(pipelineInStream);
-            return Optional.ofNullable(pipelineDefJsonNode.get(PIPELINE_KEY))
-                    .map(node -> node.get(FLINK_KEY))
-                    .filter(JsonNode::isObject)
-                    .map(
-                            flinkNode -> {
-                                Map<String, Object> rawMap =
-                                        mapper.convertValue(
-                                                flinkNode,
-                                                new TypeReference<Map<String, Object>>() {});
-                                return ConfigurationUtils.flattenConfigMap(rawMap, "");
-                            })
-                    .orElse(Collections.emptyMap());
+            return getFlinkConfigFromPipelineDef(mapper.readTree(pipelineInStream));
         }
+    }
+
+    /** Extracts Flink runtime configuration from an in-memory YAML/JSON pipeline definition. */
+    public static Map<String, String> getFlinkConfigFromPipelineDef(String pipelineDefText)
+            throws IOException {
+        return getFlinkConfigFromPipelineDef(mapper.readTree(pipelineDefText));
+    }
+
+    private static Map<String, String> getFlinkConfigFromPipelineDef(JsonNode pipelineDefJsonNode) {
+        return Optional.ofNullable(pipelineDefJsonNode.get(PIPELINE_KEY))
+                .map(node -> node.get(FLINK_KEY))
+                .filter(JsonNode::isObject)
+                .map(
+                        flinkNode -> {
+                            Map<String, Object> rawMap =
+                                    mapper.convertValue(
+                                            flinkNode,
+                                            new TypeReference<Map<String, Object>>() {});
+                            return ConfigurationUtils.flattenConfigMap(rawMap, "");
+                        })
+                .orElse(Collections.emptyMap());
     }
 }
