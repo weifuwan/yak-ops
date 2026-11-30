@@ -132,7 +132,9 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         }
 
         upsertTableReports(request, collectedAt, now, finalReport);
-        persistOffsetPoints(request, taskInstance, collectedAt, now);
+        if (incomingSequence > latestSequence) {
+            persistOffsetPoints(request, taskInstance, collectedAt, now);
+        }
         persistRecoveryPoint(request, taskInstance, now);
         linkRecoveredExecution(request, taskInstance);
         return DataSyncReportAck.accepted("ACCEPTED", incomingSequence);
