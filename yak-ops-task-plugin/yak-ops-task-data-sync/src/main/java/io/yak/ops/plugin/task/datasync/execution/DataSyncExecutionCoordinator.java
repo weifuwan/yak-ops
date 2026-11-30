@@ -42,6 +42,7 @@ public class DataSyncExecutionCoordinator {
     private volatile DataSyncExecutionHandle handle;
     private volatile DataSyncExecutionService activeExecutionService;
     private volatile boolean cancellationConfirmed;
+    private volatile DataSyncExecutionMode executionMode = DataSyncExecutionMode.BATCH;
     private final AtomicBoolean stopWithSavepointRequested = new AtomicBoolean();
 
     public DataSyncExecutionCoordinator(TaskExecutionContext context) {
@@ -98,11 +99,30 @@ public class DataSyncExecutionCoordinator {
     }
 
     public void execute(
-                        FlinkPipelineExecution execution,
-                        List<DataSyncTableMapping> tableMappings,
-                        String restorePath,
-                        String recoveredFromRecoveryPointId,
-                        boolean realtime) throws Exception {
+            FlinkPipelineExecution execution,
+            List<DataSyncTableMapping> tableMappings,
+            String restorePath,
+            String recoveredFromRecoveryPointId,
+            boolean realtime) throws Exception {
+        execute(
+                execution,
+                tableMappings,
+                restorePath,
+                recoveredFromRecoveryPointId,
+                realtime ? DataSyncExecutionMode.STREAMING : DataSyncExecutionMode.BATCH);
+    }
+
+    public void execute(
+            FlinkPipelineExecution execution,
+            List<DataSyncTableMapping> tableMappings,
+            String restorePath,
+            String recoveredFromRecoveryPointId,
+            DataSyncExecutionMode executionMode) throws Exception {
+        if (executionMode == null) {
+            throw new IllegalArgumentException("DATA_SYNC execution mode is required");
+        }
+        this.executionMode = executionMode;
+        boolean realtime = executionMode.isStreaming();
         if (cancelRequested.get()) {
             cancellationConfirmed = true;
             return;
@@ -144,8 +164,10 @@ public class DataSyncExecutionCoordinator {
                 long now = System.currentTimeMillis();
                 if (latestSnapshot == null || now >= nextMetricsTime || finalState.isTerminal()) {
                     latestSnapshot = collectOrReuse(handle, latestSnapshot);
-                    latestRecoveryPoint = collectLatestCheckpointOrReuse(
-                            executionService, handle, latestRecoveryPoint);
+                    if (realtime) {
+                        latestRecoveryPoint = collectLatestCheckpointOrReuse(
+                                executionService, handle, latestRecoveryPoint);
+                    }
                     publish(handle, ++sequence, "SNAPSHOT", finalState, latestSnapshot,
                             latestRecoveryPoint, recoveredFromRecoveryPointId, summaryTracker);
                     nextMetricsTime = now + METRICS_POLL_INTERVAL_MILLIS;
@@ -153,8 +175,10 @@ public class DataSyncExecutionCoordinator {
 
                 if (finalState.isTerminal()) {
                     DataSyncExecutionSnapshot finalSnapshot = collectOrReuse(handle, latestSnapshot);
-                    latestRecoveryPoint = collectLatestCheckpointOrReuse(
-                            executionService, handle, latestRecoveryPoint);
+                    if (realtime) {
+                        latestRecoveryPoint = collectLatestCheckpointOrReuse(
+                                executionService, handle, latestRecoveryPoint);
+                    }
                     publish(handle, ++sequence, "FINAL", finalState, finalSnapshot,
                             latestRecoveryPoint, recoveredFromRecoveryPointId, summaryTracker);
                     if (finalState == DataSyncExecutionState.CANCELED) {
@@ -206,6 +230,9 @@ public class DataSyncExecutionCoordinator {
     }
 
     public String triggerSavepoint() throws Exception {
+        if (!executionMode.isStreaming()) {
+            throw new IllegalStateException("Savepoint is only supported for STREAMING DATA_SYNC executions");
+        }
         DataSyncExecutionHandle current = handle;
         DataSyncExecutionService executionService = activeExecutionService;
         if (current == null || executionService == null) {
@@ -215,6 +242,9 @@ public class DataSyncExecutionCoordinator {
     }
 
     public String stopWithSavepoint() throws Exception {
+        if (!executionMode.isStreaming()) {
+            throw new IllegalStateException("Stop with Savepoint is only supported for STREAMING DATA_SYNC executions");
+        }
         if (!stopWithSavepointRequested.compareAndSet(false, true)) {
             throw new IllegalStateException("CDC stop with savepoint is already in progress");
         }
