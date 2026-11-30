@@ -10,8 +10,8 @@ import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.DataSyncService;
 import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
-import io.yak.ops.api.service.ExecutorService;
-import io.yak.ops.api.service.TaskInstanceService;
+import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleContext;
+import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.utils.PageInfo;
@@ -63,7 +63,6 @@ import io.yak.ops.plugin.task.api.TaskPluginManager;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
-import io.yak.ops.plugin.task.datasync.DataSyncRuntimeOptions;
 import io.yak.ops.plugin.task.datasync.DataSyncPipelineBuilder;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
@@ -84,7 +83,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -115,8 +113,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     private final WorkflowDefinitionService workflowDefinitionService;
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
-    private final TaskInstanceService taskInstanceService;
-    private final ExecutorService executorService;
+    private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
     private final DataSyncPipelineBuilder dataSyncPipelineBuilder = new DataSyncPipelineBuilder();
 
     @Override
@@ -647,147 +644,17 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                     "当前实例状态不允许执行操作：" + action);
         }
 
-        boolean stream = instance.getTaskExecuteType() == TaskExecuteType.STREAM;
-        Integer newWorkflowInstanceId = null;
-
-        switch (action) {
-            case STOP:
-                if (stream) {
-                    if (recoveryPoint != null
-                            && "SAVEPOINT".equals(recoveryPoint.getRecoveryType())
-                            && hasUsableRecoveryPoint(recoveryPoint)) {
-                        // A retried stop request returns the already persisted Savepoint.
-                        break;
-                    }
-                    if (recoveryPoint != null && "CREATING".equals(recoveryPoint.getState())) {
-                        throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                "该实例的恢复点正在生成，请稍后刷新");
-                    }
-
-                    DataSyncRecoveryPoint point = DataSyncRecoveryPoint.builder()
-                            .taskInstanceId(instanceId)
-                            .projectCode(projectCode)
-                            .taskCode(instance.getTaskCode())
-                            .taskDefinitionVersion(instance.getTaskDefinitionVersion())
-                            .recoveryPointId("savepoint:" + UUID.randomUUID())
-                            .runtimeMode("LOCAL_MINICLUSTER")
-                            .recoveryType("SAVEPOINT")
-                            .state("CREATING")
-                            .createdAt(new Date())
-                            .build();
-                    if (!dataSyncRecoveryPointDao.insertPending(point)) {
-                        throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                "无法创建恢复点记录，请刷新实例状态后重试");
-                    }
-                    String restorePath = null;
-                    Date completedAt = null;
-                    try {
-                        restorePath = taskInstanceService.stopTaskWithSavepoint(user, projectCode, instanceId);
-                        if (restorePath == null || restorePath.trim().isEmpty()) {
-                            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                    "Flink 未返回可用的恢复点");
-                        }
-                        completedAt = new Date();
-                        DataSyncExecutionReportDetail report = null;
-                        try {
-                            report = dataSyncExecutionReportService.getLatestReport(instanceId);
-                        } catch (RuntimeException reportException) {
-                            log.warn("Could not read the latest CDC report after Savepoint creation, taskInstanceId={}",
-                                    instanceId, reportException);
-                        }
-                        point.setExecutionId(report == null ? null : report.getExecutionId());
-                        point.setJobId(report == null ? null : report.getJobId());
-                        if (report != null && report.getDeploymentMode() != null) {
-                            point.setRuntimeMode(report.getDeploymentMode());
-                        }
-                        if (!dataSyncRecoveryPointDao.markAvailable(
-                                point.getId(), restorePath, completedAt,
-                                point.getExecutionId(), point.getJobId(), point.getRuntimeMode())) {
-                            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                    "恢复点保存失败，请检查任务状态后重试");
-                        }
-                    } catch (RuntimeException exception) {
-                        if (restorePath != null && !restorePath.trim().isEmpty()) {
-                            try {
-                                boolean persisted = dataSyncRecoveryPointDao.markAvailable(
-                                        point.getId(), restorePath,
-                                        completedAt == null ? new Date() : completedAt,
-                                        point.getExecutionId(), point.getJobId(), point.getRuntimeMode());
-                                if (persisted) {
-                                    log.warn("Recovered Savepoint metadata after a transient persistence failure, "
-                                            + "taskInstanceId={}, recoveryPointId={}",
-                                            instanceId, point.getRecoveryPointId());
-                                    break;
-                                }
-                                DataSyncRecoveryPoint persistedPoint =
-                                        dataSyncRecoveryPointDao.queryByTaskInstanceId(instanceId);
-                                if (persistedPoint != null
-                                        && point.getId().equals(persistedPoint.getId())
-                                        && hasUsableRecoveryPoint(persistedPoint)) {
-                                    break;
-                                }
-                            } catch (RuntimeException retryException) {
-                                exception.addSuppressed(retryException);
-                                log.error("Savepoint was created but recovery metadata could not be persisted, "
-                                                + "taskInstanceId={}, recoveryPointId={}, restorePath={}",
-                                        instanceId, point.getRecoveryPointId(), restorePath, retryException);
-                            }
-                        }
-                        try {
-                            if (point.getId() != null && !dataSyncRecoveryPointDao.markFailed(point.getId())) {
-                                log.warn("Could not mark failed Savepoint attempt, taskInstanceId={}, recoveryPointId={}",
-                                        instanceId, point.getRecoveryPointId());
-                            }
-                        } catch (RuntimeException persistenceException) {
-                            exception.addSuppressed(persistenceException);
-                            log.error("Could not persist failed Savepoint state, taskInstanceId={}",
-                                    instanceId, persistenceException);
-                        }
-                        throw exception;
-                    }
-                } else {
-                    requireWorkflowInstance(workflow, instanceId);
-                    executorService.controlWorkflowInstance(user, workflow.getId(), ExecuteType.STOP);
-                }
-                break;
-            case RESUME:
-            case RECOVER_FAILURE:
-                if (stream) {
-                    if (!recoveryPointAvailable || recoveryPoint.getRestorePath() == null
-                            || recoveryPoint.getRestorePath().trim().isEmpty()) {
-                        throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                "该实例没有可用的恢复点，无法恢复执行");
-                    }
-                    ensureNoActiveWorkflow(workflow);
-                    newWorkflowInstanceId = startStreamDataSyncInstance(user, projectCode, workflow, recoveryPoint);
-                    if (!dataSyncRecoveryPointDao.markUsed(recoveryPoint.getId(), newWorkflowInstanceId)) {
-                        throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                                "恢复点已被其他操作使用，请刷新实例状态");
-                    }
-                    dataSyncRecoveryPointDao.markAllAvailableSuperseded(instanceId);
-                } else {
-                    requireWorkflowInstance(workflow, instanceId);
-                    executorService.controlWorkflowInstance(
-                            user,
-                            workflow.getId(),
-                            action == DataSyncInstanceAction.RESUME
-                                    ? ExecuteType.RECOVER_SUSPENDED_PROCESS
-                                    : ExecuteType.START_FAILURE_TASK_PROCESS);
-                }
-                break;
-            case RERUN:
-                if (stream) {
-                    ensureNoActiveWorkflow(workflow);
-                    newWorkflowInstanceId = startStreamDataSyncInstance(user, projectCode, workflow, null);
-                    dataSyncRecoveryPointDao.markAllAvailableSuperseded(instanceId);
-                } else {
-                    requireWorkflowInstance(workflow, instanceId);
-                    executorService.controlWorkflowInstance(user, workflow.getId(), ExecuteType.REPEAT_RUNNING);
-                }
-                break;
-            default:
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "action");
-        }
+        Integer newWorkflowInstanceId = lifecycleStrategyResolver
+                .resolve(instance.getTaskExecuteType())
+                .execute(
+                        DataSyncLifecycleContext.builder()
+                                .user(user)
+                                .projectCode(projectCode)
+                                .taskInstance(instance)
+                                .workflowInstance(workflow)
+                                .recoveryPoint(recoveryPoint)
+                                .build(),
+                        action);
 
         return DataSyncInstanceActionResultVO.builder()
                 .action(action)
@@ -796,36 +663,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 .build();
     }
 
-    private Integer startStreamDataSyncInstance(
-            User user, long projectCode, WorkflowInstance sourceWorkflow, DataSyncRecoveryPoint recoveryPoint) {
-        WorkflowDefinition definition = workflowDefinitionService.queryWorkflowDefinitionThrowExceptionIfNotFound(
-                sourceWorkflow.getWorkflowDefinitionCode(), sourceWorkflow.getWorkflowDefinitionVersion());
-        Map<String, String> startParams;
-        if (recoveryPoint == null) {
-            startParams = Collections.emptyMap();
-        } else {
-            startParams = new java.util.LinkedHashMap<>();
-            startParams.put(DataSyncRuntimeOptions.RESTORE_PATH, recoveryPoint.getRestorePath());
-            startParams.put(DataSyncRuntimeOptions.RECOVERY_POINT_ID, recoveryPoint.getRecoveryPointId());
-        }
-        return executorService.triggerDataSyncWorkflowInstance(
-                user, projectCode, sourceWorkflow, definition, startParams);
-    }
-
-    private void ensureNoActiveWorkflow(WorkflowInstance sourceWorkflow) {
-        if (workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
-                sourceWorkflow.getWorkflowDefinitionCode(), WorkflowExecutionStatus.NOT_TERMINAL_STATES).size() > 0) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                    "该数据同步任务已有运行中的实例，请先停止当前实例");
-        }
-    }
-
-    private static void requireWorkflowInstance(WorkflowInstance workflow, int instanceId) {
-        if (workflow == null) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION,
-                    "实例缺少关联工作流：" + instanceId);
-        }
-    }
 
     @Override
     public DataSyncExecutionReportVO getInstanceReport(User user, long projectCode, int instanceId) {
