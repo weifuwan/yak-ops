@@ -34,6 +34,11 @@ const ProcedureTaskEditor = lazy(async () => {
   return { default: module.ProcedureTaskEditor };
 });
 
+const RemoteShellTaskEditor = lazy(async () => {
+  const module = await import("./remote-shell");
+  return { default: module.RemoteShellTaskEditor };
+});
+
 type TaskEditorProps = {
   workflowCode: number;
   task: WorkflowTaskRecord;
@@ -85,6 +90,7 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
   const taskType = task.taskType || "UNKNOWN";
   const isHttpTask = taskType.toUpperCase() === "HTTP";
   const isJavaTask = taskType.toUpperCase() === "JAVA";
+  const isRemoteShellTask = taskType.toUpperCase() === "REMOTESHELL";
   const isShellTask = taskType.toUpperCase() === "SHELL";
   const isPythonTask = taskType.toUpperCase() === "PYTHON";
   const isSqlTask = taskType.toUpperCase() === "SQL";
@@ -183,6 +189,31 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
           }
         >
           <PythonTaskEditor
+            workflowCode={workflowCode}
+            task={task}
+            taskName={taskName}
+            isDraft={isDraft}
+            readOnly={readOnly}
+            canRun={readOnly && !isDraft}
+            onApplyTask={applyTask}
+            onDirtyChange={handleDirtyChange}
+            onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}
+          />
+        </Suspense>
+      ) : isRemoteShellTask ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-label="正在加载 RemoteShell 编辑器"
+              className="flex min-h-0 flex-1 items-center justify-center"
+            >
+              <LoadingIndicator />
+              <span className="sr-only">正在加载 RemoteShell 编辑器</span>
+            </div>
+          }
+        >
+          <RemoteShellTaskEditor
             workflowCode={workflowCode}
             task={task}
             taskName={taskName}
