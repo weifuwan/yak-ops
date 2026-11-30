@@ -30,6 +30,7 @@ export function useTaskPage(scope: string, filters: TaskListFilters) {
       filters.keyword,
       filters.status,
       filters.scope,
+      filters.syncType,
     ],
     queryFn: ({ signal }) =>
       listDataSyncTasks(
@@ -39,6 +40,7 @@ export function useTaskPage(scope: string, filters: TaskListFilters) {
           keyword: filters.keyword || undefined,
           status: filters.status === "ALL" ? undefined : filters.status,
           scope: filters.scope === "ALL" ? undefined : filters.scope,
+          syncType: filters.syncType === "ALL" ? undefined : filters.syncType,
         },
         signal,
       ),

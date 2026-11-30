@@ -1,16 +1,18 @@
-import type { DataSyncScope, DataSyncTaskStatus } from "@/service/data-sync";
+import type { DataSyncScope, DataSyncTaskStatus, DataSyncType } from "@/service/data-sync";
 
 export interface TaskListFilters {
   pageNo: number;
   keyword: string;
   status: DataSyncTaskStatus | "ALL";
   scope: DataSyncScope | "ALL";
+  syncType: DataSyncType | "ALL";
 }
 
 export function parseTaskListFilters(search: URLSearchParams): TaskListFilters {
   const rawPage = Number(search.get("page"));
   const status = search.get("status");
   const scope = search.get("scope");
+  const syncType = search.get("syncType");
   return {
     pageNo: Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1,
     keyword: search.get("keyword")?.trim() || "",
@@ -18,6 +20,7 @@ export function parseTaskListFilters(search: URLSearchParams): TaskListFilters {
     scope: scope === "SINGLE_TABLE" || scope === "MULTI_TABLE" || scope === "DATABASE"
       ? scope
       : "ALL",
+    syncType: syncType === "OFFLINE" || syncType === "REALTIME" ? syncType : "ALL",
   };
 }
 
@@ -35,5 +38,7 @@ export function updateTaskListFilters(
   else next.delete("status");
   if (state.scope !== "ALL") next.set("scope", state.scope);
   else next.delete("scope");
+  if (state.syncType !== "ALL") next.set("syncType", state.syncType);
+  else next.delete("syncType");
   return next;
 }

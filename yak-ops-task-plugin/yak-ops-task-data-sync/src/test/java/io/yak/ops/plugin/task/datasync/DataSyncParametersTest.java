@@ -243,6 +243,36 @@ class DataSyncParametersTest {
         assertFalse(parameters.checkParameters());
     }
 
+    @Test
+    void acceptsOfflineDatabaseScopeWithFixedExplicitTableList() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "jdbc");
+        source.remove("scan.startup.mode");
+        source.put("tables", "src_db.orders,src_db.customers");
+        ((ObjectNode) definition.path("pipeline")).put("execution.runtime-mode", "BATCH");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.orders")
+                .put("sink-table", "dst_db.orders");
+        ((com.fasterxml.jackson.databind.node.ArrayNode) definition.path("route"))
+                .addObject()
+                .put("source-table", "src_db.customers")
+                .put("sink-table", "dst_db.customers");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
+    void rejectsExplicitScopeThatDoesNotMatchSelectedTables() {
+        DataSyncParameters parameters = valid();
+        parameters.setScope("MULTI_TABLE");
+
+        assertFalse(parameters.checkParameters());
+    }
+
     static DataSyncParameters valid() {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("type", "mysql");

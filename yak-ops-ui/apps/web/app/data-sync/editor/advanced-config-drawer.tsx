@@ -158,6 +158,27 @@ const MYSQL_SOURCE_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
   },
 ];
 
+const JDBC_SOURCE_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
+  {
+    key: "scan.fetch-size",
+    label: "JDBC Fetch Size",
+    type: "number",
+    defaultValue: 1000,
+    min: 1,
+    max: 100000,
+    description: "每次从来源数据库批量读取的记录数。",
+  },
+  {
+    key: "scan.split-size",
+    label: "JDBC Split Size",
+    type: "number",
+    defaultValue: 100000,
+    min: 1,
+    max: 10000000,
+    description: "每个读取分片的目标记录数。",
+  },
+];
+
 const JDBC_SINK_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
   {
     key: "connect.timeout",
@@ -600,7 +621,9 @@ function AdvancedParameters({
             endpoint="source"
             values={definition.source}
             options={
-              MYSQL_SOURCE_ADVANCED_OPTIONS
+              definition.source.type === "jdbc"
+                ? JDBC_SOURCE_ADVANCED_OPTIONS
+                : MYSQL_SOURCE_ADVANCED_OPTIONS
             }
             onChange={onChange}
             onReset={onReset}

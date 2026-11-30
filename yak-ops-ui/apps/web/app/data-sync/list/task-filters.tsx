@@ -13,10 +13,16 @@ import { Plus, RefreshCw } from "lucide-react";
 import { DATA_SYNC_TASK_STATUS_ITEMS } from "./task-lifecycle";
 
 const TASK_SCOPE_ITEMS = {
-  ALL: "全部任务类型",
+  ALL: "全部同步范围",
   SINGLE_TABLE: "单表同步",
   MULTI_TABLE: "多表同步",
   DATABASE: "整库同步",
+} as const;
+
+const TASK_SYNC_TYPE_ITEMS = {
+  ALL: "全部同步模式",
+  OFFLINE: "离线同步",
+  REALTIME: "实时同步",
 } as const;
 import type { TaskListFilters } from "./filters";
 
@@ -55,6 +61,31 @@ export function TaskFilters({
           placeholder="搜索任务名称或表名"
           onChange={(event) => onKeywordChange(event.target.value)}
         />
+      </div>
+      <div className="w-[150px]">
+        <Select
+          size="small"
+          items={TASK_SYNC_TYPE_ITEMS}
+          value={filters.syncType}
+          onValueChange={(value) =>
+            onFilterChange({
+              syncType: String(value || "ALL") as TaskListFilters["syncType"],
+              pageNo: 1,
+            })
+          }
+        >
+          <SelectTrigger variant="outlined">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(TASK_SYNC_TYPE_ITEMS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                <SelectItemText>{label}</SelectItemText>
+                <SelectItemIndicator />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="w-[150px]">
         <Select

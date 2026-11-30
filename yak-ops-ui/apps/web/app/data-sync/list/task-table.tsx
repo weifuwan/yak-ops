@@ -19,6 +19,7 @@ import {
   type DataSyncWorkflowInstance,
 } from "@/service/data-sync";
 import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
+import { getDataSourceTypeLabel } from "@/app/datasource/constants";
 import type { DataSourceRecord } from "@/service/datasource";
 import type { UserRecord } from "@/service/user";
 import type {
@@ -43,17 +44,22 @@ function taskVersionText(
   return `最新 V${definitionVersion} · 已发布 V${publishedVersion}`;
 }
 
-function syncPlanText(record: DataSyncTaskRecord): string {
+function syncPlanText(record: DataSyncTaskRecord, sourceDbType?: string): string {
   const scope =
     record.scope === "DATABASE"
       ? "整库同步"
       : record.scope === "MULTI_TABLE"
         ? "多表同步"
         : "单表同步";
+  const source = sourceDbType
+    ? getDataSourceTypeLabel(sourceDbType)
+    : record.sourceConnector === "mysql" ? "MySQL" : "JDBC";
   const full = record.steps.includes("FULL");
   const incremental = record.steps.includes("INCREMENTAL");
-  const mode = full && incremental ? "全量 + 增量" : full ? "全量" : "增量";
-  return `MySQL · ${scope} · ${mode}`;
+  const mode = record.syncType === "OFFLINE"
+    ? "一次性全量"
+    : full && incremental ? "全量 + 增量" : full ? "全量" : "增量";
+  return `${source} · ${scope} · ${mode}`;
 }
 
 interface Data {
@@ -189,7 +195,7 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
           </span>
         ) : (
           <div className="text-xs text-[var(--yak-components-tab-text-hover)]">
-            <div>{syncPlanText(record)}</div>
+            <div>{syncPlanText(record, dataSourceMap.get(record.sourceDataSourceId)?.dbType)}</div>
             <div className="mt-0.5 text-[var(--yak-components-muted-text)]">
               {record.scope === "DATABASE" ? "整库" : record.tableMappings.length + " 张表"}
             </div>
