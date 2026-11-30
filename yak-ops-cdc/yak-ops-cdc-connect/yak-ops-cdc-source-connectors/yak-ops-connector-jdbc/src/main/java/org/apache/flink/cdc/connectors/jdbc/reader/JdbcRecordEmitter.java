@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.reader;
 
 import org.apache.flink.api.connector.source.SourceOutput;
 import org.apache.flink.cdc.common.event.CreateTableEvent;
+import org.apache.flink.cdc.common.event.DataChangeEvent;
 import org.apache.flink.cdc.common.event.Event;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.connector.base.source.reader.RecordEmitter;
@@ -14,6 +15,15 @@ public final class JdbcRecordEmitter
         implements RecordEmitter<JdbcRecord, Event, JdbcSourceSplitState> {
 
     private final Set<TableId> emittedSchemas = new HashSet<>();
+    private final JdbcSourceReaderMetrics metrics;
+
+    public JdbcRecordEmitter() {
+        this(null);
+    }
+
+    public JdbcRecordEmitter(JdbcSourceReaderMetrics metrics) {
+        this.metrics = metrics;
+    }
 
     @Override
     public void emitRecord(
@@ -27,6 +37,9 @@ public final class JdbcRecordEmitter
         }
         if (record.getLastReadValue() != null) {
             splitState.setLastReadValue(record.getLastReadValue());
+        }
+        if (metrics != null && event instanceof DataChangeEvent) {
+            metrics.recordRead(record.getTableId());
         }
         output.collect(event);
     }
