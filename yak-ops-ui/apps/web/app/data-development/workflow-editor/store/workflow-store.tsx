@@ -158,6 +158,19 @@ function defaultTaskParams(
   createdBy: string,
 ): Record<string, unknown> {
   switch (taskType.toUpperCase()) {
+    case "GRPC":
+      return {
+        url: "",
+        channelCredentialType: "INSECURE",
+        grpcServiceDefinition: "",
+        grpcServiceDefinitionJSON: "",
+        methodName: "",
+        message: "{}",
+        grpcCheckCondition: "STATUS_CODE_DEFAULT",
+        condition: "",
+        grpcConnectTimeoutMs: 10000,
+        localParams: [],
+      };
     case "HTTP":
       return {
         url: "",
