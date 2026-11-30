@@ -5,9 +5,10 @@ import { Button, Modal, PageHeader, toast } from "@yak-ops/yak-ui";
 import { CreateSyncTaskDialog } from "../create/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { canCancelTaskInstance, canManageTaskDefinition } from "@/service/data-sync/execution";
-import { canStopWorkflow, isWorkflowActive } from "@/service/data-sync";
-import type { DataSyncTaskRecord } from "@/service/data-sync";
+import { canManageTaskDefinition } from "@/service/data-sync/execution";
+import { isWorkflowActive } from "@/service/data-sync";
+import type { DataSyncInstanceAction, DataSyncTaskRecord } from "@/service/data-sync";
+import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
 import { TaskFilters } from "./task-filters";
 import { DataSyncAlertConfigDialog } from "./alert-config-dialog";
 import { RunDataSyncTaskDialog } from "./run-dialog";
@@ -42,11 +43,15 @@ export function DataSyncPage() {
   const [pendingDelete, setPendingDelete] = useState<DataSyncTaskRecord>();
   const [pendingRun, setPendingRun] = useState<DataSyncTaskRecord>();
   const [pendingAlertConfig, setPendingAlertConfig] = useState<DataSyncTaskRecord>();
+  const [pendingInstanceAction, setPendingInstanceAction] = useState<
+    Extract<TaskCommand, { kind: "instance-action" }>
+  >();
   const [alertDefaultsByTask, setAlertDefaultsByTask] = useState<Record<string, WorkflowAlertOptions>>({});
 
   useEffect(() => {
     setPendingAlertConfig(undefined);
     setPendingRun(undefined);
+    setPendingInstanceAction(undefined);
     setAlertDefaultsByTask({});
   }, [scope]);
 
@@ -79,21 +84,17 @@ export function DataSyncPage() {
 
   const command = (value: TaskCommand) => {
     if (!scope || commands.pending || !page.safeToAct || !isStateReadyForTask(value.task.id)) return;
-    if (value.kind === "stop") {
-      const workflow = instances.workflowsByTask.get(value.task.id);
-      const active = instances.activeByTask.get(value.task.id);
+    if (value.kind === "instance-action") {
+      const latest = instances.latestByTask.get(value.task.id);
       if (
-        !(
-          (workflow &&
-            workflow.id === value.workflowInstanceId &&
-            canStopWorkflow(workflow.state)) ||
-          (active &&
-            active.workflowInstanceId === value.workflowInstanceId &&
-            canCancelTaskInstance(active.status))
-        )
+        !latest ||
+        latest.id !== value.instanceId ||
+        !latest.availableActions?.includes(value.action)
       ) {
         return;
       }
+      setPendingInstanceAction(value);
+      return;
     } else if (value.kind === "unpublish") {
       const active = instances.activeByTask.get(value.task.id);
       if (isWorkflowActiveForTask(value.task.id) || active) return;
@@ -113,6 +114,23 @@ export function DataSyncPage() {
         if (value.kind === "delete") setPendingDelete(undefined);
         if (value.kind === "run") setPendingRun(undefined);
       },
+    });
+  };
+
+  const confirmInstanceAction = () => {
+    if (!pendingInstanceAction || commands.pending) return;
+    const latest = instances.latestByTask.get(pendingInstanceAction.task.id);
+    if (
+      !latest ||
+      latest.id !== pendingInstanceAction.instanceId ||
+      !latest.availableActions?.includes(pendingInstanceAction.action)
+    ) {
+      setPendingInstanceAction(undefined);
+      instances.refresh();
+      return;
+    }
+    commands.execute(pendingInstanceAction, {
+      onSuccess: () => setPendingInstanceAction(undefined),
     });
   };
 
@@ -241,6 +259,17 @@ export function DataSyncPage() {
           }}
         />
       ) : null}
+
+      <InstanceActionConfirmDialog
+        open={Boolean(pendingInstanceAction)}
+        syncType={pendingInstanceAction?.task.syncType ?? "OFFLINE"}
+        action={pendingInstanceAction?.action as DataSyncInstanceAction | undefined}
+        taskName={pendingInstanceAction?.task.name}
+        instanceId={pendingInstanceAction?.instanceId}
+        pending={commands.pending}
+        onCancel={() => setPendingInstanceAction(undefined)}
+        onConfirm={confirmInstanceAction}
+      />
 
       <Modal
         open={Boolean(pendingDelete)}
