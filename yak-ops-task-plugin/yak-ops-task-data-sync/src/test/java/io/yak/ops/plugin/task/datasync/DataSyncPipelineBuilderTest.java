@@ -60,8 +60,7 @@ class DataSyncPipelineBuilderTest {
     @Test
     void rejectsDisabledCheckpointingInterval() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("execution.checkpointing.interval", "0s");
 
         assertThrows(IllegalArgumentException.class,
@@ -71,8 +70,7 @@ class DataSyncPipelineBuilderTest {
     @Test
     void requiresFilesystemBackedCheckpointStorage() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("execution.checkpointing.storage", "jobmanager");
 
         assertThrows(IllegalArgumentException.class,
@@ -82,8 +80,7 @@ class DataSyncPipelineBuilderTest {
     @Test
     void requiresExternalizedCheckpointRetentionOnCancellation() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("execution.checkpointing.externalized-checkpoint-retention", "DELETE_ON_CANCELLATION");
 
         assertThrows(IllegalArgumentException.class,
@@ -93,8 +90,7 @@ class DataSyncPipelineBuilderTest {
     @Test
     void migratesLegacyCheckpointDirectoryToTheCurrentFlinkOption() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("state.checkpoints.dir", "hdfs://namenode/yak/legacy-checkpoints");
 
         JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
@@ -105,23 +101,19 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
-    void raisesCheckpointRetentionBelowTheRecoveryWindow() throws Exception {
+    void rejectsCheckpointRetentionBelowTheRecoveryWindow() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("execution.checkpointing.num-retained", 1);
 
-        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
-
-        assertEquals(3, pipeline.path("pipeline").path("flink-conf")
-                .path("execution.checkpointing.num-retained").asInt());
+        assertThrows(IllegalArgumentException.class,
+                () -> new DataSyncPipelineBuilder().build(context(), parameters));
     }
 
     @Test
     void preservesUserCheckpointSettings() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
-                .putObject("flink-conf")
+        checkpointConfig(parameters)
                 .put("execution.checkpointing.interval", "2min")
                 .put("execution.checkpointing.dir", "hdfs://namenode/yak/checkpoints");
 
@@ -241,6 +233,18 @@ class DataSyncPipelineBuilderTest {
         String[] range = tree.path("source").path("server-id").asText().split("-");
         assertEquals(2, range.length);
         assertEquals(Long.parseLong(range[0]) + 2, Long.parseLong(range[1]));
+    }
+
+    private static com.fasterxml.jackson.databind.node.ObjectNode checkpointConfig(
+            DataSyncParameters parameters) {
+        com.fasterxml.jackson.databind.node.ObjectNode config =
+                ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
+                        .putObject("flink-conf");
+        config.put("execution.checkpointing.interval", "30s");
+        config.put("execution.checkpointing.num-retained", 3);
+        config.put("execution.checkpointing.externalized-checkpoint-retention", "RETAIN_ON_CANCELLATION");
+        config.put("execution.checkpointing.storage", "filesystem");
+        return config;
     }
 
     private static TaskExecutionContext context() {
