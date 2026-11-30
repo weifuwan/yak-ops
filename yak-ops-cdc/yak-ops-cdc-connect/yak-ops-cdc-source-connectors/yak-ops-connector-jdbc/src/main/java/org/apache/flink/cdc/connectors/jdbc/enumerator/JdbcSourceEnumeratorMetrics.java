@@ -57,6 +57,19 @@ public final class JdbcSourceEnumeratorMetrics {
         }
     }
 
+    public void markReturned(JdbcSourceSplit split) {
+        if (split == null || !assignedSplitIds.remove(split.splitId())
+                || finishedSplitIds.contains(split.splitId())) {
+            return;
+        }
+        processed.updateAndGet(value -> Math.max(0L, value - 1L));
+        remaining.incrementAndGet();
+        TableMetrics metrics = metricsBySplitId.get(split.splitId());
+        if (metrics != null) {
+            metrics.markReturned();
+        }
+    }
+
     public void markFinished(String splitId) {
         if (splitId == null || !finishedSplitIds.add(splitId)) {
             return;
@@ -103,6 +116,11 @@ public final class JdbcSourceEnumeratorMetrics {
         private void markAssigned() {
             processed.incrementAndGet();
             remaining.updateAndGet(value -> Math.max(0L, value - 1L));
+        }
+
+        private void markReturned() {
+            processed.updateAndGet(value -> Math.max(0L, value - 1L));
+            remaining.incrementAndGet();
         }
 
         private void markFinished() {
