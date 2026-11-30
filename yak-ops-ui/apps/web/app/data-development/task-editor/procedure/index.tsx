@@ -168,7 +168,7 @@ function ProcedureTaskWorkspace({
                     isDisabled={readOnly || Boolean(form.method.trim())}
                     onClick={() => updateField(
                       "method",
-                      form.type === "ORACLE"
+                      ["ORACLE", "SQLSERVER", "DB2"].includes(form.type)
                         ? "{call procedure_name()}"
                         : "CALL procedure_name()",
                     )}
