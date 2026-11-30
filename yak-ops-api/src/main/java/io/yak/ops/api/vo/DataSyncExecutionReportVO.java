@@ -24,4 +24,5 @@ public class DataSyncExecutionReportVO {
     private DataSyncMetricsSnapshotVO latestSnapshot;
     private DataSyncMetricsSnapshotVO finalSnapshot;
     private List<DataSyncTableReportVO> tables;
+    private List<DataSyncOffsetPointVO> offsetPoints;
 }
