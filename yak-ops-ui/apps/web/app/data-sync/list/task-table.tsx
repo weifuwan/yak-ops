@@ -363,7 +363,7 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
                   : fallbackLabel,
                 className: primaryAction === "STOP"
                   ? "text-[var(--yak-components-danger-text)]"
-                  : primaryAction
+                  : primaryAction || (!latest && !activeWorkflow && record.status === "ONLINE")
                     ? "text-[var(--yak-color-primary)]"
                     : "text-[var(--yak-components-collapse-section-icon)]",
                 loading: actionKey === `${record.id}:instance-action` || actionKey === `${record.id}:run`,
