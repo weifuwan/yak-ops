@@ -30,7 +30,7 @@ import { OperationsPageShell } from "../components/operations-page-shell";
 import {
   InstanceActionConfirmDialog,
   dataSyncInstanceActionLabel,
-} from "@/app/data-sync/components/instance-action-dialog";
+} from "../../data-sync/components/instance-action-dialog";
 import { OperationsTableActions } from "../components/table-actions";
 import {
   INSTANCE_STATUS_ITEMS,
