@@ -120,8 +120,8 @@ public final class DataSyncPipelineBuilder {
                     exception);
         }
         if (retainedCount < 3) {
-            throw new IllegalArgumentException(
-                    "pipeline.flink-conf.execution.checkpointing.num-retained must be at least 3");
+            // Keep enough recovery points for the Master's retention window.
+            flinkConf.put("execution.checkpointing.num-retained", 3);
         }
         String retention = flinkConf.path("execution.checkpointing.externalized-checkpoint-retention").asText();
         if (!"RETAIN_ON_CANCELLATION".equalsIgnoreCase(retention)) {
