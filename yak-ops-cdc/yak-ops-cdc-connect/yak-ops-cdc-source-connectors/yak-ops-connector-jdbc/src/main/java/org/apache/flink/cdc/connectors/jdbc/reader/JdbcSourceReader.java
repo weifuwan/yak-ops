@@ -15,6 +15,7 @@ public final class JdbcSourceReader
                 JdbcRecord, Event, JdbcSourceSplit, JdbcSourceSplitState> {
 
     private final SourceReaderContext context;
+    private final JdbcSourceReaderMetrics metrics;
 
     public JdbcSourceReader(JdbcSourceConfig config, SourceReaderContext context) {
         this(config, context, new JdbcSourceReaderMetrics(context.metricGroup()));
@@ -30,6 +31,7 @@ public final class JdbcSourceReader
                 context.getConfiguration(),
                 context);
         this.context = context;
+        this.metrics = metrics;
     }
 
     @Override
@@ -40,6 +42,7 @@ public final class JdbcSourceReader
 
     @Override
     protected JdbcSourceSplitState initializedState(JdbcSourceSplit split) {
+        metrics.registerTable(split.getTableId());
         return new JdbcSourceSplitState(split);
     }
 
