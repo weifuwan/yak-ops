@@ -375,15 +375,15 @@ class DataSyncExecutionReportServiceImplTest {
 
     @Test
     void returnsLatestStageObservationsInOneBatchWithoutFallingBackToOlderReports() {
-        String summaryJson = "{\\"executionSummary\\":{"
-                + "\\"version\\":3,"
-                + "\\"observedAt\\":\\"2026-11-27T09:00:00Z\\","
-                + "\\"generation\\":0,"
-                + "\\"restored\\":false,"
-                + "\\"counterScope\\":\\"GENERATION\\","
-                + "\\"phase\\":\\"SNAPSHOT\\","
-                + "\\"checkpoints\\":{\\"handoffId\\":null,\\"completedId\\":null},"
-                + "\\"stages\\":[],\\"tables\\":[]}}";
+        String summaryJson = "{\"executionSummary\":{"
+                + "\"version\":3,"
+                + "\"observedAt\":\"2026-11-27T09:00:00Z\","
+                + "\"generation\":0,"
+                + "\"restored\":false,"
+                + "\"counterScope\":\"GENERATION\","
+                + "\"phase\":\"SNAPSHOT\","
+                + "\"checkpoints\":{\"handoffId\":null,\"completedId\":null},"
+                + "\"stages\":[],\"tables\":[]}}";
         when(executionReportDao.queryLatestByTaskInstanceIds(java.util.List.of(42, 43)))
                 .thenReturn(java.util.List.of(
                         DataSyncExecutionReport.builder()
@@ -392,7 +392,7 @@ class DataSyncExecutionReportServiceImplTest {
                                 .build(),
                         DataSyncExecutionReport.builder()
                                 .taskInstanceId(43)
-                                .latestSnapshotJson("{\\"readRecords\\":10}")
+                                .latestSnapshotJson("{\"readRecords\":10}")
                                 .build(),
                         DataSyncExecutionReport.builder()
                                 .taskInstanceId(43)
