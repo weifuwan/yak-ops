@@ -255,10 +255,16 @@ class DataSyncParametersTest {
         sink.put("exclude.schema.changes", List.of("drop.column", "truncate.table", "drop.table"));
         Map<String, Object> route = Map.of("source-table", "src_db.orders",
                 "sink-table", "dst_db.orders");
-        Map<String, Object> pipeline = Map.of(
-                "execution.runtime-mode", "STREAMING",
-                "parallelism", 1,
-                "schema.change.behavior", "evolve");
+        Map<String, Object> flinkConf = new LinkedHashMap<>();
+        flinkConf.put("execution.checkpointing.interval", "30s");
+        flinkConf.put("execution.checkpointing.num-retained", 3);
+        flinkConf.put("execution.checkpointing.externalized-checkpoint-retention", "RETAIN_ON_CANCELLATION");
+        flinkConf.put("execution.checkpointing.storage", "filesystem");
+        Map<String, Object> pipeline = new LinkedHashMap<>();
+        pipeline.put("execution.runtime-mode", "STREAMING");
+        pipeline.put("parallelism", 1);
+        pipeline.put("schema.change.behavior", "evolve");
+        pipeline.put("flink-conf", flinkConf);
         Map<String, Object> definition = new LinkedHashMap<>();
         definition.put("source", source);
         definition.put("sink", sink);
