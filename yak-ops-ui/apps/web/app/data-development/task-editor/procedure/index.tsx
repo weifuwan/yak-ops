@@ -179,7 +179,7 @@ function ProcedureTaskWorkspace({
                 </div>
               </div>
               <p className="text-[11px] leading-5 text-[var(--yak-components-muted-text)]">
-                填写数据库可执行的存储过程调用语句。参数使用 ${paramName} 占位符，不要手动添加问号；参数方向、类型和值在右侧「资源与参数」中配置。
+                填写数据库可执行的存储过程调用语句。参数使用 <code>{"${paramName}"}</code> 占位符，不要手动添加问号；参数方向、类型和值在右侧「资源与参数」中配置。
               </p>
               {placeholderNames.length ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#687385]">
@@ -189,7 +189,7 @@ function ProcedureTaskWorkspace({
                       key={name}
                       className="rounded border border-[#e5e7eb] bg-[#f8f9fb] px-1.5 py-0.5 text-[#475467]"
                     >
-                      ${name}
+                      {"${" + name + "}"}
                     </code>
                   ))}
                 </div>
