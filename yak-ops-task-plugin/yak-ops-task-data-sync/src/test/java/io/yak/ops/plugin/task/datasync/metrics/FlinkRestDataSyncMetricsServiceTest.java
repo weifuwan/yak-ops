@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionHandle;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceOffset;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -73,6 +74,10 @@ class FlinkRestDataSyncMetricsServiceTest {
             assertEquals(39L, snapshot.getReadRecords());
             assertEquals(20L, snapshot.getCommittedRecords());
             assertEquals("AVAILABLE", snapshot.getMetricsState());
+            assertEquals(2, snapshot.getSourceOffsets().size());
+            assertEquals("BINLOG", snapshot.getSourceOffsets().get(0).getOffsetType());
+            assertEquals("binlog.000001:1000", snapshot.getSourceOffsets().get(0).getDisplayValue());
+            assertTrue(snapshot.getSourceOffsets().get(0).getSourceKey().contains("source.subtask."));
             assertEquals(1, snapshot.getTables().size());
             DataSyncTableMetrics table = snapshot.getTables().get(0);
             assertEquals("db.orders", table.getSourceTable());
@@ -302,7 +307,8 @@ class FlinkRestDataSyncMetricsServiceTest {
                     + "{\"id\":\"source.namespace.db.schema..table.orders.numSnapshotRecords\"},"
                     + "{\"id\":\"source.namespace.db.schema..table.orders.numInsertDMLRecords\"},"
                     + "{\"id\":\"source.namespace.db.schema..table.orders.numUpdateDMLRecords\"},"
-                    + "{\"id\":\"source.namespace.db.schema..table.orders.numDeleteDMLRecords\"}]";
+                    + "{\"id\":\"source.namespace.db.schema..table.orders.numDeleteDMLRecords\"},"
+                    + "{\"id\":\"yakOpsSourceOffset\"}]";
         }
         return "[{\"id\":\"numCommittedRecords\"},"
                 + "{\"id\":\"sink.namespace..schema.db.table.orders.numCommittedRecords\"}]";
@@ -315,13 +321,21 @@ class FlinkRestDataSyncMetricsServiceTest {
                 json.append(',');
             }
             String metricName = requested[i].substring(requested[i].lastIndexOf('.') + 1);
-            long value;
-            if ("source".equals(vertex)) {
-                value = sourceValue(metricName, subtask);
+            String value;
+            if ("source".equals(vertex) && "yakOpsSourceOffset".equals(metricName)) {
+                SourceOffset offset = new SourceOffset(
+                        "BINLOG",
+                        "server=mysql",
+                        "binlog.000001:" + (1000 + subtask * 100),
+                        String.valueOf(4_295_000_000L + subtask * 100L),
+                        "BINLOG_COORDINATE");
+                value = offset.toMetricValue();
+            } else if ("source".equals(vertex)) {
+                value = String.valueOf(sourceValue(metricName, subtask));
             } else {
-                value = "numCommittedRecords".equals(metricName)
+                value = String.valueOf("numCommittedRecords".equals(metricName)
                         ? (subtask == 0 ? 8L : 12L)
-                        : 0L;
+                        : 0L);
             }
             json.append("{\"id\":\"").append(requested[i])
                     .append("\",\"value\":\"").append(value).append("\"}");
