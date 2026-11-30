@@ -20,6 +20,7 @@ import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
 import io.yak.ops.api.vo.DataSyncInstanceVO;
 import io.yak.ops.api.vo.DataSyncInstanceActionResultVO;
 import io.yak.ops.api.vo.DataSyncMetricsSnapshotVO;
+import io.yak.ops.api.vo.DataSyncOffsetPointVO;
 import io.yak.ops.api.vo.DataSyncOverviewVO;
 import io.yak.ops.api.vo.DataSyncTableReportVO;
 import io.yak.ops.api.vo.DataSyncTaskExecutionStateVO;
@@ -37,6 +38,7 @@ import io.yak.ops.common.utils.CodeGenerateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
+import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskDefinitionLog;
 import io.yak.ops.dao.entity.TaskInstance;
@@ -67,6 +69,7 @@ import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
 import io.yak.ops.spi.enums.DbType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -694,7 +697,35 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 .latestSnapshot(toMetricsSnapshotVO(report.getLatestSnapshot()))
                 .finalSnapshot(toMetricsSnapshotVO(report.getFinalSnapshot()))
                 .tables(tables)
+                .offsetPoints(toOffsetPointVO(report.getOffsetPoints()))
                 .build();
+    }
+
+    private static List<DataSyncOffsetPointVO> toOffsetPointVO(List<DataSyncOffsetPoint> points) {
+        if (points == null || points.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Map<String, BigDecimal> initialPositions = new LinkedHashMap<>();
+        List<DataSyncOffsetPointVO> result = new ArrayList<>(points.size());
+        for (DataSyncOffsetPoint point : points) {
+            if (point == null || point.getPositionValue() == null) {
+                continue;
+            }
+            String sourceKey = point.getSourceKey() == null ? "default" : point.getSourceKey();
+            BigDecimal initial = initialPositions.computeIfAbsent(sourceKey, key -> point.getPositionValue());
+            BigDecimal position = point.getPositionValue();
+            result.add(DataSyncOffsetPointVO.builder()
+                    .sourceKey(sourceKey)
+                    .offsetType(point.getOffsetType())
+                    .displayValue(point.getDisplayValue())
+                    .positionValue(position.toPlainString())
+                    .positionDelta(position.subtract(initial).toPlainString())
+                    .unit(point.getPositionUnit())
+                    .sequence(point.getSequence())
+                    .collectedAt(point.getCollectedAt())
+                    .build());
+        }
+        return result;
     }
 
     private static DataSyncMetricsSnapshotVO toMetricsSnapshotVO(DataSyncExecutionMetrics metrics) {
