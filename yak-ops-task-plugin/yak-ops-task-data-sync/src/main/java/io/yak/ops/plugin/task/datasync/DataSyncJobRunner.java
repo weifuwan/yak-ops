@@ -42,13 +42,17 @@ final class DataSyncJobRunner {
         if (coordinator.isCancelRequested()) {
             return;
         }
+        String pipelineDefinition = pipelineBuilder.build(context, parameters);
         PipelineDef pipeline = new YamlPipelineDefinitionParser().parse(
-                pipelineBuilder.build(context, parameters), new Configuration());
+                pipelineDefinition, new Configuration());
         if (coordinator.isCancelRequested()) {
             return;
         }
         org.apache.flink.configuration.Configuration flinkConfig =
                 new org.apache.flink.configuration.Configuration();
+        YamlPipelineDefinitionParser.getFlinkConfigFromPipelineDef(pipelineDefinition)
+                .forEach(flinkConfig::setString);
+        // The embedded MiniCluster must keep its REST endpoint bound to the local host.
         flinkConfig.setString("rest.bind-address", "127.0.0.1");
         FlinkPipelineComposer composer =
                 FlinkPipelineComposer.ofMiniCluster(flinkConfig, Collections.emptyList());
