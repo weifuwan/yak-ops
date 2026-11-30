@@ -79,6 +79,8 @@ export function buildProcedureTaskParams(
   originalValue?: unknown,
 ): Record<string, unknown> {
   const original = readObject(originalValue);
+  // ProcedureParameters does not consume generic resourceList entries.
+  delete original.resourceList;
   const datasource = Number(form.datasource);
 
   return {
