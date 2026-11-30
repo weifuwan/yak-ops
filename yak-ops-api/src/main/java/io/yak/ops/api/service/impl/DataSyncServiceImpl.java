@@ -557,24 +557,21 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         List<Long> workflowCodes = new ArrayList<>(new LinkedHashSet<>(workflowCodeByTask.values()));
         List<TaskInstance> latestTaskInstances = taskInstanceDao.queryLatestByTaskCodes(
                 projectCode, TASK_TYPE, requestedCodes, null);
-        List<Integer> latestInstanceIds = latestTaskInstances.stream()
-                .map(TaskInstance::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-        Map<Integer, String> executionReports = dataSyncExecutionReportService
-                .getLatestExecutionReports(latestInstanceIds);
-        if (executionReports == null) {
-            executionReports = Collections.emptyMap();
-        }
-        final Map<Integer, String> executionReportByInstance = executionReports;
-        Map<Long, DataSyncInstanceVO> taskInstancesByCode = latestTaskInstances.stream()
+
+        // Reuse the batch projection so every instance receives its actual Workflow and
+        // RecoveryPoint metadata. This keeps the list endpoint aligned with instance detail
+        // without introducing per-row queries.
+        Map<Long, DataSyncInstanceVO> taskInstancesByCode = toInstanceVOs(latestTaskInstances).stream()
                 .collect(Collectors.toMap(
-                        TaskInstance::getTaskCode,
-                        instance -> toInstanceVO(
-                                instance, null, null, executionReportByInstance.get(instance.getId()))));
+                        instance -> Long.valueOf(instance.getDefinitionId()),
+                        Function.identity()));
 
         List<WorkflowInstance> latestWorkflows =
                 workflowInstanceDao.queryLatestByWorkflowDefinitionCodes(projectCode, workflowCodes);
+        Map<Long, WorkflowInstance> latestWorkflowByCode = latestWorkflows.stream()
+                .collect(Collectors.toMap(
+                        WorkflowInstance::getWorkflowDefinitionCode,
+                        Function.identity()));
         Map<Long, DataSyncTaskExecutionStateVO.WorkflowState> workflowsByCode = latestWorkflows.stream()
                 .collect(Collectors.toMap(
                         WorkflowInstance::getWorkflowDefinitionCode,
@@ -589,10 +586,21 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         List<DataSyncTaskExecutionStateVO> result = new ArrayList<>(requestedCodes.size());
         for (Long taskCode : requestedCodes) {
             Long workflowCode = workflowCodeByTask.get(taskCode);
+            DataSyncInstanceVO taskInstance = taskInstancesByCode.get(taskCode);
+            WorkflowInstance latestWorkflow = latestWorkflowByCode.get(workflowCode);
+
+            // A newer workflow may have been submitted before its TaskInstance exists.
+            // Never expose operations from the previous execution in that transition window.
+            if (taskInstance != null
+                    && (latestWorkflow == null
+                            || !Objects.equals(taskInstance.getWorkflowInstanceId(), latestWorkflow.getId()))) {
+                taskInstance.setAvailableActions(Collections.emptyList());
+            }
+
             result.add(DataSyncTaskExecutionStateVO.builder()
                     .taskCode(String.valueOf(taskCode))
                     .workflow(workflowsByCode.get(workflowCode))
-                    .taskInstance(taskInstancesByCode.get(taskCode))
+                    .taskInstance(taskInstance)
                     .build());
         }
         return result;
