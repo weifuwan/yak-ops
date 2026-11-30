@@ -7,6 +7,7 @@ import org.apache.flink.cdc.connectors.base.source.meta.split.SourceRecords;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceSplitBase;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceSplitState;
 import org.apache.flink.cdc.connectors.base.source.metrics.SourceReaderMetrics;
+import org.apache.flink.cdc.connectors.base.source.metrics.SourceOffsetResolver;
 import org.apache.flink.cdc.connectors.base.utils.SourceRecordUtils;
 import org.apache.flink.cdc.debezium.DebeziumDeserializationSchema;
 import org.apache.flink.cdc.debezium.history.FlinkJsonTableChangeSerializer;
@@ -51,17 +52,28 @@ public class IncrementalSourceRecordEmitter<T>
     protected final boolean includeSchemaChanges;
     protected final OutputCollector<T> outputCollector;
     protected final OffsetFactory offsetFactory;
+    protected final SourceOffsetResolver sourceOffsetResolver;
 
     public IncrementalSourceRecordEmitter(
             DebeziumDeserializationSchema<T> debeziumDeserializationSchema,
             SourceReaderMetrics sourceReaderMetrics,
             boolean includeSchemaChanges,
             OffsetFactory offsetFactory) {
+        this(debeziumDeserializationSchema, sourceReaderMetrics, includeSchemaChanges, offsetFactory, null);
+    }
+
+    public IncrementalSourceRecordEmitter(
+            DebeziumDeserializationSchema<T> debeziumDeserializationSchema,
+            SourceReaderMetrics sourceReaderMetrics,
+            boolean includeSchemaChanges,
+            OffsetFactory offsetFactory,
+            SourceOffsetResolver sourceOffsetResolver) {
         this.debeziumDeserializationSchema = debeziumDeserializationSchema;
         this.sourceReaderMetrics = sourceReaderMetrics;
         this.includeSchemaChanges = includeSchemaChanges;
         this.outputCollector = new OutputCollector<>();
         this.offsetFactory = offsetFactory;
+        this.sourceOffsetResolver = sourceOffsetResolver;
     }
 
     @Override
@@ -86,6 +98,7 @@ public class IncrementalSourceRecordEmitter<T>
             }
         } else if (isSchemaChangeEvent(element) && splitState.isStreamSplitState()) {
             LOG.trace("Process SchemaChangeEvent: {}; splitState = {}", element, splitState);
+            updateSourceOffset(element);
             TableChanges changes = getTableChangeRecord(element);
             for (TableChanges.TableChange tableChange : changes) {
                 splitState.asStreamSplitState().recordSchema(tableChange.getId(), tableChange);
@@ -123,6 +136,19 @@ public class IncrementalSourceRecordEmitter<T>
         if (splitState.isStreamSplitState()) {
             Offset position = getOffsetPosition(element);
             splitState.asStreamSplitState().setStartingOffset(position);
+            updateSourceOffset(element);
+        }
+    }
+
+    protected void updateSourceOffset(SourceRecord record) {
+        if (sourceOffsetResolver == null) {
+            return;
+        }
+        try {
+            sourceReaderMetrics.updateSourceOffset(
+                    sourceOffsetResolver.resolve(record.sourcePartition(), record.sourceOffset()));
+        } catch (RuntimeException exception) {
+            LOG.warn("Unable to resolve source offset for CDC metrics", exception);
         }
     }
 
