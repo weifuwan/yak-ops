@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync;
 
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionCoordinator;
+import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionMode;
 
 import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
 import org.apache.flink.cdc.common.configuration.Configuration;
@@ -57,10 +58,10 @@ final class DataSyncJobRunner {
         FlinkPipelineComposer composer =
                 FlinkPipelineComposer.ofMiniCluster(flinkConfig, Collections.emptyList());
         FlinkPipelineExecution execution = (FlinkPipelineExecution) composer.compose(pipeline);
-        boolean realtime = "STREAMING".equalsIgnoreCase(
+        DataSyncExecutionMode executionMode = DataSyncExecutionMode.fromRuntimeMode(
                 parameters.getDefinition().path("pipeline").path("execution.runtime-mode").asText());
         coordinator.execute(
-                execution, parameters.getTableMappings(), restorePath, recoveryPointId, realtime);
+                execution, parameters.getTableMappings(), restorePath, recoveryPointId, executionMode);
         log.info("DATA_SYNC completed, taskInstanceId={}, cancelled={}",
                 context.getTaskInstanceId(), coordinator.isCancellationConfirmed());
     }
