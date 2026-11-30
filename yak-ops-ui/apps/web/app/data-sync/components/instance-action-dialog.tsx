@@ -1,6 +1,6 @@
 import { Button, Modal } from "@yak-ops/yak-ui";
 
-import type { DataSyncInstanceAction, DataSyncType } from "@/service/data-sync";
+import type { DataSyncInstanceAction } from "@/service/data-sync";
 
 export const DATA_SYNC_INSTANCE_ACTION_LABELS: Record<DataSyncInstanceAction, string> = {
   STOP: "停止",
@@ -10,7 +10,7 @@ export const DATA_SYNC_INSTANCE_ACTION_LABELS: Record<DataSyncInstanceAction, st
 };
 
 export function dataSyncInstanceActionLabel(
-  syncType: DataSyncType,
+  syncType: string,
   action: DataSyncInstanceAction,
 ): string {
   return syncType === "REALTIME" && action === "STOP"
@@ -52,7 +52,7 @@ export function InstanceActionConfirmDialog({
   onConfirm,
 }: {
   open: boolean;
-  syncType: DataSyncType;
+  syncType: string;
   action?: DataSyncInstanceAction;
   taskName?: string;
   instanceId?: string;
