@@ -101,13 +101,15 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
-    void rejectsCheckpointRetentionBelowTheRecoveryWindow() {
+    void raisesCheckpointRetentionBelowTheRecoveryWindow() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         checkpointConfig(parameters)
                 .put("execution.checkpointing.num-retained", 1);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataSyncPipelineBuilder().build(context(), parameters));
+        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
+
+        assertEquals(3, pipeline.path("pipeline").path("flink-conf")
+                .path("execution.checkpointing.num-retained").asInt());
     }
 
     @Test
