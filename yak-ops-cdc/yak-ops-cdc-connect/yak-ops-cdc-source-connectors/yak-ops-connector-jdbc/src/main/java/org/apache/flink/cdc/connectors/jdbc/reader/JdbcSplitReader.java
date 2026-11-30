@@ -79,7 +79,8 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
             if (!schemaEmitted) {
                 records.add(new JdbcRecord(
                         new CreateTableEvent(currentSplit.getTableId(), currentSplit.getSchema()),
-                        null));
+                        null,
+                        currentSplit.getTableId()));
                 schemaEmitted = true;
             }
 
@@ -90,7 +91,8 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 records.add(
                         new JdbcRecord(
                                 DataChangeEvent.insertEvent(currentSplit.getTableId(), row),
-                                lastReadValue));
+                                lastReadValue,
+                                currentSplit.getTableId()));
             }
 
             if (!records.isEmpty()) {
