@@ -73,7 +73,7 @@ export function ExecutionTabs({
         <RefreshCw size={14} />
       </Button>
     </div>
-  </div>
+  );
   return (
     <Tabs value={!realtime && activeTab === "offset" ? "status" : activeTab} onValueChange={changeTab}>
       <TabsList>
