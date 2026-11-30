@@ -6,6 +6,7 @@ import io.yak.ops.dao.entity.DataSyncExecutionReport;
 import io.yak.ops.dao.entity.DataSyncTableReport;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.entity.TaskInstance;
+import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
 import io.yak.ops.dao.repository.DataSyncTableReportDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
@@ -212,6 +213,13 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
     }
 
     private void persistRecoveryPoint(DataSyncReportRequest request, TaskInstance taskInstance, Date now) {
+        if (taskInstance.getTaskExecuteType() != TaskExecuteType.STREAM) {
+            if (request.getRecoveryPoint() != null) {
+                log.warn("Ignoring recovery point report for BATCH DATA_SYNC instance, taskInstanceId={}",
+                        taskInstance.getId());
+            }
+            return;
+        }
         DataSyncRecoveryPointReport report = request.getRecoveryPoint();
         if (report == null) {
             return;
