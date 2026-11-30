@@ -20,13 +20,13 @@ if (!monaco.languages.getLanguages().some((language) => language.id === JSON_LAN
   monaco.languages.setMonarchTokensProvider(JSON_LANGUAGE_ID, {
     tokenizer: {
       root: [
-        [/"(?:\\\\.|[^"\\\\])*"(?=\\s*:)/, "key"],
-        [/"(?:\\\\.|[^"\\\\])*"/, "string"],
-        [/-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/, "number"],
-        [/\\b(?:true|false|null)\\b/, "keyword"],
-        [/[{}[\\]]/, "@brackets"],
+        [/"(?:\\.|[^"\\])*"(?=\s*:)/, "key"],
+        [/"(?:\\.|[^"\\])*"/, "string"],
+        [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, "number"],
+        [/\b(?:true|false|null)\b/, "keyword"],
+        [/[{}\[\]]/, "@brackets"],
         [/[,:]/, "delimiter"],
-        [/\\s+/, "white"],
+        [/\s+/, "white"],
       ],
     },
   });
