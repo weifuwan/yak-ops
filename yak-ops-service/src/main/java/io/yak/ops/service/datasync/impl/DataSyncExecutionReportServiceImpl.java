@@ -203,10 +203,16 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             }
             DataSyncExecutionMetrics snapshot =
                     JSONUtils.parseObject(snapshotJson, DataSyncExecutionMetrics.class);
-            if (snapshot != null && snapshot.getExecutionSummary() != null) {
-                reports.put(
-                        report.getTaskInstanceId(),
-                        JSONUtils.toJsonString(snapshot.getExecutionSummary()));
+            if (snapshot != null) {
+                if (snapshot.getBatchReport() != null) {
+                    reports.put(
+                            report.getTaskInstanceId(),
+                            JSONUtils.toJsonString(snapshot.getBatchReport()));
+                } else if (snapshot.getExecutionSummary() != null) {
+                    reports.put(
+                            report.getTaskInstanceId(),
+                            JSONUtils.toJsonString(snapshot.getExecutionSummary()));
+                }
             }
         }
         return reports;
