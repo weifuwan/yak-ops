@@ -34,9 +34,9 @@ public final class JdbcSourceReaderMetrics {
 
     private Counter createTableCounter(TableId tableId) {
         MetricGroup tableGroup = metricGroup
-                .addGroup("namespace", value(tableId.catalog()))
-                .addGroup("schema", value(tableId.schema()))
-                .addGroup("table", value(tableId.table()));
+                .addGroup("namespace", value(tableId.getNamespace()))
+                .addGroup("schema", value(tableId.getSchemaName()))
+                .addGroup("table", value(tableId.getTableName()));
         return tableGroup.counter("numSnapshotRecords");
     }
 
