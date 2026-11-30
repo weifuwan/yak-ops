@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { getDataSyncCapabilities, type DataSyncScope } from "@/service/data-sync";
+import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
   clearNativeDraft,
   nativeDraftKey,
@@ -93,14 +94,15 @@ export function useTaskEditorController(
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
   const sourceType = sourceDatasource?.dbType || initialDraft?.sourceType || "MYSQL";
   const sinkType = sinkDatasource?.dbType || initialDraft?.targetType || "MYSQL";
-  const supportedSourceTypes = definition.source.type === "jdbc"
+  const supportedSourceTypes = (definition.source.type === "jdbc"
     ? capabilitiesQuery.data?.offlineSourceTypes ?? []
-    : capabilitiesQuery.data?.realtimeSourceTypes ?? [];
+    : capabilitiesQuery.data?.realtimeSourceTypes ?? []).map(normalizeDataSourceType);
+  const supportedSinkTypes = (capabilitiesQuery.data?.sinkTypes ?? []).map(normalizeDataSourceType);
   const sourceDataSources = dataSources.filter((item) =>
-    supportedSourceTypes.includes(item.dbType || ""),
+    supportedSourceTypes.includes(normalizeDataSourceType(item.dbType)),
   );
   const targetDataSources = dataSources.filter((item) =>
-    (capabilitiesQuery.data?.sinkTypes ?? []).includes(item.dbType || ""),
+    supportedSinkTypes.includes(normalizeDataSourceType(item.dbType)),
   );
   const refreshDataSources = () => {
     void loadDataSources();
@@ -216,9 +218,7 @@ export function useTaskEditorController(
       return;
     }
     const supportedSourceType = supportedSourceTypes.includes(sourceType);
-    const supportedSinkType = Boolean(
-      capabilitiesQuery.data?.sinkTypes.includes(sinkType),
-    );
+    const supportedSinkType = supportedSinkTypes.includes(normalizeDataSourceType(sinkType));
     if (!supportedSourceType || !supportedSinkType) {
       setError("当前 Runtime 未安装所选数据源对应的同步 Connector，请检查连接器能力");
       return;
