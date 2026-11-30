@@ -42,7 +42,6 @@ public final class JdbcSourceReader
 
     @Override
     protected JdbcSourceSplitState initializedState(JdbcSourceSplit split) {
-        metrics.registerTable(split.getTableId());
         return new JdbcSourceSplitState(split);
     }
 
