@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
+import io.yak.ops.extract.master.transportor.DataSyncBatchReport;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionSummary;
 import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
@@ -11,6 +12,7 @@ import io.yak.ops.plugin.task.datasync.DataSyncTableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.DataSyncExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.DataSyncMetricsService;
 import io.yak.ops.plugin.task.datasync.report.DataSyncExecutionSummaryTracker;
+import io.yak.ops.plugin.task.datasync.report.DataSyncBatchReportBuilder;
 import io.yak.ops.plugin.task.datasync.report.DataSyncReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
@@ -35,6 +37,7 @@ public class DataSyncExecutionCoordinator {
     private final DataSyncExecutionServiceFactory executionServiceFactory;
     private final DataSyncMetricsService metricsService;
     private final DataSyncReportPublisher reportPublisher;
+    private final DataSyncBatchReportBuilder batchReportBuilder = new DataSyncBatchReportBuilder();
     private final AtomicBoolean cancelRequested = new AtomicBoolean();
     private final AtomicBoolean cancelDispatched = new AtomicBoolean();
     private final AtomicBoolean executionStarted = new AtomicBoolean();
@@ -371,6 +374,9 @@ public class DataSyncExecutionCoordinator {
                         current.getExecutionId(), exception);
             }
         }
+        DataSyncBatchReport batchReport = executionMode.isStreaming()
+                ? null
+                : batchReportBuilder.build(current.getTableMappings(), snapshot, state);
         DataSyncExecutionMetrics summary = DataSyncExecutionMetrics.builder()
                 .readRecords(snapshot.getReadRecords())
                 .snapshotRecords(snapshot.getSnapshotRecords())
@@ -382,6 +388,7 @@ public class DataSyncExecutionCoordinator {
                 .ddlEvents(snapshot.getDdlEvents())
                 .errorRecords(snapshot.getErrorRecords())
                 .executionSummary(executionSummary)
+                .batchReport(batchReport)
                 .build();
 
         java.util.List<DataSyncTableMetrics> tables = snapshot.getTables().stream()
