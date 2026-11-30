@@ -30,6 +30,9 @@ public final class JdbcRecordEmitter
             JdbcRecord record, SourceOutput<Event> output, JdbcSourceSplitState splitState) {
         Event event = record.getEvent();
         if (event instanceof CreateTableEvent) {
+            if (metrics != null) {
+                metrics.registerTable(record.getTableId());
+            }
             if (emittedSchemas.add(((CreateTableEvent) event).tableId())) {
                 output.collect(event);
             }
