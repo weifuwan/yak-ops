@@ -177,6 +177,7 @@ export function RemoteShellTaskEditor({
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastWorkflowInstanceId, setLastWorkflowInstanceId] = useState<number | null>(null);
 
   useEffect(() => {
     setForm(initialForm);
@@ -318,8 +319,6 @@ export function RemoteShellTaskEditor({
       setRunning(false);
     }
   };
-
-  const [lastWorkflowInstanceId, setLastWorkflowInstanceId] = useState<number | null>(null);
 
   const handleStop = async () => {
     if (!lastWorkflowInstanceId) return;
