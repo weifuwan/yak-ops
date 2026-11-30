@@ -1481,3 +1481,21 @@ CREATE TABLE `t_yak_ops_data_sync_recovery_point` (
   KEY `idx_data_sync_recovery_used_instance` (`used_by_instance_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_bin;
 
+
+
+-- CDC Source Offset time-series history
+CREATE TABLE `t_yak_ops_data_sync_offset_point` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `execution_id` VARCHAR(64) NOT NULL,
+  `source_key` VARCHAR(256) NOT NULL,
+  `sequence` BIGINT NOT NULL,
+  `collected_at` BIGINT NOT NULL,
+  `offset_type` VARCHAR(32) NOT NULL,
+  `display_value` VARCHAR(512) NOT NULL,
+  `position_value` DECIMAL(38,0) NOT NULL,
+  `position_unit` VARCHAR(32) DEFAULT NULL,
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_data_sync_offset_execution_source_sequence` (`execution_id`, `source_key`, `sequence`),
+  KEY `idx_data_sync_offset_execution_collected` (`execution_id`, `collected_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_bin;
