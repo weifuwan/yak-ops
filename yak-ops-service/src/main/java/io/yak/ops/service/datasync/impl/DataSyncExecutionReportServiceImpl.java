@@ -4,11 +4,13 @@ import io.yak.ops.common.service.BaseServiceImpl;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSyncExecutionReport;
 import io.yak.ops.dao.entity.DataSyncTableReport;
+import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
 import io.yak.ops.dao.repository.DataSyncTableReportDao;
+import io.yak.ops.dao.repository.DataSyncOffsetPointDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
@@ -16,10 +18,13 @@ import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
 import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
 import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,6 +54,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
 
     private final DataSyncExecutionReportDao executionReportDao;
     private final DataSyncTableReportDao tableReportDao;
+    private final DataSyncOffsetPointDao offsetPointDao;
     private final TaskInstanceDao taskInstanceDao;
     private final DataSyncRecoveryPointDao recoveryPointDao;
 
@@ -126,6 +132,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         }
 
         upsertTableReports(request, collectedAt, now, finalReport);
+        persistOffsetPoints(request, taskInstance, collectedAt, now);
         persistRecoveryPoint(request, taskInstance, now);
         linkRecoveredExecution(request, taskInstance);
         return DataSyncReportAck.accepted("ACCEPTED", incomingSequence);
@@ -139,6 +146,9 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         }
 
         List<DataSyncTableMetrics> tables = new ArrayList<>();
+        List<DataSyncOffsetPoint> offsetPoints = new ArrayList<>(
+                offsetPointDao.queryLatestByExecutionId(report.getExecutionId(), 300));
+        Collections.reverse(offsetPoints);
         boolean finalized = Boolean.TRUE.equals(report.getFinalized());
         for (DataSyncTableReport tableReport : tableReportDao.queryByExecutionId(report.getExecutionId())) {
             String metricsJson = finalized
@@ -172,6 +182,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
                 .finalSnapshot(JSONUtils.parseObject(
                         report.getFinalSnapshotJson(), DataSyncExecutionMetrics.class))
                 .tables(tables)
+                .offsetPoints(offsetPoints)
                 .build();
     }
 
@@ -216,6 +227,59 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             }
         }
         return reports;
+    }
+
+    private void persistOffsetPoints(
+            DataSyncReportRequest request, TaskInstance taskInstance, long collectedAt, Date now) {
+        if (taskInstance.getTaskExecuteType() != TaskExecuteType.STREAM
+                || request.getOffsets() == null || request.getOffsets().isEmpty()) {
+            return;
+        }
+
+        Set<String> seenSourceKeys = new HashSet<>();
+        for (DataSyncSourceOffset offset : request.getOffsets()) {
+            if (offset == null
+                    || StringUtils.isBlank(offset.getSourceKey())
+                    || StringUtils.isBlank(offset.getOffsetType())
+                    || StringUtils.isBlank(offset.getDisplayValue())
+                    || StringUtils.isBlank(offset.getPositionValue())) {
+                continue;
+            }
+            String sourceKey = offset.getSourceKey().trim();
+            if (sourceKey.length() > 256 || offset.getOffsetType().length() > 32
+                    || offset.getDisplayValue().length() > 512
+                    || (offset.getUnit() != null && offset.getUnit().length() > 32)
+                    || !seenSourceKeys.add(sourceKey)) {
+                continue;
+            }
+
+            BigDecimal position;
+            try {
+                position = new BigDecimal(offset.getPositionValue()).setScale(0, RoundingMode.UNNECESSARY);
+            } catch (NumberFormatException | ArithmeticException exception) {
+                log.warn("Ignoring invalid source offset position, executionId={}, sourceKey={}",
+                        request.getExecutionId(), sourceKey);
+                continue;
+            }
+            if (position.signum() < 0 || position.precision() > 38) {
+                log.warn("Ignoring out-of-range source offset position, executionId={}, sourceKey={}",
+                        request.getExecutionId(), sourceKey);
+                continue;
+            }
+
+            DataSyncOffsetPoint point = DataSyncOffsetPoint.builder()
+                    .executionId(request.getExecutionId())
+                    .sourceKey(sourceKey)
+                    .sequence(request.getSequence())
+                    .collectedAt(collectedAt)
+                    .offsetType(offset.getOffsetType())
+                    .displayValue(offset.getDisplayValue())
+                    .positionValue(position)
+                    .positionUnit(offset.getUnit())
+                    .createTime(now)
+                    .build();
+            offsetPointDao.insert(point);
+        }
     }
 
     private void persistRecoveryPoint(DataSyncReportRequest request, TaskInstance taskInstance, Date now) {
