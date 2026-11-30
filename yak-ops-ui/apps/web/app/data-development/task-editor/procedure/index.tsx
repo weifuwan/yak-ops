@@ -141,16 +141,6 @@ function ProcedureTaskWorkspace({
               ) : null}
             </div>
           </ProcedureField>
-          <ProcedureField label="数据库类型">
-            <div className="flex h-8 items-center gap-2 text-xs text-[#475467]">
-              <span className="rounded border border-[#e5e7eb] bg-[#f8f9fb] px-2 py-1">
-                {form.type || "根据所选数据源自动识别"}
-              </span>
-              <span className="text-[11px] text-[var(--yak-components-muted-text)]">
-                随数据源自动设置，无需手动修改
-              </span>
-            </div>
-          </ProcedureField>
         </CollapseSection>
 
         <CollapseSection
