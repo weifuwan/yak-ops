@@ -4,20 +4,27 @@ import { toast } from "@yak-ops/yak-ui";
 
 import {
   deleteDataSyncTask,
-  listLatestDataSyncTaskInstances,
   operateDataSyncInstance,
   publishDataSyncTask,
   runDataSyncTask,
   unpublishDataSyncTask,
+  type DataSyncInstanceAction,
+  type DataSyncInstanceActionResult,
   type DataSyncTaskRecord,
 } from "@/service/data-sync";
 import type { StartWorkflowOptions } from "@/service/workflow/execution";
+import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
 import { listQueryKeys } from "./query-keys";
 
 export type TaskCommand =
   | { kind: "run"; task: DataSyncTaskRecord; options?: StartWorkflowOptions }
   | { kind: "publish" | "unpublish" | "delete"; task: DataSyncTaskRecord }
-  | { kind: "stop"; task: DataSyncTaskRecord; workflowInstanceId: number };
+  | {
+      kind: "instance-action";
+      task: DataSyncTaskRecord;
+      instanceId: string;
+      action: DataSyncInstanceAction;
+    };
 
 export function useTaskListActions(scope: string) {
   const queryClient = useQueryClient();
@@ -27,15 +34,8 @@ export function useTaskListActions(scope: string) {
       switch (command.kind) {
         case "run":
           return runDataSyncTask(command.task.workflowCode, command.options);
-        case "stop": {
-          const instances = await listLatestDataSyncTaskInstances([command.task.id], false);
-          const instance = instances.find(
-            (item) => item.workflowInstanceId === command.workflowInstanceId,
-          );
-          if (!instance) throw new Error("未找到可操作的数据同步实例");
-          await operateDataSyncInstance(instance.id, "STOP");
-          break;
-        }
+        case "instance-action":
+          return operateDataSyncInstance(command.instanceId, command.action);
         case "publish":
           await publishDataSyncTask(command.task.id, {
             version: command.task.definitionVersion,
@@ -57,18 +57,29 @@ export function useTaskListActions(scope: string) {
           [command.task.id]: result.workflowInstanceId,
         }));
       }
-      const messages = {
-        run: "运行请求已提交",
-        stop: command.task.syncType === "REALTIME"
-          ? "实时任务已停止，恢复点已保存"
-          : "已发送停止请求",
-        publish: "同步任务已发布",
-        unpublish: "同步任务已下线",
-        delete: "同步任务已删除",
-      };
-      toast.success(messages[command.kind]);
+      if (command.kind === "instance-action") {
+        const label = dataSyncInstanceActionLabel(command.task.syncType, command.action);
+        const actionResult = result as DataSyncInstanceActionResult | undefined;
+        if (command.action === "STOP" && command.task.syncType === "REALTIME") {
+          toast.success("实时任务已停止，恢复点已保存");
+        } else if (actionResult?.newWorkflowInstanceId) {
+          toast.success(
+            `${label}请求已提交，新工作流实例 #${actionResult.newWorkflowInstanceId}`,
+          );
+        } else {
+          toast.success(`${label}请求已提交`);
+        }
+      } else {
+        const messages = {
+          run: "运行请求已提交",
+          publish: "同步任务已发布",
+          unpublish: "同步任务已下线",
+          delete: "同步任务已删除",
+        };
+        toast.success(messages[command.kind]);
+      }
 
-      if (command.kind === "run" || command.kind === "stop") {
+      if (command.kind === "run" || command.kind === "instance-action") {
         await queryClient.refetchQueries(
           { queryKey: listQueryKeys.instances(scope), type: "active" },
           { cancelRefetch: false },
