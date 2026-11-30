@@ -234,7 +234,7 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
         if (value == null || value.isEmpty()) {
             return null;
         }
-        String[] fields = value.split("\\\\|", -1);
+        String[] fields = value.split("\\|", -1);
         if (fields.length != 5) {
             return null;
         }
