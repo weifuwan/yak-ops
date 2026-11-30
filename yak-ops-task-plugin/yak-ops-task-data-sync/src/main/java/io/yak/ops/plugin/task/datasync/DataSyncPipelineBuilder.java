@@ -8,6 +8,8 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -79,8 +81,36 @@ public final class DataSyncPipelineBuilder {
         if (!pipeline.has("parallelism")) {
             pipeline.put("parallelism", 1);
         }
-        configureCheckpointing(pipeline);
+        String runtimeMode = pipeline.path("execution.runtime-mode").asText("STREAMING");
+        if ("STREAMING".equalsIgnoreCase(runtimeMode)) {
+            configureCheckpointing(pipeline);
+        } else if ("BATCH".equalsIgnoreCase(runtimeMode)) {
+            clearCheckpointing(pipeline);
+        } else {
+            throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);
+        }
         return JSONUtils.toJsonString(definition);
+    }
+
+    private static void clearCheckpointing(ObjectNode pipeline) {
+        JsonNode configured = pipeline.get("flink-conf");
+        if (configured == null || configured.isNull()) {
+            return;
+        }
+        if (!configured.isObject()) {
+            throw new IllegalArgumentException("pipeline.flink-conf must be an object");
+        }
+        ObjectNode flinkConf = (ObjectNode) configured;
+        List<String> checkpointKeys = new ArrayList<>();
+        flinkConf.fieldNames().forEachRemaining(key -> {
+            if (key.startsWith("execution.checkpointing.") || "state.checkpoints.dir".equals(key)) {
+                checkpointKeys.add(key);
+            }
+        });
+        flinkConf.remove(checkpointKeys);
+        if (flinkConf.isEmpty()) {
+            pipeline.remove("flink-conf");
+        }
     }
 
     private static void configureCheckpointing(ObjectNode pipeline) {
