@@ -135,7 +135,9 @@ export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
 }
 
 export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
-  return pipelineSteps(definition).includes("INCREMENTAL") ? "REALTIME" : "OFFLINE";
+  return definition.pipeline["execution.runtime-mode"] === "STREAMING"
+    ? "REALTIME"
+    : "OFFLINE";
 }
 
 export function pipelineScope(definition: PipelineDefinition, explicitScope?: DataSyncScope): DataSyncScope {

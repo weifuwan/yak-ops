@@ -78,7 +78,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const ready = supported && (
     syncType === "OFFLINE"
       ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
-      : steps.includes("FULL") || steps.includes("INCREMENTAL")
+      : steps.includes("INCREMENTAL")
   );
 
   useEffect(() => {
@@ -94,14 +94,10 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       : ["SCHEMA", "FULL", "INCREMENTAL"]);
   };
 
-  const toggleStep = (step: "FULL" | "INCREMENTAL", checked: boolean) => {
-    if (syncType !== "REALTIME") return;
-    const next = new Set(steps);
-    if (checked) next.add(step);
-    else next.delete(step);
-    setSteps(["SCHEMA", "FULL", "INCREMENTAL"].filter((item) =>
-      next.has(item as DataSyncStep),
-    ) as DataSyncStep[]);
+  const changeRealtimeStrategy = (strategy: "FULL_INCREMENTAL" | "INCREMENTAL_ONLY") => {
+    setSteps(strategy === "FULL_INCREMENTAL"
+      ? ["SCHEMA", "FULL", "INCREMENTAL"]
+      : ["SCHEMA", "INCREMENTAL"]);
   };
 
   const next = () => {
@@ -243,30 +239,32 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
                   <span>全量同步</span>
                 </label>
               ) : (
-                <>
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <Checkbox
-                      checked={steps.includes("FULL")}
-                      aria-label="全量同步"
-                      onCheckedChange={(checked) => toggleStep("FULL", checked === true)}
-                    />
-                    <span>全量同步</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <Checkbox
-                      checked={steps.includes("INCREMENTAL")}
-                      aria-label="增量同步"
-                      onCheckedChange={(checked) => toggleStep("INCREMENTAL", checked === true)}
-                    />
-                    <span>增量同步</span>
-                  </label>
-                </>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={steps.includes("FULL")}
+                    className={modeButtonClass(steps.includes("FULL"))}
+                    onClick={() => changeRealtimeStrategy("FULL_INCREMENTAL")}
+                  >
+                    <span className="text-xs font-medium">全量 + 增量</span>
+                    <span className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">先全量，再持续捕获变更</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!steps.includes("FULL")}
+                    className={modeButtonClass(!steps.includes("FULL"))}
+                    onClick={() => changeRealtimeStrategy("INCREMENTAL_ONLY")}
+                  >
+                    <span className="text-xs font-medium">仅增量</span>
+                    <span className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">从最新位点开始捕获变更</span>
+                  </button>
+                </div>
               )}
             </div>
             <div className="text-xs text-[var(--yak-components-muted-text)]">
               {syncType === "OFFLINE"
                 ? "离线任务固定执行一次全量读取，完成后结束。"
-                : "实时任务支持全量加增量，或仅从最新位点开始增量同步。"}
+                : "实时任务选择全量加增量，或仅从最新位点开始增量同步。"}
             </div>
           </div>
         </Field>
