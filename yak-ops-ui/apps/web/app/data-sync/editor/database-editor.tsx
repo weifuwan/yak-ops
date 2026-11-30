@@ -77,6 +77,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
     editor.sourceDatasource?.database,
     editor.sinkDatasource?.database,
     editor.definition.source.tables,
+    editor.edit,
   ]);
 
   const changeSource = (value: string) => {
@@ -138,7 +139,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         targetDataSources={editor.targetDataSources}
         sourceDataSourceId={editor.sourceId}
         targetDataSourceId={editor.sinkId}
-        loading={editor.dataSourcesLoading || capabilitiesLoading(editor)}
+        loading={editor.dataSourcesLoading}
         onRefresh={editor.loadDataSources}
         onSourceChange={changeSource}
         onTargetChange={changeSink}
@@ -232,8 +233,4 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
       </ContentSection>
     </TaskEditorFrame>
   );
-}
-
-function capabilitiesLoading(editor: ReturnType<typeof useTaskEditorController>) {
-  return editor.sourceDataSources.length === 0 && editor.targetDataSources.length === 0;
 }

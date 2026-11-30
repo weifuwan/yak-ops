@@ -157,8 +157,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     }
 
     @Override
-    public DataSyncOverviewVO getOverview(User user, long projectCode) {
-    @Override
     public DataSyncCapabilitiesVO getCapabilities(User user, long projectCode) {
         authorizeRead(user, projectCode);
         return DataSyncCapabilitiesVO.builder()
@@ -168,6 +166,8 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 .build();
     }
 
+    @Override
+    public DataSyncOverviewVO getOverview(User user, long projectCode) {
         authorizeRead(user, projectCode);
         List<DataSyncOverviewTaskRow> tasks = taskDefinitionDao.queryDataSyncOverview(projectCode);
         int online = 0;

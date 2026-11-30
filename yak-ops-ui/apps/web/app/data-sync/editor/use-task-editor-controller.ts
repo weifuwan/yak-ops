@@ -82,8 +82,9 @@ export function useTaskEditorController(
       : scope === "MULTI_TABLE"
         ? "多表同步"
         : "单表同步";
-  const modeLabel =
-    hasFull && hasIncremental ? "全量 + 增量" : hasFull ? "全量" : "增量";
+  const modeLabel = definition.source.type === "jdbc"
+    ? "一次性全量"
+    : hasFull && hasIncremental ? "全量 + 增量" : hasFull ? "全量" : "增量";
   const syncPlan = `${definition.source.type === "jdbc" ? "JDBC 离线" : "MySQL CDC"} · ${scopeLabel} · ${modeLabel}`;
 
   const sourceId = definition.source["datasource-id"];
@@ -101,6 +102,10 @@ export function useTaskEditorController(
   const targetDataSources = dataSources.filter((item) =>
     (capabilitiesQuery.data?.sinkTypes ?? []).includes(item.dbType || ""),
   );
+  const refreshDataSources = () => {
+    void loadDataSources();
+    void capabilitiesQuery.refetch();
+  };
 
   const dirty = pipelineFingerprint(authored) !== baseline;
   const definitionDirty =
@@ -158,7 +163,7 @@ export function useTaskEditorController(
     setPropertiesOpen((current) => (current === false ? undefined : current));
 
   const validate = (validateMode: EditorValidator) => {
-    validatePipelineDefinition(definition);
+    validatePipelineDefinition(definition, scope);
     validateMode();
   };
 
@@ -210,7 +215,6 @@ export function useTaskEditorController(
       openProperties();
       return;
     }
-    const jdbcSource = definition.source.type === "jdbc";
     const supportedSourceType = supportedSourceTypes.includes(sourceType);
     const supportedSinkType = Boolean(
       capabilitiesQuery.data?.sinkTypes.includes(sinkType),
@@ -296,9 +300,9 @@ export function useTaskEditorController(
     sourceDataSources,
     targetDataSources,
     dataSources,
-    dataSourcesLoading,
+    dataSourcesLoading: dataSourcesLoading || capabilitiesQuery.isPending,
     dataSourcesError: dataSourcesError || (capabilitiesQuery.isError ? "同步连接器能力加载失败，请重试" : ""),
-    loadDataSources,
+    loadDataSources: refreshDataSources,
     dirty,
     locked,
     saving,
