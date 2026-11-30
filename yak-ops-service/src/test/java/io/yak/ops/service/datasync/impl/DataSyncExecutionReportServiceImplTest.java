@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.yak.ops.dao.entity.DataSyncExecutionReport;
+import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncTableReport;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
@@ -22,6 +23,8 @@ import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
 import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
 import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
+import io.yak.ops.common.enums.TaskExecuteType;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,6 +62,71 @@ class DataSyncExecutionReportServiceImplTest {
         assertEquals(1L, ack.getLatestSequence());
         verify(executionReportDao).insert(any(DataSyncExecutionReport.class));
         verify(tableReportDao, never()).insert(any());
+    }
+
+    @Test
+    void persistsNormalizedOffsetSamplesOnlyForStreamingInstances() {
+        when(taskInstanceDao.queryByIdForUpdate(42))
+                .thenReturn(TaskInstance.builder()
+                        .id(42)
+                        .taskType("DATA_SYNC")
+                        .taskExecuteType(TaskExecuteType.STREAM)
+                        .build());
+        when(executionReportDao.queryByExecutionId("execution-1")).thenReturn(null);
+
+        DataSyncReportRequest request = request(1L, "SNAPSHOT");
+        request.setOffsets(java.util.Collections.singletonList(DataSyncSourceOffset.builder()
+                .sourceKey("server=mysql@source.subtask.0")
+                .offsetType("BINLOG")
+                .displayValue("mysql-bin.000123:456789")
+                .positionValue("528280024917")
+                .unit("BINLOG_COORDINATE")
+                .build()));
+
+        DataSyncReportAck ack = service.acceptReport(request);
+
+        assertTrue(ack.isAccepted());
+        verify(offsetPointDao).insert(any(DataSyncOffsetPoint.class));
+    }
+
+    @Test
+    void readsLatestOffsetSamplesInChronologicalOrder() {
+        when(executionReportDao.queryLatestByTaskInstanceId(42))
+                .thenReturn(DataSyncExecutionReport.builder()
+                        .executionId("execution-1")
+                        .taskInstanceId(42)
+                        .jobId("job-1")
+                        .finalized(false)
+                        .build());
+        DataSyncOffsetPoint older = DataSyncOffsetPoint.builder()
+                .executionId("execution-1")
+                .sourceKey("source-0")
+                .sequence(1L)
+                .collectedAt(1000L)
+                .offsetType("BINLOG")
+                .displayValue("mysql-bin.000001:1000")
+                .positionValue(new java.math.BigDecimal("4294968296"))
+                .build();
+        DataSyncOffsetPoint newer = DataSyncOffsetPoint.builder()
+                .executionId("execution-1")
+                .sourceKey("source-0")
+                .sequence(2L)
+                .collectedAt(2000L)
+                .offsetType("BINLOG")
+                .displayValue("mysql-bin.000001:2000")
+                .positionValue(new java.math.BigDecimal("4294969296"))
+                .build();
+        when(offsetPointDao.queryLatestByExecutionId("execution-1", 300))
+                .thenReturn(java.util.Arrays.asList(newer, older));
+        when(tableReportDao.queryByExecutionId("execution-1"))
+                .thenReturn(java.util.Collections.emptyList());
+
+        io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail detail =
+                service.getLatestReport(42);
+
+        assertEquals(2, detail.getOffsetPoints().size());
+        assertEquals(1L, detail.getOffsetPoints().get(0).getSequence());
+        assertEquals(2L, detail.getOffsetPoints().get(1).getSequence());
     }
 
     @Test
