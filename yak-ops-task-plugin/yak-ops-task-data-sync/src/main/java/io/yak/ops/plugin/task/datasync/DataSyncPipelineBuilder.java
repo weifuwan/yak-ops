@@ -109,20 +109,19 @@ public final class DataSyncPipelineBuilder {
                     "pipeline.flink-conf.execution.checkpointing.num-retained must be configured in the engine settings");
         }
         JsonNode retained = flinkConf.get("execution.checkpointing.num-retained");
-            int retainedCount;
-            try {
-                retainedCount = retained.isNumber()
-                        ? retained.asInt()
-                        : Integer.parseInt(retained.asText());
-            } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException(
-                        "pipeline.flink-conf.execution.checkpointing.num-retained must be an integer >= 3",
-                        exception);
-            }
-            if (retainedCount < 3) {
-                throw new IllegalArgumentException(
-                        "pipeline.flink-conf.execution.checkpointing.num-retained must be at least 3");
-            }
+        int retainedCount;
+        try {
+            retainedCount = retained.isNumber()
+                    ? retained.asInt()
+                    : Integer.parseInt(retained.asText());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(
+                    "pipeline.flink-conf.execution.checkpointing.num-retained must be an integer >= 3",
+                    exception);
+        }
+        if (retainedCount < 3) {
+            throw new IllegalArgumentException(
+                    "pipeline.flink-conf.execution.checkpointing.num-retained must be at least 3");
         }
         String retention = flinkConf.path("execution.checkpointing.externalized-checkpoint-retention").asText();
         if (!"RETAIN_ON_CANCELLATION".equalsIgnoreCase(retention)) {
