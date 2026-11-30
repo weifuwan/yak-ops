@@ -20,7 +20,7 @@ Instance actions lock both the task-instance row and its task-definition row. Or
 The frontend persists the Checkpoint settings in `pipeline.flink-conf`; the advanced Engine Parameters panel exposes the interval, retained count, and optional directory:
 
 - `execution.checkpointing.interval: 30s` (frontend default; configurable)
-- `execution.checkpointing.num-retained: 3` (frontend default; values below three are rejected because the Master retains up to three recovery points)
+- `execution.checkpointing.num-retained: 3` (frontend default; values below three are raised to three to preserve the recovery window)
 - `execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION` (platform-managed recovery invariant)
 - `execution.checkpointing.storage: filesystem` (platform-managed recovery invariant)
 - `execution.checkpointing.dir`: optional frontend override; when omitted, the Worker uses the local default described below
