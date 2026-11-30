@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Shared implementation of CDC source-reader counters and lag gauges. */
 public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics {
@@ -41,6 +42,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     private final Counter schemaChangeCounter;
     private final Counter numRecordsInErrorsCounter;
     private final Map<TableId, TableMetrics> tableMetricsMap = new ConcurrentHashMap<>();
+    private final AtomicReference<SourceOffset> sourceOffset = new AtomicReference<>();
 
     private volatile long fetchDelay = UNDEFINED;
     private volatile long lastReceivedEventTime = UNDEFINED;
@@ -55,6 +57,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         metricGroup.gauge(
                 MetricNames.CURRENT_FETCH_EVENT_TIME_LAG, (Gauge<Long>) this::getFetchDelay);
         metricGroup.gauge(CURRENT_EVENT_TIME_LAG, this::getCurrentEventTimeLag);
+        metricGroup.gauge("yakOpsSourceOffset", (Gauge<String>) this::getSourceOffsetMetricValue);
 
         snapshotCounter = metricGroup.counter(NUM_SNAPSHOT_RECORDS);
         insertCounter = metricGroup.counter(NUM_INSERT_DML_RECORDS);
@@ -87,6 +90,18 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         if (eventTimestamp != null && eventTimestamp > 0L) {
             lastReceivedEventTime = eventTimestamp;
         }
+    }
+
+    @Override
+    public void updateSourceOffset(SourceOffset offset) {
+        if (offset != null && StringUtils.isNotBlank(offset.getPositionValue())) {
+            sourceOffset.set(offset);
+        }
+    }
+
+    private String getSourceOffsetMetricValue() {
+        SourceOffset current = sourceOffset.get();
+        return current == null ? "" : current.toMetricValue();
     }
 
     @Override
