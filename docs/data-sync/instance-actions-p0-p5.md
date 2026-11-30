@@ -17,13 +17,15 @@ Instance actions lock both the task-instance row and its task-definition row. Or
 
 ## Checkpoint collection
 
-The DataSync pipeline builder supplies these defaults under `pipeline.flink-conf`. The interval and directory can be customized; the storage backend and retention mode are validated because non-durable settings would make persisted restore paths unsafe:
+The frontend persists the Checkpoint settings in `pipeline.flink-conf`; the advanced Engine Parameters panel exposes the interval, retained count, and optional directory:
 
-- `execution.checkpointing.interval: 30s`
-- `execution.checkpointing.num-retained: 3` (user values below three are raised to three so the Master never advertises a checkpoint Flink has already discarded)
-- `execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION`
-- `execution.checkpointing.storage: filesystem` (required)
-- `execution.checkpointing.dir`: local default described below
+- `execution.checkpointing.interval: 30s` (frontend default; configurable)
+- `execution.checkpointing.num-retained: 3` (frontend default; values below three are rejected because the Master retains up to three recovery points)
+- `execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION` (platform-managed recovery invariant)
+- `execution.checkpointing.storage: filesystem` (platform-managed recovery invariant)
+- `execution.checkpointing.dir`: optional frontend override; when omitted, the Worker uses the local default described below
+
+The Worker extracts `pipeline.flink-conf` from the generated Pipeline definition and applies it to the embedded MiniCluster Flink configuration. The backend validates the required recovery settings but no longer supplies the interval or retained-count defaults. Opening an older task in the editor fills in the frontend defaults; save and republish the task definition for those settings to take effect.
 
 The Worker polls the Flink REST endpoint `/jobs/{jobId}/checkpoints` and reports the latest completed checkpoint with a usable `external_path`. The Master persists checkpoint metadata idempotently and retains at most the latest three completed Checkpoints for each execution. A STOP action separately creates a Savepoint and persists its intent before invoking the Worker RPC.
 
