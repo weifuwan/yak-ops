@@ -1,5 +1,7 @@
 package io.yak.ops.plugin.task.datasync.metrics;
 
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -55,4 +57,7 @@ public class DataSyncExecutionSnapshot {
 
     @Builder.Default
     private List<DataSyncTableMetrics> tables = Collections.emptyList();
+
+    @Builder.Default
+    private List<DataSyncSourceOffset> sourceOffsets = Collections.emptyList();
 }
