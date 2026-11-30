@@ -5,6 +5,7 @@ import io.yak.ops.api.enums.ExecuteType;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.common.enums.TaskExecuteType;
+import io.yak.ops.dao.entity.WorkflowInstance;
 
 import org.springframework.stereotype.Component;
 
