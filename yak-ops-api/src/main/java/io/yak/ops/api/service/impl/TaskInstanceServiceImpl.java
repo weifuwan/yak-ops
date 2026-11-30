@@ -233,7 +233,8 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
         ensureWorkflowNotFailingOver(taskInstance);
         if ("DATA_SYNC".equals(taskInstance.getTaskType())
                 && taskInstance.getTaskExecuteType() != TaskExecuteType.STREAM) {
-            throw new ServiceException("Savepoint is only supported for DATA_SYNC streaming tasks");
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "DATA_SYNC BATCH tasks do not support Savepoint");
         }
         String host = taskInstance.getHost();
         if (StringUtils.isBlank(host)) {
