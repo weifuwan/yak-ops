@@ -56,10 +56,11 @@ function syncPlanText(record: DataSyncTaskRecord, sourceDbType?: string): string
     : record.sourceConnector === "mysql" ? "MySQL" : "JDBC";
   const full = record.steps.includes("FULL");
   const incremental = record.steps.includes("INCREMENTAL");
-  const mode = record.syncType === "OFFLINE"
+  const mode = record.syncType === "OFFLINE" ? "离线" : "实时";
+  const strategy = record.syncType === "OFFLINE"
     ? "一次性全量"
     : full && incremental ? "全量 + 增量" : full ? "全量" : "增量";
-  return `${source} · ${scope} · ${mode}`;
+  return `${source} · ${scope} · ${mode} · ${strategy}`;
 }
 
 interface Data {
@@ -184,7 +185,7 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
     {
       key: "product",
       title: "同步方案",
-      minWidth: 220,
+      minWidth: 260,
       render: (_value, record) =>
         isUnreadable(record) ? (
           <span
