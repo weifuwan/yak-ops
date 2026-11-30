@@ -24,6 +24,7 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     const draft = value?.draft;
     const syncType: DataSyncType =
       draft?.syncType || (draft?.definition?.source?.type === "jdbc" ? "OFFLINE" : "REALTIME");
+    if (syncType !== "OFFLINE" && syncType !== "REALTIME") return undefined;
     if ((value?.version !== 2 && value?.version !== 3) || !draft ||
         typeof draft.sourceType !== "string" || !draft.sourceType || draft.sourceType === "SSH" ||
         draft.targetType !== "MYSQL" ||
