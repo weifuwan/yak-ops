@@ -2,6 +2,7 @@ package io.yak.ops.service.datasync.model;
 
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
 import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
+import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 
 import java.util.List;
 
@@ -48,4 +49,6 @@ public class DataSyncExecutionReportDetail {
     private DataSyncExecutionMetrics finalSnapshot;
 
     private List<DataSyncTableMetrics> tables;
+
+    private List<DataSyncOffsetPoint> offsetPoints;
 }
