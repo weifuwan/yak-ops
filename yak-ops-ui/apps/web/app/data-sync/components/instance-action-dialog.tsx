@@ -19,7 +19,7 @@ export function dataSyncInstanceActionLabel(
 }
 
 export function dataSyncInstanceActionDescription(
-  syncType: DataSyncType,
+  syncType: string,
   action: DataSyncInstanceAction,
 ): string {
   if (syncType === "REALTIME") {
