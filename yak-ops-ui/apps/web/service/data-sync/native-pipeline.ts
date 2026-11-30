@@ -138,7 +138,8 @@ export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
   return pipelineSteps(definition).includes("INCREMENTAL") ? "REALTIME" : "OFFLINE";
 }
 
-export function pipelineScope(definition: PipelineDefinition): DataSyncScope {
+export function pipelineScope(definition: PipelineDefinition, explicitScope?: DataSyncScope): DataSyncScope {
+  if (explicitScope) return explicitScope;
   const paths = sourcePaths(definition);
   if (paths.length === 1 && parseDatabasePattern(paths[0])) return "DATABASE";
   return paths.length <= 1 ? "SINGLE_TABLE" : "MULTI_TABLE";
@@ -389,14 +390,22 @@ export function readPipelineDefinition(parameters: unknown): PipelineDefinition 
     throw new Error("缺少 Flink CDC Pipeline definition");
   }
   const definition = structuredClone(parameters.definition) as unknown as PipelineDefinition;
+  const rawScope = parameters.scope;
+  const validScopes = ["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"];
+  if (rawScope !== undefined && !validScopes.includes(String(rawScope))) {
+    throw new Error("同步范围配置无效");
+  }
   withDefaultCheckpointConfig(definition);
-  validatePipelineDefinition(definition);
+  validatePipelineDefinition(definition, rawScope as DataSyncScope | undefined);
   return definition;
 }
 
-export function pipelineParameters(definition: PipelineDefinition): DataSyncParameters {
-  validatePipelineDefinition(definition);
-  return { definition: structuredClone(definition) };
+export function pipelineParameters(
+  definition: PipelineDefinition,
+  scope: DataSyncScope,
+): DataSyncParameters {
+  validatePipelineDefinition(definition, scope);
+  return { scope, definition: structuredClone(definition) };
 }
 
 export function setPipelineDatabaseScope(
@@ -413,6 +422,35 @@ export function setPipelineDatabaseScope(
     "sink-table": targetDatabase ? targetDatabase + ".<>" : "",
     "replace-symbol": "<>",
   }];
+  delete next.transform;
+  return next;
+}
+
+export function setPipelineDatabaseTables(
+  definition: PipelineDefinition,
+  tables: PipelineTable[],
+  targetDatabase = "",
+): PipelineDefinition {
+  const next = structuredClone(definition);
+  const existingRoutes = new Map(
+    next.route.map((route) => [String(route["source-table"] || ""), route]),
+  );
+  const paths = Array.from(new Set(tables.map(tablePath)));
+  next.source.tables = paths.join(",");
+  next.route = paths.map((path) => {
+    const source = parseTablePath(path)!;
+    const existing = existingRoutes.get(path);
+    const targetTable = existing
+      ? parseTablePath(existing["sink-table"])?.table || source.table
+      : source.table;
+    return {
+      "source-table": path,
+      "sink-table": targetDatabase && targetTable
+        ? targetDatabase + "." + targetTable
+        : "",
+    };
+  });
+  delete next.source["scan.incremental.snapshot.chunk.key-column"];
   delete next.transform;
   return next;
 }
@@ -570,7 +608,10 @@ function rejectCredentials(value: unknown): void {
 }
 
 /** Validates the enabled MySQL -> JDBC Pipeline profiles. */
-export function validatePipelineDefinition(definition: unknown): asserts definition is PipelineDefinition {
+export function validatePipelineDefinition(
+  definition: unknown,
+  explicitScope?: DataSyncScope,
+): asserts definition is PipelineDefinition {
   if (!object(definition) || !object(definition.source) ||
       !object(definition.sink) || !object(definition.pipeline) ||
       !Array.isArray(definition.route)) {
@@ -666,6 +707,16 @@ export function validatePipelineDefinition(definition: unknown): asserts definit
   const sourceSet = new Set(tables);
   const databasePattern =
     tables.length === 1 ? parseDatabasePattern(tables[0]) : undefined;
+  if (explicitScope) {
+    const scopeMatches = explicitScope === "DATABASE"
+      ? (jdbcSource ? !databasePattern && tables.length > 0 : Boolean(databasePattern))
+      : explicitScope === "MULTI_TABLE"
+        ? !databasePattern && tables.length >= 2
+        : !databasePattern && tables.length === 1;
+    if (!scopeMatches) {
+      throw new Error("同步范围与来源表清单不一致");
+    }
+  }
   if (jdbcSource && databasePattern) {
     throw new Error("JDBC Source V1 需要明确选择来源表，暂不支持整库模式");
   }
@@ -805,14 +856,20 @@ export function validatePipelineDefinition(definition: unknown): asserts definit
 }
 
 /** API payloads are built directly from the same persisted Pipeline tree. */
-export function createTaskRequest(name: string, remark: string, definition: PipelineDefinition) {
-  return { name, remark, parameters: pipelineParameters(definition) };
+export function createTaskRequest(
+  name: string,
+  remark: string,
+  definition: PipelineDefinition,
+  scope: DataSyncScope,
+) {
+  return { name, remark, parameters: pipelineParameters(definition, scope) };
 }
 
 export function updateTaskRequest(
   name: string,
   remark: string,
   definition: PipelineDefinition,
+  scope: DataSyncScope,
   expectedRevision: number,
   parametersChanged: boolean,
 ) {
@@ -820,7 +877,7 @@ export function updateTaskRequest(
     name,
     remark,
     expectedRevision,
-    ...(parametersChanged ? { parameters: pipelineParameters(definition) } : {}),
+    ...(parametersChanged ? { parameters: pipelineParameters(definition, scope) } : {}),
   };
 }
 

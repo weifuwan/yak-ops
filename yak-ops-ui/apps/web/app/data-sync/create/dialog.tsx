@@ -1,5 +1,6 @@
 import { Button, Checkbox, Field, FieldLabel, Input, Modal } from "@yak-ops/yak-ui";
-import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { COMMON_DB_OPTIONS } from "@/app/datasource/constants";
 import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
@@ -8,7 +9,12 @@ import {
   createPipelineDefinition,
   setPipelineSteps,
 } from "@/service/data-sync/native-pipeline";
-import type { DataSyncScope, DataSyncStep } from "@/service/data-sync";
+import {
+  getDataSyncCapabilities,
+  type DataSyncScope,
+  type DataSyncStep,
+  type DataSyncType,
+} from "@/service/data-sync";
 import {
   nativeDraftKey,
   readNativeDraft,
@@ -17,91 +23,110 @@ import {
 } from "@/service/data-sync/native-draft";
 import { DataSyncSearchableSelect } from "../components/searchable-select";
 
-const SOURCE_DB_OPTIONS = COMMON_DB_OPTIONS.filter((option) => option.value !== "SSH");
-const TARGET_DB_OPTIONS = COMMON_DB_OPTIONS.filter((option) => option.value === "MYSQL");
-
 const COMMON_DB_OPTIONS_WITH_ICONS = COMMON_DB_OPTIONS.map((option) => ({
   ...option,
   icon: <DatabaseIcons dbType={option.value} width="16px" height="16px" />,
 }));
 
+const SCOPE_OPTIONS = [
+  { value: "DATABASE", label: "整库同步" },
+  { value: "MULTI_TABLE", label: "多表同步" },
+  { value: "SINGLE_TABLE", label: "单表同步" },
+];
+
 export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
   const key = nativeDraftKey(currentUser!.id);
   const previous = useRef(readNativeDraft(key));
-  const [sourceType, setSourceType] = useState(previous.current?.sourceType || "");
-  const [targetType, setTargetType] = useState(previous.current?.targetType || "");
-  const previousHasIncremental = previous.current?.steps?.includes("INCREMENTAL") ?? true;
-  const previousScope = previous.current?.scope || "DATABASE";
-  const initialScope =
-    previousScope === "DATABASE" &&
-    previous.current &&
-    (previous.current.sourceType !== "MYSQL" || !previousHasIncremental)
-      ? "MULTI_TABLE"
-      : previousScope;
-  const [scope, setScope] = useState<DataSyncScope>(initialScope);
+  const initialSyncType: DataSyncType =
+    previous.current?.syncType ||
+    (previous.current?.definition.source.type === "jdbc" ? "OFFLINE" : "REALTIME");
+  const [syncType, setSyncType] = useState<DataSyncType>(initialSyncType);
+  const [sourceType, setSourceType] = useState(previous.current?.sourceType || "MYSQL");
+  const [targetType, setTargetType] = useState(previous.current?.targetType || "MYSQL");
+  const [scope, setScope] = useState<DataSyncScope>(previous.current?.scope || "DATABASE");
   const [steps, setSteps] = useState<DataSyncStep[]>(
-    previous.current?.steps || ["SCHEMA", "FULL", "INCREMENTAL"],
+    previous.current?.steps ||
+      (initialSyncType === "OFFLINE"
+        ? ["SCHEMA", "FULL"]
+        : ["SCHEMA", "FULL", "INCREMENTAL"]),
   );
   const [name, setName] = useState(previous.current?.name || "");
   const navigate = useNavigate();
-  const incremental = steps.includes("INCREMENTAL");
-  const mysqlSource = sourceType === "MYSQL";
-  const jdbcSourceType = Boolean(sourceType) && sourceType !== "SSH";
-  const supported =
-    targetType === "MYSQL" &&
-    (incremental ? mysqlSource : jdbcSourceType);
-  const supportsDatabaseScope = mysqlSource && incremental;
+  const capabilitiesQuery = useQuery({
+    queryKey: ["data-sync-capabilities", currentUser?.id],
+    queryFn: getDataSyncCapabilities,
+    enabled: Boolean(currentUser?.id),
+  });
+
+  const capabilities = capabilitiesQuery.data;
+  const allowedSourceTypes = syncType === "REALTIME"
+    ? capabilities?.realtimeSourceTypes ?? []
+    : capabilities?.offlineSourceTypes ?? [];
+  const allowedSourceTypesKey = allowedSourceTypes.join("|");
   const sourceOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    SOURCE_DB_OPTIONS.some((source) => source.value === option.value),
+    allowedSourceTypes.includes(option.value),
   );
   const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    TARGET_DB_OPTIONS.some((target) => target.value === option.value),
+    (capabilities?.sinkTypes ?? []).includes(option.value),
   );
-  const ready =
-    supported && (steps.includes("FULL") || steps.includes("INCREMENTAL"));
+  const supported = Boolean(
+    capabilities &&
+      allowedSourceTypes.includes(sourceType) &&
+      capabilities.sinkTypes.includes(targetType),
+  );
+  const ready = supported && (
+    syncType === "OFFLINE"
+      ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
+      : steps.includes("FULL") || steps.includes("INCREMENTAL")
+  );
+
+  useEffect(() => {
+    if (allowedSourceTypes.length && !allowedSourceTypes.includes(sourceType)) {
+      setSourceType(allowedSourceTypes[0]);
+    }
+  }, [allowedSourceTypesKey, sourceType]);
+
+  const changeSyncType = (value: DataSyncType) => {
+    setSyncType(value);
+    setSteps(value === "OFFLINE"
+      ? ["SCHEMA", "FULL"]
+      : ["SCHEMA", "FULL", "INCREMENTAL"]);
+  };
 
   const toggleStep = (step: "FULL" | "INCREMENTAL", checked: boolean) => {
-    if (step === "INCREMENTAL" && sourceType !== "MYSQL") return;
+    if (syncType !== "REALTIME") return;
     const next = new Set(steps);
     if (checked) next.add(step);
     else next.delete(step);
-    const result = ["SCHEMA", "FULL", "INCREMENTAL"].filter((item) =>
+    setSteps(["SCHEMA", "FULL", "INCREMENTAL"].filter((item) =>
       next.has(item as DataSyncStep),
-    ) as DataSyncStep[];
-    setSteps(result);
-    if (!result.includes("INCREMENTAL")) {
-      setScope((currentScope) =>
-        currentScope === "DATABASE" ? "MULTI_TABLE" : currentScope,
-      );
-    }
+    ) as DataSyncStep[]);
   };
 
   const next = () => {
     if (!ready || !name.trim()) return;
-    const draft: NativeSyncDraft =
-      previous.current?.sourceType === sourceType &&
-      previous.current?.targetType === targetType &&
-      previous.current?.scope === scope
-        ? {
-            ...previous.current,
-            name: name.trim(),
-            scope,
-            steps,
-            definition: setPipelineSteps(
-              previous.current.definition,
-              steps,
-              steps.includes("INCREMENTAL") ? "mysql" : "jdbc",
-            ),
-          }
-        : {
-            sourceType, targetType, scope, steps, name: name.trim(),
-            remark: "",
-            definition: createPipelineDefinition(
-              steps,
-              steps.includes("INCREMENTAL") ? "mysql" : "jdbc",
-            ),
-          };
+    const connector = syncType === "REALTIME" ? "mysql" : "jdbc";
+    const canReuse = Boolean(
+      previous.current &&
+      previous.current.syncType === syncType &&
+      previous.current.sourceType === sourceType &&
+      previous.current.targetType === targetType &&
+      previous.current.scope === scope,
+    );
+    const definition = canReuse
+      ? setPipelineSteps(previous.current!.definition, steps, connector)
+      : createPipelineDefinition(steps, connector);
+    const draft: NativeSyncDraft = {
+      name: name.trim(),
+      remark: previous.current?.remark || "",
+      syncType,
+      sourceType,
+      targetType,
+      scope,
+      steps,
+      definition,
+    };
     writeNativeDraft(key, draft);
     onClose();
     navigate(
@@ -114,66 +139,96 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
     );
   };
 
+  const modeButtonClass = (selected: boolean) =>
+    [
+      "flex min-h-[68px] flex-col items-start justify-center rounded-md border px-3 py-2 text-left transition-colors",
+      selected
+        ? "border-[var(--yak-color-primary)] bg-[var(--yak-color-hover)]"
+        : "border-[var(--yak-components-panel-border)] hover:bg-[var(--yak-color-hover)]",
+    ].join(" ");
+
   return (
-    <Modal open centered width={560} title="新建同步任务" onClose={onClose}
+    <Modal
+      open
+      centered
+      width={560}
+      title="新建同步任务"
+      onClose={onClose}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose}>取消</Button>
-          <Button size="sm" variant="primary" isDisabled={!ready || !name.trim()} onClick={next}>
+          <Button
+            size="sm"
+            variant="primary"
+            isDisabled={!ready || !name.trim()}
+            onClick={next}
+          >
             下一步
           </Button>
         </>
-      }>
+      }
+    >
       <div className="space-y-4">
+        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
+          <FieldLabel required className="pt-1">同步模式</FieldLabel>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={syncType === "REALTIME"}
+              className={modeButtonClass(syncType === "REALTIME")}
+              onClick={() => changeSyncType("REALTIME")}
+            >
+              <span className="text-sm font-medium">实时同步</span>
+              <span className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
+                CDC 持续捕获增量数据
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={syncType === "OFFLINE"}
+              className={modeButtonClass(syncType === "OFFLINE")}
+              onClick={() => changeSyncType("OFFLINE")}
+            >
+              <span className="text-sm font-medium">离线同步</span>
+              <span className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
+                JDBC 批量读取，一次性执行
+              </span>
+            </button>
+          </div>
+        </Field>
+
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
           <FieldLabel required>数据来源类型</FieldLabel>
           <DataSyncSearchableSelect
             value={sourceType || null}
             options={sourceOptions}
-            placeholder="请选择来源类型"
-            onValueChange={(value) => {
-              setSourceType(value);
-              if (value !== "MYSQL") {
-                setSteps(["SCHEMA", "FULL"]);
-                setScope((currentScope) =>
-                  currentScope === "DATABASE" ? "MULTI_TABLE" : currentScope,
-                );
-              }
-            }}
+            disabled={capabilitiesQuery.isPending || sourceOptions.length === 0}
+            placeholder={capabilitiesQuery.isPending ? "正在加载连接器能力" : "请选择来源类型"}
+            onValueChange={setSourceType}
           />
         </Field>
+
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
           <FieldLabel required>数据去向类型</FieldLabel>
           <DataSyncSearchableSelect
             value={targetType || null}
             options={targetOptions}
+            disabled={capabilitiesQuery.isPending || targetOptions.length === 0}
             placeholder="请选择去向类型"
             onValueChange={setTargetType}
           />
         </Field>
+
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel required>具体类型</FieldLabel>
+          <FieldLabel required>同步范围</FieldLabel>
           <DataSyncSearchableSelect
-            value={supported ? scope : null}
-            options={
-              !supported
-                ? []
-                : supportsDatabaseScope
-                  ? [
-                      { value: "DATABASE", label: "整库同步" },
-                      { value: "MULTI_TABLE", label: "多表同步" },
-                      { value: "SINGLE_TABLE", label: "单表同步" },
-                    ]
-                  : [
-                      { value: "MULTI_TABLE", label: "多表同步" },
-                      { value: "SINGLE_TABLE", label: "单表同步" },
-                    ]
-            }
-            disabled={!supported}
-            placeholder="请选择具体类型"
+            value={scope}
+            options={SCOPE_OPTIONS}
+            placeholder="请选择同步范围"
             onValueChange={(value) => setScope(value as DataSyncScope)}
           />
         </Field>
+
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
           <FieldLabel required className="pt-1.5">同步步骤</FieldLabel>
           <div className="space-y-1.5">
@@ -182,32 +237,57 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
                 <Checkbox checked disabled aria-label="结构迁移" />
                 <span>结构迁移</span>
               </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={steps.includes("FULL")}
-                  aria-label="全量同步"
-                  onCheckedChange={(checked) => toggleStep("FULL", checked === true)}
-                />
-                <span>全量同步</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={steps.includes("INCREMENTAL")}
-                  disabled={sourceType !== "MYSQL"}
-                  aria-label="增量同步"
-                  onCheckedChange={(checked) => toggleStep("INCREMENTAL", checked === true)}
-                />
-                <span>增量同步</span>
-              </label>
+              {syncType === "OFFLINE" ? (
+                <label className="flex items-center gap-2">
+                  <Checkbox checked disabled aria-label="全量同步" />
+                  <span>全量同步</span>
+                </label>
+              ) : (
+                <>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <Checkbox
+                      checked={steps.includes("FULL")}
+                      aria-label="全量同步"
+                      onCheckedChange={(checked) => toggleStep("FULL", checked === true)}
+                    />
+                    <span>全量同步</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <Checkbox
+                      checked={steps.includes("INCREMENTAL")}
+                      aria-label="增量同步"
+                      onCheckedChange={(checked) => toggleStep("INCREMENTAL", checked === true)}
+                    />
+                    <span>增量同步</span>
+                  </label>
+                </>
+              )}
+            </div>
+            <div className="text-xs text-[var(--yak-components-muted-text)]">
+              {syncType === "OFFLINE"
+                ? "离线任务固定执行一次全量读取，完成后结束。"
+                : "实时任务支持全量加增量，或仅从最新位点开始增量同步。"}
             </div>
           </div>
         </Field>
+
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
           <FieldLabel required>名称</FieldLabel>
-          <Input size="small" variant="outlined" maxLength={128}
-            value={name} placeholder="同步任务名称"
-            onChange={(event) => setName(event.target.value)} />
+          <Input
+            size="small"
+            variant="outlined"
+            maxLength={128}
+            value={name}
+            placeholder="同步任务名称"
+            onChange={(event) => setName(event.target.value)}
+          />
         </Field>
+
+        {capabilitiesQuery.isError ? (
+          <div className="text-xs text-[var(--yak-components-danger-text)]">
+            同步连接器能力加载失败，请关闭弹窗后重试。
+          </div>
+        ) : null}
       </div>
     </Modal>
   );

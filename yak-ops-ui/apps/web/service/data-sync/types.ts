@@ -5,6 +5,12 @@ export type DataSyncWriteMode = "UPSERT";
 
 export type DataSyncType = "OFFLINE" | "REALTIME";
 
+export interface DataSyncCapabilities {
+  realtimeSourceTypes: string[];
+  offlineSourceTypes: string[];
+  sinkTypes: string[];
+}
+
 export type DataSyncScope = "SINGLE_TABLE" | "MULTI_TABLE" | "DATABASE";
 export type DataSyncStep = "SCHEMA" | "FULL" | "INCREMENTAL";
 
@@ -175,6 +181,7 @@ export interface DataSyncPipelineDefinition {
 }
 
 export interface DataSyncParameters {
+  scope?: DataSyncScope;
   definition: DataSyncPipelineDefinition;
 }
 

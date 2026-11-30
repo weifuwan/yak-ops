@@ -228,6 +228,30 @@ export const pageDataSourceTables = async (
   };
 };
 
+export async function listAllDataSourceTables(
+  id: DataSourceId,
+  database: string,
+  signal?: AbortSignal,
+  pageSize = 200,
+): Promise<DataSourceCatalogTable[]> {
+  if (!database) return [];
+  const tables: DataSourceCatalogTable[] = [];
+  let offset = 0;
+  while (true) {
+    const page = await pageDataSourceTables(
+      id,
+      { database, offset, limit: pageSize },
+      signal,
+    );
+    tables.push(...page.items);
+    if (page.nextOffset === null) return tables;
+    if (page.nextOffset <= offset || page.items.length === 0) {
+      throw new Error("无法完整读取数据库表清单，请刷新后重试");
+    }
+    offset = page.nextOffset;
+  }
+}
+
 export async function listDataSourceTableMetadata(
   id: DataSourceId,
   database: string,

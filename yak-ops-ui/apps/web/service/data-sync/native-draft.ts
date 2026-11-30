@@ -1,9 +1,10 @@
 import type { PipelineDefinition } from "./native-pipeline";
-import type { DataSyncScope, DataSyncStep } from "./types";
+import type { DataSyncScope, DataSyncStep, DataSyncType } from "./types";
 
 export interface NativeSyncDraft {
   name: string;
   remark: string;
+  syncType: DataSyncType;
   sourceType: string;
   targetType: string;
   scope: DataSyncScope;
@@ -20,14 +21,21 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     const stored = window.sessionStorage.getItem(key);
     if (!stored) return undefined;
     const value = JSON.parse(stored);
-    if (value?.version !== 2 || !value.draft || value.draft.sourceType !== "MYSQL" ||
-        value.draft.targetType !== "MYSQL" ||
-        !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(value.draft.scope) ||
-        !Array.isArray(value.draft.steps) ||
-        !value.draft.steps.includes("SCHEMA") ||
-        (!value.draft.steps.includes("FULL") && !value.draft.steps.includes("INCREMENTAL")) ||
-        !value.draft.definition) return undefined;
-    return value.draft as NativeSyncDraft;
+    const draft = value?.draft;
+    const syncType: DataSyncType =
+      draft?.syncType || (draft?.definition?.source?.type === "jdbc" ? "OFFLINE" : "REALTIME");
+    if ((value?.version !== 2 && value?.version !== 3) || !draft ||
+        typeof draft.sourceType !== "string" || !draft.sourceType || draft.sourceType === "SSH" ||
+        draft.targetType !== "MYSQL" ||
+        !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(draft.scope) ||
+        !Array.isArray(draft.steps) ||
+        !draft.steps.includes("SCHEMA") ||
+        (!draft.steps.includes("FULL") && !draft.steps.includes("INCREMENTAL")) ||
+        !draft.definition ||
+        (syncType === "OFFLINE" && (draft.definition.source?.type !== "jdbc" ||
+          draft.steps.includes("INCREMENTAL"))) ||
+        (syncType === "REALTIME" && draft.definition.source?.type !== "mysql")) return undefined;
+    return { ...draft, syncType } as NativeSyncDraft;
   } catch {
     return undefined;
   }
@@ -35,7 +43,7 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
 
 export function writeNativeDraft(key: string, draft: NativeSyncDraft) {
   try {
-    window.sessionStorage.setItem(key, JSON.stringify({ version: 2, draft }));
+    window.sessionStorage.setItem(key, JSON.stringify({ version: 3, draft }));
   } catch {
     // Editing remains possible without session storage.
   }

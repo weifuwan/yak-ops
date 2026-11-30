@@ -1,7 +1,7 @@
 import HttpUtils from "@/service/http/HttpUtils";
 import { YAK_OPS_API_PREFIX } from "@/config/api";
 import { requireActiveProjectCode } from "@/service/workspace/project-scope";
-import type { TaskDefinitionRecord } from "./types";
+import type { DataSyncScope, TaskDefinitionRecord } from "./types";
 import type { PipelineDefinition } from "./native-pipeline";
 import { createTaskRequest, updateTaskRequest, publishTaskRequest } from "./native-pipeline";
 
@@ -12,18 +12,19 @@ const url = (suffix: string) =>
 export interface NativeTaskWrite {
   name: string;
   remark?: string;
+  scope: DataSyncScope;
   definition: PipelineDefinition;
 }
 
 export function previewNativeTask(value: NativeTaskWrite, signal?: AbortSignal) {
   return HttpUtils.postData<string>(
-    url("/preview"), createTaskRequest(value.name, value.remark || "", value.definition), { signal },
+    url("/preview"), createTaskRequest(value.name, value.remark || "", value.definition, value.scope), { signal },
   );
 }
 
 export function createNativeTask(value: NativeTaskWrite, signal?: AbortSignal) {
   return HttpUtils.postData<TaskDefinitionRecord>(
-    url(""), createTaskRequest(value.name, value.remark || "", value.definition), { signal },
+    url(""), createTaskRequest(value.name, value.remark || "", value.definition, value.scope), { signal },
   );
 }
 
@@ -36,7 +37,7 @@ export function updateNativeTask(
 ) {
   return HttpUtils.putData<TaskDefinitionRecord>(
     url("/" + encodeURIComponent(taskCode)),
-    updateTaskRequest(value.name, value.remark || "", value.definition, expectedRevision, parametersChanged),
+    updateTaskRequest(value.name, value.remark || "", value.definition, value.scope, expectedRevision, parametersChanged),
     { signal },
   );
 }

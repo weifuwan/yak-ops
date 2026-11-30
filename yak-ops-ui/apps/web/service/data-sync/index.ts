@@ -16,6 +16,7 @@ import { toDataSyncInstanceRecord } from "./execution";
 import { YAK_OPS_API_PREFIX } from "@/config/api";
 import { requireActiveProjectCode } from "@/service/workspace/project-scope";
 import type {
+  DataSyncCapabilities,
   DataSyncInstancePageParams,
   DataSyncInstanceRecord,
   DataSyncMetricsExecutionReport,
@@ -51,6 +52,9 @@ const qp = (params: Record<string, string | number | boolean | undefined>) => {
 
 const url = (path: string) =>
   YAK_OPS_API_PREFIX + "/projects/" + encodeURIComponent(requireActiveProjectCode()) + "/data-sync" + path;
+
+export const getDataSyncCapabilities = (): Promise<DataSyncCapabilities> =>
+  HttpUtils.getData<DataSyncCapabilities>(url("/capabilities"));
 
 export const isRejectedTaskWrite = (failure: unknown) => failure instanceof BizError;
 
