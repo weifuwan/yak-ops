@@ -25,7 +25,6 @@ import {
 import { SqlCodeEditor } from "../sql/sql-code-editor";
 import {
   buildProcedureTaskParams,
-  getProcedurePlaceholderNames,
   normalizeProcedureDbType,
   parseProcedureTaskForm,
   PROCEDURE_PARAM_TYPE_OPTIONS,
@@ -99,10 +98,6 @@ function ProcedureTaskWorkspace({
     }
     return options;
   }, [dataSources, form.datasource, form.type]);
-
-  const placeholderNames = getProcedurePlaceholderNames(form.method);
-  const inputCount = form.localParams.filter((item) => item.prop.trim() && item.direct === "IN").length;
-  const outputCount = form.localParams.filter((item) => item.prop.trim() && item.direct === "OUT").length;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--yak-components-panel-bg)] p-4">
@@ -178,49 +173,10 @@ function ProcedureTaskWorkspace({
                   </Button>
                 </div>
               </div>
-              <p className="text-[11px] leading-5 text-[var(--yak-components-muted-text)]">
-                填写数据库可执行的存储过程调用语句。参数使用 <code>{"${paramName}"}</code> 占位符，不要手动添加问号；参数方向、类型和值在右侧「资源与参数」中配置。
-              </p>
-              {placeholderNames.length ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#687385]">
-                  <span>识别到参数：</span>
-                  {placeholderNames.map((name) => (
-                    <code
-                      key={name}
-                      className="rounded border border-[#e5e7eb] bg-[#f8f9fb] px-1.5 py-0.5 text-[#475467]"
-                    >
-                      {"${" + name + "}"}
-                    </code>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[11px] text-[#98a1ad]">
-                  暂未识别到参数占位符；无参存储过程可以直接调用。
-                </p>
-              )}
             </div>
           </ProcedureField>
         </CollapseSection>
 
-        <section className="rounded-md border border-[var(--yak-components-panel-border)] bg-white px-3 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xs font-semibold text-[var(--yak-components-panel-text)]">参数配置概览</h3>
-              <p className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">
-                在右侧「资源与参数」面板中维护参数名称、方向和数据类型。
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] tabular-nums text-[#687385]">
-              <span>{form.localParams.filter((item) => item.prop.trim()).length} 个参数</span>
-              <span className="text-[#d0d5dd]">|</span>
-              <span>IN {inputCount}</span>
-              <span>OUT {outputCount}</span>
-            </div>
-          </div>
-          <p className="mt-2 border-t border-[#f0f1f3] pt-2 text-[11px] leading-5 text-[var(--yak-components-muted-text)]">
-            OUT 参数会在存储过程执行后写入工作流变量池，可供下游节点引用。调用语句中的占位符也可以引用上游节点输出变量。
-          </p>
-        </section>
       </div>
     </div>
   );
