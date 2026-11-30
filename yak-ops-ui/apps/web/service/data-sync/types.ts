@@ -206,7 +206,7 @@ export type DataSyncInstanceStatus = TaskInstanceStatus;
 export interface DataSyncTaskExecutionState {
   taskCode: string;
   workflow: DataSyncWorkflowInstance | null;
-  taskInstance: TaskInstanceRecord | null;
+  taskInstance: DataSyncTaskInstanceRecord | null;
 }
 
 export interface DataSyncEndpointSnapshot {
@@ -293,6 +293,10 @@ export interface DataSyncInstanceActionResult {
   sourceInstanceId: number;
   newWorkflowInstanceId?: number | null;
 }
+
+/** Latest task instance enriched with server-authoritative lifecycle actions. */
+export interface DataSyncTaskInstanceRecord extends TaskInstanceRecord, DataSyncInstanceActionMetadata {}
+
 
 export interface DataSyncInstanceRecord extends DataSyncInstanceActionMetadata {
   executionReport?: DataSyncExecutionReport;
