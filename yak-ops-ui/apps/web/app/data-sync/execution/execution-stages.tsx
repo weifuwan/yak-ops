@@ -108,6 +108,11 @@ function resolveSummaryStages(
   });
 }
 
+function sumKnown(values: Array<number | null>): number | null {
+  if (values.length === 0 || values.some((value) => value === null)) return null;
+  return values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+}
+
 function aggregateStatus(tables: DataSyncTableResult[]): StageStatus {
   if (tables.some((table) => table.status === "FAILED")) return "FAILED";
   if (tables.some((table) => table.status === "CANCELED")) return "CANCELED";
@@ -118,10 +123,14 @@ function aggregateStatus(tables: DataSyncTableResult[]): StageStatus {
 
 function aggregateProgress(tables: DataSyncTableResult[], status: StageStatus): number | null {
   if (status === "FINISHED") return 100;
-  const hasCompletePlan = tables.length > 0 && tables.every((table) => table.plannedSplits !== null);
-  const planned = tables.reduce((sum, table) => sum + (table.plannedSplits ?? 0), 0);
-  const completed = tables.reduce((sum, table) => sum + table.completedSplits, 0);
-  if (hasCompletePlan && planned > 0) return Math.min(99, Math.floor((completed * 100) / planned));
+  const hasCompletePlan =
+    tables.length > 0 &&
+    tables.every((table) => table.plannedSplits !== null && table.completedSplits !== null);
+  const planned = sumKnown(tables.map((table) => table.plannedSplits));
+  const completed = sumKnown(tables.map((table) => table.completedSplits));
+  if (hasCompletePlan && planned !== null && completed !== null && planned > 0) {
+    return Math.min(99, Math.floor((completed * 100) / planned));
+  }
   const percentages = tables
     .map((table) => table.progressPercent)
     .filter((value): value is number => value !== null);
@@ -150,12 +159,10 @@ function resolveBatchStages(report: DataSyncBatchReport, steps: DataSyncStep[]):
     const status: StageStatus = fullComplete ? "FINISHED" : aggregateStatus(fullTables);
     stages.push({
       ...emptyStage("FULL", status, aggregateProgress(fullTables, status)),
-      readRows: fullTables.reduce((sum, table) => sum + table.readRows, 0),
-      committedRows: fullTables.reduce((sum, table) => sum + table.committedRows, 0),
-      plannedSplits: fullTables.some((table) => table.plannedSplits !== null)
-        ? fullTables.reduce((sum, table) => sum + (table.plannedSplits ?? 0), 0)
-        : null,
-      completedSplits: fullTables.reduce((sum, table) => sum + table.completedSplits, 0),
+      readRows: sumKnown(fullTables.map((table) => table.readRows)),
+      committedRows: sumKnown(fullTables.map((table) => table.committedRows)),
+      plannedSplits: sumKnown(fullTables.map((table) => table.plannedSplits)),
+      completedSplits: sumKnown(fullTables.map((table) => table.completedSplits)),
       failureCode: fullTables.find((table) => table.failureCode)?.failureCode ?? null,
     });
   }
@@ -164,8 +171,8 @@ function resolveBatchStages(report: DataSyncBatchReport, steps: DataSyncStep[]):
       !fullComplete || incrementalTables.length === 0 ? "WAITING" : aggregateStatus(incrementalTables);
     stages.push({
       ...emptyStage("INCREMENTAL", status, status === "FINISHED" ? 100 : null),
-      readRows: incrementalTables.reduce((sum, table) => sum + table.readRows, 0),
-      committedRows: incrementalTables.reduce((sum, table) => sum + table.committedRows, 0),
+      readRows: sumKnown(incrementalTables.map((table) => table.readRows)),
+      committedRows: sumKnown(incrementalTables.map((table) => table.committedRows)),
       failureCode: incrementalTables.find((table) => table.failureCode)?.failureCode ?? null,
     });
   }
