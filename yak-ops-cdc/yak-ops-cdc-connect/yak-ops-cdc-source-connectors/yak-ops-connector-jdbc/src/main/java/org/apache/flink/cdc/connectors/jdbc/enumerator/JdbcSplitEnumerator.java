@@ -137,9 +137,10 @@ public final class JdbcSplitEnumerator
 
     @Override
     public void addSplitsBack(List<JdbcSourceSplit> splits, int subtaskId) {
-        if (splits != null) {
-            splits.forEach(metrics::markReturned);
+        if (splits == null || splits.isEmpty()) {
+            return;
         }
+        splits.forEach(metrics::markReturned);
         pendingByReader
                 .computeIfAbsent(subtaskId, ignored -> new ArrayDeque<>())
                 .addAll(splits);
