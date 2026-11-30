@@ -82,7 +82,7 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
           `${dataSyncInstanceActionLabel(syncType, variables.action)}请求已提交，新工作流实例 #${result.newWorkflowInstanceId}`,
         );
       } else {
-        toast.success(`${ACTION_LABELS[variables.action]}请求已提交`);
+        toast.success(`${dataSyncInstanceActionLabel(syncType, variables.action)}请求已提交`);
       }
       await queryClient.invalidateQueries({ queryKey: ["operations", "data-sync-instances"] });
     },
@@ -172,7 +172,7 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
             },
             ...(r.availableActions ?? []).map((action) => ({
               key: action,
-              label: ACTION_LABELS[action],
+              label: dataSyncInstanceActionLabel(syncType, action),
               tone: action === "STOP" ? "danger" as const : "primary" as const,
               disabled: actionMutation.isPending,
               onClick: () => setConfirmAction({ instance: r, action }),
