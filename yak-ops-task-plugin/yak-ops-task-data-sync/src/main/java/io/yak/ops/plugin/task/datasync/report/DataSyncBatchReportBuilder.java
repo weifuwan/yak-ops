@@ -42,7 +42,16 @@ public final class DataSyncBatchReportBuilder {
                     .map(table -> firstNonNull(table.getReadRecords(), table.getSnapshotRecords()))
                     .collect(Collectors.toList()));
             Long committedRows = sumKnown(tables.stream()
-                    .map(DataSyncTableMetrics::getCommittedRecords)
+                    .map(table -> {
+                        Long committed = table.getCommittedRecords();
+                        Long read = firstNonNull(table.getReadRecords(), table.getSnapshotRecords());
+                        return committed == null
+                                        && state == DataSyncExecutionState.FINISHED
+                                        && read != null
+                                        && read == 0L
+                                ? 0L
+                                : committed;
+                    })
                     .collect(Collectors.toList()));
             Long plannedSplits = sumKnown(splits.stream()
                     .map(DataSyncTableSplitMetrics::getPlannedSplits)
