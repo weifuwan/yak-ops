@@ -1,8 +1,11 @@
 package io.yak.ops.plugin.task.datasync.metrics;
 
 import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionHandle;
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 
 import java.io.IOException;
+import java.math.BigInteger;
+import java.util.Base64;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -57,8 +60,9 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
     }
 
     @Override
-    protected Map<String, Long> collectRawMetrics(DataSyncExecutionHandle handle) throws Exception {
+    protected DataSyncRawMetrics collectRawMetrics(DataSyncExecutionHandle handle) throws Exception {
         Map<String, Long> result = new LinkedHashMap<>();
+        List<DataSyncSourceOffset> sourceOffsets = new ArrayList<>();
         String baseUrl = normalizeBaseUrl(handle.getRestEndpoint());
 
         // Flink 1.20 exposes the vertex list on the JobDetails endpoint. There is no
@@ -90,7 +94,7 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
                 if (availableMetrics.isArray()) {
                     for (JsonNode metric : availableMetrics) {
                         String metricId = metric.path("id").asText();
-                        if (isSupportedMetric(metricId)) {
+                        if (isSupportedMetric(metricId) || isSourceOffsetMetric(metricId)) {
                             metricIds.add(metricId);
                         }
                     }
@@ -112,6 +116,13 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
                     for (JsonNode metric : values) {
                         String metricId = metric.path("id").asText();
                         String value = metric.path("value").asText();
+                        if (isSourceOffsetMetric(metricId)) {
+                            DataSyncSourceOffset offset = parseSourceOffset(value, vertexId, subtask);
+                            if (offset != null) {
+                                sourceOffsets.add(offset);
+                            }
+                            continue;
+                        }
                         try {
                             result.put(
                                     vertexId + ".subtask." + subtask + "." + metricId,
@@ -124,7 +135,10 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
             }
             collectCoordinatorMetrics(baseUrl, handle.getJobId(), vertexId, result);
         }
-        return result;
+        return DataSyncRawMetrics.builder()
+                .counters(result)
+                .sourceOffsets(sourceOffsets)
+                .build();
     }
 
     private void collectCoordinatorMetrics(
@@ -209,6 +223,48 @@ public class FlinkRestDataSyncMetricsService extends AbstractDataSyncMetricsServ
             }
         }
         return false;
+    }
+
+    private static boolean isSourceOffsetMetric(String metricId) {
+        return metricId.equals("yakOpsSourceOffset") || metricId.endsWith(".yakOpsSourceOffset");
+    }
+
+    private static DataSyncSourceOffset parseSourceOffset(
+            String value, String vertexId, int subtask) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        String[] fields = value.split("\\\\|", -1);
+        if (fields.length != 5) {
+            return null;
+        }
+        try {
+            String type = decodeMetricField(fields[0]);
+            String sourceKey = decodeMetricField(fields[1]);
+            String displayValue = decodeMetricField(fields[2]);
+            String positionValue = decodeMetricField(fields[3]);
+            String unit = decodeMetricField(fields[4]);
+            if (type.isEmpty() || displayValue.isEmpty() || positionValue.isEmpty()) {
+                return null;
+            }
+            new BigInteger(positionValue);
+            String readerKey = vertexId + ".subtask." + subtask;
+            String stableSourceKey = (sourceKey.isEmpty() ? "default" : sourceKey)
+                    + "@" + readerKey;
+            return DataSyncSourceOffset.builder()
+                    .sourceKey(stableSourceKey)
+                    .offsetType(type)
+                    .displayValue(displayValue)
+                    .positionValue(positionValue)
+                    .unit(unit)
+                    .build();
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static String decodeMetricField(String value) {
+        return new String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
     }
 
     private static boolean isSupportedCoordinatorMetric(String metricId) {
