@@ -21,6 +21,7 @@ import org.apache.flink.api.connector.source.SourceOutput;
 import org.apache.flink.cdc.connectors.base.source.meta.offset.OffsetFactory;
 import org.apache.flink.cdc.connectors.base.source.meta.split.SourceSplitState;
 import org.apache.flink.cdc.connectors.base.source.metrics.SourceReaderMetrics;
+import org.apache.flink.cdc.connectors.postgres.source.offset.PostgresSourceOffsetResolver;
 import org.apache.flink.cdc.connectors.base.source.reader.IncrementalSourceRecordEmitter;
 import org.apache.flink.cdc.connectors.postgres.source.config.PostgresSourceConfig;
 import org.apache.flink.cdc.connectors.postgres.source.schema.PostgresSchemaRecord;
@@ -50,7 +51,8 @@ public class PostgresSourceRecordEmitter<T> extends IncrementalSourceRecordEmitt
                 debeziumDeserializationSchema,
                 sourceReaderMetrics,
                 includeSchemaChanges,
-                offsetFactory);
+                offsetFactory,
+                new PostgresSourceOffsetResolver());
         this.sourceConfig = sourceConfig;
     }
 
