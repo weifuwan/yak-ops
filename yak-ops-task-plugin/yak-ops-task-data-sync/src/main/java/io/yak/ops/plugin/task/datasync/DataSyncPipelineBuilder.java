@@ -95,7 +95,8 @@ public final class DataSyncPipelineBuilder {
         }
 
         if (!flinkConf.has("execution.checkpointing.interval")) {
-            flinkConf.put("execution.checkpointing.interval", "30s");
+            throw new IllegalArgumentException(
+                    "pipeline.flink-conf.execution.checkpointing.interval must be configured in the engine settings");
         }
         String interval = flinkConf.path("execution.checkpointing.interval").asText().replaceAll("\\s+", "");
         if (interval.isEmpty() || interval.matches("(?i)^0+(\\.0+)?(ms|s|m|min|h|d)?$")
@@ -104,9 +105,10 @@ public final class DataSyncPipelineBuilder {
                     "pipeline.flink-conf.execution.checkpointing.interval must be a positive duration");
         }
         if (!flinkConf.has("execution.checkpointing.num-retained")) {
-            flinkConf.put("execution.checkpointing.num-retained", 3);
-        } else {
-            JsonNode retained = flinkConf.get("execution.checkpointing.num-retained");
+            throw new IllegalArgumentException(
+                    "pipeline.flink-conf.execution.checkpointing.num-retained must be configured in the engine settings");
+        }
+        JsonNode retained = flinkConf.get("execution.checkpointing.num-retained");
             int retainedCount;
             try {
                 retainedCount = retained.isNumber()
@@ -118,29 +120,21 @@ public final class DataSyncPipelineBuilder {
                         exception);
             }
             if (retainedCount < 3) {
-                // The Master keeps three recovery paths; Flink must not delete one before it is used.
-                flinkConf.put("execution.checkpointing.num-retained", 3);
+                throw new IllegalArgumentException(
+                        "pipeline.flink-conf.execution.checkpointing.num-retained must be at least 3");
             }
         }
-        String retention = flinkConf.has("execution.checkpointing.externalized-checkpoint-retention")
-                ? flinkConf.path("execution.checkpointing.externalized-checkpoint-retention").asText()
-                : "RETAIN_ON_CANCELLATION";
+        String retention = flinkConf.path("execution.checkpointing.externalized-checkpoint-retention").asText();
         if (!"RETAIN_ON_CANCELLATION".equalsIgnoreCase(retention)) {
             throw new IllegalArgumentException(
                     "pipeline.flink-conf.execution.checkpointing.externalized-checkpoint-retention "
                             + "must be RETAIN_ON_CANCELLATION for recoverable DataSync tasks");
         }
-        flinkConf.put("execution.checkpointing.externalized-checkpoint-retention", "RETAIN_ON_CANCELLATION");
-
-        String storage = flinkConf.has("execution.checkpointing.storage")
-                ? flinkConf.path("execution.checkpointing.storage").asText()
-                : "filesystem";
+        String storage = flinkConf.path("execution.checkpointing.storage").asText();
         if (!"filesystem".equalsIgnoreCase(storage)) {
             throw new IllegalArgumentException(
                     "pipeline.flink-conf.execution.checkpointing.storage must be filesystem");
         }
-        flinkConf.put("execution.checkpointing.storage", "filesystem");
-
         if (!flinkConf.has("execution.checkpointing.dir")) {
             JsonNode legacyDirectory = flinkConf.get("state.checkpoints.dir");
             if (legacyDirectory != null && !legacyDirectory.isNull()
