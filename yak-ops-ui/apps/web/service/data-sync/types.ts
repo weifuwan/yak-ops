@@ -258,6 +258,17 @@ export interface DataSyncMetricsTableReport {
   ddlEvents: number | null;
 }
 
+export interface DataSyncOffsetPoint {
+  sourceKey: string;
+  offsetType: string;
+  displayValue: string;
+  positionValue: string;
+  positionDelta: string;
+  unit?: string | null;
+  sequence: number;
+  collectedAt: number;
+}
+
 export interface DataSyncMetricsExecutionReport {
   executionId: string;
   jobId: string;
@@ -274,6 +285,7 @@ export interface DataSyncMetricsExecutionReport {
   latestSnapshot: DataSyncMetricsSnapshot | null;
   finalSnapshot: DataSyncMetricsSnapshot | null;
   tables: DataSyncMetricsTableReport[];
+  offsetPoints?: DataSyncOffsetPoint[];
 }
 
 export type DataSyncInstanceAction = "STOP" | "RESUME" | "RECOVER_FAILURE" | "RERUN";
