@@ -2,9 +2,12 @@ package io.yak.ops.plugin.task.datasync;
 
 import io.yak.ops.spi.enums.DbType;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.stream.Collectors;
 
 /** Resolves independent source and sink capabilities through the installed SPI providers. */
 public final class DataSyncConnectorRegistry {
@@ -52,6 +55,23 @@ public final class DataSyncConnectorRegistry {
             throw new IllegalArgumentException("No DATA_SYNC sink provider for " + key(type, connector));
         }
         return provider;
+    }
+
+    public List<String> supportedSourceTypes(String connector) {
+        return Arrays.stream(DbType.values())
+                .filter(type -> sources.values().stream().anyMatch(provider -> provider.supports(type, connector)))
+                .map(Enum::name)
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
+    public List<String> supportedSinkTypes(String connector) {
+        return Arrays.stream(DbType.values())
+                .filter(type -> sinks.values().stream().anyMatch(provider -> provider.getDbType() == type
+                        && provider.getConnectorType().equalsIgnoreCase(connector)))
+                .map(Enum::name)
+                .sorted()
+                .collect(Collectors.toList());
     }
 
     private static String key(DbType type, String connector) {

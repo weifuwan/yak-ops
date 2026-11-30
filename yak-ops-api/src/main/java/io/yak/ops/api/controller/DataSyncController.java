@@ -10,6 +10,7 @@ import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.service.DataSyncService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
+import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -53,6 +54,13 @@ public class DataSyncController extends BaseController {
     public Result<DataSyncOverviewVO> overview(@RequestAttribute(Constants.SESSION_USER) User user,
                                                @PathVariable long projectCode) {
         return Result.success(dataSyncService.getOverview(user, projectCode));
+    }
+
+    @GetMapping("/capabilities")
+    public Result<DataSyncCapabilitiesVO> capabilities(
+            @RequestAttribute(Constants.SESSION_USER) User user,
+            @PathVariable long projectCode) {
+        return Result.success(dataSyncService.getCapabilities(user, projectCode));
     }
 
     @GetMapping("/overview/executions")

@@ -6,6 +6,7 @@ import io.yak.ops.api.enums.DataSyncInstanceAction;
 import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.utils.PageInfo;
+import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -29,6 +30,8 @@ public interface DataSyncService {
                                        DataSyncScope scope, DataSyncType syncType);
 
     DataSyncOverviewVO getOverview(User user, long projectCode);
+
+    DataSyncCapabilitiesVO getCapabilities(User user, long projectCode);
 
     DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
                                                LocalDate startDate, LocalDate endDate);

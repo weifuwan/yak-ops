@@ -14,6 +14,7 @@ import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolv
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.utils.PageInfo;
+import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -67,7 +68,6 @@ import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncPipelineBuilder;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
-import io.yak.ops.spi.enums.DbType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -158,6 +158,16 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
 
     @Override
     public DataSyncOverviewVO getOverview(User user, long projectCode) {
+    @Override
+    public DataSyncCapabilitiesVO getCapabilities(User user, long projectCode) {
+        authorizeRead(user, projectCode);
+        return DataSyncCapabilitiesVO.builder()
+                .realtimeSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("mysql"))
+                .offlineSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("jdbc"))
+                .sinkTypes(dataSyncPipelineBuilder.supportedSinkTypes("jdbc"))
+                .build();
+    }
+
         authorizeRead(user, projectCode);
         List<DataSyncOverviewTaskRow> tasks = taskDefinitionDao.queryDataSyncOverview(projectCode);
         int online = 0;
@@ -255,7 +265,12 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
 
     private static DataSyncScope taskScope(String taskParams) {
         try {
-            JsonNode definition = JSONUtils.parseObject(taskParams).path("definition");
+            JsonNode parameters = JSONUtils.parseObject(taskParams);
+            JsonNode explicitScope = parameters.path("scope");
+            if (explicitScope.isTextual()) {
+                return DataSyncScope.valueOf(explicitScope.asText());
+            }
+            JsonNode definition = parameters.path("definition");
             String mode = definition.path("pipeline").path("execution.runtime-mode").asText("");
             String tables = definition.path("source").path("tables").asText("");
             String[] sources = Arrays.stream(tables.split(","))
@@ -1028,8 +1043,17 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         if (source == null || sink == null) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
-        if (source.getType() != DbType.MYSQL || sink.getType() != DbType.MYSQL) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "datasource type");
+        try {
+            dataSyncPipelineBuilder.validateConnectors(
+                    definition,
+                    toDataSourceParameters(source),
+                    toDataSourceParameters(sink));
+        } catch (RuntimeException error) {
+            String reason = error.getMessage();
+            log.warn("Unsupported DATA_SYNC datasource connector: {}", reason);
+            throw new ServiceException(
+                    Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "datasource type: " + (reason == null ? "unsupported connector" : reason));
         }
         return new DataSource[]{source, sink};
     }

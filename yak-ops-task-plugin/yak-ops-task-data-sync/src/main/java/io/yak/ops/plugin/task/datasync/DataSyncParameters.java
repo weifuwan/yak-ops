@@ -17,10 +17,12 @@ import lombok.Data;
 @Data
 public class DataSyncParameters extends AbstractParameters {
 
+    private String scope;
+
     private JsonNode definition;
 
     public void validate() {
-        new DataSyncPipelineValidator().validate(definition);
+        new DataSyncPipelineValidator().validate(definition, scope);
     }
 
     /** Returns the validated source-to-sink routes used to associate table metrics. */

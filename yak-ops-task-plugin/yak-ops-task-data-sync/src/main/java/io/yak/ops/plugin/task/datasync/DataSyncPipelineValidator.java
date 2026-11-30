@@ -41,6 +41,10 @@ public final class DataSyncPipelineValidator {
             Set.of("source-table", "projection", "filter", "primary-keys");
 
     public void validate(JsonNode definition) {
+        validate(definition, null);
+    }
+
+    public void validate(JsonNode definition, String scope) {
         object(definition, "definition");
         rejectCredentials(definition);
         JsonNode source = definition.path("source");
@@ -88,6 +92,7 @@ public final class DataSyncPipelineValidator {
                 .filter(value -> !value.isEmpty())
                 .collect(Collectors.toList());
         boolean databaseScope = sourceTables.size() == 1 && isDatabasePattern(sourceTables.get(0));
+        validateScope(scope, jdbcSource, databaseScope, sourceTables);
         if (jdbcSource && databaseScope) {
             throw new IllegalArgumentException(
                     "JDBC source V1 requires explicit tables and does not support database-wide patterns");
@@ -259,6 +264,37 @@ public final class DataSyncPipelineValidator {
                 throw new IllegalArgumentException("Invalid Flink CDC Pipeline YAML", e);
             }
             throw new IllegalArgumentException("Invalid Flink CDC Pipeline YAML: " + reason, e);
+        }
+    }
+
+    private static void validateScope(
+            String scope,
+            boolean jdbcSource,
+            boolean databasePattern,
+            List<String> sourceTables) {
+        if (scope == null || scope.trim().isEmpty()) {
+            return;
+        }
+        boolean valid;
+        switch (scope) {
+            case "SINGLE_TABLE":
+                valid = !databasePattern && sourceTables.size() == 1;
+                break;
+            case "MULTI_TABLE":
+                valid = !databasePattern && sourceTables.size() >= 2;
+                break;
+            case "DATABASE":
+                // CDC uses a live database pattern; JDBC stores the fixed table list.
+                valid = jdbcSource
+                        ? !databasePattern && !sourceTables.isEmpty()
+                        : databasePattern;
+                break;
+            default:
+                throw new IllegalArgumentException("scope: unsupported value");
+        }
+        if (!valid) {
+            throw new IllegalArgumentException(
+                    "scope does not match the source table selection: " + scope);
         }
     }
 

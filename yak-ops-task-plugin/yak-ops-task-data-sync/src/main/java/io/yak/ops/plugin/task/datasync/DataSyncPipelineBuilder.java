@@ -21,6 +21,25 @@ public final class DataSyncPipelineBuilder {
 
     private final DataSyncConnectorRegistry providers = new DataSyncConnectorRegistry();
 
+    public List<String> supportedSourceTypes(String connectorType) {
+        return providers.supportedSourceTypes(connectorType);
+    }
+
+    public List<String> supportedSinkTypes(String connectorType) {
+        return providers.supportedSinkTypes(connectorType);
+    }
+
+    /** Validates that selected datasource types have installed providers for this Pipeline. */
+    public void validateConnectors(
+            JsonNode rawDefinition,
+            DataSourceParameters sourceResource,
+            DataSourceParameters sinkResource) {
+        JsonNode source = rawDefinition.path("source");
+        JsonNode sink = rawDefinition.path("sink");
+        providers.source(sourceResource.getType(), source.path("type").asText());
+        providers.sink(sinkResource.getType(), sink.path("type").asText());
+    }
+
     public String preview(
                           JsonNode rawDefinition,
                           DataSourceParameters sourceResource,
