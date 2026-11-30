@@ -276,7 +276,9 @@ function GrpcTaskWorkspace({
                   items={Object.fromEntries(GRPC_STATUS_CODES.map((code) => [code, code]))}
                   value={form.condition}
                   disabled={readOnly}
-                  onValueChange={(value) => updateField("condition", value)}
+                  onValueChange={(value) => {
+                    if (value) updateField("condition", value);
+                  }}
                 >
                   <SelectTrigger variant="outlined" className="w-full" aria-label="期望 gRPC 状态码">
                     <SelectValue placeholder="选择 gRPC 状态码" />
