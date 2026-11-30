@@ -8,7 +8,6 @@ import {
   XCircle,
   CalendarClock,
   ClipboardList,
-  GitBranch,
   History,
   ListChecks,
   SlidersHorizontal,
@@ -37,7 +36,6 @@ import { TaskTypeBadgeIcon } from "./workflow-editor/components/task-type-badge-
 import { WorkflowTreeIcon } from "./workflow-editor/components/workflow-tree-icon";
 import { useDataDevelopmentWorkbench } from "./workbench-context";
 import { BackfillEditor } from "./backfill/editor";
-import { WorkflowLineageEditor } from "./workflow-lineage/editor";
 import { TaskInstanceDetailView } from "./task-instance-records/detail-view";
 import { ProjectParameterEditor } from "./project-parameters/editor";
 
@@ -189,8 +187,6 @@ export function DataDevelopmentWorkbench() {
                       <Table2 size={15} className="shrink-0 text-[#667085]" />
                     ) : tab.kind === "backfill-workflow" ? (
                       <CalendarClock size={15} className="shrink-0 text-[#667085]" />
-                    ) : tab.kind === "workflow-lineage" ? (
-                      <GitBranch size={15} className="shrink-0 text-[#667085]" />
                     ) : tab.kind === "task-instance" ? (
                       <ListChecks size={15} className="shrink-0 text-[#667085]" />
                     ) : tab.kind === "project-parameter" ? (
@@ -475,18 +471,6 @@ export function DataDevelopmentWorkbench() {
                 className={tabClassName}
               >
                 <BackfillEditor workflow={tab.workflow} />
-              </div>
-            );
-          }
-
-          if (tab.kind === "workflow-lineage") {
-            return (
-              <div
-                key={tab.id}
-                aria-hidden={!isActive}
-                className={tabClassName}
-              >
-                <WorkflowLineageEditor workflow={tab.workflow} />
               </div>
             );
           }
