@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.reader;
 
 import org.apache.flink.api.connector.source.SourceReaderContext;
 import org.apache.flink.cdc.common.event.Event;
+import org.apache.flink.cdc.connectors.jdbc.enumerator.JdbcSplitFinishedEvent;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 import org.apache.flink.cdc.connectors.jdbc.split.JdbcSourceSplit;
 import org.apache.flink.connector.base.source.reader.SingleThreadMultiplexSourceReaderBase;
@@ -13,16 +14,29 @@ public final class JdbcSourceReader
         extends SingleThreadMultiplexSourceReaderBase<
                 JdbcRecord, Event, JdbcSourceSplit, JdbcSourceSplitState> {
 
+    private final SourceReaderContext context;
+
     public JdbcSourceReader(JdbcSourceConfig config, SourceReaderContext context) {
+        this(config, context, new JdbcSourceReaderMetrics(context.metricGroup()));
+    }
+
+    private JdbcSourceReader(
+            JdbcSourceConfig config,
+            SourceReaderContext context,
+            JdbcSourceReaderMetrics metrics) {
         super(
                 () -> new JdbcSplitReader(config),
-                new JdbcRecordEmitter(),
+                new JdbcRecordEmitter(metrics),
                 context.getConfiguration(),
                 context);
+        this.context = context;
     }
 
     @Override
-    protected void onSplitFinished(Map<String, JdbcSourceSplitState> finishedSplitIds) {}
+    protected void onSplitFinished(Map<String, JdbcSourceSplitState> finishedSplitIds) {
+        finishedSplitIds.keySet().forEach(
+                splitId -> context.sendSourceEventToCoordinator(new JdbcSplitFinishedEvent(splitId)));
+    }
 
     @Override
     protected JdbcSourceSplitState initializedState(JdbcSourceSplit split) {
