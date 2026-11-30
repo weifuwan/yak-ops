@@ -5,7 +5,6 @@ import { RunHistoryPanel } from "../run-history";
 import { DataCatalogPanel } from "../data-catalog";
 import { OperationHistoryPanel } from "../operation-history";
 import { BackfillPanel } from "../backfill/panel";
-import { WorkflowLineagePanel } from "../workflow-lineage/panel";
 import { TaskInstanceRecordsPanel } from "../task-instance-records/panel";
 import { ProjectParametersPanel } from "../project-parameters/panel";
 import type { DataDevelopmentSection } from "./development-rail";
@@ -39,7 +38,6 @@ export function DevelopmentPanel({
 
   if (activeSection === "manual") return <ManualRunPanel width={width} />;
   if (activeSection === "backfill") return <BackfillPanel width={width} />;
-  if (activeSection === "lineage") return <WorkflowLineagePanel width={width} />;
   if (activeSection === "task-instances") {
     return <TaskInstanceRecordsPanel width={width} />;
   }
