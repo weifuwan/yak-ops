@@ -15,6 +15,7 @@ public interface SourceReaderMetrics {
     void updateLastReceivedEventTime(Long eventTimestamp);
     void markRecord();
     void updateRecordCounters(SourceRecord record);
+    void updateSourceOffset(SourceOffset offset);
     void recordDataChange(TableId tableId, Envelope.Operation operation);
     void recordSchemaChange(TableId tableId);
 }
