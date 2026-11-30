@@ -28,6 +28,7 @@ public final class JdbcSplitEnumerator
     private final SplitEnumeratorContext<JdbcSourceSplit> context;
     private final JdbcSourceConfig config;
     private final JdbcEnumeratorState restoredState;
+    private final JdbcSourceEnumeratorMetrics metrics;
     private final Queue<JdbcSourceSplit> pending = new ArrayDeque<>();
     private final java.util.Map<Integer, Queue<JdbcSourceSplit>> pendingByReader =
             new java.util.HashMap<>();
@@ -43,6 +44,7 @@ public final class JdbcSplitEnumerator
         this.context = context;
         this.config = config;
         this.restoredState = restoredState;
+        this.metrics = new JdbcSourceEnumeratorMetrics(context.metricGroup());
     }
 
     @Override
@@ -56,6 +58,8 @@ public final class JdbcSplitEnumerator
             restoredState.getPendingSplitsByReader().forEach(
                     (reader, splits) ->
                             pendingByReader.put(reader, new ArrayDeque<>(splits)));
+            metrics.registerSplits(new ArrayList<>(pending));
+            pendingByReader.values().forEach(splits -> metrics.registerSplits(new ArrayList<>(splits)));
             enumerationCompleted = restoredState.isEnumerationCompleted();
         }
         if (!enumerationCompleted) {
@@ -78,6 +82,7 @@ public final class JdbcSplitEnumerator
                         throw new IllegalStateException(
                                 "Failed to enumerate JDBC source splits", failure);
                     }
+                    metrics.registerSplits(splits);
                     pending.addAll(splits);
                     enumerationCompleted = true;
                     assignPending();
@@ -118,7 +123,9 @@ public final class JdbcSplitEnumerator
         int index = 0;
         while (!pending.isEmpty()) {
             int reader = readers.get(index++ % readers.size());
-            context.assignSplit(pending.remove(), reader);
+            JdbcSourceSplit split = pending.remove();
+            metrics.markAssigned(split);
+            context.assignSplit(split, reader);
         }
         for (Integer reader : readers) {
             context.signalNoMoreSplits(reader);
@@ -155,12 +162,18 @@ public final class JdbcSplitEnumerator
             return;
         }
         while (!returned.isEmpty()) {
-            context.assignSplit(returned.remove(), subtaskId);
+            JdbcSourceSplit split = returned.remove();
+            metrics.markAssigned(split);
+            context.assignSplit(split, subtaskId);
         }
     }
 
     @Override
-    public void handleSourceEvent(int subtaskId, SourceEvent sourceEvent) {}
+    public void handleSourceEvent(int subtaskId, SourceEvent sourceEvent) {
+        if (sourceEvent instanceof JdbcSplitFinishedEvent) {
+            metrics.markFinished(((JdbcSplitFinishedEvent) sourceEvent).getSplitId());
+        }
+    }
 
     @Override
     public JdbcEnumeratorState snapshotState(long checkpointId) {
