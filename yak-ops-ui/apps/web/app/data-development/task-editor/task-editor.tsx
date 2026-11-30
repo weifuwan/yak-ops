@@ -39,6 +39,11 @@ const RemoteShellTaskEditor = lazy(async () => {
   return { default: module.RemoteShellTaskEditor };
 });
 
+const GrpcTaskEditor = lazy(async () => {
+  const module = await import("./grpc");
+  return { default: module.GrpcTaskEditor };
+});
+
 type TaskEditorProps = {
   workflowCode: number;
   task: WorkflowTaskRecord;
@@ -89,6 +94,7 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
   const taskName = task.name || "未命名节点";
   const taskType = task.taskType || "UNKNOWN";
   const isHttpTask = taskType.toUpperCase() === "HTTP";
+  const isGrpcTask = taskType.toUpperCase() === "GRPC";
   const isJavaTask = taskType.toUpperCase() === "JAVA";
   const isRemoteShellTask = taskType.toUpperCase() === "REMOTESHELL";
   const isShellTask = taskType.toUpperCase() === "SHELL";
@@ -175,6 +181,31 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
           onDirtyChange={handleDirtyChange}
           onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}
         />
+      ) : isGrpcTask ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-label="正在加载 gRPC 编辑器"
+              className="flex min-h-0 flex-1 items-center justify-center"
+            >
+              <LoadingIndicator />
+              <span className="sr-only">正在加载 gRPC 编辑器</span>
+            </div>
+          }
+        >
+          <GrpcTaskEditor
+            workflowCode={workflowCode}
+            task={task}
+            taskName={taskName}
+            isDraft={isDraft}
+            readOnly={readOnly}
+            canRun={readOnly && !isDraft}
+            onApplyTask={applyTask}
+            onDirtyChange={handleDirtyChange}
+            onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}
+          />
+        </Suspense>
       ) : isPythonTask ? (
         <Suspense
           fallback={
