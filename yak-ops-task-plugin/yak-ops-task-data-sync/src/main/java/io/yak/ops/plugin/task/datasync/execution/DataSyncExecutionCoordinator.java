@@ -428,7 +428,6 @@ public class DataSyncExecutionCoordinator {
                 .summary(summary)
                 .tables(tables)
                 .offsets("STALE".equals(snapshot.getMetricsState())
-                        || "UNAVAILABLE".equals(snapshot.getMetricsState())
                         ? Collections.emptyList() : snapshot.getSourceOffsets())
                 .recoveryPoint(recoveryPoint == null ? null : DataSyncRecoveryPointReport.builder()
                         .recoveryPointId(recoveryPoint.getRecoveryPointId())
