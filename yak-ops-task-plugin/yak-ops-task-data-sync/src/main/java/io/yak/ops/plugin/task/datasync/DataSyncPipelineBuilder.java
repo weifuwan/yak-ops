@@ -46,6 +46,15 @@ public final class DataSyncPipelineBuilder {
         maskPassword(source);
         maskPassword(sink);
 
+        String runtimeMode = pipeline.path("execution.runtime-mode").asText("STREAMING");
+        if ("STREAMING".equalsIgnoreCase(runtimeMode)) {
+            configureCheckpointing(pipeline);
+        } else if ("BATCH".equalsIgnoreCase(runtimeMode)) {
+            clearCheckpointing(pipeline);
+        } else {
+            throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);
+        }
+
         Map<String, Object> yaml = JSONUtils.parseObject(
                 JSONUtils.toJsonString(definition), new TypeReference<Map<String, Object>>() {
                 });
