@@ -82,8 +82,9 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   );
 
   useEffect(() => {
-    if (allowedSourceTypes.length && !allowedSourceTypes.includes(sourceType)) {
-      setSourceType(allowedSourceTypes[0]);
+    const sourceTypes = allowedSourceTypesKey.split("|").filter(Boolean);
+    if (sourceTypes.length && !sourceTypes.includes(sourceType)) {
+      setSourceType(sourceTypes[0]);
     }
   }, [allowedSourceTypesKey, sourceType]);
 
