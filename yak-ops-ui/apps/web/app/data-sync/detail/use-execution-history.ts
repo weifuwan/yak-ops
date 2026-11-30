@@ -28,7 +28,10 @@ export function useExecutionHistory(
   const [searchParams, setSearchParams] = useSearchParams();
   const executionId = searchParams.get("executionId");
   const workflowInstanceId = searchParams.get("workflowInstanceId");
-  const activeTab = searchParams.get("tab") === "log" ? "log" : "status";
+  const requestedTab = searchParams.get("tab");
+  const activeTab = requestedTab === "log" || requestedTab === "offset"
+    ? requestedTab
+    : "status";
   const [status, setStatus] = useState<DataSyncInstanceStatus | "ALL">("ALL");
   const [pageNo, setPageNo] = useState(1);
   const [autoRefresh, setAutoRefresh] = useState(true);

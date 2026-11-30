@@ -199,6 +199,7 @@ export function DataSyncTaskDetailPage() {
             <ExecutionTabs
               workflow={workflowInstanceId ? selectedWorkflow : undefined}
               pendingWorkflowId={workflowInstanceId ? Number(workflowInstanceId) : undefined}
+              realtime={realtime}
               activeTab={activeTab}
               onChangeTab={changeTab}
               selectedInstance={selectedInstance}

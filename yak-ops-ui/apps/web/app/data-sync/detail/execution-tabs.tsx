@@ -8,10 +8,12 @@ import {
   isActiveDataSyncInstance,
 } from "../execution/execution-detail";
 import { TaskInstanceLogPanel } from "./log/task-instance-log-panel";
+import { OffsetTrendChart } from "../execution/offset-trend-chart";
 
 interface Props {
   workflow?: DataSyncWorkflowInstance;
   pendingWorkflowId?: number;
+  realtime: boolean;
   activeTab: string;
   onChangeTab: (value: string) => void;
   selectedInstance?: DataSyncInstanceRecord;
@@ -26,6 +28,7 @@ interface Props {
 export function ExecutionTabs({
   workflow,
   pendingWorkflowId,
+  realtime,
   activeTab,
   onChangeTab,
   selectedInstance,
@@ -72,9 +75,10 @@ export function ExecutionTabs({
     </>
   );
   return (
-    <Tabs value={activeTab} onValueChange={changeTab}>
+    <Tabs value={!realtime && activeTab === "offset" ? "status" : activeTab} onValueChange={changeTab}>
       <TabsList>
         <TabsTab value="status">执行状态</TabsTab>
+        {realtime ? <TabsTab value="offset">偏移量</TabsTab> : null}
         <TabsTab value="log">运行日志</TabsTab>
       </TabsList>
 
@@ -116,6 +120,27 @@ export function ExecutionTabs({
           </div>
         )}
       </TabsPanel>
+
+      {realtime ? (
+        <TabsPanel value="offset" className="pt-4">
+          {selectedInstance ? (
+            <>
+              <div className="flex justify-end pb-3">{controls}</div>
+              <OffsetTrendChart points={selectedInstance.metricsReport?.offsetPoints ?? []} />
+            </>
+          ) : selectedLoading ? (
+            <div className="flex min-h-40 items-center justify-center">
+              <Spinner size="medium" label="加载偏移量数据" />
+            </div>
+          ) : (
+            <div className="py-12 text-center text-sm text-[var(--yak-components-muted-text)]">
+              {pendingWorkflowId
+                ? "任务尚未派发到 Worker，暂无偏移量数据"
+                : "选择左侧执行记录"}
+            </div>
+          )}
+        </TabsPanel>
+      ) : null}
 
       <TabsPanel value="log" className="pt-4">
         {selectedInstance && activeTab === "log" ? (

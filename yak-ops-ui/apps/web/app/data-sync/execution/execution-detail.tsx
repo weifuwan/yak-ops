@@ -9,7 +9,6 @@ import type { DataSyncInstanceRecord, DataSyncInstanceStatus } from "@/service/d
 import { ExecutionProgressBar } from "./execution-progress-bar";
 import { ExecutionStages } from "./execution-stages";
 import { TableExecutionResults } from "./table-execution-results";
-import { OffsetTrendChart } from "./offset-trend-chart";
 import "./execution-detail.css";
 
 export const isActiveDataSyncInstance = (record?: Pick<DataSyncInstanceRecord, "status">): boolean =>
@@ -197,9 +196,6 @@ export function DataSyncExecutionDetailContent({
         </div>
       ) : null}
       <ExecutionProgressCard record={record} />
-      {record.syncType === "REALTIME" ? (
-        <OffsetTrendChart points={record.metricsReport?.offsetPoints ?? []} />
-      ) : null}
       <div className="min-w-0 pt-4">
         <TableExecutionResults
           record={record}
