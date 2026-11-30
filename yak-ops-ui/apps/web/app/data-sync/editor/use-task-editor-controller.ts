@@ -47,9 +47,15 @@ export function useTaskEditorController(
     remark: initialTask?.remark || initialDraft?.remark || "",
     definition: structuredClone(initialDefinition || initialDraft!.definition),
   }));
-  const [baseline, setBaseline] = useState(() => pipelineFingerprint(authored));
+  const persistedDefinition = initialTask?.parameters?.definition;
+  const [baseline, setBaseline] = useState(() =>
+    pipelineFingerprint({
+      ...authored,
+      definition: persistedDefinition ?? authored.definition,
+    }),
+  );
   const [baselineDefinition, setBaselineDefinition] = useState(() =>
-    pipelineFingerprint(authored.definition),
+    pipelineFingerprint(persistedDefinition ?? authored.definition),
   );
   const [propertiesOpen, setPropertiesOpen] = useState<boolean | undefined>();
   const [advancedOpen, setAdvancedOpen] = useState<boolean | undefined>();
