@@ -152,6 +152,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
 
     for (const table of selectedTables) {
       if (
+        editor.definition.source.type !== "jdbc" &&
         table.primaryKeys !== undefined &&
         table.primaryKeys.length === 0 &&
         !chunkKeyColumn(editor.definition, table)
@@ -175,12 +176,8 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
         newTaskPath="/data-sync/new/multi-table"
         sourceType={editor.sourceType}
         targetType={editor.sinkType}
-        sourceDataSources={editor.dataSources.filter(
-          (item) => item.dbType === "MYSQL",
-        )}
-        targetDataSources={editor.dataSources.filter(
-          (item) => item.dbType === "MYSQL",
-        )}
+        sourceDataSources={editor.sourceDataSources}
+        targetDataSources={editor.targetDataSources}
         sourceDataSourceId={editor.sourceId}
         targetDataSourceId={editor.sinkId}
         loading={editor.dataSourcesLoading}

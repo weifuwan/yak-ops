@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@yak-ops/yak-ui";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import type { DataSyncScope } from "@/service/data-sync";
+import { getDataSyncCapabilities, type DataSyncScope } from "@/service/data-sync";
 import {
   clearNativeDraft,
   nativeDraftKey,
@@ -66,6 +66,11 @@ export function useTaskEditorController(
   const [error, setError] = useState("");
   const { dataSources, dataSourcesLoading, dataSourcesError, loadDataSources } =
     useEditorDataSources(connections);
+  const capabilitiesQuery = useQuery({
+    queryKey: ["data-sync-capabilities", currentUser?.id],
+    queryFn: getDataSyncCapabilities,
+    enabled: Boolean(currentUser?.id),
+  });
 
   const definition = authored.definition;
   const steps = useMemo(() => pipelineSteps(definition), [definition]);
@@ -87,6 +92,15 @@ export function useTaskEditorController(
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
   const sourceType = sourceDatasource?.dbType || initialDraft?.sourceType || "MYSQL";
   const sinkType = sinkDatasource?.dbType || initialDraft?.targetType || "MYSQL";
+  const supportedSourceTypes = definition.source.type === "jdbc"
+    ? capabilitiesQuery.data?.offlineSourceTypes ?? []
+    : capabilitiesQuery.data?.realtimeSourceTypes ?? [];
+  const sourceDataSources = dataSources.filter((item) =>
+    supportedSourceTypes.includes(item.dbType || ""),
+  );
+  const targetDataSources = dataSources.filter((item) =>
+    (capabilitiesQuery.data?.sinkTypes ?? []).includes(item.dbType || ""),
+  );
 
   const dirty = pipelineFingerprint(authored) !== baseline;
   const definitionDirty =
@@ -108,6 +122,7 @@ export function useTaskEditorController(
       targetType: sinkType,
       scope,
       steps,
+      syncType: authored.definition.source.type === "jdbc" ? "OFFLINE" : "REALTIME",
       definition: authored.definition,
     });
   }, [
@@ -167,6 +182,7 @@ export function useTaskEditorController(
       const yaml = await previewNativeTask({
         name: authored.name.trim(),
         remark: authored.remark.trim(),
+        scope,
         definition,
       });
       setPreviewYaml(yaml);
@@ -195,11 +211,12 @@ export function useTaskEditorController(
       return;
     }
     const jdbcSource = definition.source.type === "jdbc";
-    const supportedSourceType = jdbcSource
-      ? Boolean(sourceType) && sourceType !== "SSH"
-      : sourceType === "MYSQL";
-    if (!supportedSourceType || sinkType !== "MYSQL") {
-      setError("当前 Runtime 支持 MySQL CDC 或已安装 JDBC 数据源的全量离线来源，目标为 MySQL");
+    const supportedSourceType = supportedSourceTypes.includes(sourceType);
+    const supportedSinkType = Boolean(
+      capabilitiesQuery.data?.sinkTypes.includes(sinkType),
+    );
+    if (!supportedSourceType || !supportedSinkType) {
+      setError("当前 Runtime 未安装所选数据源对应的同步 Connector，请检查连接器能力");
       return;
     }
     try {
@@ -216,6 +233,7 @@ export function useTaskEditorController(
       const value = {
         name: authored.name.trim(),
         remark: authored.remark.trim(),
+        scope,
         definition,
       };
       persisted =
@@ -275,9 +293,11 @@ export function useTaskEditorController(
     sinkDatasource,
     sourceType,
     sinkType,
+    sourceDataSources,
+    targetDataSources,
     dataSources,
     dataSourcesLoading,
-    dataSourcesError,
+    dataSourcesError: dataSourcesError || (capabilitiesQuery.isError ? "同步连接器能力加载失败，请重试" : ""),
     loadDataSources,
     dirty,
     locked,

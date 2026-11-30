@@ -145,6 +145,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       throw new Error("请选择来源表");
     }
     if (
+      editor.definition.source.type !== "jdbc" &&
       selectedSource.primaryKeys !== undefined &&
       selectedSource.primaryKeys.length === 0 &&
       !chunkKeyColumn(editor.definition, selectedSource)
@@ -167,12 +168,8 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
         newTaskPath="/data-sync/new/single-table"
         sourceType={editor.sourceType}
         targetType={editor.sinkType}
-        sourceDataSources={editor.dataSources.filter(
-          (item) => item.dbType === "MYSQL",
-        )}
-        targetDataSources={editor.dataSources.filter(
-          (item) => item.dbType === "MYSQL",
-        )}
+        sourceDataSources={editor.sourceDataSources}
+        targetDataSources={editor.targetDataSources}
         sourceDataSourceId={editor.sourceId}
         targetDataSourceId={editor.sinkId}
         loading={editor.dataSourcesLoading}
@@ -216,27 +213,34 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
 
         {selectedSource ? (
           <>
-            <ContentField label="快照切分列">
-              <Input
-                size="small"
-                variant="outlined"
-                value={chunkKeyColumn(editor.definition, selectedSource)}
-                placeholder={
-                  selectedSource.primaryKeys?.length
-                    ? "自动使用主键"
-                    : "请输入切分列"
-                }
-                onChange={(event) =>
-                  edit(
-                    setPipelineChunkKeyColumn(
-                      editor.definition,
-                      selectedSource,
-                      event.target.value,
-                    ),
-                  )
-                }
-              />
-            </ContentField>
+{editor.definition.source.type !== "jdbc" ? (
+              <ContentField label="快照切分列">
+                <Input
+                  size="small"
+                  variant="outlined"
+                  value={chunkKeyColumn(editor.definition, selectedSource)}
+                  placeholder={
+                    selectedSource.primaryKeys?.length
+                      ? "自动使用主键"
+                      : "请输入切分列"
+                  }
+                  onChange={(event) =>
+                    edit(
+                      setPipelineChunkKeyColumn(
+                        editor.definition,
+                        selectedSource,
+                        event.target.value,
+                      ),
+                    )
+                  }
+                />
+              </ContentField>
+            ) : (
+              <div className="text-xs text-[var(--yak-components-muted-text)]">
+                JDBC Source 使用自身的 Split 策略，无需配置 MySQL CDC 快照切分列。
+              </div>
+            )}
+
 
             <ContentField label="数据过滤" wide>
               <Input

@@ -25,6 +25,11 @@ export function MultiTableMapping({
   targetDatabase: string;
   onChange: (definition: PipelineDefinition) => void;
 }) {
+  const jdbcSource = definition.source.type === "jdbc";
+  const gridColumns = jdbcSource
+    ? "grid-cols-[220px_180px_180px_220px_220px_72px]"
+    : "grid-cols-[220px_180px_180px_180px_220px_220px_72px]";
+
   return (
     <ContentSection id="target" title="目标映射">
       {!sources.length ? (
@@ -34,11 +39,11 @@ export function MultiTableMapping({
       ) : (
         <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
           <div className="min-w-[1160px]">
-            <div className="grid grid-cols-[220px_180px_180px_180px_220px_220px_72px] bg-[var(--yak-color-hover)] text-xs font-medium">
+            <div className={`grid ${gridColumns} bg-[var(--yak-color-hover)] text-xs font-medium`}>
               <div className="px-3 py-2">来源表</div>
               <div className="px-3 py-2">目标表</div>
               <div className="px-3 py-2">目标同步主键</div>
-              <div className="px-3 py-2">快照切分列</div>
+              {!jdbcSource ? <div className="px-3 py-2">快照切分列</div> : null}
               <div className="px-3 py-2">字段映射</div>
               <div className="px-3 py-2">数据过滤</div>
               <div className="px-3 py-2 text-center">操作</div>
@@ -57,7 +62,7 @@ export function MultiTableMapping({
               return (
                 <div
                   key={sourcePath}
-                  className="grid grid-cols-[220px_180px_180px_180px_220px_220px_72px] items-center border-t border-[var(--yak-components-panel-border)] text-xs"
+                  className={`grid ${gridColumns} items-center border-t border-[var(--yak-components-panel-border)] text-xs`}
                 >
                   <div className="min-w-0 truncate px-3 py-2" title={sourcePath}>
                     {sourcePath}
@@ -111,30 +116,32 @@ export function MultiTableMapping({
                     />
                   </div>
 
-                  <div className="px-3 py-2">
-                    <Input
-                      size="small"
-                      variant="outlined"
-                      aria-label={source.table + " 快照切分列"}
-                      value={chunkKeyColumn(definition, source)}
-                      placeholder={
-                        !primaryKeysLoaded
-                          ? "加载中"
-                          : inheritedPrimaryKeys
-                            ? "自动使用主键"
-                            : "必填"
-                      }
-                      onChange={(event) =>
-                        onChange(
-                          setPipelineChunkKeyColumn(
-                            definition,
-                            source,
-                            event.target.value,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
+{!jdbcSource ? (
+                    <div className="px-3 py-2">
+                      <Input
+                        size="small"
+                        variant="outlined"
+                        aria-label={source.table + " 快照切分列"}
+                        value={chunkKeyColumn(definition, source)}
+                        placeholder={
+                          !primaryKeysLoaded
+                            ? "加载中"
+                            : inheritedPrimaryKeys
+                              ? "自动使用主键"
+                              : "必填"
+                        }
+                        onChange={(event) =>
+                          onChange(
+                            setPipelineChunkKeyColumn(
+                              definition,
+                              source,
+                              event.target.value,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  ) : null}
 
                   <div className="px-3 py-2">
                     <Input

@@ -50,7 +50,7 @@ export function toSyncTaskRecord(task: TaskDefinitionRecord): DataSyncTaskRecord
     sourceTable: source.table,
     targetDatabase: target.database,
     targetTable: target.table,
-    scope: pipelineScope(pipeline),
+    scope: pipelineScope(pipeline, task.parameters.scope),
     steps: pipelineSteps(pipeline),
     syncType: pipelineSyncType(pipeline),
     writeMode: "UPSERT",
