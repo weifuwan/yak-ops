@@ -56,7 +56,7 @@ export function ExecutionTabs({
     }
   })();
   const controls = (
-    <>
+    <div className="flex items-center gap-3">
       <label className="flex items-center gap-2 text-xs text-[var(--yak-components-collapse-section-icon)]">
         自动刷新
         <Switch size="small" checked={autoRefresh} onCheckedChange={setAutoRefresh} />
@@ -72,8 +72,8 @@ export function ExecutionTabs({
       >
         <RefreshCw size={14} />
       </Button>
-    </>
-  );
+    </div>
+  </div>
   return (
     <Tabs value={!realtime && activeTab === "offset" ? "status" : activeTab} onValueChange={changeTab}>
       <TabsList>
@@ -124,10 +124,10 @@ export function ExecutionTabs({
       {realtime ? (
         <TabsPanel value="offset" className="pt-4">
           {selectedInstance ? (
-            <>
-              <div className="flex justify-end pb-3">{controls}</div>
-              <OffsetTrendChart points={selectedInstance.metricsReport?.offsetPoints ?? []} />
-            </>
+            <OffsetTrendChart
+              points={selectedInstance.metricsReport?.offsetPoints ?? []}
+              controls={controls}
+            />
           ) : selectedLoading ? (
             <div className="flex min-h-40 items-center justify-center">
               <Spinner size="medium" label="加载偏移量数据" />
