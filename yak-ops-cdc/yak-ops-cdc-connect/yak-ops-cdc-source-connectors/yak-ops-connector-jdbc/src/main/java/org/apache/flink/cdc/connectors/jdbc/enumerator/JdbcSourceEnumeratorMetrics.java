@@ -23,6 +23,7 @@ public final class JdbcSourceEnumeratorMetrics {
     private final Map<String, TableMetrics> metricsBySplitId = new ConcurrentHashMap<>();
 
     public JdbcSourceEnumeratorMetrics(MetricGroup metricGroup) {
+        this.rootMetricGroup = metricGroup;
         metricGroup.gauge("numSnapshotSplitsProcessed", processed::get);
         metricGroup.gauge("numSnapshotSplitsRemaining", remaining::get);
         metricGroup.gauge("numSnapshotSplitsFinished", finished::get);
