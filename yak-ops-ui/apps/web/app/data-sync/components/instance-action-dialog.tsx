@@ -34,7 +34,7 @@ export function dataSyncInstanceActionDescription(
 
   const descriptions: Record<DataSyncInstanceAction, string> = {
     STOP: "停止当前离线工作流实例，不创建 Flink Savepoint。",
-    RESUME: "按工作流引擎的恢复规则继续执行。离线 JDBC Source V1 不提供 Checkpoint / Savepoint 断点续传。",
+    RESUME: "按工作流引擎的恢复规则继续执行。离线同步不使用平台管理的 Checkpoint / Savepoint 断点续传。",
     RECOVER_FAILURE: "恢复当前工作流实例中的失败任务，已成功的任务按工作流引擎规则处理。",
     RERUN: "重新运行当前工作流实例，按照工作流引擎的重跑规则执行。",
   };
