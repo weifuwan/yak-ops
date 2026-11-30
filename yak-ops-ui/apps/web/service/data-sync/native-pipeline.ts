@@ -288,6 +288,25 @@ export function setPipelineChunkKeyColumn(
   return next;
 }
 
+const DEFAULT_CHECKPOINT_CONFIG: Record<string, unknown> = {
+  "execution.checkpointing.interval": "30s",
+  "execution.checkpointing.num-retained": 3,
+  "execution.checkpointing.externalized-checkpoint-retention": "RETAIN_ON_CANCELLATION",
+  "execution.checkpointing.storage": "filesystem",
+};
+
+function withDefaultCheckpointConfig(definition: PipelineDefinition): PipelineDefinition {
+  const configured = definition.pipeline["flink-conf"];
+  if (configured !== undefined && configured !== null && !object(configured)) {
+    throw new Error("pipeline.flink-conf 必须是对象");
+  }
+  definition.pipeline["flink-conf"] = {
+    ...DEFAULT_CHECKPOINT_CONFIG,
+    ...(object(configured) ? configured : {}),
+  };
+  return definition;
+}
+
 export function createPipelineDefinition(
   steps: readonly DataSyncStep[] = ["SCHEMA", "FULL", "INCREMENTAL"],
   sourceConnector?: "mysql" | "jdbc",
@@ -315,6 +334,7 @@ export function createPipelineDefinition(
         "execution.runtime-mode": "BATCH",
         "schema.change.behavior": "evolve",
         parallelism: 1,
+        "flink-conf": { ...DEFAULT_CHECKPOINT_CONFIG },
       },
     };
   }
@@ -336,6 +356,7 @@ export function createPipelineDefinition(
       "execution.runtime-mode": startupMode === "snapshot" ? "BATCH" : "STREAMING",
       "schema.change.behavior": "evolve",
       parallelism: 1,
+      "flink-conf": { ...DEFAULT_CHECKPOINT_CONFIG },
     },
   };
 }
@@ -346,6 +367,7 @@ export function readPipelineDefinition(parameters: unknown): PipelineDefinition 
     throw new Error("缺少 Flink CDC Pipeline definition");
   }
   const definition = structuredClone(parameters.definition) as unknown as PipelineDefinition;
+  withDefaultCheckpointConfig(definition);
   validatePipelineDefinition(definition);
   return definition;
 }
@@ -538,6 +560,48 @@ export function validatePipelineDefinition(definition: unknown): asserts definit
   const source = definition.source;
   const sink = definition.sink;
   const pipeline = definition.pipeline;
+
+  const flinkConf = pipeline["flink-conf"];
+  if (!object(flinkConf)) {
+    throw new Error("请在高级配置的引擎参数中配置 Checkpoint");
+  }
+  const checkpointInterval = flinkConf["execution.checkpointing.interval"];
+  const normalizedInterval =
+    typeof checkpointInterval === "string"
+      ? checkpointInterval.trim().replace(/\s+/g, "")
+      : "";
+  if (
+    !normalizedInterval ||
+    /^(?:0+(?:\.0+)?)(?:ms|s|m|min|h|d)?$/i.test(normalizedInterval) ||
+    /^PT0S$/i.test(normalizedInterval)
+  ) {
+    throw new Error("Checkpoint 间隔必须是大于 0 的时长，例如 30s");
+  }
+  const retainedCheckpoints = Number(
+    flinkConf["execution.checkpointing.num-retained"],
+  );
+  if (!Number.isInteger(retainedCheckpoints) || retainedCheckpoints < 3) {
+    throw new Error("Checkpoint 保留数量不能小于 3");
+  }
+  if (
+    String(flinkConf["execution.checkpointing.externalized-checkpoint-retention"] || "").toUpperCase() !==
+    "RETAIN_ON_CANCELLATION"
+  ) {
+    throw new Error("Checkpoint 必须配置为取消后保留");
+  }
+  if (
+    String(flinkConf["execution.checkpointing.storage"] || "").toLowerCase() !==
+    "filesystem"
+  ) {
+    throw new Error("Checkpoint 存储必须使用文件系统");
+  }
+  const checkpointDirectory = flinkConf["execution.checkpointing.dir"];
+  if (
+    checkpointDirectory !== undefined &&
+    typeof checkpointDirectory !== "string"
+  ) {
+    throw new Error("Checkpoint 目录配置无效");
+  }
 
   const startupMode = source["scan.startup.mode"];
   const runtimeMode = pipeline["execution.runtime-mode"];
