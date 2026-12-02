@@ -6,7 +6,7 @@ This module assembles the API, Master, Worker, Alert Server, runtime plugins, co
 
 - Linux x86_64 (the scripts also work on most Linux distributions)
 - Java 17 or newer
-- MySQL 8.0, or PostgreSQL when `DATABASE=postgresql`
+- MySQL 8.0 or PostgreSQL
 - Node.js 22.13+ and npm only when building the UI and distribution
 - Maven Wrapper (included in the repository) or Maven 3.9+
 
@@ -172,4 +172,4 @@ Only expose the HTTP entry point as required. Keep Master, Worker, and Alert por
 
 ## PostgreSQL
 
-Set `DATABASE=postgresql` and provide a PostgreSQL `DB_URL`, username, and password in `conf/yak-ops_env.sh`. Ensure the PostgreSQL runtime driver and DAO dialect are included in the build before selecting this profile; the current StandaloneServer dependency set is packaged for MySQL by default.
+The distribution includes the PostgreSQL DAO dialect and JDBC driver. To use PostgreSQL, set `DATABASE=postgresql` and provide a PostgreSQL `DB_URL`, username, and password in `conf/yak-ops_env.sh`. Initialize an empty database with `bin/init-schema.sh` before the first start.
