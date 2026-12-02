@@ -56,7 +56,6 @@ services:
     volumes:
       - ./data/app:/data
       - ./data/logs:/var/log/yak-ops
-      - ./data/web:/opt/yak-ops/web:ro
     depends_on:
       mysql:
         condition: service_healthy
