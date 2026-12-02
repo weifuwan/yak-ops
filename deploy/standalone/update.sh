@@ -14,6 +14,7 @@ DEPLOY_DIR="$(cd -- "$(dirname -- "${SCRIPT_PATH}")" && pwd)"
 ROOT_DIR="$(cd -- "${DEPLOY_DIR}/../.." && pwd)"
 ENV_FILE="${DEPLOY_DIR}/.env"
 COMPOSE_FILE="${DEPLOY_DIR}/compose.yaml"
+FRONTEND_COMPOSE_FILE="${DEPLOY_DIR}/compose.frontend.yaml"
 WEB_DIR="${DEPLOY_DIR}/data/web"
 BACKUP_DIR="${DEPLOY_DIR}/data/frontend-backups"
 VERSION_FILE="${DEPLOY_DIR}/data/frontend-version"
@@ -67,7 +68,8 @@ compose() {
   docker compose \
     --project-directory "${DEPLOY_DIR}" \
     --env-file "${ENV_FILE}" \
-    -f "${COMPOSE_FILE}" "$@"
+    -f "${COMPOSE_FILE}" \
+    -f "${FRONTEND_COMPOSE_FILE}" "$@"
 }
 
 if ! docker compose version >/dev/null 2>&1; then
