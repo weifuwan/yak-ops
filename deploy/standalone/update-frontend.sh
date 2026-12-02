@@ -59,7 +59,6 @@ if ! git -C "${ROOT_DIR}" diff --quiet || ! git -C "${ROOT_DIR}" diff --cached -
   exit 1
 fi
 
-OLD_COMMIT="$(git -C "${ROOT_DIR}" rev-parse --short HEAD)"
 echo "[1/5] Fetching the latest yak-ops main branch..."
 git -C "${ROOT_DIR}" fetch --prune origin main
 git -C "${ROOT_DIR}" checkout main
