@@ -5,7 +5,7 @@
     <parent>
         <groupId>io.yak.ops</groupId>
         <artifactId>yak-ops-scheduler-plugin</artifactId>
-        <version>1.4.0</version>
+        <version>2.0.0</version>
     </parent>
 
     <artifactId>yak-ops-scheduler-all</artifactId>
