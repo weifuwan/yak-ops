@@ -56,8 +56,8 @@ if [[ -n "${PREVIOUS_CONTAINER}" ]]; then
   fi
 fi
 
-echo "[2/4] Building image yak-ops-standalone:${NEW_COMMIT}..."
-if ! compose build --pull yak-ops; then
+echo "[2/4] Building image yak-ops-standalone:${NEW_COMMIT} (reuse locally cached base images)..."
+if ! compose build yak-ops; then
   echo "Docker image build failed. The currently running container was not replaced." >&2
   exit 1
 fi
