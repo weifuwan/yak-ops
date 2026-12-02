@@ -201,13 +201,13 @@ limitations under the License.
                 </property>
             </activation>
             <dependencies>
-        <dependency>
-            <groupId>io.yak.ops</groupId>
-            <artifactId>yak-ops-connector-postgres-cdc</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-            <type>test-jar</type>
-        </dependency>
+                <dependency>
+                    <groupId>io.yak.ops</groupId>
+                    <artifactId>yak-ops-connector-postgres-cdc</artifactId>
+                    <version>${project.version}</version>
+                    <scope>test</scope>
+                    <type>test-jar</type>
+                </dependency>
             </dependencies>
         </profile>
     </profiles>
