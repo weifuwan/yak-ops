@@ -1,0 +1,15 @@
+# Keep the lockfile portable (PyPI URLs and hashes stay unchanged), while
+# routing registry lookups and artifact downloads through the domestic mirror.
+# Requires uv >= 0.13.10; proxy-index is currently a preview feature.
+preview-features = ["proxy-index"]
+
+[[index]]
+name = "pypi"
+url = "https://pypi.org/simple/"
+default = true
+
+[[proxy-index]]
+name = "aliyun-pypi"
+url = "https://mirrors.aliyun.com/pypi/simple/"
+artifact-base-url = "https://mirrors.aliyun.com/pypi/packages/"
+proxy-for = "pypi"

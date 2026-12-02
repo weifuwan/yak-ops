@@ -18,9 +18,10 @@ RUN --mount=type=cache,id=yak-ops-agent-pip-cache,target=/root/.cache/pip,sharin
       --index-url "${YAK_AGENT_PIP_INDEX_URL}" \
       --retries 5 \
       --timeout 60 \
-      'uv==0.13.6'
+      'uv==0.13.10'
 
 COPY yak-ops-agent/pyproject.toml yak-ops-agent/uv.lock ./
+COPY deploy/standalone/uv.toml ./uv.toml
 RUN --mount=type=cache,id=yak-ops-agent-uv-cache,target=/root/.cache/uv,sharing=locked \
     uv sync --locked --no-dev --no-install-project
 

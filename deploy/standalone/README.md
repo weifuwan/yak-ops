@@ -241,9 +241,15 @@ container is not replaced; if startup/health fails, the previous running
 Agent image is restored when available. A failure after the Java/UI update
 does not roll back those already successful components.
 
-The Agent image uses Python 3.11, uv 0.13.6, uv.lock and
-`uv sync --locked --no-dev --no-install-project`. Dependencies are built
-before source code is copied, with persistent BuildKit pip and uv caches.
+The Agent image uses Python 3.11, uv 0.13.10, uv.lock and
+`uv sync --locked --no-dev --no-install-project`. Its project-local
+`uv.toml` enables uv's proxy-index preview feature and routes both package
+metadata and artifact downloads through the Aliyun PyPI mirror. The lockfile
+continues to record upstream PyPI URLs and SHA-256 hashes, so local development
+and CI remain portable; uv rewrites the locked artifact URLs to the mirror at
+download time. Dependencies are built before source code is copied, with
+persistent BuildKit pip and uv caches. The uv proxy-index feature is preview
+and is pinned to uv 0.13.10 for reproducible deployment.
 The server does not need host Python or uv. Only one Agent worker runs.
 Agent state lives in data/agent/{sessions,memory,audit}; it survives image
 replacement. The Agent runs as UID/GID 10001. Keep PTC disabled unless the
