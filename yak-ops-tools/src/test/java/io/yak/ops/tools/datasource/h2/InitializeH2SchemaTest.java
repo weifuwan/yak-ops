@@ -23,6 +23,7 @@ class InitializeH2SchemaTest {
 
         SchemaDao schemaDao = new SchemaDao(dataSource, DbType.H2);
         schemaDao.initSchema();
+        schemaDao.validateQuartzSchema();
         schemaDao.validateDataSyncSchema();
         schemaDao.validateModelingSchema();
 

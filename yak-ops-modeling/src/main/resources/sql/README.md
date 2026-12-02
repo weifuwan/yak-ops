@@ -101,6 +101,6 @@ WHERE en_short_name = 'default';
 
 ## Schema compatibility
 
-Yak Ops 2.0.0 supports the MySQL, PostgreSQL and H2 baseline scripts. It intentionally does not upgrade historical database schemas. A database with a missing, older or mismatched schema version is rejected before application startup; existing tables are never renamed, altered, merged or dropped by the initializer. Back up historical installations and plan any required data export/import separately before adopting the 2.0.0 baseline.
+Yak Ops 2.0.0 supports the MySQL, PostgreSQL and H2 baseline scripts. Quartz scheduler tables are included in each core dialect baseline; the schema initializer validates them without starting the Quartz scheduler or JDBC registry. It intentionally does not upgrade historical database schemas. A database with a missing, older or mismatched schema version is rejected before application startup; existing tables are never renamed, altered, merged or dropped by the initializer. Back up historical installations and plan any required data export/import separately before adopting the 2.0.0 baseline.
 
 Every modeling table must contain a non-null `project_code`; the read-only schema preflight verifies that the full set of 23 modeling tables and the current dimension/indicator columns exist. When another modeling table is added, update all three dialect scripts, the DAO tenant allowlist, the schema preflight list, and all three reset scripts together.

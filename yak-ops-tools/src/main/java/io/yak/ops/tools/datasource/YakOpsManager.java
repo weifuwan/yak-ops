@@ -87,6 +87,7 @@ public class YakOpsManager {
             throw new IllegalStateException(
                     "Database schema version matches but required Yak Ops tables are missing");
         }
+        schemaDao.validateQuartzSchema();
         schemaDao.validateDataSyncSchema();
         schemaDao.validateModelingSchema();
     }

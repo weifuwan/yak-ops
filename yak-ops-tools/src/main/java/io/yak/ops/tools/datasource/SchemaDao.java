@@ -31,6 +31,20 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class SchemaDao {
 
+    private static final String[] QUARTZ_TABLES = {
+            "QRTZ_JOB_DETAILS",
+            "QRTZ_TRIGGERS",
+            "QRTZ_SIMPLE_TRIGGERS",
+            "QRTZ_CRON_TRIGGERS",
+            "QRTZ_SIMPROP_TRIGGERS",
+            "QRTZ_BLOB_TRIGGERS",
+            "QRTZ_CALENDARS",
+            "QRTZ_PAUSED_TRIGGER_GRPS",
+            "QRTZ_FIRED_TRIGGERS",
+            "QRTZ_SCHEDULER_STATE",
+            "QRTZ_LOCKS"
+    };
+
     private static final String[] MODELING_TABLES = {
             "t_yak_ops_business_type",
             "t_yak_ops_business_type_related_data_domain",
@@ -148,6 +162,20 @@ public class SchemaDao {
     }
 
     /**
+     * Validates the Quartz tables created by the core SQL baseline. The initializer does not boot Quartz.
+     */
+    public void validateQuartzSchema() {
+        try (Connection connection = dataSource.getConnection()) {
+            DatabaseMetaData metadata = connection.getMetaData();
+            for (String tableName : QUARTZ_TABLES) {
+                requireTable(metadata, connection, tableName);
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to validate Quartz database schema", ex);
+        }
+    }
+
+    /**
      * Validates the current DataSync and user-preference columns without attempting migration.
      */
     public void validateDataSyncSchema() {
@@ -199,14 +227,19 @@ public class SchemaDao {
             Connection connection,
             String tableName,
             String... columnNames) throws SQLException {
-        if (!tableExists(metadata, connection, tableName)) {
-            throw new IllegalStateException("Required database table is missing: " + tableName);
-        }
+        requireTable(metadata, connection, tableName);
         for (String columnName : columnNames) {
             if (!columnExists(metadata, connection, tableName, columnName)) {
                 throw new IllegalStateException(
                         "Database schema is missing required column " + tableName + "." + columnName);
             }
+        }
+    }
+
+    private void requireTable(DatabaseMetaData metadata, Connection connection, String tableName)
+            throws SQLException {
+        if (!tableExists(metadata, connection, tableName)) {
+            throw new IllegalStateException("Required database table is missing: " + tableName);
         }
     }
 

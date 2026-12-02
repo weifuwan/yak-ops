@@ -48,6 +48,7 @@ class YakOpsManagerTest {
         manager.initializeOrValidate();
 
         verify(schemaDao).initSchema();
+        verify(schemaDao).validateQuartzSchema();
         verify(schemaDao).validateDataSyncSchema();
         verify(schemaDao).validateModelingSchema();
     }
