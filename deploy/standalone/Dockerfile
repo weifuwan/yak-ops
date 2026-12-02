@@ -7,11 +7,12 @@ RUN --mount=type=cache,target=/root/.npm npm ci \
     && npm run build
 
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
+ARG MAVEN_OPTS
 WORKDIR /workspace
 COPY . .
 COPY --from=ui-builder /workspace/yak-ops-ui/dist /workspace/yak-ops-ui/dist
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -Pstaging -Dmaven.test.skip=true \
+    MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -Pstaging -Dmaven.test.skip=true \
       -pl yak-ops-standalone-server -am clean package
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.

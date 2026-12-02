@@ -83,7 +83,8 @@ Important settings:
 - `SERVER_BIND_ADDRESS`: host bind address (default `0.0.0.0`)
 - `JAVA_OPTS`: JVM heap and runtime options (default max heap `2g`)
 - `SPRING_JACKSON_TIME_ZONE`: application timezone
-- `HTTP_PROXY` / `HTTPS_PROXY`: optional build-time proxy for npm/Maven downloads
+- `HTTP_PROXY` / `HTTPS_PROXY`: optional build-time proxy for npm downloads
+- `MAVEN_OPTS`: optional Java proxy properties for Maven, e.g. `-Dhttps.proxyHost=host.docker.internal -Dhttps.proxyPort=7890 -Dhttp.proxyHost=host.docker.internal -Dhttp.proxyPort=7890`
 
 After changing settings, apply them with `yak-ops-update`.
 
@@ -104,7 +105,7 @@ Every update builds:
 
 The host only needs Docker Engine, the Compose plugin, Git, and network access to GitHub, Docker image registries, npm, and Maven repositories during the build.
 
-If the build container cannot access npm or Maven repositories, configure `HTTP_PROXY` and `HTTPS_PROXY` in the deployment environment file with an address reachable from Docker build containers. A proxy bound only to host loopback may need to listen on a host-reachable interface.
+If the build container cannot access npm or Maven repositories, configure `HTTP_PROXY` and `HTTPS_PROXY` in the deployment environment file with an address reachable from Docker build containers. Maven may also need Java proxy properties in `MAVEN_OPTS` (see the configuration section). A proxy bound only to host loopback may need to listen on a host-reachable interface.
 
 ## Database behavior
 

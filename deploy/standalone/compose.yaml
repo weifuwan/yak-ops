@@ -32,6 +32,7 @@ services:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,mysql}
+        MAVEN_OPTS: ${MAVEN_OPTS:-}
       extra_hosts:
         - "host.docker.internal:host-gateway"
     environment:
@@ -62,7 +63,12 @@ services:
     init: true
     stop_grace_period: 45s
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS --max-time 5 http://127.0.0.1:$$SERVER_PORT/yak-ops/actuator/health >/dev/null || exit 1"]
+      test:
+        - CMD-SHELL
+        - >-
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5
+          http://127.0.0.1:$SERVER_PORT/yak-ops/actuator/health)
+          && { [ "$code" = "200" ] || [ "$code" = "401" ]; }
       interval: 30s
       timeout: 10s
       retries: 5

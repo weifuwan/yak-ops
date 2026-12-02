@@ -88,6 +88,7 @@ SPRING_JACKSON_TIME_ZONE=UTC
 JAVA_OPTS="-Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError"
 HTTP_PROXY=
 HTTPS_PROXY=
+MAVEN_OPTS=
 NO_PROXY=localhost,127.0.0.1,mysql
 EOF
   chmod 0600 "${ENV_FILE}"
