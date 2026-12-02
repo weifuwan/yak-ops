@@ -178,7 +178,8 @@ The container waits for MySQL health before starting. On every application conta
 cd /opt/yak-ops
 docker compose --project-directory deploy/standalone \
   --env-file deploy/standalone/.env \
-  -f deploy/standalone/compose.yaml ps
+  -f deploy/standalone/compose.yaml \
+  -f deploy/standalone/compose.frontend.yaml ps
 ```
 
 The Compose project uses the stable name `yak-ops`, so its MySQL volume and network remain the same across Git updates.
