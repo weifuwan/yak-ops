@@ -1,7 +1,9 @@
 FROM node:22-bookworm-slim AS ui-builder
 WORKDIR /workspace/yak-ops-ui
 COPY yak-ops-ui/ ./
-RUN npm ci \
+# Persist npm's package-download cache across image builds.
+RUN --mount=type=cache,id=yak-ops-npm-cache,target=/root/.npm,sharing=locked \
+    npm ci \
     && npm run build
 
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
@@ -11,7 +13,9 @@ WORKDIR /workspace
 COPY deploy/standalone/maven-settings.xml /root/.m2/settings.xml
 COPY . .
 COPY --from=ui-builder /workspace/yak-ops-ui/dist /workspace/yak-ops-ui/dist
-RUN MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -s /root/.m2/settings.xml -Pstaging -Dmaven.test.skip=true \
+# Persist Maven's local repository across image builds.
+RUN --mount=type=cache,id=yak-ops-maven-cache,target=/root/.m2/repository,sharing=locked \
+    MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -s /root/.m2/settings.xml -Pstaging -Dmaven.test.skip=true \
       -pl yak-ops-standalone-server -am clean package
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.

@@ -100,6 +100,21 @@ The Docker Maven build uses the Aliyun public Maven mirror for requests addresse
 
 Configuration: `deploy/standalone/maven-settings.xml`.
 
+## Persistent build dependency caches
+
+The Dockerfile uses BuildKit cache mounts with stable IDs:
+
+| Cache ID | Cached content |
+|---|---|
+| `yak-ops-npm-cache` | npm package tarballs and metadata from `/root/.npm` |
+| `yak-ops-maven-cache` | Maven dependencies and plugins from `/root/.m2/repository` |
+
+These caches are maintained by Docker BuildKit, not by the Yak Ops application container. They survive application image rebuilds, container recreation, and normal `yak-ops-update` runs. `npm ci` still recreates `node_modules`, and Maven still recompiles the application; the caches avoid downloading unchanged packages again. Newly added or changed dependency versions are downloaded as needed.
+
+The caches are separate from the MySQL volume and application-data directories. They can be reclaimed by Docker/BuildKit garbage collection or explicit builder-prune commands; avoid running `docker builder prune` or broad Docker cleanup commands if you want to retain warm build caches.
+
+The Dockerfile intentionally omits a remote `# syntax=docker/dockerfile:...` frontend declaration. It uses the BuildKit frontend bundled with Docker, avoiding an additional Docker Hub pull just to parse the Dockerfile.
+
 ## Build behavior
 
 Every update builds:
