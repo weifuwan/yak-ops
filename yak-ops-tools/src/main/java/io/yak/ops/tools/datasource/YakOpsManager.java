@@ -45,7 +45,7 @@ public class YakOpsManager {
         List<String> existingTables = schemaDao.getExistingTables();
         if (!existingTables.isEmpty()) {
             throw new IllegalStateException(
-                    "Existing database tables detected without t_yak_ops_version; "
+                    "Existing database tables or views detected without t_yak_ops_version; "
                             + "refusing destructive schema initialization. Existing tables: "
                             + existingTables);
         }

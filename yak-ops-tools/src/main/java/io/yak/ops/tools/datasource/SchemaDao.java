@@ -67,14 +67,14 @@ public class SchemaDao {
     }
 
     /**
-     * Returns the current schema's user tables in deterministic order.
+     * Returns the current schema's tables and views in deterministic order.
      */
     public List<String> getExistingTables() {
         List<String> tableNames = new ArrayList<>();
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData metadata = connection.getMetaData();
             try (ResultSet tables = metadata.getTables(
-                    connection.getCatalog(), connection.getSchema(), "%", new String[]{"TABLE"})) {
+                    connection.getCatalog(), connection.getSchema(), "%", new String[]{"TABLE", "VIEW"})) {
                 while (tables.next()) {
                     String tableName = tables.getString("TABLE_NAME");
                     if (tableName != null) {
