@@ -46,7 +46,7 @@
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-tools</artifactId>
         </dependency>
-        <!-- Include MySQL dialect and JDBC driver in standalone IDE and packaged runtimes. -->
+        <!-- Include supported database dialects and JDBC drivers in standalone and packaged runtimes. -->
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-dao-mysql</artifactId>
