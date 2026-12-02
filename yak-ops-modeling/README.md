@@ -78,7 +78,7 @@ All 23 current modeling tables use the `t_yak_ops_` prefix and must have a non-n
 
 ## Database schema and reset
 
-The module owns three complete, additive schema scripts:
+The module owns three complete 2.0.0 baseline schema scripts:
 
 - `sql/modeling_mysql.sql`
 - `sql/modeling_postgresql.sql`
@@ -92,7 +92,7 @@ For a modeling-only reset, use the matching `sql/modeling_drop_<dialect>.sql` sc
 
 All four indicator-asset tables (modifier, atomic, derivative and composite) use `dw_type` directly and do not reference concrete warehouse-layer IDs. The dimension-model table intentionally retains `dwh_id`. The complete schema includes the corresponding classification indexes; the retired one-time patch scripts are not part of a clean rebuild.
 
-Before applying the normalized schema, `SchemaDao.ensureModelingSchema()` checks for former `t_cockpit_` table names. For the current 23 logical tables, when only a legacy table exists, it renames it in place and normalizes its index names, preserving rows. If both old and new logical table names exist, initialization stops and requires explicit data reconciliation. A dedicated Doris configuration migration is the exception: it first converts legacy Doris Key rows into `primary_flag = true` and `can_null = false`, ensures the legacy `physical_config` and current `physical_schema` columns on publish history, then drops the three obsolete mutable Doris configuration tables. Historical V3 version snapshots are also translated into `primaryFlag` when rolled back.
+Yak Ops 2.0 treats these scripts as the modeling database baseline. The initializer executes the matching modeling script only when the target database is empty, after the core Yak Ops SQL has completed. Existing databases are never renamed, altered, backfilled or cleaned up automatically: the initializer validates schema version and required tables/columns, then refuses startup when the database does not match the 2.0.0 baseline. Historical `t_cockpit_` table renames and Doris configuration migrations are not part of 2.0.0; installations that need to preserve older modeling data require a separate, explicit migration plan.
 
 If a legacy table does not contain `project_code`, initialization stops rather than exposing unscoped rows to every workspace. Back up and explicitly assign those rows to a project before enabling the migrated module.
 
