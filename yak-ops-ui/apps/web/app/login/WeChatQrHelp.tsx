@@ -7,7 +7,7 @@ import {
 } from "@yak-ops/yak-ui";
 import { useState } from "react";
 
-const WECHAT_QR_CODE_SRC = "/wechat_qr.png";
+const WECHAT_QR_CODE_SRC = `${import.meta.env.BASE_URL}wechat_qr.png`;
 
 export default function WeChatQrHelp() {
   const [qrCodeAvailable, setQrCodeAvailable] = useState(true);

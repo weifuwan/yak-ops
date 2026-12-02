@@ -12,7 +12,10 @@ const dataAgentBackendUrl = process.env.YAK_AGENT_URL || "http://127.0.0.1:8090"
 const dataAgentProxy = createDataAgentProxy(dataAgentBackendUrl);
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // The standalone server serves the built UI below its /yak-ops/ui context path.
+  // Keep Vite dev server at / while generating production assets with the full mount path.
+  base: command === "build" ? "/yak-ops/ui/" : "/",
   root: webRoot,
   publicDir: fileURLToPath(new URL("./public", import.meta.url)),
   plugins: [tailwindcss()],
@@ -56,4 +59,4 @@ export default defineConfig({
     outDir: fileURLToPath(new URL("../../dist", import.meta.url)),
     emptyOutDir: true,
   },
-});
+}));

@@ -85,7 +85,7 @@ export function DataAgentSidebar({
     >
       <div className="flex h-6 shrink-0 items-center px-2">
         <img
-          src="/yakable_logo.png"
+          src={`${import.meta.env.BASE_URL}yakable_logo.png`}
           alt="Yakable"
           className="size-4 shrink-0 object-contain"
         />

@@ -62,7 +62,7 @@ export default function WorkspaceGate() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[var(--yak-color-hover)] px-4">
       <div className="w-full max-w-sm rounded-xl border border-black/5 bg-white p-6 shadow-sm">
-        <img src="/logo.png" alt="Yak Ops" className="h-7 w-auto object-contain" />
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Yak Ops" className="h-7 w-auto object-contain" />
         <h1 className="mt-6 text-lg font-semibold text-[var(--yak-components-panel-text)]">
           创建工作空间
         </h1>

@@ -46,7 +46,7 @@ export default function TopBar({
           }}
         >
           <img
-            src="/logo.png"
+            src={`${import.meta.env.BASE_URL}logo.png`}
             alt="Yak Ops"
             draggable={false}
             className="h-7 w-auto max-w-[121px] shrink-0 select-none object-contain brightness-0 invert"

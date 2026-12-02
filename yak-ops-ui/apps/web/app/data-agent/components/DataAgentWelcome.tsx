@@ -102,7 +102,7 @@ export function DataAgentWelcome({ onEnter }: DataAgentWelcomeProps) {
           onClick={() => onEnter()}
         >
           <img
-            src="/yakable_logo.png"
+            src={`${import.meta.env.BASE_URL}yakable_logo.png`}
             alt=""
             draggable={false}
             className="block size-[17px] object-contain"
