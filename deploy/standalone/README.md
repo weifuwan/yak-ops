@@ -17,7 +17,7 @@ The installer:
 1. Installs Git, curl, and Docker Engine/Compose if they are missing.
 2. Clones `weifuwan/yak-ops` into `/opt/yak-ops` and checks out `main`.
 3. Generates strong MySQL credentials in `deploy/standalone/.env`.
-4. Creates persistent application-data and log directories.
+4. Creates persistent application-data, log, frontend, and frontend-backup directories.
 5. Builds the frontend and Java backend inside Docker.
 6. Starts MySQL and Yak Ops, then waits for the application HTTP readiness check.
 7. Installs the `yak-ops-*` management commands in `/usr/local/bin`.
