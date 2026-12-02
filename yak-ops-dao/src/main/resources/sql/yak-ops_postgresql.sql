@@ -936,7 +936,7 @@ CREATE TABLE t_yak_ops_version (
   version varchar(63) NOT NULL,
   PRIMARY KEY (id)
 ) ;
-create index version_index on t_yak_ops_version(version);
+create unique index version_unique on t_yak_ops_version(version);
 
 --
 -- Table structure for table t_yak_ops_worker_group
@@ -1086,8 +1086,6 @@ VALUES (NULL, 1, 'default admin warning group', 'default admin warning group', '
 INSERT INTO t_yak_ops_queue(queue_name, queue, create_time, update_time)
 VALUES ('default', 'default', '2018-11-29 10:22:33', '2018-11-29 10:22:33');
 
--- Records of t_yak_ops_queue,default queue name : default
-INSERT INTO t_yak_ops_version(version) VALUES ('3.4.3');
 
 --
 -- Table structure for table t_yak_ops_plugin_define

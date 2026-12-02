@@ -48,7 +48,7 @@ Output:
 
 ```text
 yak-ops-standalone-server/target/standalone-server/
-yak-ops-standalone-server/target/standalone-server-1.4.0.tar.gz
+yak-ops-standalone-server/target/standalone-server-2.0.0.tar.gz
 ```
 
 The distribution contains:
@@ -87,7 +87,7 @@ If MySQL is managed elsewhere, create an empty `yak_ops` database and a dedicate
 
 ```bash
 sudo mkdir -p /opt/yak-ops
-sudo tar -xzf standalone-server-1.4.0.tar.gz -C /opt/yak-ops
+sudo tar -xzf standalone-server-2.0.0.tar.gz -C /opt/yak-ops
 cd /opt/yak-ops/standalone-server
 ```
 

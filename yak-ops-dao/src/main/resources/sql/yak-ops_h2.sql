@@ -1067,10 +1067,6 @@ CREATE TABLE t_yak_ops_version
 );
 
 -- ----------------------------
--- Records of t_yak_ops_version
--- ----------------------------
-INSERT INTO t_yak_ops_version
-VALUES ('1', '3.4.3');
 
 
 -- ----------------------------

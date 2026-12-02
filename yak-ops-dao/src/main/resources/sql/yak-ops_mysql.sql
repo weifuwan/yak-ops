@@ -1049,10 +1049,6 @@ CREATE TABLE `t_yak_ops_version` (
   UNIQUE KEY `version_UNIQUE` (`version`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8 COLLATE = utf8_bin COMMENT='version';
 
--- ----------------------------
--- Records of t_yak_ops_version
--- ----------------------------
-INSERT IGNORE INTO `t_yak_ops_version` VALUES ('1', '3.4.3');
 
 
 -- ----------------------------
