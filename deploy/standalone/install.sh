@@ -167,7 +167,7 @@ install_command() {
   cat > "/usr/local/bin/${command_name}" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ "${EUID}" -eq 0 ]]; then
+if [[ "\${EUID}" -eq 0 ]]; then
   exec bash "${DEPLOY_DIR}/${script_name}" "\$@"
 fi
 exec sudo bash "${DEPLOY_DIR}/${script_name}" "\$@"
