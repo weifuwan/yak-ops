@@ -123,22 +123,22 @@ public class SchemaDao {
         String coreSql = String.format("sql/yak-ops_%s.sql", database);
         String modelingSql = String.format("sql/modeling_%s.sql", database);
         try {
+            String schemaVersion = SchemaUtils.getSchemaVersion();
             new SqlScriptRunner(dataSource, coreSql).execute();
             log.info("Executed core database baseline {}", coreSql);
 
             new SqlScriptRunner(dataSource, modelingSql).execute();
             log.info("Executed modeling database baseline {}", modelingSql);
 
-            insertSchemaVersion();
-            log.info("Initialized database schema at version {}", SchemaUtils.getSchemaVersion());
+            insertSchemaVersion(schemaVersion);
+            log.info("Initialized database schema at version {}", schemaVersion);
         } catch (Exception ex) {
             throw new IllegalStateException(
                     "Failed to initialize Yak Ops database baseline for " + database, ex);
         }
     }
 
-    private void insertSchemaVersion() throws IOException, SQLException {
-        String version = SchemaUtils.getSchemaVersion();
+    private void insertSchemaVersion(String version) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(
                         "INSERT INTO t_yak_ops_version (id, version) VALUES (?, ?)")) {
