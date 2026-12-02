@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/weifuwan/yak-ops/main/deploy/standa
 
 The installer:
 
-1. Installs Git, curl, and Docker Engine/Compose if they are missing.
+1. Installs Git, curl, util-linux, and Docker Engine/Compose if they are missing.
 2. Clones `weifuwan/yak-ops` into `/opt/yak-ops` and checks out `main`.
 3. Generates strong MySQL credentials in `deploy/standalone/.env`.
 4. Creates persistent application-data, log, frontend, and frontend-backup directories.
