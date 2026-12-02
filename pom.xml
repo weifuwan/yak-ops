@@ -385,6 +385,14 @@
             <version>${auto-service.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- Keep AutoService's annotation type explicitly available to javac's
+             annotation processor classloader during reactor compilation. -->
+        <dependency>
+            <groupId>com.google.auto.service</groupId>
+            <artifactId>auto-service-annotations</artifactId>
+            <version>${auto-service.version}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
