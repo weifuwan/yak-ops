@@ -95,12 +95,8 @@ fi
 
 NEW_IMAGE="yak-ops-standalone:${NEW_COMMIT}"
 TEMP_DIR="$(mktemp -d "${DEPLOY_DIR}/.frontend-deploy.XXXXXX")"
-SEED_CONTAINER=""
 FRONTEND_CONTAINER=""
 cleanup() {
-  if [[ -n "${SEED_CONTAINER}" ]]; then
-    docker rm -f "${SEED_CONTAINER}" >/dev/null 2>&1 || true
-  fi
   if [[ -n "${FRONTEND_CONTAINER}" ]]; then
     docker rm -f "${FRONTEND_CONTAINER}" >/dev/null 2>&1 || true
   fi
