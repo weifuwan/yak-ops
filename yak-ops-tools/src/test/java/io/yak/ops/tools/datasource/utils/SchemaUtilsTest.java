@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 class SchemaUtilsTest {
 
     @Test
-    void testDatabaseBaseline() throws Exception {
-        Assertions.assertEquals("3.4.3", SchemaUtils.getSoftVersion());
+    void testSchemaBaselineVersion() throws Exception {
+        Assertions.assertEquals("2.0.0", SchemaUtils.getSchemaVersion());
     }
 }

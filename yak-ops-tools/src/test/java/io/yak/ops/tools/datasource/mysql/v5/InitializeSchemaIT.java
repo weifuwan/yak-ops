@@ -54,7 +54,7 @@ class InitializeSchemaIT {
                 Statement statement = connection.createStatement()) {
             try (ResultSet resultSet = statement.executeQuery("SELECT version FROM t_yak_ops_version")) {
                 Assertions.assertTrue(resultSet.next());
-                Assertions.assertEquals("3.4.3", resultSet.getString(1));
+                Assertions.assertEquals("2.0.0", resultSet.getString(1));
             }
             assertCurrentSchema(statement);
             Assertions.assertEquals(1, statement.executeUpdate(

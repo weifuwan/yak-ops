@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import io.yak.ops.dao.plugin.api.dialect.DatabaseDialect;
 
+import java.util.Collections;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,7 @@ class YakOpsManagerTest {
 
     private void mockRequiredTables() {
         when(databaseDialect.tableExists("t_yak_ops_user")).thenReturn(true);
+        when(databaseDialect.tableExists("t_yak_ops_project")).thenReturn(true);
         when(databaseDialect.tableExists("t_yak_ops_workflow_instance")).thenReturn(true);
         when(databaseDialect.tableExists("t_yak_ops_task_instance")).thenReturn(true);
         when(databaseDialect.tableExists("t_yak_ops_user_preference")).thenReturn(true);
@@ -39,58 +42,71 @@ class YakOpsManagerTest {
     @Test
     void newDatabaseIsInitializedAndValidated() throws Exception {
         when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(false, true);
+        when(schemaDao.getCurrentVersion()).thenReturn("2.0.0");
         mockRequiredTables();
-        when(schemaDao.getCurrentVersion()).thenReturn("3.4.3");
+
         manager.initializeOrValidate();
+
         verify(schemaDao).initSchema();
-        verify(schemaDao).ensureUserPreferenceSchema();
         verify(schemaDao).validateDataSyncSchema();
-        verify(schemaDao).ensureInstanceStateCountIndexes();
-        verify(schemaDao).ensureDataSyncLatestInstanceIndexes();
+        verify(schemaDao).validateModelingSchema();
     }
 
     @Test
-    void initializedDatabaseIsNotReinitialized() throws Exception {
+    void initializedDatabaseIsValidatedWithoutRunningDdl() throws Exception {
+        when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
+        when(schemaDao.getCurrentVersion()).thenReturn("2.0.0");
+        mockRequiredTables();
+
+        manager.initializeOrValidate();
+
+        verify(schemaDao, never()).initSchema();
+        verify(schemaDao).validateDataSyncSchema();
+        verify(schemaDao).validateModelingSchema();
+    }
+
+    @Test
+    void historicalDatabaseVersionIsRejected() {
         when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
         when(schemaDao.getCurrentVersion()).thenReturn("3.4.3");
-        mockRequiredTables();
-        manager.initializeOrValidate();
-        verify(schemaDao, never()).initSchema();
-        verify(schemaDao).ensureUserPreferenceSchema();
-        verify(schemaDao).validateDataSyncSchema();
-        verify(schemaDao).ensureInstanceStateCountIndexes();
-        verify(schemaDao).ensureDataSyncLatestInstanceIndexes();
-    }
 
-    @Test
-    void historicalDatabaseIsRejected() {
-        when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
-        when(schemaDao.getCurrentVersion()).thenReturn("3.2.0");
         IllegalStateException ex = Assertions.assertThrows(
                 IllegalStateException.class, () -> manager.initializeOrValidate());
-        Assertions.assertTrue(ex.getMessage().contains("3.4.3"));
+
+        Assertions.assertTrue(ex.getMessage().contains("2.0.0"));
         verify(schemaDao, never()).initSchema();
+        verify(schemaDao, never()).validateModelingSchema();
     }
 
     @Test
     void missingVersionRowIsRejected() {
         when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
-        Assertions.assertThrows(IllegalStateException.class, () -> manager.initializeOrValidate());
+
+        IllegalStateException ex = Assertions.assertThrows(
+                IllegalStateException.class, () -> manager.initializeOrValidate());
+
+        Assertions.assertTrue(ex.getMessage().contains("version row is missing"));
         verify(schemaDao, never()).initSchema();
     }
 
     @Test
     void partialSchemaIsNotOverwritten() {
-        when(schemaDao.hasExistingTables()).thenReturn(true);
-        Assertions.assertThrows(IllegalStateException.class, () -> manager.initializeOrValidate());
+        when(schemaDao.getExistingTables()).thenReturn(Collections.singletonList("t_yak_ops_user"));
+
+        IllegalStateException ex = Assertions.assertThrows(
+                IllegalStateException.class, () -> manager.initializeOrValidate());
+
+        Assertions.assertTrue(ex.getMessage().contains("t_yak_ops_user"));
         verify(schemaDao, never()).initSchema();
     }
 
     @Test
     void legacySchemaIsNotReinitialized() {
         when(schemaDao.hasLegacySchemaTables()).thenReturn(true);
+
         IllegalStateException ex = Assertions.assertThrows(
                 IllegalStateException.class, () -> manager.initializeOrValidate());
+
         Assertions.assertTrue(ex.getMessage().contains("Legacy DolphinScheduler"));
         verify(schemaDao, never()).initSchema();
     }
@@ -99,16 +115,22 @@ class YakOpsManagerTest {
     void mixedLegacyAndNewSchemaIsRejected() {
         when(schemaDao.hasLegacySchemaTables()).thenReturn(true);
         when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
-        Assertions.assertThrows(IllegalStateException.class, () -> manager.initializeOrValidate());
+
+        Assertions.assertThrows(
+                IllegalStateException.class, () -> manager.initializeOrValidate());
+
         verify(schemaDao, never()).initSchema();
     }
 
     @Test
     void missingBaselineTableIsRejected() {
         when(databaseDialect.tableExists("t_yak_ops_version")).thenReturn(true);
-        when(schemaDao.getCurrentVersion()).thenReturn("3.4.3");
+        when(schemaDao.getCurrentVersion()).thenReturn("2.0.0");
         when(databaseDialect.tableExists("t_yak_ops_user")).thenReturn(true);
-        Assertions.assertThrows(IllegalStateException.class, () -> manager.initializeOrValidate());
+
+        Assertions.assertThrows(
+                IllegalStateException.class, () -> manager.initializeOrValidate());
+
         verify(schemaDao, never()).initSchema();
     }
 }
