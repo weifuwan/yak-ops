@@ -19,7 +19,7 @@ The installer:
 3. Generates strong MySQL credentials in `deploy/standalone/.env`.
 4. Creates persistent application-data, log, frontend, and frontend-backup directories.
 5. Builds the frontend and Java backend inside Docker.
-6. Starts MySQL and Yak Ops, then waits for the application HTTP readiness check.
+6. Starts MySQL, Yak Ops and the gateway, then waits for the application HTTP readiness check.
 7. Installs the `yak-ops-*` management commands in `/usr/local/bin`.
 
 The installer preserves an existing `.env`; it never replaces configured database passwords on a subsequent run.
@@ -74,7 +74,7 @@ This preserves the existing `.env`, MySQL volume, application data, and logs. It
 - API context: `http://SERVER_IP:12345/yak-ops/`
 - Health: `http://127.0.0.1:12345/yak-ops/actuator/health`
 
-Only the application HTTP port is published. MySQL is private to the Compose network and is not exposed on the public host interface.
+Only the gateway HTTP port is published. MySQL is private to the Compose network and is not exposed on the public host interface.
 
 Set `SERVER_BIND_ADDRESS=127.0.0.1` in `.env` if the application should only be reachable through a reverse proxy on the same host.
 
@@ -185,3 +185,66 @@ docker compose --project-directory deploy/standalone \
 ```
 
 The Compose project uses the stable name `yak-ops`, so its MySQL volume and network remain the same across Git updates.
+
+## Optional Data Agent (Python)
+
+Standalone uses a Compose-managed Nginx gateway on the existing SERVER_PORT
+(default 12345). Java and Agent are reachable only on the Compose network;
+the gateway forwards /yak-ops/agent-api/ to the Python service, extracts the
+HttpOnly sessionId cookie, overrides the service authorization header, and
+disables buffering for SSE. The Agent still validates the user's session
+and workspace permissions against Java. If using an external reverse proxy,
+forward the existing application port and disable buffering for Agent SSE there too.
+
+Agent is disabled by default. On an existing server, fetch main before running
+the new update script once (this moves the published port from Java to Nginx):
+
+```bash
+sudo git -C /opt/yak-ops pull --ff-only origin main
+sudo bash /opt/yak-ops/deploy/standalone/update.sh
+sudo nano /opt/yak-ops/deploy/standalone/.env.agent
+yak-ops-agent-start
+```
+
+Set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in .env.agent. The installer/update
+preserves that file and generates a shared random YAK_AGENT_SERVICE_TOKEN in
+.env. Keep both files mode 0600. Docker Compose 2.24+ is required for the
+optional env_file syntax. Do not publish the Agent port.
+
+| Command | Action |
+|---|---|
+| yak-ops-update-agent | Fetch main, build, recreate only Agent and check health |
+| yak-ops-agent-start | Build current checkout, start and enable Agent |
+| yak-ops-agent-stop | Stop and disable Agent (no data removal) |
+| yak-ops-agent-restart | Recreate enabled Agent using its deployed image |
+| yak-ops-agent-status | Agent status and gateway health |
+| yak-ops-agent-logs | Follow Agent logs |
+
+Global update includes Agent only if enabled. Frontend-only updates never
+restart Agent. Global stop preserves the enable flag; global start resumes
+enabled services with their deployed images. Global restart restarts Java,
+gateway and enabled Agent; MySQL is not restarted. Full update and Agent
+operations share the frontend update lock. If an Agent build fails, the old
+container is not replaced; if startup/health fails, the previous running
+Agent image is restored when available. A failure after the Java/UI update
+does not roll back those already successful components.
+
+The Agent image uses Python 3.11, uv 0.13.6, uv.lock and
+`uv sync --locked --no-dev --no-install-project`. Dependencies are built
+before source code is copied, with persistent BuildKit pip and uv caches.
+The server does not need host Python or uv. Only one Agent worker runs.
+Agent state lives in data/agent/{sessions,memory,audit}; it survives image
+replacement. The Agent runs as UID/GID 10001. Keep PTC disabled unless the
+execution sandbox has been separately reviewed. Restarts can interrupt
+active turns and discard queued in-memory messages.
+
+Health check: `curl -fsS http://127.0.0.1:12345/yak-ops/agent-api/health`
+(adjust port). This checks process/gateway availability, not model credentials
+or a full chat. After enabling Agent, log in and send a real message to verify
+model connectivity and streaming. The current local-only Vite proxy remains
+unchanged.
+
+The Nginx template is syntax-checked before the application is replaced.
+Image rollback does not revert edited environment files or database changes.
+
+For a deployment smoke check (no LLM call), run `sudo bash /opt/yak-ops/deploy/standalone/verify-agent.sh` after enabling the Agent.

@@ -51,8 +51,6 @@ services:
       RESOURCE_STORAGE_UPLOAD_BASE_PATH: /data/resources
       YAK_OPS_INIT_SCHEMA: ${YAK_OPS_INIT_SCHEMA:-true}
       PYTHON_LAUNCHER: python
-    ports:
-      - "${SERVER_BIND_ADDRESS:-0.0.0.0}:${SERVER_PORT:-12345}:${SERVER_PORT:-12345}"
     volumes:
       - ./data/app:/data
       - ./data/logs:/var/log/yak-ops
@@ -73,6 +71,66 @@ services:
       timeout: 10s
       retries: 5
       start_period: 120s
+    networks:
+      - yak-ops
+
+  gateway:
+    image: nginx:1.28-alpine
+    environment:
+      SERVER_PORT: ${SERVER_PORT:-12345}
+      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:-}
+      NGINX_ENVSUBST_FILTER: "^(SERVER_PORT|YAK_AGENT_SERVICE_TOKEN)$"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${SERVER_BIND_ADDRESS:-0.0.0.0}:${SERVER_PORT:-12345}:8080"
+    depends_on:
+      yak-ops:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - yak-ops
+
+  yak-ops-agent:
+    profiles: ["agent"]
+    image: yak-ops-agent:${YAK_AGENT_IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/standalone/Dockerfile.agent
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,mysql},yak-ops,yak-ops-agent
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    env_file:
+      - path: .env.agent
+        required: false
+    environment:
+      YAK_AGENT_HOST: 0.0.0.0
+      YAK_AGENT_PORT: "8090"
+      YAK_OPS_BASE_URL: http://yak-ops:${SERVER_PORT:-12345}/yak-ops
+      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:-}
+      YAK_AGENT_SESSION_DIR: /data/sessions
+      YAK_AGENT_MEMORY_DIR: /data/memory
+      YAK_AGENT_AUDIT_DIR: /data/audit
+      WEB_CONCURRENCY: "1"
+    volumes:
+      - ./data/agent:/data
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5).close()"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 30s
     networks:
       - yak-ops
 

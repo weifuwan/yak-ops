@@ -16,3 +16,9 @@ deploy/standalone/data
 logs
 **/*.log
 hs_err_pid*
+
+**/.venv
+**/__pycache__
+**/.pytest_cache
+yak-ops-agent/sessions
+yak-ops-agent/memory

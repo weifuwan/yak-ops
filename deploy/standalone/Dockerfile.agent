@@ -1,0 +1,24 @@
+FROM python:3.11-slim-bookworm
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/app/.venv/bin:$PATH"
+
+WORKDIR /app
+RUN --mount=type=cache,id=yak-ops-agent-pip-cache,target=/root/.cache/pip,sharing=locked \
+    python -m pip install 'uv==0.13.6'
+
+COPY yak-ops-agent/pyproject.toml yak-ops-agent/uv.lock ./
+RUN --mount=type=cache,id=yak-ops-agent-uv-cache,target=/root/.cache/uv,sharing=locked \
+    uv sync --locked --no-dev --no-install-project
+
+COPY yak-ops-agent/yak_agent ./yak_agent
+RUN groupadd --gid 10001 yakagent \
+    && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /data yakagent \
+    && mkdir -p /data \
+    && chown 10001:10001 /data
+USER 10001:10001
+ENV HOME=/data
+EXPOSE 8090
+CMD ["python", "-m", "yak_agent.server"]

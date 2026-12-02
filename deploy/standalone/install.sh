@@ -161,27 +161,8 @@ else
   echo "Keeping existing deployment configuration: ${ENV_FILE}"
 fi
 
-install_command() {
-  local command_name="$1"
-  local script_name="$2"
-  cat > "/usr/local/bin/${command_name}" <<EOF
-#!/usr/bin/env bash
-set -Eeuo pipefail
-if [[ "\${EUID}" -eq 0 ]]; then
-  exec bash "${DEPLOY_DIR}/${script_name}" "\$@"
-fi
-exec sudo bash "${DEPLOY_DIR}/${script_name}" "\$@"
-EOF
-  chmod 0755 "/usr/local/bin/${command_name}"
-}
-
-install_command yak-ops-update update.sh
-install_command yak-ops-update-frontend update-frontend.sh
-install_command yak-ops-logs logs.sh
-install_command yak-ops-status status.sh
-install_command yak-ops-restart restart.sh
-install_command yak-ops-stop stop.sh
-install_command yak-ops-start start.sh
+source "${DEPLOY_DIR}/agent-common.sh"
+deployment_bootstrap
 
 echo
 echo "Yak Ops Docker deployment is ready to build."

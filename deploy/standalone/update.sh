@@ -62,6 +62,9 @@ git -C "${ROOT_DIR}" fetch --prune origin main
 git -C "${ROOT_DIR}" checkout main
 git -C "${ROOT_DIR}" pull --ff-only origin main
 NEW_COMMIT="$(git -C "${ROOT_DIR}" rev-parse --short=12 HEAD)"
+source "${DEPLOY_DIR}/agent-common.sh"
+deployment_bootstrap
+deployment_tags
 export YAK_OPS_IMAGE_TAG="${NEW_COMMIT}"
 
 compose() {
@@ -79,12 +82,23 @@ fi
 compose config --quiet
 
 PREVIOUS_TAG=""
-PREVIOUS_CONTAINER="$(compose ps -q yak-ops 2>/dev/null || true)"
+PREVIOUS_CONTAINER="$(compose ps -a -q yak-ops 2>/dev/null || true)"
 if [[ -n "${PREVIOUS_CONTAINER}" ]]; then
   PREVIOUS_IMAGE="$(docker inspect --format '{{.Config.Image}}' "${PREVIOUS_CONTAINER}" 2>/dev/null || true)"
   if [[ "${PREVIOUS_IMAGE}" == yak-ops-standalone:* ]]; then
     PREVIOUS_TAG="${PREVIOUS_IMAGE#yak-ops-standalone:}"
   fi
+fi
+
+# Pull and validate the gateway before changing any running services.
+if ! docker image inspect nginx:1.28-alpine >/dev/null 2>&1; then
+  compose pull gateway
+fi
+compose run --rm --no-deps gateway nginx -t
+
+if [[ -n "${PREVIOUS_CONTAINER}" && "${PREVIOUS_TAG}" == "${NEW_COMMIT}" ]]; then
+  docker image tag "$(docker inspect --format '{{.Image}}' "${PREVIOUS_CONTAINER}")" "yak-ops-standalone:rollback-${NEW_COMMIT}"
+  PREVIOUS_TAG="rollback-${NEW_COMMIT}"
 fi
 
 echo "[2/5] Building image yak-ops-standalone:${NEW_COMMIT}..."
@@ -131,9 +145,6 @@ if [[ ! -s "${WEB_DIR}/index.html" ]]; then
   fi
 fi
 
-echo "[4/5] Recreating the application container (MySQL and application data are retained)..."
-compose up -d --no-build --remove-orphans
-
 wait_for_healthy() {
   local timeout_seconds="${YAK_OPS_HEALTH_TIMEOUT:-300}"
   local elapsed=0
@@ -165,8 +176,9 @@ rollback_application() {
       && docker image inspect "yak-ops-standalone:${PREVIOUS_TAG}" >/dev/null 2>&1; then
     echo "Rolling back the application image to ${PREVIOUS_TAG}..."
     export YAK_OPS_IMAGE_TAG="${PREVIOUS_TAG}"
-    compose up -d --no-build --force-recreate yak-ops
-    if ! wait_for_healthy; then
+    if ! compose up -d --no-build --no-deps --force-recreate yak-ops \
+        || ! compose up -d --no-build --no-deps gateway \
+        || ! wait_for_healthy; then
       echo "The previous application image was restored, but its health check did not pass." >&2
       compose logs --tail=120 yak-ops >&2 || true
     fi
@@ -175,8 +187,11 @@ rollback_application() {
   fi
 }
 
-if ! wait_for_healthy; then
-  compose logs --tail=120 yak-ops >&2 || true
+echo "[4/5] Recreating the application and gateway (persistent data are retained)..."
+if ! compose up -d --no-build mysql yak-ops \
+    || ! compose up -d --no-build --no-deps --force-recreate gateway \
+    || ! wait_for_healthy; then
+  compose logs --tail=120 yak-ops gateway >&2 || true
   rollback_application
   exit 1
 fi
@@ -214,6 +229,16 @@ if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}"; then
 fi
 
 printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
+printf '%s\n' "${NEW_COMMIT}" > "${BACKEND_VERSION}"
+
+if [[ -f "${AGENT_ENABLED}" ]]; then
+  if ! agent_deploy "${NEW_COMMIT}"; then
+    echo "Java and frontend were updated, but Agent update failed; see Agent logs." >&2
+    exit 1
+  fi
+else
+  echo "Agent is disabled. Configure ${AGENT_CONFIG} and run yak-ops-agent-start to enable it."
+fi
 echo
 echo "Yak Ops updated successfully."
 echo "  Previous commit:          ${OLD_COMMIT}"
