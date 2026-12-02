@@ -88,10 +88,11 @@ public class SchemaDao {
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData metadata = connection.getMetaData();
             try (ResultSet tables = metadata.getTables(
-                    connection.getCatalog(), connection.getSchema(), "%", new String[]{"TABLE", "VIEW"})) {
+                    connection.getCatalog(), connection.getSchema(), "%", null)) {
                 while (tables.next()) {
+                    String tableType = tables.getString("TABLE_TYPE");
                     String tableName = tables.getString("TABLE_NAME");
-                    if (tableName != null) {
+                    if (isSchemaObjectType(tableType) && tableName != null) {
                         tableNames.add(tableName);
                     }
                 }
@@ -252,13 +253,23 @@ public class SchemaDao {
         };
         for (String candidate : candidates) {
             try (ResultSet tables = metadata.getTables(
-                    connection.getCatalog(), connection.getSchema(), candidate, new String[]{"TABLE"})) {
-                if (tables.next()) {
-                    return true;
+                    connection.getCatalog(), connection.getSchema(), candidate, null)) {
+                while (tables.next()) {
+                    if (isTableType(tables.getString("TABLE_TYPE"))) {
+                        return true;
+                    }
                 }
             }
         }
         return false;
+    }
+
+    private boolean isSchemaObjectType(String tableType) {
+        return isTableType(tableType) || "VIEW".equalsIgnoreCase(tableType);
+    }
+
+    private boolean isTableType(String tableType) {
+        return "TABLE".equalsIgnoreCase(tableType) || "BASE TABLE".equalsIgnoreCase(tableType);
     }
 
     private boolean columnExists(
