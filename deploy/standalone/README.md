@@ -98,7 +98,7 @@ The application image includes JDK 17, Python 3 (with the `python` command), Bas
 
 The Docker Maven build uses the Aliyun public Maven mirror for requests addressed to Maven Central. This applies to normal dependencies and Maven plugins, and is scoped to the Docker build; the project POM files and developers' local Maven settings are unchanged.
 
-The production Docker build sets `-Dmaven.test.skip=true`. PostgreSQL pipeline test support is kept in a Maven profile that is active when test compilation is enabled; this prevents a test-classifier JAR from being resolved when its test sources are intentionally skipped. Normal test builds retain the test support dependency.
+The production Docker build sets `-Dmaven.test.skip=true`. The PostgreSQL source connector explicitly generates its `tests` classifier JAR even when test compilation is skipped, so downstream reactor modules can resolve the test-only dependency without trying to download it from a remote repository. This does not execute tests or add test classes to the runtime distribution.
 
 Configuration: `deploy/standalone/maven-settings.xml`.
 
