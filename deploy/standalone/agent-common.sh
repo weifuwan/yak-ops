@@ -151,7 +151,16 @@ agent_deploy() {
   fi
   export YAK_AGENT_IMAGE_TAG="$tag"
   echo "Building yak-ops-agent:$tag (locked Python dependencies)..."
-  agent_compose build yak-ops-agent || return 1
+  if ! agent_compose build yak-ops-agent; then
+    cat >&2 <<'BUILD_HELP'
+Agent image build failed. The Agent no longer inherits the generic HTTP_PROXY/HTTPS_PROXY
+used by the frontend build. If PyPI artifact downloads require a proxy, configure
+YAK_AGENT_BUILD_HTTP_PROXY and/or YAK_AGENT_BUILD_HTTPS_PROXY in deploy/standalone/.env.
+A proxy running on the Docker host must use a host-reachable address (for example,
+http://host.docker.internal:7890), not 127.0.0.1 inside the build container.
+BUILD_HELP
+    return 1
+  fi
   # Validate configuration before replacing a running container.
   if ! agent_config_check; then
     echo "Agent configuration is invalid. Fill $AGENT_CONFIG; the running Agent was not replaced." >&2

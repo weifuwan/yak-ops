@@ -103,9 +103,12 @@ services:
       context: ../..
       dockerfile: deploy/standalone/Dockerfile.agent
       args:
-        HTTP_PROXY: ${HTTP_PROXY:-}
-        HTTPS_PROXY: ${HTTPS_PROXY:-}
-        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,mysql},yak-ops,yak-ops-agent
+        # Agent build networking is isolated from the generic npm/Maven proxy.
+        # Configure these only when the Agent build needs an outbound proxy.
+        HTTP_PROXY: ${YAK_AGENT_BUILD_HTTP_PROXY:-}
+        HTTPS_PROXY: ${YAK_AGENT_BUILD_HTTPS_PROXY:-}
+        NO_PROXY: ${YAK_AGENT_BUILD_NO_PROXY:-localhost,127.0.0.1,mysql,yak-ops,yak-ops-agent}
+        YAK_AGENT_PIP_INDEX_URL: ${YAK_AGENT_PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}
       extra_hosts:
         - "host.docker.internal:host-gateway"
     env_file:

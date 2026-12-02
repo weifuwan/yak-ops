@@ -107,7 +107,9 @@ Important settings:
 - `SERVER_BIND_ADDRESS`: host bind address (default `0.0.0.0`)
 - `JAVA_OPTS`: JVM heap and runtime options (default max heap `2g`)
 - `SPRING_JACKSON_TIME_ZONE`: application timezone
-- `HTTP_PROXY` / `HTTPS_PROXY`: optional build-time proxy for npm downloads
+- `HTTP_PROXY` / `HTTPS_PROXY`: optional build-time proxy for the frontend/npm build; not reused by the Python Agent
+- `YAK_AGENT_BUILD_HTTP_PROXY` / `YAK_AGENT_BUILD_HTTPS_PROXY`: optional, Agent-only proxy for locked Python dependency downloads; leave empty for direct access
+- `YAK_AGENT_PIP_INDEX_URL`: pip index used only to bootstrap the pinned uv installer (defaults to the Aliyun PyPI mirror)
 - `MAVEN_OPTS`: optional Java proxy properties for Maven, e.g. `-Dhttps.proxyHost=host.docker.internal -Dhttps.proxyPort=7890 -Dhttp.proxyHost=host.docker.internal -Dhttp.proxyPort=7890`
 
 After changing settings, apply them with `yak-ops-update`.
@@ -210,6 +212,16 @@ Set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in .env.agent. The installer/update
 preserves that file and generates a shared random YAK_AGENT_SERVICE_TOKEN in
 .env. Keep both files mode 0600. Docker Compose 2.24+ is required for the
 optional env_file syntax. Do not publish the Agent port.
+
+The Agent build deliberately does not inherit the generic HTTP_PROXY/HTTPS_PROXY
+settings used by the frontend build. Its uv bootstrap uses the Aliyun PyPI
+mirror by default; the locked packages are then downloaded from their pinned
+uv.lock artifact URLs. If those downloads require a proxy, set the dedicated
+YAK_AGENT_BUILD_HTTP_PROXY and/or YAK_AGENT_BUILD_HTTPS_PROXY in .env. For a
+proxy running on the Docker host, use a host-reachable address such as
+http://host.docker.internal:7890, not 127.0.0.1 (which points back into the
+build container). This separation prevents an unrelated or unreachable npm
+proxy from breaking the Python image build.
 
 | Command | Action |
 |---|---|

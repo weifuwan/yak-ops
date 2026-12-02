@@ -1,13 +1,24 @@
 FROM python:3.11-slim-bookworm
+ARG YAK_AGENT_PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=60 \
+    PIP_RETRIES=5 \
+    UV_HTTP_TIMEOUT=60 \
+    UV_HTTP_RETRIES=5 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
 RUN --mount=type=cache,id=yak-ops-agent-pip-cache,target=/root/.cache/pip,sharing=locked \
-    python -m pip install 'uv==0.13.6'
+    python -m pip install \
+      --index-url "${YAK_AGENT_PIP_INDEX_URL}" \
+      --retries 5 \
+      --timeout 60 \
+      'uv==0.13.6'
 
 COPY yak-ops-agent/pyproject.toml yak-ops-agent/uv.lock ./
 RUN --mount=type=cache,id=yak-ops-agent-uv-cache,target=/root/.cache/uv,sharing=locked \
