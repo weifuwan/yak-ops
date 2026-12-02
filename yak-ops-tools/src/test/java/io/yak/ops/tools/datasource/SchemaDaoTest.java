@@ -30,6 +30,7 @@ class SchemaDaoTest {
         when(metadata.getTables(eq("yak-ops"), any(), eq("%"), any())).thenReturn(tables);
         when(tables.next()).thenReturn(hasTables, false);
         when(tables.getString("TABLE_NAME")).thenReturn("t_yak_ops_user");
+        when(tables.getString("TABLE_TYPE")).thenReturn("TABLE");
         return new SchemaDao(dataSource, DbType.MYSQL);
     }
 
