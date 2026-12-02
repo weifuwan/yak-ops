@@ -107,6 +107,20 @@ The host only needs Docker Engine, the Compose plugin, Git, and network access t
 
 If the build container cannot access npm or Maven repositories, configure `HTTP_PROXY` and `HTTPS_PROXY` in the deployment environment file with an address reachable from Docker build containers. Maven may also need Java proxy properties in `MAVEN_OPTS` (see the configuration section). A proxy bound only to host loopback may need to listen on a host-reachable interface.
 
+## Docker daemon image-pull proxy
+
+The shell's `HTTP_PROXY` / `HTTPS_PROXY` variables and Git's proxy setting do not automatically configure Docker Engine. Docker image pulls (including the Node.js, Maven, and JDK base images) are performed by the Docker daemon/BuildKit, so they need their own reachable proxy configuration if Docker Hub is inaccessible directly.
+
+Before building, verify the registry path:
+
+```bash
+docker pull node:22-bookworm-slim
+docker pull maven:3.9.9-eclipse-temurin-17
+docker pull eclipse-temurin:17-jdk-jammy
+```
+
+If these pulls time out, configure the Docker daemon's HTTP/HTTPS proxy using the actual local HTTP or mixed proxy listener provided by sing-box, then restart Docker. Do not assume the Shadowsocks server inbound port is an HTTP proxy port. The proxy must accept HTTP CONNECT requests. For image pulls, a host-local listener such as `http://127.0.0.1:PORT` can be used by the Docker daemon; build containers need a host-reachable listener address, not their own `127.0.0.1`.
+
 ## Database behavior
 
 The container waits for MySQL health before starting. On every application container start, the entrypoint runs the existing Yak Ops schema initializer/validator. The HTTP readiness probe accepts HTTP 401 as a successful response because the existing login interceptor protects the Actuator endpoint; the schema initializer has already validated database connectivity before the application starts. It initializes an empty database and validates an existing supported schema; it does not perform historical schema upgrades. Back up the database before deploying changes that alter schema requirements.

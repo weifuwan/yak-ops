@@ -1,9 +1,7 @@
-# syntax=docker/dockerfile:1.7
-
 FROM node:22-bookworm-slim AS ui-builder
 WORKDIR /workspace/yak-ops-ui
 COPY yak-ops-ui/ ./
-RUN --mount=type=cache,target=/root/.npm npm ci \
+RUN npm ci \
     && npm run build
 
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
@@ -11,8 +9,7 @@ ARG MAVEN_OPTS
 WORKDIR /workspace
 COPY . .
 COPY --from=ui-builder /workspace/yak-ops-ui/dist /workspace/yak-ops-ui/dist
-RUN --mount=type=cache,target=/root/.m2 \
-    MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -Pstaging -Dmaven.test.skip=true \
+RUN MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -Pstaging -Dmaven.test.skip=true \
       -pl yak-ops-standalone-server -am clean package
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.
