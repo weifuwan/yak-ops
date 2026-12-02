@@ -28,7 +28,20 @@ read_env_value() {
   local key="$1"
   local value
   value="$(awk -v key="$key" 'index($0, key "=") == 1 { value = substr($0, length(key) + 2) } END { print value }' "${ENV_FILE}")"
-  value="${value%
+  if [[ ${#value} -ge 2 && "${value:0:1}" == '"' && "${value: -1}" == '"' ]]; then
+    value="${value:1:${#value}-2}"
+  elif [[ ${#value} -ge 2 && "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+    value="${value:1:${#value}-2}"
+  fi
+  printf '%s' "${value}"
+}
+
+SERVER_PORT="$(read_env_value SERVER_PORT)"
+SERVER_PORT="${SERVER_PORT:-12345}"
+HTTP_PROXY="$(read_env_value HTTP_PROXY)"
+HTTPS_PROXY="$(read_env_value HTTPS_PROXY)"
+NO_PROXY="$(read_env_value NO_PROXY)"
+
 mkdir -p /run/lock
 if ! command -v flock >/dev/null 2>&1; then
   echo "The flock command is required (install util-linux)." >&2
