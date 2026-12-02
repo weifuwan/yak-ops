@@ -244,6 +244,8 @@ alert:
   sender-parallelism: 5
 
 api:
+  # Leave empty to redirect OIDC callbacks to the UI under the current servlet context path.
+  ui-url: ""
   audit-enable: false
   # Traffic control, if you turn on this config, the maximum number of request/s will be limited.
   # global max request number per second

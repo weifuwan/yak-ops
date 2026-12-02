@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -490,14 +491,14 @@ function SqlTaskWorkspace({
                     </button>
                   ) : null}
                   {!alertGroupsLoading && !alertGroupsError && alertGroups.length === 0 ? (
-                    <a
-                      href="/management/alerts?tab=groups"
+                    <Link
+                      to="/management/alerts?tab=groups"
                       target="_blank"
                       rel="noreferrer"
                       className="inline-block text-[11px] text-[var(--yak-color-primary)] hover:underline"
                     >
                       前往告警中心创建告警组
-                    </a>
+                    </Link>
                   ) : null}
                 </div>
               </SqlField>

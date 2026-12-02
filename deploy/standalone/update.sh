@@ -110,6 +110,6 @@ echo "Yak Ops updated successfully."
 echo "  Previous commit: ${OLD_COMMIT}"
 echo "  Current commit:  ${NEW_COMMIT}"
 echo "  Image:           yak-ops-standalone:${NEW_COMMIT}"
-echo "  URL:             http://SERVER_IP:${SERVER_PORT:-12345}/yak-ops/"
+echo "  URL:             http://SERVER_IP:${SERVER_PORT:-12345}/yak-ops/login"
 echo
 compose ps

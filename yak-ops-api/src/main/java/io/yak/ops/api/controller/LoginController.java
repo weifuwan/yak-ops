@@ -288,6 +288,19 @@ public class LoginController extends BaseController {
         }
     }
 
+    private String getUiLoginUrl(HttpServletRequest request) {
+        String configuredUiUrl = StringUtils.trimToNull(apiConfig.getUiUrl());
+        String baseUrl = configuredUiUrl == null
+                ? request.getContextPath()
+                : StringUtils.removeEnd(configuredUiUrl, "/");
+        return baseUrl + "/login";
+    }
+
+    private void redirectToLogin(HttpServletRequest request, HttpServletResponse response, String error)
+            throws IOException {
+        response.sendRedirect(getUiLoginUrl(request) + "?error=" + error);
+    }
+
     /**
      * Handle OIDC callback
      *
@@ -302,11 +315,12 @@ public class LoginController extends BaseController {
                                    @RequestParam(name = "code", required = false) String code,
                                    @RequestParam(name = "error", required = false) String error,
                                    @RequestParam(name = "state") String state,
+                                   HttpServletRequest request,
                                    HttpServletResponse response) throws IOException {
 
         if (!state.startsWith(providerId + ":")) {
             log.error("OIDC login failed: State parameter does not match the provider ID.");
-            response.sendRedirect("/yak-ops/ui/#/login?error=oidc_invalid_state");
+            redirectToLogin(request, response, "oidc_invalid_state");
             return;
         }
 
@@ -314,21 +328,21 @@ public class LoginController extends BaseController {
         if (error != null) {
             String sanitizedError = error.replaceAll("[\n\r\t]", "_");
             log.error("OIDC login failed with error: {}.", sanitizedError);
-            response.sendRedirect("/yak-ops/ui/#/login?error=oidc_login_failed");
+            redirectToLogin(request, response, "oidc_login_failed");
             return;
         }
 
         // Handle the case where code is missing without an error
         if (code == null) {
             log.error("OIDC login failed: The authorization code was not provided.");
-            response.sendRedirect("/yak-ops/ui/#/login?error=oidc_missing_code");
+            redirectToLogin(request, response, "oidc_missing_code");
             return;
         }
 
         try {
             if (!(authenticator instanceof OidcAuthenticator)) {
                 log.error("OIDC authentication is not active or authenticator type is incorrect.");
-                response.sendRedirect("/yak-ops/ui/#/login?error=oidc_not_enabled");
+                redirectToLogin(request, response, "oidc_not_enabled");
                 return;
             }
 
@@ -336,19 +350,19 @@ public class LoginController extends BaseController {
 
             if (user == null) {
                 log.error("OIDC authentication failed. User could not be authenticated or created.");
-                response.sendRedirect("/yak-ops/ui/#/login?error=oidc_authentication_failed");
+                redirectToLogin(request, response, "oidc_authentication_failed");
                 return;
             }
 
             Session session = sessionService.createSessionIfAbsent(user);
 
             response.setStatus(HttpStatus.SC_MOVED_TEMPORARILY);
-            response.sendRedirect(String.format("%s/login?sessionId=%s&authType=%s",
-                    apiConfig.getUiUrl(), session.getId(), "oidc"));
+            response.sendRedirect(String.format("%s?sessionId=%s&authType=%s",
+                    getUiLoginUrl(request), session.getId(), "oidc"));
         } catch (Exception ex) {
             log.error("A critical error occurred during the OIDC callback process.", ex);
             try {
-                response.sendRedirect("/yak-ops/ui/#/login?error=oidc_critical_error");
+                redirectToLogin(request, response, "oidc_critical_error");
             } catch (IOException e) {
                 log.error("Failed to redirect to login page after a critical error.", e);
             }
@@ -364,7 +378,7 @@ public class LoginController extends BaseController {
         if (oidcConfigProperties == null || oidcConfigProperties.getProviders() == null
                 || !oidcConfigProperties.getProviders().containsKey(providerId)) {
             log.error("Invalid OIDC provider ID requested: {}", providerId);
-            response.sendRedirect("/yak-ops/ui/#/login?error=invalid_provider");
+            redirectToLogin(request, response, "invalid_provider");
             return;
         }
 
@@ -374,7 +388,7 @@ public class LoginController extends BaseController {
 
         if (authorizationUrl == null) {
             log.error("OIDC authorization URL is null for providerId: {}", providerId);
-            response.sendRedirect("/yak-ops/ui/#/login?error=oidc_authorization_url_null");
+            redirectToLogin(request, response, "oidc_authorization_url_null");
             return;
         }
 

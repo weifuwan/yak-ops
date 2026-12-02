@@ -49,7 +49,8 @@ The update does not run `docker compose down -v`, remove the MySQL volume, or ov
 
 ## URLs and ports
 
-- Web UI/API: `http://SERVER_IP:12345/yak-ops/`
+- Web UI: `http://SERVER_IP:12345/yak-ops/login` (the context root redirects here)
+- API context: `http://SERVER_IP:12345/yak-ops/`
 - Health: `http://127.0.0.1:12345/yak-ops/actuator/health`
 
 Only the application HTTP port is published. MySQL is private to the Compose network and is not exposed on the public host interface.

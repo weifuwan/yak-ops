@@ -20,12 +20,6 @@ public class DsErrorController implements ErrorController {
         if (status != null) {
             Integer statusCode = Integer.valueOf(status.toString());
 
-            if (statusCode == HttpStatus.NOT_FOUND.value()) {
-                modelAndView.setStatus(HttpStatus.OK);
-                modelAndView.setViewName("forward:/ui/index.html");
-                return modelAndView;
-            }
-
             modelAndView.setStatus(HttpStatus.valueOf(statusCode));
         }
         return modelAndView;

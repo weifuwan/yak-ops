@@ -4,10 +4,13 @@ import io.yak.ops.api.controller.modeling.ModelingProjectAccessInterceptor;
 import io.yak.ops.api.interceptor.LocaleChangeInterceptor;
 import io.yak.ops.api.interceptor.LoginHandlerInterceptor;
 import io.yak.ops.api.interceptor.RateLimitInterceptor;
+import io.yak.ops.api.filter.SpaFallbackFilter;
 
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.Ordered;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -56,6 +59,20 @@ public class AppConfiguration implements WebMvcConfigurer {
     }
 
     /**
+     * Forward browser navigations to the React entry point without intercepting API requests.
+     * The Accept header keeps GET /resources API calls separate from the /resources UI route.
+     */
+    @Bean
+    public FilterRegistrationBean<SpaFallbackFilter> spaFallbackFilter() {
+        FilterRegistrationBean<SpaFallbackFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(new SpaFallbackFilter());
+        registration.setName("spaFallbackFilter");
+        registration.addUrlPatterns("/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return registration;
+    }
+
+    /**
      * Cookie
      * @return local resolver
      */
@@ -92,9 +109,10 @@ public class AppConfiguration implements WebMvcConfigurer {
                 .addPathPatterns(LOGIN_INTERCEPTOR_PATH_PATTERN)
                 .excludePathPatterns(LOGIN_PATH_PATTERN, REGISTER_PATH_PATTERN,
                         "/swagger-resources/**", "/webjars/**", "/v3/api-docs/**", "/api-docs/**", "/swagger-ui.html",
-                        "/doc.html", "/swagger-ui/**", "*.html", "/ui/**", "/error", "/oauth2-provider",
-                        "/redirect/login/oauth2", "/cookies", "/oidc-providers", "/oauth2/authorization/**",
-                        "/login/oauth2/code/**");
+                        "/doc.html", "/swagger-ui/**", "*.html", "/index.html", "/assets/**", "/icons/**",
+                        "/favicon.ico", "/logo.png", "/logo1.png", "/yakable_logo.png", "/wechat_qr.png",
+                        "/error", "/oauth2-provider", "/redirect/login/oauth2", "/cookies", "/oidc-providers",
+                        "/oauth2/authorization/**", "/login/oauth2/code/**");
         registry.addInterceptor(modelingProjectAccessInterceptor)
                 .addPathPatterns("/projects/*/modeling/**");
     }
@@ -104,13 +122,12 @@ public class AppConfiguration implements WebMvcConfigurer {
         registry.addResourceHandler("/static/**").addResourceLocations("classpath:/static/");
         registry.addResourceHandler("doc.html").addResourceLocations("classpath:/META-INF/resources/");
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
-        registry.addResourceHandler("/ui/**").addResourceLocations("file:ui/");
+        registry.addResourceHandler("/**").addResourceLocations("file:web/");
     }
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/").setViewName("redirect:/ui/");
-        registry.addViewController("/ui/").setViewName("forward:/ui/index.html");
+        registry.addViewController("/").setViewName("redirect:/login");
     }
 
     /**

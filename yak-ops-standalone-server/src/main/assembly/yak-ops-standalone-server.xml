@@ -96,7 +96,7 @@
 
         <fileSet>
             <directory>${basedir}/../yak-ops-ui/dist</directory>
-            <outputDirectory>ui</outputDirectory>
+            <outputDirectory>web</outputDirectory>
         </fileSet>
     </fileSets>
 

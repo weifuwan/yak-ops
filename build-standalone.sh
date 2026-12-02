@@ -51,8 +51,8 @@ if [[ ! -f "${DISTRIBUTION_DIR}/conf/application.yaml" ]]; then
   echo "StandaloneServer distribution was not assembled at ${DISTRIBUTION_DIR}." >&2
   exit 1
 fi
-if [[ ! -f "${DISTRIBUTION_DIR}/ui/index.html" ]]; then
-  echo "StandaloneServer distribution is missing ui/index.html." >&2
+if [[ ! -f "${DISTRIBUTION_DIR}/web/index.html" ]]; then
+  echo "StandaloneServer distribution is missing web/index.html." >&2
   exit 1
 fi
 if ! compgen -G "${DISTRIBUTION_DIR}/libs/*.jar" >/dev/null; then

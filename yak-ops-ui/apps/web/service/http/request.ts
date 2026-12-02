@@ -45,12 +45,24 @@ const HTTP_MESSAGES: Record<number, string> = {
   504: "网关超时",
 };
 
-const isLoginPath = () => window.location.pathname.toLowerCase().startsWith("/login");
+const APP_BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const LOGIN_PATH = `${APP_BASE_PATH}/login`.toLowerCase();
+
+const isLoginPath = () => {
+  const pathname = window.location.pathname.toLowerCase();
+  return pathname === LOGIN_PATH || pathname.startsWith(`${LOGIN_PATH}/`);
+};
 
 export const goLogin = () => {
   if (isLoginPath()) return;
-  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+
+  const pathname = window.location.pathname;
+  const appPath = APP_BASE_PATH && pathname.startsWith(`${APP_BASE_PATH}/`)
+    ? pathname.slice(APP_BASE_PATH.length) || "/"
+    : pathname;
+  const returnTo = `${appPath}${window.location.search}${window.location.hash}`;
+
+  window.location.replace(`${APP_BASE_PATH}/login?returnTo=${encodeURIComponent(returnTo)}`);
 };
 
 export const handleAuthenticationFailure = (

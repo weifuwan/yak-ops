@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@yak-ops/yak-ui";
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "@/hooks/use-auth";
 import { listAlertGroups } from "@/service/alert";
@@ -165,14 +166,14 @@ export function WorkflowAlertSettings({
               暂无通知组，请先在告警中心创建
             </FieldError>
 
-            <a
-              href="/management/alerts?tab=groups"
+            <Link
+              to="/management/alerts?tab=groups"
               target="_blank"
               rel="noreferrer"
               className="mt-1 inline-block text-xs text-[var(--yak-color-primary)] hover:underline"
             >
               管理通知组
-            </a>
+            </Link>
           </div>
         </Field>
       ) : null}

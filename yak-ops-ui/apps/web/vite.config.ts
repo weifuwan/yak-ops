@@ -13,9 +13,9 @@ const dataAgentProxy = createDataAgentProxy(dataAgentBackendUrl);
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 export default defineConfig(({ command }) => ({
-  // The standalone server serves the built UI below its /yak-ops/ui context path.
-  // Keep Vite dev server at / while generating production assets with the full mount path.
-  base: command === "build" ? "/yak-ops/ui/" : "/",
+  // The standalone UI is mounted at the servlet context root (/yak-ops), not /ui.
+  // Keep Vite dev server at / while generating production assets for the standalone context path.
+  base: command === "build" ? "/yak-ops/" : "/",
   root: webRoot,
   publicDir: fileURLToPath(new URL("./public", import.meta.url)),
   plugins: [tailwindcss()],
