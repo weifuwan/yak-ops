@@ -3,7 +3,6 @@ package io.yak.ops.tools.datasource;
 import io.yak.ops.common.sql.SqlScriptRunner;
 import io.yak.ops.tools.datasource.utils.SchemaUtils;
 
-import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
