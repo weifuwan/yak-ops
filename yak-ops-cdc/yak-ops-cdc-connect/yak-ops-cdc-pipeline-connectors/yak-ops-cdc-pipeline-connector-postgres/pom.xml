@@ -51,13 +51,7 @@ limitations under the License.
             <version>${jts.version}</version>
         </dependency>
 
-        <dependency>
-            <groupId>io.yak.ops</groupId>
-            <artifactId>yak-ops-connector-postgres-cdc</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-            <type>test-jar</type>
-        </dependency>
+
 
         
 
@@ -191,6 +185,32 @@ limitations under the License.
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <!--
+            The pipeline connector tests reuse PostgresTestBase from the source connector's
+            test-jar. Production packaging sets maven.test.skip=true, so that test-jar is not
+            built and must not be resolved as a reactor dependency.
+        -->
+        <profile>
+            <id>postgres-test-support</id>
+            <activation>
+                <property>
+                    <name>maven.test.skip</name>
+                    <value>!true</value>
+                </property>
+            </activation>
+            <dependencies>
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-connector-postgres-cdc</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <type>test-jar</type>
+        </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
     <build>
         <plugins>
