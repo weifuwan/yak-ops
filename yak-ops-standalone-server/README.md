@@ -16,7 +16,7 @@ yak-ops-update
 
 For frontend-only changes, run `yak-ops-update-frontend`. It builds only the UI and publishes static assets without restarting the Java process.
 
-Management commands: `yak-ops-status`, `yak-ops-logs`, `yak-ops-restart`, `yak-ops-start`, and `yak-ops-stop`.
+Management commands: `yak-ops-update`, `yak-ops-update-frontend`, `yak-ops-status`, `yak-ops-logs`, `yak-ops-restart`, `yak-ops-start`, and `yak-ops-stop`.
 
 See [Docker deployment guide](../../deploy/standalone/README.md) for persistent volumes, configuration, health checks, and rollback behavior.
 
