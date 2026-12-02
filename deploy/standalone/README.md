@@ -94,6 +94,12 @@ The installer generates `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD`. Keep this file 
 
 The application image includes JDK 17, Python 3 (with the `python` command), Bash, procps, and sudo. The container runs as root *inside the container* because Yak Ops creates Linux tenant accounts and switches task processes with sudo. It is not run with Docker privileged mode and does not mount the host Docker socket. Do not add a Docker socket mount.
 
+## Maven dependency mirror
+
+The Docker Maven build uses the Aliyun public Maven mirror for requests addressed to Maven Central. This applies to normal dependencies and Maven plugins, and is scoped to the Docker build; the project POM files and developers' local Maven settings are unchanged.
+
+Configuration: `deploy/standalone/maven-settings.xml`.
+
 ## Build behavior
 
 Every update builds:

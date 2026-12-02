@@ -7,9 +7,11 @@ RUN npm ci \
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
 ARG MAVEN_OPTS
 WORKDIR /workspace
+# Use the Aliyun public mirror for Maven Central dependencies and plugins.
+COPY deploy/standalone/maven-settings.xml /root/.m2/settings.xml
 COPY . .
 COPY --from=ui-builder /workspace/yak-ops-ui/dist /workspace/yak-ops-ui/dist
-RUN MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -Pstaging -Dmaven.test.skip=true \
+RUN MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -s /root/.m2/settings.xml -Pstaging -Dmaven.test.skip=true \
       -pl yak-ops-standalone-server -am clean package
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.
