@@ -250,6 +250,12 @@ and CI remain portable; uv rewrites the locked artifact URLs to the mirror at
 download time. Dependencies are built before source code is copied, with
 persistent BuildKit pip and uv caches. The uv proxy-index feature is preview
 and is pinned to uv 0.13.10 for reproducible deployment.
+
+The upstream PyPI index URL in `uv.toml` intentionally matches the exact
+registry URL recorded in `yak-ops-agent/uv.lock` (without a trailing slash).
+Do not add a trailing slash or regenerate the lockfile just to enable the
+Aliyun proxy; `proxy-index` preserves the upstream URL and rewrites downloads.
+
 The server does not need host Python or uv. Only one Agent worker runs.
 Agent state lives in data/agent/{sessions,memory,audit}; it survives image
 replacement. The Agent runs as UID/GID 10001. Keep PTC disabled unless the
