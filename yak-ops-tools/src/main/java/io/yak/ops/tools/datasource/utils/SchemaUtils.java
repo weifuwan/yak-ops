@@ -13,8 +13,8 @@ public final class SchemaUtils {
         throw new UnsupportedOperationException("Construct SchemaUtils");
     }
 
-    public static String getSoftVersion() throws IOException {
-        ClassPathResource resource = new ClassPathResource("sql/soft_version");
+    public static String getSchemaVersion() throws IOException {
+        ClassPathResource resource = new ClassPathResource("sql/schema_version");
         try (InputStream inputStream = resource.getInputStream()) {
             String version = FileUtils.readFile2Str(inputStream).trim();
             if (version.isEmpty()) {

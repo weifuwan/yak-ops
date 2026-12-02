@@ -4,6 +4,7 @@ import io.yak.ops.dao.plugin.api.dialect.DatabaseDialect;
 import io.yak.ops.tools.datasource.utils.SchemaUtils;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
@@ -23,7 +24,7 @@ public class YakOpsManager {
     }
 
     /**
-     * Initialize a new database from the 3.4.3 schema or validate an existing database.
+     * Initialize a new database from the complete 2.0.0 SQL baseline or validate an existing one.
      * Historical database upgrades are intentionally unsupported.
      */
     public void initializeOrValidate() throws IOException {
@@ -35,28 +36,25 @@ public class YakOpsManager {
 
         if (databaseDialect.tableExists("t_yak_ops_version")) {
             validateCurrentVersion();
-            schemaDao.ensureModelingSchema();
-            schemaDao.ensureInstanceStateCountIndexes();
-            schemaDao.ensureDataSyncLatestInstanceIndexes();
-            log.info("Database schema is already initialized at version {}", SchemaUtils.getSoftVersion());
+            log.info("Database schema is already initialized at version {}", SchemaUtils.getSchemaVersion());
             return;
         }
 
         // The full initialization SQL contains DROP TABLE statements. Never execute it over
         // a partially initialized database or an unsupported historical installation.
-        if (schemaDao.hasExistingTables()) {
+        List<String> existingTables = schemaDao.getExistingTables();
+        if (!existingTables.isEmpty()) {
             throw new IllegalStateException(
                     "Existing database tables detected without t_yak_ops_version; "
-                            + "refusing destructive schema initialization");
+                            + "refusing destructive schema initialization. Existing tables: "
+                            + existingTables);
         }
 
-        log.info("Initializing database schema from the 3.4.3 baseline");
+        String schemaVersion = SchemaUtils.getSchemaVersion();
+        log.info("Initializing database schema from the {} baseline", schemaVersion);
         schemaDao.initSchema();
         validateCurrentVersion();
-        schemaDao.ensureModelingSchema();
-        schemaDao.ensureInstanceStateCountIndexes();
-        schemaDao.ensureDataSyncLatestInstanceIndexes();
-        log.info("Database schema initialization finished");
+        log.info("Database schema initialization finished at version {}", schemaVersion);
     }
 
     public void validateCurrentVersion() throws IOException {
@@ -64,8 +62,13 @@ public class YakOpsManager {
             throw new IllegalStateException("Required t_yak_ops_version table is missing");
         }
 
-        String expectedVersion = SchemaUtils.getSoftVersion();
+        String expectedVersion = SchemaUtils.getSchemaVersion();
         String actualVersion = schemaDao.getCurrentVersion();
+        if (actualVersion == null || actualVersion.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "Database schema version row is missing; initialization may have failed before completion. "
+                            + "Yak Ops requires schema version " + expectedVersion);
+        }
         if (!expectedVersion.equals(actualVersion)) {
             throw new IllegalStateException(
                     "Unsupported database schema version " + actualVersion
@@ -74,6 +77,7 @@ public class YakOpsManager {
         }
 
         if (!databaseDialect.tableExists("t_yak_ops_user")
+                || !databaseDialect.tableExists("t_yak_ops_project")
                 || !databaseDialect.tableExists("t_yak_ops_workflow_instance")
                 || !databaseDialect.tableExists("t_yak_ops_task_instance")
                 || !databaseDialect.tableExists("t_yak_ops_user_preference")
@@ -84,5 +88,6 @@ public class YakOpsManager {
                     "Database schema version matches but required Yak Ops tables are missing");
         }
         schemaDao.validateDataSyncSchema();
+        schemaDao.validateModelingSchema();
     }
 }

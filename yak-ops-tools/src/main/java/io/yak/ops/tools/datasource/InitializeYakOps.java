@@ -13,7 +13,9 @@ import org.springframework.stereotype.Component;
 
 @Import(DaoConfiguration.class)
 @Profile("init")
-@SpringBootApplication(exclude = QuartzAutoConfiguration.class)
+@SpringBootApplication(
+        exclude = QuartzAutoConfiguration.class,
+        excludeName = "io.yak.ops.plugin.registry.jdbc.JdbcRegistryAutoConfiguration")
 public class InitializeYakOps {
 
     public static void main(String[] args) {
