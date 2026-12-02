@@ -245,17 +245,20 @@ public class SchemaDao {
 
     private boolean tableExists(DatabaseMetaData metadata, Connection connection, String tableName)
             throws SQLException {
-        try (ResultSet tables = metadata.getTables(
-                connection.getCatalog(), connection.getSchema(), tableName, new String[]{"TABLE"})) {
-            if (tables.next()) {
-                return true;
+        String[] candidates = {
+                tableName,
+                tableName.toLowerCase(Locale.ROOT),
+                tableName.toUpperCase(Locale.ROOT)
+        };
+        for (String candidate : candidates) {
+            try (ResultSet tables = metadata.getTables(
+                    connection.getCatalog(), connection.getSchema(), candidate, new String[]{"TABLE"})) {
+                if (tables.next()) {
+                    return true;
+                }
             }
         }
-        try (ResultSet tables = metadata.getTables(
-                connection.getCatalog(), connection.getSchema(), tableName.toUpperCase(Locale.ROOT),
-                new String[]{"TABLE"})) {
-            return tables.next();
-        }
+        return false;
     }
 
     private boolean columnExists(
@@ -263,17 +266,27 @@ public class SchemaDao {
             Connection connection,
             String tableName,
             String columnName) throws SQLException {
-        try (ResultSet columns = metadata.getColumns(
-                connection.getCatalog(), connection.getSchema(), tableName, columnName)) {
-            if (columns.next()) {
-                return true;
+        String[] tableCandidates = {
+                tableName,
+                tableName.toLowerCase(Locale.ROOT),
+                tableName.toUpperCase(Locale.ROOT)
+        };
+        String[] columnCandidates = {
+                columnName,
+                columnName.toLowerCase(Locale.ROOT),
+                columnName.toUpperCase(Locale.ROOT)
+        };
+        for (String tableCandidate : tableCandidates) {
+            for (String columnCandidate : columnCandidates) {
+                try (ResultSet columns = metadata.getColumns(
+                        connection.getCatalog(), connection.getSchema(), tableCandidate, columnCandidate)) {
+                    if (columns.next()) {
+                        return true;
+                    }
+                }
             }
         }
-        try (ResultSet columns = metadata.getColumns(
-                connection.getCatalog(), connection.getSchema(), tableName.toUpperCase(Locale.ROOT),
-                columnName.toUpperCase(Locale.ROOT))) {
-            return columns.next();
-        }
+        return false;
     }
 
     public String getCurrentVersion() {
