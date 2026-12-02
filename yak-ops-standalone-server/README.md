@@ -59,7 +59,7 @@ The distribution contains:
 - `conf/application.yaml`, `conf/logback-spring.xml`, `conf/yak-ops_env.sh`
 - `sql/`: database initialization SQL
 - `libs/`: StandaloneServer and all runtime/transitive JAR dependencies
-- `ui/`: built frontend
+- `web/`: built frontend served at the servlet context root
 - `deploy/systemd/yak-ops-standalone.service`: example systemd unit
 
 ## Deploy on Ubuntu
@@ -151,7 +151,7 @@ tail -f logs/standalone-console.log
 Open the UI/API at:
 
 ```text
-http://SERVER_IP:12345/yak-ops/
+http://SERVER_IP:12345/yak-ops/login
 ```
 
 The health endpoint is:
