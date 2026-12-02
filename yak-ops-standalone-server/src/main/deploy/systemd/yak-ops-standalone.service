@@ -1,0 +1,20 @@
+[Unit]
+Description=Yak Ops Standalone Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=yakops
+Group=yakops
+WorkingDirectory=/opt/yak-ops/standalone-server
+ExecStart=/opt/yak-ops/standalone-server/bin/run.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+SuccessExitStatus=143
+LimitNOFILE=65535
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

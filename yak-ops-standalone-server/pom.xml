@@ -55,17 +55,17 @@
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-master</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-worker</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-api</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>io.yak.ops</groupId>
@@ -75,31 +75,31 @@
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-alert-server</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-alert-all</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-task-all</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-datasource-all</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-storage-all</artifactId>
-            <scope>provided</scope>
+            <scope>runtime</scope>
         </dependency>
     </dependencies>
 
@@ -125,6 +125,7 @@
                         </goals>
                         <phase>package</phase>
                         <configuration>
+                            <skipAssembly>${build.assembly.skip}</skipAssembly>
                             <finalName>standalone-server</finalName>
                             <descriptors>
                                 <descriptor>src/main/assembly/yak-ops-standalone-server.xml</descriptor>

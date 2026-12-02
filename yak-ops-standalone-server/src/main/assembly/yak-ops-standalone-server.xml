@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <assembly xmlns="http://maven.apache.org/ASSEMBLY/2.1.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.1.0 http://maven.apache.org/xsd/assembly-2.1.0.xsd">
@@ -7,38 +8,59 @@
     </formats>
     <includeBaseDirectory>false</includeBaseDirectory>
     <baseDirectory>standalone-server</baseDirectory>
+
     <fileSets>
         <fileSet>
             <directory>${basedir}/src/main/resources</directory>
             <includes>
                 <include>*.yaml</include>
                 <include>*.xml</include>
+                <include>*.txt</include>
             </includes>
             <outputDirectory>conf</outputDirectory>
         </fileSet>
 
         <fileSet>
+            <directory>${basedir}/src/main/conf</directory>
+            <includes>
+                <include>yak-ops_env.sh</include>
+            </includes>
+            <outputDirectory>conf</outputDirectory>
+            <fileMode>0640</fileMode>
+            <directoryMode>0750</directoryMode>
+        </fileSet>
+
+        <fileSet>
             <directory>${basedir}/src/main/bin</directory>
+            <includes>
+                <include>run.sh</include>
+                <include>start.sh</include>
+                <include>stop.sh</include>
+                <include>status.sh</include>
+            </includes>
             <outputDirectory>bin</outputDirectory>
             <fileMode>0755</fileMode>
             <directoryMode>0755</directoryMode>
         </fileSet>
+
         <fileSet>
-            <directory>${basedir}/../script/env</directory>
-            <outputDirectory>conf</outputDirectory>
+            <directory>${basedir}/../yak-ops-tools/src/main/bin</directory>
             <includes>
-                <include>yak-ops_env.sh</include>
+                <include>init-schema.sh</include>
             </includes>
+            <outputDirectory>bin</outputDirectory>
             <fileMode>0755</fileMode>
             <directoryMode>0755</directoryMode>
         </fileSet>
+
         <fileSet>
             <directory>${basedir}/../yak-ops-dao/src/main/resources</directory>
             <includes>
                 <include>sql/**/*</include>
             </includes>
-            <outputDirectory>conf</outputDirectory>
+            <outputDirectory>sql</outputDirectory>
         </fileSet>
+
         <fileSet>
             <directory>${basedir}/../yak-ops-common/src/main/resources</directory>
             <includes>
@@ -46,6 +68,7 @@
             </includes>
             <outputDirectory>conf</outputDirectory>
         </fileSet>
+
         <fileSet>
             <directory>${basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory>
             <includes>
@@ -53,29 +76,35 @@
             </includes>
             <outputDirectory>conf</outputDirectory>
         </fileSet>
+
         <fileSet>
             <directory>${basedir}/../yak-ops-api/src/main/resources</directory>
             <includes>
                 <include>task-type-config.yaml</include>
-            </includes>
-            <outputDirectory>conf</outputDirectory>
-        </fileSet>
-        <fileSet>
-            <directory>${basedir}/../yak-ops-api/src/main/resources</directory>
-            <includes>
                 <include>dynamic-task-type-config.yaml</include>
             </includes>
             <outputDirectory>conf</outputDirectory>
         </fileSet>
+
+        <fileSet>
+            <directory>${basedir}/src/main/deploy/systemd</directory>
+            <includes>
+                <include>yak-ops-standalone.service</include>
+            </includes>
+            <outputDirectory>deploy/systemd</outputDirectory>
+        </fileSet>
+
         <fileSet>
             <directory>${basedir}/../yak-ops-ui/dist</directory>
-            <outputDirectory>./ui</outputDirectory>
+            <outputDirectory>ui</outputDirectory>
         </fileSet>
     </fileSets>
 
     <dependencySets>
         <dependencySet>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <useProjectArtifact>true</useProjectArtifact>
+            <useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope>
             <outputDirectory>libs</outputDirectory>
         </dependencySet>
     </dependencySets>

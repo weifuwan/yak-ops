@@ -4,7 +4,7 @@ spring:
   profiles:
     active: ${DATABASE:mysql}
   jackson:
-    time-zone: UTC
+    time-zone: ${SPRING_JACKSON_TIME_ZONE:UTC}
     date-format: "yyyy-MM-dd HH:mm:ss"
   banner:
     charset: UTF-8
@@ -16,7 +16,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/yak-ops?useUnicode=true&characterEncoding=UTF-8}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    password: ${DB_PASSWORD:}
     hikari:
       connection-test-query: select 1
       pool-name: YakOpsDataSource
@@ -168,7 +168,7 @@ casdoor:
 
 
 master:
-  listen-port: 5678
+  listen-port: ${MASTER_LISTEN_PORT:5678}
 #   The number of workflow event bus fire worker used to fire the workflow event, default is 2*CPU core + 1.
   workflow-event-bus-fire-thread-count: 10
   logic-task-config:
@@ -207,7 +207,7 @@ master:
 
 worker:
   # worker listener port
-  listen-port: 1234
+  listen-port: ${WORKER_LISTEN_PORT:1234}
   # worker heartbeat interval
   max-heartbeat-interval: 10s
   # worker host weight to dispatch tasks, default value 100
@@ -235,7 +235,7 @@ worker:
     default-tenant-enabled: true
 
 alert:
-  port: 50052
+  port: ${ALERT_PORT:50052}
   # Mark each alert of alert server if late after x milliseconds as failed.
   # Define value is (0 = infinite), and alert server would be waiting alert result.
   wait-timeout: 0
@@ -280,7 +280,7 @@ api:
     read-timeout: 0
 
 server:
-  port: 12345
+  port: ${SERVER_PORT:12345}
   servlet:
     session:
       timeout: 120m

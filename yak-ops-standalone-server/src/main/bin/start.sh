@@ -1,63 +1,56 @@
-#!/bin/bash
-set -eo pipefail
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-BIN_DIR=$(dirname $(readlink -f "$0"))
-YAK_OPS_HOME=$(cd ${BIN_DIR}/../..;pwd)
-STANDALONE_HOME=$(cd ${BIN_DIR}/..;pwd)
+BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+STANDALONE_HOME="$(cd -- "${BIN_DIR}/.." && pwd)"
+ENV_FILE="${STANDALONE_HOME}/conf/yak-ops_env.sh"
 
-export DATABASE=${DATABASE:-mysql}
-source "$STANDALONE_HOME/conf/yak-ops_env.sh"
-
-JVM_ARGS_ENV_FILE=${STANDALONE_HOME}/bin/jvm_args_env.sh
-JVM_ARGS="-server"
-
-if [ -f $JVM_ARGS_ENV_FILE ]; then
-  while read line
-  do
-      if [[ "$line" == -* ]]; then
-            JVM_ARGS="${JVM_ARGS} $line"
-      fi
-  done < $JVM_ARGS_ENV_FILE
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${ENV_FILE}"
+  set +a
 fi
 
-JAVA_OPTS=${JAVA_OPTS:-"${JVM_ARGS}"}
-
-if [[ "$DOCKER" == "true" ]]; then
-  JAVA_OPTS="${JAVA_OPTS} -XX:-UseContainerSupport -DDOCKER=true"
+LOG_BASE="${LOG_BASE:-logs}"
+if [[ "${LOG_BASE}" != /* ]]; then
+  LOG_BASE="${STANDALONE_HOME}/${LOG_BASE}"
 fi
+RUN_DIR="${STANDALONE_HOME}/run"
+PID_FILE="${PID_FILE:-${RUN_DIR}/standalone-server.pid}"
+CONSOLE_LOG="${CONSOLE_LOG:-${LOG_BASE}/standalone-console.log}"
+mkdir -p "${RUN_DIR}" "${LOG_BASE}" "$(dirname -- "${PID_FILE}")"
 
-echo "JAVA_HOME=${JAVA_HOME}"
-echo "JAVA_OPTS=${JAVA_OPTS}"
+is_standalone_process() {
+  local pid="$1"
+  local command_line
+  command_line="$(ps -p "${pid}" -o args= 2>/dev/null || true)"
+  [[ "${command_line}" == *io.yak.ops.StandaloneServer* ]]
+}
 
-MODULES_PATH=(
-api-server
-master-server
-worker-server
-alert-server
-)
-
-CP=""
-for module in ${MODULES_PATH[@]}; do
-  CP=$CP:"$YAK_OPS_HOME/$module/libs/*"
-done
-
-PLUGINS_PATH=(
-alert-plugins
-datasource-plugins
-storage-plugins
-task-plugins
-)
-
-for plugin in ${PLUGINS_PATH[@]}; do
-  if [ -d "$YAK_OPS_HOME/plugins/$plugin" ]; then
-    CP=$CP:"$YAK_OPS_HOME/plugins/$plugin/*"
+if [[ -f "${PID_FILE}" ]]; then
+  EXISTING_PID="$(cat "${PID_FILE}" 2>/dev/null || true)"
+  if [[ "${EXISTING_PID}" =~ ^[0-9]+$ ]] && kill -0 "${EXISTING_PID}" 2>/dev/null && is_standalone_process "${EXISTING_PID}"; then
+    echo "Yak Ops StandaloneServer is already running (PID ${EXISTING_PID})."
+    exit 0
   fi
+  rm -f "${PID_FILE}"
+fi
+
+nohup "${BIN_DIR}/run.sh" >> "${CONSOLE_LOG}" 2>&1 </dev/null &
+SERVER_PID=$!
+printf '%s\n' "${SERVER_PID}" > "${PID_FILE}"
+
+for _ in {1..10}; do
+  if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+    rm -f "${PID_FILE}"
+    echo "Yak Ops StandaloneServer failed to stay running. Recent logs:" >&2
+    tail -n 80 "${CONSOLE_LOG}" >&2 || true
+    exit 1
+  fi
+  sleep 1
 done
 
-for jar in $(find $STANDALONE_HOME/libs/* -name "*.jar"); do
-  CP=$CP:"$jar"
-done
-
-$JAVA_HOME/bin/java $JAVA_OPTS \
-  -cp "$STANDALONE_HOME/conf""$CP" \
-  io.yak.ops.StandaloneServer
+echo "Yak Ops StandaloneServer started (PID ${SERVER_PID})."
+echo "Console log: ${CONSOLE_LOG}"
+echo "Run ${BIN_DIR}/status.sh to check the HTTP health endpoint."

@@ -1,10 +1,18 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_HOME="$(cd -- "${BIN_DIR}/.." && pwd)"
-DATABASE="${DATABASE:-mysql}"
 
+ENV_FILE="${TOOLS_HOME}/conf/yak-ops_env.sh"
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${ENV_FILE}"
+  set +a
+fi
+
+DATABASE="${DATABASE:-mysql}"
 case "${DATABASE}" in
   mysql|postgresql) ;;
   *)
@@ -16,11 +24,11 @@ esac
 if [[ -n "${JAVA_HOME:-}" ]]; then
   JAVA_BIN="${JAVA_HOME}/bin/java"
 else
-  JAVA_BIN="java"
+  JAVA_BIN="$(command -v java || true)"
 fi
 
-if ! command -v "${JAVA_BIN}" >/dev/null 2>&1; then
-  echo "Java executable not found: ${JAVA_BIN}" >&2
+if [[ -z "${JAVA_BIN}" || ! -x "${JAVA_BIN}" ]]; then
+  echo "Java executable not found. Set JAVA_HOME or add Java 17+ to PATH." >&2
   exit 1
 fi
 
