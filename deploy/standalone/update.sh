@@ -94,7 +94,7 @@ if ! compose build yak-ops; then
 fi
 
 NEW_IMAGE="yak-ops-standalone:${NEW_COMMIT}"
-TEMP_DIR="$(mktemp -d "${DEPLOY_DIR}/.frontend-deploy.XXXXXX")"
+TEMP_DIR="$(mktemp -d /tmp/yak-ops-frontend-deploy.XXXXXX)"
 FRONTEND_CONTAINER=""
 cleanup() {
   if [[ -n "${FRONTEND_CONTAINER}" ]]; then
