@@ -45,7 +45,7 @@ public class DdlPlan {
     }
 
     public DdlPlan(String ddlContent, List<String> statements, boolean noChanges, List<String> keyFields) {
-        this(ddl, statements, noChanges, keyFields, false,
+        this(ddlContent, statements, noChanges, keyFields, false,
                 Collections.<String>emptyList(), Collections.<String>emptyList(),
                 false, false, null, null);
     }

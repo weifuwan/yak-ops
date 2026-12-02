@@ -238,7 +238,7 @@ function MonitorTableHeader({
   unit: string;
 }) {
   return (
-    <div className="flex h-11 items-center justify-between gap-4 border-b border-[var(--yak-components-panel-border)] px-3">
+    <div className="flex h-7 items-center justify-between gap-4 border-b border-[var(--yak-components-panel-border)]">
       <div className="text-sm font-medium">{title}</div>
       <div className="shrink-0 text-xs tabular-nums text-[var(--yak-components-muted-text)]">
         {count} {unit}
