@@ -19,7 +19,7 @@ The installer:
 3. Generates strong MySQL credentials in `deploy/standalone/.env`.
 4. Creates persistent application-data and log directories.
 5. Builds the frontend and Java backend inside Docker.
-6. Starts MySQL and Yak Ops, then waits for the application health check.
+6. Starts MySQL and Yak Ops, then waits for the application HTTP readiness check.
 7. Installs the `yak-ops-*` management commands in `/usr/local/bin`.
 
 The installer preserves an existing `.env`; it never replaces configured database passwords on a subsequent run.
@@ -32,7 +32,7 @@ The normal update command is:
 yak-ops-update
 ```
 
-It fetches the latest `main`, builds a new image tagged with the Git commit, recreates the services, and waits for the health check. If the new application image fails its health check, the script attempts to restore the previous application image.
+It fetches the latest `main`, builds a new image tagged with the Git commit, recreates the services, and waits for the HTTP readiness check. If the new application image fails its HTTP readiness check, the script attempts to restore the previous application image.
 
 The update does not run `docker compose down -v`, remove the MySQL volume, or overwrite the environment file.
 
@@ -109,7 +109,7 @@ If the build container cannot access npm or Maven repositories, configure `HTTP_
 
 ## Database behavior
 
-The container waits for MySQL health before starting. On every application container start, the entrypoint runs the existing Yak Ops schema initializer/validator. It initializes an empty database and validates an existing supported schema; it does not perform historical schema upgrades. Back up the database before deploying changes that alter schema requirements.
+The container waits for MySQL health before starting. On every application container start, the entrypoint runs the existing Yak Ops schema initializer/validator. The HTTP readiness probe accepts HTTP 401 as a successful response because the existing login interceptor protects the Actuator endpoint; the schema initializer has already validated database connectivity before the application starts. It initializes an empty database and validates an existing supported schema; it does not perform historical schema upgrades. Back up the database before deploying changes that alter schema requirements.
 
 ## Useful Docker commands
 
