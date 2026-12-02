@@ -255,7 +255,9 @@ public class SchemaDao {
             try (ResultSet tables = metadata.getTables(
                     connection.getCatalog(), connection.getSchema(), candidate, null)) {
                 while (tables.next()) {
-                    if (isTableType(tables.getString("TABLE_TYPE"))) {
+                    String actualName = tables.getString("TABLE_NAME");
+                    if (tableName.equalsIgnoreCase(actualName)
+                            && isTableType(tables.getString("TABLE_TYPE"))) {
                         return true;
                     }
                 }
@@ -291,8 +293,13 @@ public class SchemaDao {
             for (String columnCandidate : columnCandidates) {
                 try (ResultSet columns = metadata.getColumns(
                         connection.getCatalog(), connection.getSchema(), tableCandidate, columnCandidate)) {
-                    if (columns.next()) {
-                        return true;
+                    while (columns.next()) {
+                        String actualTableName = columns.getString("TABLE_NAME");
+                        String actualColumnName = columns.getString("COLUMN_NAME");
+                        if (tableName.equalsIgnoreCase(actualTableName)
+                                && columnName.equalsIgnoreCase(actualColumnName)) {
+                            return true;
+                        }
                     }
                 }
             }
