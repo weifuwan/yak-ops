@@ -39,19 +39,81 @@ if [[ "${1:-}" != "--local" ]]; then
     systemctl enable --now docker
   fi
 
+  git_retry() {
+    local attempt
+    for attempt in 1 2 3; do
+      if git -c http.version=HTTP/1.1 \
+          -c http.maxRequests=1 \
+          -c http.lowSpeedLimit=1 \
+          -c http.lowSpeedTime=300 \
+          -C "${INSTALL_DIR}" "$@"; then
+        return 0
+      fi
+      echo "Git operation failed (attempt ${attempt}/3)." >&2
+      if (( attempt < 3 )); then
+        sleep $((attempt * 5))
+      fi
+    done
+    return 1
+  }
+
+  clone_with_retry() {
+    local attempt
+    for attempt in 1 2 3; do
+      if [[ -e "${INSTALL_DIR}" ]]; then
+        if [[ -d "${INSTALL_DIR}" && -z "$(ls -A "${INSTALL_DIR}")" ]]; then
+          rmdir "${INSTALL_DIR}"
+        else
+          echo "${INSTALL_DIR} is not empty; refusing to overwrite it." >&2
+          return 1
+        fi
+      fi
+
+      echo "Cloning Yak Ops main branch (attempt ${attempt}/3)..."
+      if git -c http.version=HTTP/1.1 \
+          -c http.maxRequests=1 \
+          -c http.lowSpeedLimit=1 \
+          -c http.lowSpeedTime=300 \
+          clone --depth 1 --single-branch --branch main "${REPO_URL}" "${INSTALL_DIR}"; then
+        return 0
+      fi
+
+      echo "Git clone was interrupted; removing the incomplete checkout before retrying." >&2
+      rm -rf -- "${INSTALL_DIR}"
+      if (( attempt < 3 )); then
+        sleep $((attempt * 10))
+      fi
+    done
+
+    echo "Unable to clone Yak Ops after three attempts. Check outbound HTTPS access to github.com and retry." >&2
+    return 1
+  }
+
   if [[ -d "${INSTALL_DIR}/.git" ]]; then
     ORIGIN="$(git -C "${INSTALL_DIR}" remote get-url origin)"
     if [[ "${ORIGIN}" != *"weifuwan/yak-ops"* ]]; then
       echo "${INSTALL_DIR} already contains a different Git repository: ${ORIGIN}" >&2
       exit 1
     fi
-    if ! git -C "${INSTALL_DIR}" diff --quiet || ! git -C "${INSTALL_DIR}" diff --cached --quiet; then
-      echo "The existing repository has local tracked changes. Commit or revert them before installing." >&2
-      exit 1
+
+    if ! git -C "${INSTALL_DIR}" rev-parse --verify HEAD >/dev/null 2>&1; then
+      EXTRA_CONTENT="$(find "${INSTALL_DIR}" -mindepth 1 -maxdepth 1 ! -name .git -print -quit)"
+      if [[ -n "${EXTRA_CONTENT}" ]]; then
+        echo "The Git checkout is incomplete, but it also contains non-Git files. Refusing to delete ${INSTALL_DIR}." >&2
+        exit 1
+      fi
+      echo "Found an incomplete Git clone from an interrupted installation; removing it safely."
+      rm -rf -- "${INSTALL_DIR}"
+      clone_with_retry
+    else
+      if ! git -C "${INSTALL_DIR}" diff --quiet || ! git -C "${INSTALL_DIR}" diff --cached --quiet; then
+        echo "The existing repository has local tracked changes. Commit or revert them before installing." >&2
+        exit 1
+      fi
+      git_retry fetch --prune origin main
+      git_retry checkout main
+      git_retry pull --ff-only origin main
     fi
-    git -C "${INSTALL_DIR}" fetch --prune origin main
-    git -C "${INSTALL_DIR}" checkout main
-    git -C "${INSTALL_DIR}" pull --ff-only origin main
   else
     if [[ -e "${INSTALL_DIR}" ]]; then
       if [[ -d "${INSTALL_DIR}" && -z "$(ls -A "${INSTALL_DIR}")" ]]; then
@@ -61,7 +123,7 @@ if [[ "${1:-}" != "--local" ]]; then
         exit 1
       fi
     fi
-    git clone --depth 1 --branch main "${REPO_URL}" "${INSTALL_DIR}"
+    clone_with_retry
   fi
 
   exec bash "${INSTALL_DIR}/deploy/standalone/install.sh" --local
