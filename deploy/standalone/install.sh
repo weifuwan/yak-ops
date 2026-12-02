@@ -26,7 +26,7 @@ if [[ "${1:-}" != "--local" ]]; then
   esac
 
   apt-get update
-  apt-get install -y ca-certificates curl git openssl
+  apt-get install -y ca-certificates curl git openssl util-linux
 
   if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
     echo "Installing Docker Engine and the Compose plugin..."
@@ -132,7 +132,8 @@ fi
 DEPLOY_DIR="${INSTALL_DIR}/deploy/standalone"
 ENV_FILE="${DEPLOY_DIR}/.env"
 
-mkdir -p "${DEPLOY_DIR}/data/app" "${DEPLOY_DIR}/data/logs"
+mkdir -p "${DEPLOY_DIR}/data/app" "${DEPLOY_DIR}/data/logs" \
+  "${DEPLOY_DIR}/data/web" "${DEPLOY_DIR}/data/frontend-backups"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
   DB_PASSWORD="$(openssl rand -hex 24)"
@@ -166,7 +167,7 @@ install_command() {
   cat > "/usr/local/bin/${command_name}" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ "\${EUID}" -eq 0 ]]; then
+if [[ "${EUID}" -eq 0 ]]; then
   exec bash "${DEPLOY_DIR}/${script_name}" "\$@"
 fi
 exec sudo bash "${DEPLOY_DIR}/${script_name}" "\$@"
@@ -175,6 +176,7 @@ EOF
 }
 
 install_command yak-ops-update update.sh
+install_command yak-ops-update-frontend update-frontend.sh
 install_command yak-ops-logs logs.sh
 install_command yak-ops-status status.sh
 install_command yak-ops-restart restart.sh
