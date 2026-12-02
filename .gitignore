@@ -17,6 +17,7 @@ dependency-reduced-pom.xml
 .DS_Store
 
 # Local runtime, logs and secrets
+/deploy/standalone/data/
 /logs/
 *.log
 hs_err_pid*

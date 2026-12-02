@@ -1,3 +1,25 @@
+## Recommended: one-command Docker deployment
+
+For cloud servers, use the Docker Compose deployment. It builds the frontend and backend inside Docker, keeps MySQL and application data persistent, and provides a one-command update workflow.
+
+First installation on Ubuntu/Debian:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/weifuwan/yak-ops/main/deploy/standalone/install.sh | sudo bash
+```
+
+Subsequent updates after changes reach GitHub `main`:
+
+```bash
+yak-ops-update
+```
+
+Management commands: `yak-ops-status`, `yak-ops-logs`, `yak-ops-restart`, `yak-ops-start`, and `yak-ops-stop`.
+
+See [Docker deployment guide](../../deploy/standalone/README.md) for persistent volumes, configuration, health checks, and rollback behavior.
+
+---
+
 # Yak Ops Standalone Server
 
 This module assembles the API, Master, Worker, Alert Server, runtime plugins, configuration, SQL initialization scripts, and built UI into one deployable StandaloneServer distribution.

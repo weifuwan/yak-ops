@@ -1,0 +1,79 @@
+name: yak-ops
+
+services:
+  mysql:
+    image: mysql:8.0
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-yak_ops}
+      MYSQL_USER: ${DB_USERNAME:-yak_ops}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in deploy/standalone/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in deploy/standalone/.env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - yak-ops
+
+  yak-ops:
+    image: yak-ops-standalone:${YAK_OPS_IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/standalone/Dockerfile
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,mysql}
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE: mysql
+      DB_URL: ${DB_URL:-jdbc:mysql://mysql:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true}
+      DB_USERNAME: ${DB_USERNAME:-yak_ops}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in deploy/standalone/.env}
+      SERVER_PORT: ${SERVER_PORT:-12345}
+      MASTER_LISTEN_PORT: "5678"
+      WORKER_LISTEN_PORT: "1234"
+      ALERT_PORT: "50052"
+      SPRING_JACKSON_TIME_ZONE: ${SPRING_JACKSON_TIME_ZONE:-UTC}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      LOG_BASE: /var/log/yak-ops
+      DATA_BASEDIR_PATH: /data
+      RESOURCE_STORAGE_UPLOAD_BASE_PATH: /data/resources
+      YAK_OPS_INIT_SCHEMA: ${YAK_OPS_INIT_SCHEMA:-true}
+      PYTHON_LAUNCHER: python
+    ports:
+      - "${SERVER_BIND_ADDRESS:-0.0.0.0}:${SERVER_PORT:-12345}:${SERVER_PORT:-12345}"
+    volumes:
+      - ./data/app:/data
+      - ./data/logs:/var/log/yak-ops
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 5 http://127.0.0.1:$$SERVER_PORT/yak-ops/actuator/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks:
+      - yak-ops
+
+volumes:
+  mysql_data:
+    name: yak-ops-mysql-data
+
+networks:
+  yak-ops:
+    name: yak-ops-network

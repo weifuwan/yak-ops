@@ -1,0 +1,122 @@
+# Yak Ops StandaloneServer - Docker deployment
+
+The recommended cloud-server deployment is Docker Compose. The application image is built from the current GitHub `main` branch on the server. Node.js, Maven, and the JDK are only required inside Docker build stages; they do not need to be installed on the host.
+
+## First installation
+
+Supported host operating systems: Ubuntu and Debian.
+
+Run this once on the cloud server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/weifuwan/yak-ops/main/deploy/standalone/install.sh | sudo bash
+```
+
+The installer:
+
+1. Installs Git, curl, and Docker Engine/Compose if they are missing.
+2. Clones `weifuwan/yak-ops` into `/opt/yak-ops` and checks out `main`.
+3. Generates strong MySQL credentials in `deploy/standalone/.env`.
+4. Creates persistent application-data and log directories.
+5. Builds the frontend and Java backend inside Docker.
+6. Starts MySQL and Yak Ops, then waits for the application health check.
+7. Installs the `yak-ops-*` management commands in `/usr/local/bin`.
+
+The installer preserves an existing `.env`; it never replaces configured database passwords on a subsequent run.
+
+## Update after GitHub main changes
+
+The normal update command is:
+
+```bash
+yak-ops-update
+```
+
+It fetches the latest `main`, builds a new image tagged with the Git commit, recreates the services, and waits for the health check. If the new application image fails its health check, the script attempts to restore the previous application image.
+
+The update does not run `docker compose down -v`, remove the MySQL volume, or overwrite the environment file.
+
+## Management commands
+
+| Command | Action |
+|---|---|
+| `yak-ops-update` | Fetch latest main, rebuild and deploy |
+| `yak-ops-status` | Show container and HTTP health status |
+| `yak-ops-logs` | Follow application logs |
+| `yak-ops-restart` | Restart the application container |
+| `yak-ops-start` | Start the Compose services |
+| `yak-ops-stop` | Stop the Compose services |
+
+## URLs and ports
+
+- Web UI/API: `http://SERVER_IP:12345/yak-ops/`
+- Health: `http://127.0.0.1:12345/yak-ops/actuator/health`
+
+Only the application HTTP port is published. MySQL is private to the Compose network and is not exposed on the public host interface.
+
+Set `SERVER_BIND_ADDRESS=127.0.0.1` in `.env` if the application should only be reachable through a reverse proxy on the same host.
+
+## Persistent data
+
+All state that must survive an application image update is stored outside the application container:
+
+| Host path / Docker volume | Content |
+|---|---|
+| `deploy/standalone/data/app` | Yak Ops resource files and task working/temp files |
+| `deploy/standalone/data/logs` | Application and task logs |
+| Docker volume `yak-ops-mysql-data` | MySQL database files |
+| `deploy/standalone/.env` | Database credentials and deployment settings |
+
+Do not delete these paths or run `docker compose down -v` unless you intentionally want to remove persistent database data.
+
+## Configuration
+
+Edit the environment file:
+
+```bash
+sudo nano /opt/yak-ops/deploy/standalone/.env
+```
+
+Important settings:
+
+- `SERVER_PORT`: application HTTP port (default `12345`)
+- `SERVER_BIND_ADDRESS`: host bind address (default `0.0.0.0`)
+- `JAVA_OPTS`: JVM heap and runtime options (default max heap `2g`)
+- `SPRING_JACKSON_TIME_ZONE`: application timezone
+- `HTTP_PROXY` / `HTTPS_PROXY`: optional build-time proxy for npm/Maven downloads
+
+After changing settings, apply them with `yak-ops-update`.
+
+The installer generates `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD`. Keep this file private (mode 0600). Do not commit it or paste its contents into tickets or chat. Changing the password in this file alone does not rotate a password already initialized in MySQL; rotate the database account and the application setting together.
+
+## Task execution environment
+
+The application image includes JDK 17, Python 3 (with the `python` command), Bash, procps, and sudo. The container runs as root *inside the container* because Yak Ops creates Linux tenant accounts and switches task processes with sudo. It is not run with Docker privileged mode and does not mount the host Docker socket. Do not add a Docker socket mount.
+
+## Build behavior
+
+Every update builds:
+
+1. UI with Node.js 22.
+2. Backend with Maven and JDK 17 using the `staging` profile.
+3. StandaloneServer assembly with its runtime JARs and UI assets.
+4. A new runtime image containing the assembled distribution.
+
+The host only needs Docker Engine, the Compose plugin, Git, and network access to GitHub, Docker image registries, npm, and Maven repositories during the build.
+
+If the build container cannot access npm or Maven repositories, configure `HTTP_PROXY` and `HTTPS_PROXY` in the deployment environment file with an address reachable from Docker build containers. A proxy bound only to host loopback may need to listen on a host-reachable interface.
+
+## Database behavior
+
+The container waits for MySQL health before starting. On every application container start, the entrypoint runs the existing Yak Ops schema initializer/validator. It initializes an empty database and validates an existing supported schema; it does not perform historical schema upgrades. Back up the database before deploying changes that alter schema requirements.
+
+## Useful Docker commands
+
+```bash
+cd /opt/yak-ops
+docker compose --project-directory deploy/standalone \
+  --env-file deploy/standalone/.env \
+  -f deploy/standalone/compose.yaml ps
+```
+
+The Compose project uses the stable name `yak-ops`, so its MySQL volume and network remain the same across Git updates.
