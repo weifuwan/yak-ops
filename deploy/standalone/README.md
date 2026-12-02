@@ -44,6 +44,8 @@ yak-ops-update-frontend
 
 This command fetches the latest `main`, builds only the `ui-builder` stage in the Dockerfile, and publishes the generated static files to `deploy/standalone/data/web`. It reuses the persistent `yak-ops-npm-cache`, does not run Maven, does not recreate the application container, and does not restart the Java process. It checks the login page and the JavaScript/CSS assets after publishing. If verification fails, it restores the previous `index.html`; old hashed assets are retained so already-open browser tabs can finish loading.
 
+Use this command for frontend changes that remain compatible with the currently deployed backend. If a frontend change depends on new or changed backend APIs, use the full `yak-ops-update` command instead.
+
 The frontend-only command requires the persistent web-directory mount introduced by this deployment version. Existing installations must perform this one-time migration first:
 
 ```bash
