@@ -8,11 +8,13 @@ First installation on Ubuntu/Debian:
 curl -fsSL https://raw.githubusercontent.com/weifuwan/yak-ops/main/deploy/standalone/install.sh | sudo bash
 ```
 
-Subsequent updates after changes reach GitHub `main`:
+Subsequent full updates after changes reach GitHub `main`:
 
 ```bash
 yak-ops-update
 ```
+
+For frontend-only changes, run `yak-ops-update-frontend`. It builds only the UI and publishes static assets without restarting the Java process.
 
 Management commands: `yak-ops-status`, `yak-ops-logs`, `yak-ops-restart`, `yak-ops-start`, and `yak-ops-stop`.
 
