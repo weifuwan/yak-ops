@@ -36,11 +36,30 @@ It fetches the latest `main`, builds a new image tagged with the Git commit, rec
 
 The update does not run `docker compose down -v`, remove the MySQL volume, or overwrite the environment file.
 
+For frontend-only changes, use:
+
+```bash
+yak-ops-update-frontend
+```
+
+This command fetches the latest `main`, builds only the `ui-builder` stage in the Dockerfile, and publishes the generated static files to `deploy/standalone/data/web`. It reuses the persistent `yak-ops-npm-cache`, does not run Maven, does not recreate the application container, and does not restart the Java process. It checks the login page and the JavaScript/CSS assets after publishing. If verification fails, it restores the previous `index.html`; old hashed assets are retained so already-open browser tabs can finish loading.
+
+The frontend-only command requires the persistent web-directory mount introduced by this deployment version. Existing installations must perform this one-time migration first:
+
+```bash
+cd /opt/yak-ops
+sudo git pull --ff-only origin main
+sudo bash deploy/standalone/install.sh --local
+```
+
+This preserves the existing `.env`, MySQL volume, application data, and logs. It performs one full build and recreates the application container once to attach the persistent web directory. After that migration, `yak-ops-update-frontend` does not restart the application.
+
 ## Management commands
 
 | Command | Action |
 |---|---|
-| `yak-ops-update` | Fetch latest main, rebuild and deploy |
+| `yak-ops-update` | Fetch latest main, rebuild backend and frontend, then deploy |
+| `yak-ops-update-frontend` | Build and publish only the frontend; no Java restart |
 | `yak-ops-status` | Show container and HTTP health status |
 | `yak-ops-logs` | Follow application logs |
 | `yak-ops-restart` | Restart the application container |
@@ -65,6 +84,8 @@ All state that must survive an application image update is stored outside the ap
 |---|---|
 | `deploy/standalone/data/app` | Yak Ops resource files and task working/temp files |
 | `deploy/standalone/data/logs` | Application and task logs |
+| `deploy/standalone/data/web` | Persistent frontend files mounted read-only at `/opt/yak-ops/web` |
+| `deploy/standalone/data/frontend-backups` | Previous frontend entry pages used for automatic rollback |
 | Docker volume `yak-ops-mysql-data` | MySQL database files |
 | `deploy/standalone/.env` | Database credentials and deployment settings |
 
@@ -120,12 +141,14 @@ The Dockerfile intentionally omits a remote `# syntax=docker/dockerfile:...` fro
 
 ## Build behavior
 
-Every update builds:
+A full `yak-ops-update` builds:
 
 1. UI with Node.js 22.
 2. Backend with Maven and JDK 17 using the `staging` profile.
 3. StandaloneServer assembly with its runtime JARs and UI assets.
 4. A new runtime image containing the assembled distribution.
+
+A `yak-ops-update-frontend` build targets only the first Dockerfile stage (`ui-builder`). It reuses the same BuildKit npm cache, exports `dist/`, and publishes the static files to the persistent host directory. It never enters the Maven stage.
 
 The host only needs Docker Engine, the Compose plugin, Git, and network access to GitHub, Docker image registries, npm, and Maven repositories during the build.
 
