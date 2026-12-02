@@ -1,0 +1,4 @@
+services:
+  yak-ops:
+    volumes:
+      - ./data/web:/opt/yak-ops/web:ro
