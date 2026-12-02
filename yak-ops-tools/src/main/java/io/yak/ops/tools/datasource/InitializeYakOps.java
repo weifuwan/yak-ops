@@ -4,6 +4,7 @@ import io.yak.ops.dao.DaoConfiguration;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -16,7 +17,9 @@ import org.springframework.stereotype.Component;
 public class InitializeYakOps {
 
     public static void main(String[] args) {
-        SpringApplication.run(InitializeYakOps.class, args);
+        SpringApplication application = new SpringApplication(InitializeYakOps.class);
+        application.setWebApplicationType(WebApplicationType.NONE);
+        application.run(args);
     }
 
     @Component
