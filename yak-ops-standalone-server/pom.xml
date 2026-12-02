@@ -35,6 +35,13 @@
             <artifactId>janino</artifactId>
         </dependency>
 
+        <!-- Route third-party Log4j2 API events to the application's SLF4J backend. -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-to-slf4j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
