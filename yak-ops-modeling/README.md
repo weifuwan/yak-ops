@@ -9,7 +9,7 @@ The modeling business domain is migrated from [weifuwan/data_modal](https://gith
 - `api/vo`: response VOs and tree/page response types.
 - `application/service`: modeling service interfaces and implementations, including business orchestration and transaction boundaries.
 - `config/ModelingConfiguration`: registers the Modeling application services only.
-- `src/main/resources/sql`: complete additive schema scripts for each supported database dialect.
+- `src/main/resources/sql`: complete 2.0.0 baseline schema scripts for each supported database dialect.
 
 All persistence code is owned by `yak-ops-dao`, following the repository-level `AGENTS.md` rules:
 

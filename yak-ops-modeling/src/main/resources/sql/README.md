@@ -31,7 +31,7 @@ The complete dialect scripts already include all modifier-scope indexes and the 
 
 ## Full modeling reset and rebuild
 
-The reset scripts below remove the 23 current logical modeling tables and also drop the three retired Doris configuration tables when present under both their current `t_yak_ops_` names and their former `t_cockpit_` names. The legacy names are included so reset can also clean up installations that still have former `t_cockpit_` tables. The 23 current logical tables are renamed in place when appropriate; the three retired Doris config tables are migrated and dropped by the dedicated Doris schema migration.
+The manual reset scripts remove the 23 current logical modeling tables and also drop obsolete Doris configuration tables when present under either their current `t_yak_ops_` names or former `t_cockpit_` names. They do not rename tables, migrate records or reconcile old and new table names.
 
 **Destructive scope:** all modeling records for every project are deleted. Yak Ops base tables—including `t_yak_ops_project`, users, roles, permissions, workflow and datasource tables—are not dropped or modified by these reset scripts.
 
@@ -50,7 +50,7 @@ mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p "$DB_NAME" < yak-ops-modeling
 
 For PostgreSQL or H2, use the matching `modeling_drop_<dialect>.sql` and `modeling_<dialect>.sql` scripts. Do not run `yak-ops-dao/src/main/resources/sql/yak-ops_mysql.sql` for a modeling-only reset: that is the full Yak Ops baseline schema and contains destructive DDL for base tables.
 
-`YakOpsManager` invokes `SchemaDao.ensureModelingSchema()` after the Yak Ops base schema/version is available. That method executes the matching complete modeling schema script. It is safe for the complete script to run again after a manual rebuild; the reset scripts are manual-only and must never be wired into application startup.
+`YakOpsManager` executes the matching modeling baseline script only during first initialization of an empty database, after the core Yak Ops SQL has completed. The schema version row is written only after both scripts finish successfully. When the version table already exists, startup performs read-only version, table and column validation; it never re-runs either baseline script or applies a migration. The reset scripts remain manual-only and must never be wired into application startup.
 
 After rebuilding, verify that:
 
