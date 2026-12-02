@@ -104,7 +104,7 @@ if [[ "${MOUNT_TYPE:-}" != "bind" \
 fi
 
 UI_IMAGE="yak-ops-ui-builder:${NEW_COMMIT}"
-TEMP_DIR="$(mktemp -d "${DEPLOY_DIR}/.frontend-update.XXXXXX")"
+TEMP_DIR="$(mktemp -d /tmp/yak-ops-frontend-update.XXXXXX)"
 BUILD_DIR="${TEMP_DIR}/dist"
 BUILD_CONTAINER=""
 cleanup() {
