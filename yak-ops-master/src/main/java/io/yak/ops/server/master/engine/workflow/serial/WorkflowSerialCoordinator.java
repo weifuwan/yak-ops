@@ -81,7 +81,7 @@ public class WorkflowSerialCoordinator implements IWorkflowSerialCoordinator {
                 serialCommandsGroups.forEach(this::handleSerialCommand);
                 log.debug("WorkflowSerialCoordinator handled SerialCommandsGroup size: {}, cost: {}/ms ",
                         serialCommandsGroups.size(),
-                        workflowSerialCoordinatorRoundCost.getDuration().toMillis());
+                        workflowSerialCoordinatorRoundCost.getTime());
             } catch (Throwable e) {
                 log.error("WorkflowSerialCoordinator error", e);
             } finally {
