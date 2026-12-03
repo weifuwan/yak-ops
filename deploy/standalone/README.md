@@ -257,11 +257,13 @@ health check, the previous image is restored when available; otherwise the faile
 container is preserved for diagnosis. Startup prints periodic health progress,
 and failures print container state and the last 100 Agent log lines. Agent
 configuration is checked before an image build; an empty API key is warned about
-because some local providers do not require authentication. Full update and Agent operations share the frontend update lock. If an Agent
-build fails, the existing Agent container is not replaced. If Agent container
-health fails after replacement, the previous Agent image is restored when
-available. A failure after the Java/UI update does not roll back those already
-successful components.
+because some local providers do not require authentication.
+
+Full update and Agent operations share the frontend update lock. If an Agent
+build fails, the existing Agent container is not replaced. If the Agent container
+fails its own health check after replacement, the previous image is restored when
+available. Gateway failures do not trigger Agent rollback. A failure after the
+Java/UI update does not roll back those already successful components.
 
 The Agent image uses Python 3.11 on Debian Trixie (glibc 2.41), uv 0.13.10,
 uv.lock and `uv sync --locked --no-dev --no-install-project --no-build-package
@@ -292,8 +294,9 @@ active turns and discard queued in-memory messages.
 Health check: `curl -fsS http://127.0.0.1:12345/yak-ops/agent-api/health`
 (adjust port). This checks process/gateway availability, not model credentials
 or a full chat. `yak-ops-agent-status` reports Agent container health and
-Gateway HTTP status separately; a Gateway failure does not stop a healthy Agent. The global `yak-ops-status` and dedicated
-`yak-ops-agent-status` distinguish Agent desired state (enabled/disabled),
+Gateway HTTP status separately; a Gateway failure does not stop a healthy Agent.
+The global `yak-ops-status` and dedicated `yak-ops-agent-status` distinguish
+Agent desired state (enabled/disabled),
 container state (created/running/exited), container health, and gateway
 reachability. A healthy Nginx gateway alone does not prove the Agent is healthy.
 After enabling Agent, log in and send a real message to verify model
