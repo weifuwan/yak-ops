@@ -163,12 +163,22 @@ case "${ACTION}" in
       fi
     done
 
+    # Record an auditable checksum manifest for the exact build being published.
+    MANIFEST_TMP="${BACKUP_DIR}/manifest.sha256.tmp.$"
+    (
+      cd "${SOURCE_DIR}"
+      find . -type f -print0 | sort -z | xargs -0 sha256sum
+    ) > "${MANIFEST_TMP}"
+    mv -f "${MANIFEST_TMP}" "${BACKUP_DIR}/manifest.sha256"
+    MANIFEST_SHA256="$(sha256sum "${BACKUP_DIR}/manifest.sha256" | awk '{print $1}')"
+
     cp "${SOURCE_DIR}/index.html" "${INDEX_TMP}"
     chmod 0644 "${INDEX_TMP}"
     mv -f "${INDEX_TMP}" "${TARGET_DIR}/index.html"
 
     cleanup_old_releases || echo "WARNING: frontend release cleanup failed; published assets were left in place." >&2
     echo "Published frontend version ${VERSION} (versioned assets: assets/${VERSION}/)."
+    echo "Frontend manifest SHA-256: ${MANIFEST_SHA256}"
     ;;
 
   rollback)
