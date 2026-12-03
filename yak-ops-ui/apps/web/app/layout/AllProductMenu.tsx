@@ -39,6 +39,8 @@ export default function AllProductMenu({
               <h3 className="m-0 w-36 shrink-0 py-1 text-xs font-normal leading-8 text-[#f4f4f4]">
                 <Link
                   to={group.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   tabIndex={open && interactive ? 0 : -1}
                   className="inline-flex h-8 items-center rounded px-0.5 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                   onClick={onNavigate}
@@ -60,6 +62,8 @@ export default function AllProductMenu({
                     >
                       <Link
                         to={product.path}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         tabIndex={open && interactive ? 0 : -1}
                         className="flex h-full min-w-0 flex-1 cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                         onClick={onNavigate}
