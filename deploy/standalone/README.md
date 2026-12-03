@@ -43,7 +43,7 @@ For frontend-only changes, use:
 yak-ops-update-frontend
 ```
 
-This command fetches the latest `main`, builds only the `ui-builder` stage in the Dockerfile, and publishes the generated static files to `deploy/standalone/data/web`. It reuses the persistent `yak-ops-npm-cache`, does not run Maven, does not recreate the application container, and does not restart the Java process. It checks the login page and the JavaScript/CSS assets after publishing. If verification fails, it restores the previous `index.html`; old hashed assets are retained so already-open browser tabs can finish loading.
+This command fetches the latest `main`, checks that the existing Java container and Nginx gateway are healthy, builds only the `ui-builder` stage, and publishes the generated files to `deploy/standalone/data/web`. Each deployment writes hashed assets under `assets/<git-commit>/`, so a new release never overwrites files referenced by an already-open browser tab. The new asset directory is staged and renamed atomically; `index.html` is switched only after all assets and public files have been copied. The publisher retains the newest three release directories plus any versions referenced by the current and retained backup indexes, then removes older unused releases and legacy root-level Vite assets when safe. It reuses the persistent `yak-ops-npm-cache`, does not run Maven, does not recreate the application container, and does not restart the Java process. The updater validates the local HTML and every referenced JS/CSS file before publishing, then checks the login page and assets through Nginx. A gateway/backend 5xx or connection failure is reported as an upstream availability problem and does **not** roll back the newly published frontend; the published version is recorded in `data/frontend-version`, while the last end-to-end verified version is recorded separately in `data/frontend-verified-version`. A local artifact error or an HTTP 4xx/static-resource error restores the previous `index.html`.
 
 Use this command for frontend changes that remain compatible with the currently deployed backend. If a frontend change depends on new or changed backend APIs, use the full `yak-ops-update` command instead.
 
@@ -90,6 +90,8 @@ All state that must survive an application image update is stored outside the ap
 | `deploy/standalone/data/logs` | Application and task logs |
 | `deploy/standalone/data/web` | Persistent frontend files mounted read-only at `/opt/yak-ops/web` |
 | `deploy/standalone/data/frontend-backups` | Previous frontend entry pages used for automatic rollback |
+| `deploy/standalone/data/frontend-version` | Frontend release currently published to the persistent web directory |
+| `deploy/standalone/data/frontend-verified-version` | Last frontend release verified end-to-end through the gateway |
 | `deploy/standalone/data/agent` | Agent sessions, memory, and audit records |
 | `deploy/standalone/data/agent-enabled` | Persistent desired-state marker for automatic Agent startup |
 | `deploy/standalone/data/agent-version` | Last successfully deployed Agent image tag |
