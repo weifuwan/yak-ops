@@ -126,12 +126,14 @@ case "${ACTION}" in
     fi
 
     mkdir -p "${TARGET_DIR}" "${BACKUP_DIR}" "${ASSET_PARENT}"
-    if [[ -f "${TARGET_DIR}/index.html" ]]; then
-      cp -p "${TARGET_DIR}/index.html" "${BACKUP_DIR}/index.html"
-      rm -f "${BACKUP_DIR}/no-previous-index"
-    else
-      rm -f "${BACKUP_DIR}/index.html"
-      touch "${BACKUP_DIR}/no-previous-index"
+    # Keep the first rollback snapshot for this commit. A retry of the same
+    # commit must not replace the previous release with its own index.html.
+    if [[ ! -f "${BACKUP_DIR}/index.html" && ! -f "${BACKUP_DIR}/no-previous-index" ]]; then
+      if [[ -f "${TARGET_DIR}/index.html" ]]; then
+        cp -p "${TARGET_DIR}/index.html" "${BACKUP_DIR}/index.html"
+      else
+        touch "${BACKUP_DIR}/no-previous-index"
+      fi
     fi
 
     # Copy into a staging directory on the same filesystem, then publish the
