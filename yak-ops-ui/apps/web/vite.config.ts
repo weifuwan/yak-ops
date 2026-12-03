@@ -11,6 +11,10 @@ const yakOpsBackendUrl = process.env.YAK_OPS_BACKEND_URL || "http://127.0.0.1:12
 const dataAgentBackendUrl = process.env.YAK_AGENT_URL || "http://127.0.0.1:8090";
 const dataAgentProxy = createDataAgentProxy(dataAgentBackendUrl);
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
+const assetVersion = process.env.YAK_OPS_ASSET_VERSION?.trim();
+if (assetVersion && !/^[A-Za-z0-9._-]+$/.test(assetVersion)) {
+  throw new Error("YAK_OPS_ASSET_VERSION must contain only letters, numbers, dots, underscores, or hyphens.");
+}
 
 export default defineConfig(({ command }) => ({
   // The standalone UI is mounted at the servlet context root (/yak-ops), not /ui.
@@ -57,6 +61,7 @@ export default defineConfig(({ command }) => ({
   },
   build: {
     outDir: fileURLToPath(new URL("../../dist", import.meta.url)),
+    assetsDir: assetVersion ? `assets/${assetVersion}` : "assets",
     emptyOutDir: true,
   },
 }));
