@@ -174,11 +174,11 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
             onValueChange={(value) => changeSyncType(value as DataSyncType)}
             className="flex flex-wrap items-center gap-6"
           >
-            <label htmlFor="data-sync-type-realtime" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+            <label onClick={() => changeSyncType("REALTIME")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
               <Radio id="data-sync-type-realtime" value="REALTIME" />
               <span>实时同步</span>
             </label>
-            <label htmlFor="data-sync-type-offline" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+            <label onClick={() => changeSyncType("OFFLINE")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
               <Radio id="data-sync-type-offline" value="OFFLINE" />
               <span>离线同步</span>
             </label>
@@ -236,11 +236,11 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
                 onValueChange={(value) => changeRealtimeStrategy(value as RealtimeStrategy)}
                 className="flex flex-wrap items-center gap-5"
               >
-                <label htmlFor="data-sync-strategy-full-incremental" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                <label onClick={() => changeRealtimeStrategy("FULL_INCREMENTAL")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
                   <Radio id="data-sync-strategy-full-incremental" value="FULL_INCREMENTAL" />
                   <span>全量 + 增量</span>
                 </label>
-                <label htmlFor="data-sync-strategy-incremental-only" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                <label onClick={() => changeRealtimeStrategy("INCREMENTAL_ONLY")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
                   <Radio id="data-sync-strategy-incremental-only" value="INCREMENTAL_ONLY" />
                   <span>仅增量</span>
                 </label>
