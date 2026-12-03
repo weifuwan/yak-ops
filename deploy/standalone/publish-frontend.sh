@@ -21,7 +21,7 @@ ASSET_STAGE_DIR="${ASSET_PARENT}/.${VERSION}.staging.$"
 
 cleanup_staging() {
   rm -rf -- "${ASSET_STAGE_DIR}"
-  rm -f -- "${INDEX_TMP}" "${BACKUP_DIR}/manifest.sha256.tmp.$"
+  rm -f -- "${INDEX_TMP}" "${BACKUP_DIR}/manifest.sha256.tmp.$$"
   return 0
 }
 trap cleanup_staging EXIT
@@ -165,7 +165,7 @@ case "${ACTION}" in
     done
 
     # Record an auditable checksum manifest for the exact build being published.
-    MANIFEST_TMP="${BACKUP_DIR}/manifest.sha256.tmp.$"
+    MANIFEST_TMP="${BACKUP_DIR}/manifest.sha256.tmp.$$"
     (
       cd "${SOURCE_DIR}"
       find . -type f -print0 | sort -z | xargs -0 sha256sum
