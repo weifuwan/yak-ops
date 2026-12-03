@@ -40,6 +40,8 @@ read_env_value() {
 
 SERVER_PORT="$(read_env_value SERVER_PORT)"
 SERVER_PORT="${SERVER_PORT:-12345}"
+SERVER_BIND_ADDRESS="$(read_env_value SERVER_BIND_ADDRESS)"
+SERVER_BIND_ADDRESS="${SERVER_BIND_ADDRESS:-0.0.0.0}"
 
 mkdir -p /run/lock "${WEB_DIR}" "${BACKUP_DIR}"
 if ! command -v flock >/dev/null 2>&1; then
@@ -212,7 +214,7 @@ fi
 docker rm "${FRONTEND_CONTAINER}" >/dev/null
 FRONTEND_CONTAINER=""
 
-if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${FRONTEND_SOURCE_DIR}" "${NEW_COMMIT}" local; then
+if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${FRONTEND_SOURCE_DIR}" "${NEW_COMMIT}" local "${SERVER_BIND_ADDRESS}"; then
   echo "The new image contains an invalid or incomplete frontend build." >&2
   rollback_application
   exit 1
@@ -238,7 +240,7 @@ if [[ ! -s "${MANIFEST_FILE}" ]]; then
 fi
 FRONTEND_MANIFEST_SHA256="$(sha256sum "${MANIFEST_FILE}" | awk '{print $1}')"
 
-if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
+if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${WEB_DIR}" "${NEW_COMMIT}" http "${SERVER_BIND_ADDRESS}"; then
   printf '%s\n' "${NEW_COMMIT}" > "${VERIFIED_VERSION_FILE}"
   FRONTEND_VERIFICATION_STATUS="verified"
 else
