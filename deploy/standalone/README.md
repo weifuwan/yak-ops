@@ -241,8 +241,13 @@ container is not replaced; if startup/health fails, the previous running
 Agent image is restored when available. A failure after the Java/UI update
 does not roll back those already successful components.
 
-The Agent image uses Python 3.11, uv 0.13.10, uv.lock and
-`uv sync --locked --no-dev --no-install-project`. Its project-local
+The Agent image uses Python 3.11 on Debian Trixie (glibc 2.41), uv 0.13.10,
+uv.lock and `uv sync --locked --no-dev --no-install-project --no-build-package
+cocoon-sandbox`. `cocoon-sandbox==0.3.0` publishes an x86_64 wheel tagged
+`manylinux_2_39`; Debian Bookworm's glibc 2.36 cannot use it and falls back to
+its Rust source build, while Trixie's glibc 2.41 can install the prebuilt wheel.
+The explicit `--no-build-package cocoon-sandbox` prevents silently falling back
+to a Rust compilation if the expected compatible wheel is unavailable. Its project-local
 `uv.toml` enables uv's proxy-index preview feature and routes both package
 metadata and artifact downloads through the Aliyun PyPI mirror. The lockfile
 continues to record upstream PyPI URLs and SHA-256 hashes, so local development
@@ -256,7 +261,7 @@ registry URL recorded in `yak-ops-agent/uv.lock` (without a trailing slash).
 Do not add a trailing slash or regenerate the lockfile just to enable the
 Aliyun proxy; `proxy-index` preserves the upstream URL and rewrites downloads.
 
-The server does not need host Python or uv. Only one Agent worker runs.
+The Agent runtime remains isolated from the host and the Java image; it does not need host Python, uv or a Rust toolchain. Only one Agent worker runs.
 Agent state lives in data/agent/{sessions,memory,audit}; it survives image
 replacement. The Agent runs as UID/GID 10001. Keep PTC disabled unless the
 execution sandbox has been separately reviewed. Restarts can interrupt
