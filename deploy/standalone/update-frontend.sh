@@ -238,7 +238,6 @@ PREVIOUS_VERSION="$(cat "${VERSION_FILE}" 2>/dev/null || echo unknown)"
 echo "[5/6] Publishing versioned static assets without restarting the application..."
 bash "${DEPLOY_DIR}/publish-frontend.sh" \
   "${BUILD_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" publish
-printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
 MANIFEST_FILE="${BACKUP_DIR}/${NEW_COMMIT}/manifest.sha256"
 if [[ ! -s "${MANIFEST_FILE}" ]]; then
   echo "Frontend release manifest was not generated: ${MANIFEST_FILE}" >&2
@@ -250,6 +249,7 @@ MANIFEST_SHA256="$(sha256sum "${MANIFEST_FILE}" | awk '{print $1}')"
 
 echo "[6/6] Checking the login page and its static assets through the gateway..."
 if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
+  printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
   printf '%s\n' "${NEW_COMMIT}" > "${VERIFIED_VERSION_FILE}"
   echo
   echo "Yak Ops frontend updated and verified successfully."
@@ -266,6 +266,7 @@ else
 fi
 
 if [[ "${CHECK_STATUS}" -eq 20 ]]; then
+  printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
   echo "Frontend release ${NEW_COMMIT} was published, but gateway/backend verification is unavailable." >&2
   echo "Keeping the new index.html and versioned assets; no frontend rollback was performed." >&2
   echo "Published version: $(cat "${VERSION_FILE}")" >&2
