@@ -33,6 +33,7 @@ services:
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,mysql}
         MAVEN_OPTS: ${MAVEN_OPTS:-}
+        YAK_OPS_ASSET_VERSION: ${YAK_OPS_ASSET_VERSION:-}
       extra_hosts:
         - "host.docker.internal:host-gateway"
     environment:
