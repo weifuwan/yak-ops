@@ -3,8 +3,11 @@ WORKDIR /workspace/yak-ops-ui
 COPY yak-ops-ui/ ./
 # Persist npm's package-download cache across image builds.
 RUN --mount=type=cache,id=yak-ops-npm-cache,target=/root/.npm,sharing=locked \
-    npm ci \
-    && npm run build
+    npm ci
+# Keep dependency installation cached while giving each production release its own asset directory.
+ARG YAK_OPS_ASSET_VERSION
+ENV YAK_OPS_ASSET_VERSION=${YAK_OPS_ASSET_VERSION}
+RUN npm run build
 
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
 ARG MAVEN_OPTS
