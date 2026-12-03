@@ -1,6 +1,6 @@
 import { ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import ProductMenuLink from "./ProductMenuLink";
 import AllProductMenu from "./AllProductMenu";
 import { useProductFavorites } from "./use-product-favorites";
 
@@ -78,10 +78,8 @@ export default function ProductLauncher({ open, onClose }: ProductLauncherProps)
                     key={item.id}
                     className="item group my-0.5 flex h-8 w-full items-center rounded px-1.5 text-[#cbced3] transition-colors hover:bg-[#282b2e] hover:text-white"
                   >
-                    <Link
+                    <ProductMenuLink
                       to={item.path}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       tabIndex={open ? 0 : -1}
                       className="flex h-full min-w-0 flex-1 cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                       onClick={onClose}
@@ -93,7 +91,7 @@ export default function ProductLauncher({ open, onClose }: ProductLauncherProps)
                       <span className="product-name ml-2 min-w-0 flex-1 truncate">
                         {item.label}
                       </span>
-                    </Link>
+                    </ProductMenuLink>
 
                     <button
                       type="button"
