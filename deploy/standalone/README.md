@@ -247,14 +247,21 @@ enabled services with their deployed images and prints an explicit skip message
 when Agent is disabled. `yak-ops-agent-stop` stops the process but preserves the
 enable flag; use `yak-ops-agent-disable` to opt out of automatic startup. Global
 restart restarts Java and gateway and recreates the enabled Agent; MySQL is not
-restarted. Agent startup failures print container state and the last 100 log
-lines. Failed containers are retained for diagnosis rather than immediately
-removed. Agent configuration is checked before an image build; an empty API key
-is warned about because some local providers do not require authentication. Full update and Agent
-operations share the frontend update lock. If an Agent build fails, the old
-container is not replaced; if startup/health fails, the previous running
-Agent image is restored when available. A failure after the Java/UI update
-does not roll back those already successful components.
+restarted. Agent startup waits for the Agent container's Docker health check only.
+Once the container is healthy, the deployed image version and enabled marker are
+saved. Gateway availability is checked separately: a Gateway 502, DNS, or upstream
+failure prints a warning and Gateway diagnostics, but never stops or rolls back a
+healthy Agent. A Gateway-only failure does not make `yak-ops-agent-start` rebuild
+the image on the next global start. If the Agent container itself fails its
+health check, the previous image is restored when available; otherwise the failed
+container is preserved for diagnosis. Startup prints periodic health progress,
+and failures print container state and the last 100 Agent log lines. Agent
+configuration is checked before an image build; an empty API key is warned about
+because some local providers do not require authentication. Full update and Agent operations share the frontend update lock. If an Agent
+build fails, the existing Agent container is not replaced. If Agent container
+health fails after replacement, the previous Agent image is restored when
+available. A failure after the Java/UI update does not roll back those already
+successful components.
 
 The Agent image uses Python 3.11 on Debian Trixie (glibc 2.41), uv 0.13.10,
 uv.lock and `uv sync --locked --no-dev --no-install-project --no-build-package
@@ -284,7 +291,8 @@ active turns and discard queued in-memory messages.
 
 Health check: `curl -fsS http://127.0.0.1:12345/yak-ops/agent-api/health`
 (adjust port). This checks process/gateway availability, not model credentials
-or a full chat. The global `yak-ops-status` and dedicated
+or a full chat. `yak-ops-agent-status` reports Agent container health and
+Gateway HTTP status separately; a Gateway failure does not stop a healthy Agent. The global `yak-ops-status` and dedicated
 `yak-ops-agent-status` distinguish Agent desired state (enabled/disabled),
 container state (created/running/exited), container health, and gateway
 reachability. A healthy Nginx gateway alone does not prove the Agent is healthy.

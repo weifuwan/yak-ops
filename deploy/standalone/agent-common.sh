@@ -162,32 +162,97 @@ agent_config_precheck() {
   fi
 }
 
-agent_gateway_check() {
-  local port
+agent_gateway_http_status() {
+  local port status
   port="$(deployment_env SERVER_PORT)"
   port="${port:-12345}"
-  curl -fsS --max-time 5 "http://127.0.0.1:$port/yak-ops/agent-api/health" >/dev/null 2>&1
+  status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
+    "http://127.0.0.1:${port}/yak-ops/agent-api/health" 2>/dev/null || true)"
+  printf '%s' "${status:-000}"
+}
+
+agent_gateway_check() {
+  [[ "$(agent_gateway_http_status)" == "200" ]]
+}
+
+agent_gateway_diagnostics() {
+  local gateway_id
+  gateway_id="$(deployment_compose ps -q gateway 2>/dev/null || true)"
+  if [[ -z "$gateway_id" ]]; then
+    echo "Gateway container: not running" >&2
+    return 0
+  fi
+  echo "---- Gateway -> Agent upstream probe ----" >&2
+  deployment_compose exec -T gateway \
+    wget -q -T 5 -O - http://yak-ops-agent:8090/health >&2 || true
+  echo "---- Last 60 Gateway log lines ----" >&2
+  deployment_compose logs --tail=60 gateway >&2 || true
+}
+
+agent_gateway_report() {
+  local status
+  status="$(agent_gateway_http_status)"
+  if [[ "$status" == "200" ]]; then
+    echo "Agent gateway: healthy (HTTP 200)"
+    return 0
+  fi
+
+  echo "WARNING: Agent is healthy and enabled, but the production gateway returned HTTP ${status}." >&2
+  echo "The Agent container will be kept running. Diagnose the Gateway/upstream separately." >&2
+  agent_gateway_diagnostics
+  return 0
 }
 
 agent_wait() {
-  local elapsed=0 id health
-  while (( elapsed < ${YAK_AGENT_HEALTH_TIMEOUT:-180} )); do
+  local timeout="${YAK_AGENT_HEALTH_TIMEOUT:-180}"
+  local started="$SECONDS" elapsed=0 last_report=-10 id="" health=""
+
+  if [[ ! "$timeout" =~ ^[0-9]+$ ]] || (( timeout < 1 )); then
+    echo "Invalid YAK_AGENT_HEALTH_TIMEOUT='${timeout}'; using 180 seconds." >&2
+    timeout=180
+  fi
+
+  echo "Waiting for Agent container health (timeout: ${timeout}s)..."
+  while :; do
+    elapsed=$((SECONDS - started))
     id="$(agent_compose ps -a -q yak-ops-agent 2>/dev/null || true)"
+
     if [[ -n "$id" ]]; then
       health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || true)"
       case "$health" in
-        healthy) if agent_gateway_check; then return 0; fi ;;
-        unhealthy|exited|dead|removing) return 1 ;;
+        healthy)
+          echo "Agent container health: healthy (${elapsed}s)."
+          return 0
+          ;;
+        unhealthy)
+          echo "Agent container health: unhealthy (${elapsed}s)." >&2
+          return 1
+          ;;
+        exited|dead|removing)
+          echo "Agent container entered state '${health}' (${elapsed}s)." >&2
+          docker inspect --format 'ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}}' "$id" >&2 2>/dev/null || true
+          return 1
+          ;;
       esac
+    else
+      health="container-not-created"
+    fi
+
+    if (( elapsed >= timeout )); then
+      echo "Agent container did not become healthy within ${timeout}s (last state: ${health:-unknown})." >&2
+      return 1
+    fi
+
+    if (( elapsed == 0 || elapsed - last_report >= 10 )); then
+      echo "[${elapsed}s] Agent container health: ${health:-starting}..."
+      last_report="$elapsed"
     fi
     sleep 3
-    elapsed=$((elapsed + 3))
   done
-  return 1
 }
 
 agent_diagnostics() {
-  local id
+  local id gateway_status
   echo "---- Agent diagnostics ----" >&2
   agent_compose ps -a yak-ops-agent >&2 || true
   id="$(agent_compose ps -a -q yak-ops-agent 2>/dev/null | head -n 1 || true)"
@@ -196,21 +261,21 @@ agent_diagnostics() {
   fi
   echo "---- Last 100 Agent log lines ----" >&2
   agent_compose logs --tail=100 yak-ops-agent >&2 || true
-  if agent_gateway_check; then
-    echo "Agent gateway: healthy" >&2
-  else
-    echo "Agent gateway: unavailable" >&2
+  gateway_status="$(agent_gateway_http_status)"
+  echo "Agent gateway: HTTP ${gateway_status}" >&2
+  if [[ "$gateway_status" != "200" ]]; then
+    agent_gateway_diagnostics
   fi
   echo "--------------------------" >&2
 }
 
 agent_wait_or_report() {
-  if agent_wait; then
-    return 0
+  if ! agent_wait; then
+    echo "Agent container did not become healthy." >&2
+    agent_diagnostics
+    return 1
   fi
-  echo "Agent did not become healthy through the production gateway." >&2
-  agent_diagnostics
-  return 1
+  agent_gateway_report
 }
 
 agent_start_existing() {
@@ -246,7 +311,9 @@ agent_restart_enabled() {
     echo "Agent configuration validation failed; the existing container was not replaced." >&2
     return 1
   fi
-  deployment_compose up -d --no-deps --no-build gateway || return 1
+  if ! deployment_compose up -d --no-deps --no-build gateway; then
+    echo "WARNING: Gateway could not be started; continuing with the Agent container." >&2
+  fi
   echo "Recreating Agent; active turns and queued messages may be interrupted."
   if ! agent_compose up -d --no-deps --no-build --force-recreate yak-ops-agent; then
     agent_diagnostics
@@ -272,7 +339,7 @@ agent_disable() {
 }
 
 agent_status_report() {
-  local id state health
+  local id state health gateway_status
   if [[ -f "$AGENT_ENABLED" ]]; then
     echo "Agent desired state: enabled"
   else
@@ -287,10 +354,11 @@ agent_status_report() {
     health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "$id" 2>/dev/null || echo unknown)"
     echo "Agent container: $state (health: $health)"
   fi
-  if agent_gateway_check; then
-    echo "Agent gateway: healthy"
+  gateway_status="$(agent_gateway_http_status)"
+  if [[ "$gateway_status" == "200" ]]; then
+    echo "Agent gateway: healthy (HTTP 200)"
   elif [[ -f "$AGENT_ENABLED" ]]; then
-    echo "Agent gateway: unavailable"
+    echo "Agent gateway: unavailable (HTTP ${gateway_status})"
   else
     echo "Agent gateway: inactive (Agent disabled)"
   fi
@@ -301,10 +369,6 @@ agent_deploy() {
   agent_config_precheck || return 1
   previous="$(deployment_current_tag yak-ops-agent yak-ops-agent "$AGENT_VERSION")"
   [[ -f "$AGENT_ENABLED" ]] && was_enabled=true
-  if [[ -z "$(deployment_compose ps -q gateway)" ]]; then
-    echo "The production gateway is not running. Run yak-ops-update once to migrate the deployment." >&2
-    return 1
-  fi
   agent_prepare_data || return 1
   if [[ "$was_enabled" == true ]] && docker image inspect "yak-ops-agent:$previous" >/dev/null 2>&1 \
       && [[ "$previous" == "$tag" ]]; then
@@ -328,13 +392,16 @@ BUILD_HELP
     echo "Agent configuration validation failed. The running Agent was not replaced." >&2
     return 1
   fi
-  deployment_compose up -d --no-deps --no-build gateway || return 1
+  if ! deployment_compose up -d --no-deps --no-build gateway; then
+    echo "WARNING: Gateway could not be started; continuing with the Agent container." >&2
+  fi
   echo "Recreating Agent; active turns and queued messages may be interrupted."
   if agent_compose up -d --no-deps --no-build --force-recreate yak-ops-agent \
       && agent_wait; then
     printf '%s\n' "$tag" > "$AGENT_VERSION"
     touch "$AGENT_ENABLED"
-    echo "Agent is healthy through the production gateway."
+    echo "Agent container is healthy and enabled."
+    agent_gateway_report
     return 0
   fi
 
@@ -347,15 +414,16 @@ BUILD_HELP
         && agent_wait; then
       printf '%s\n' "$previous" > "$AGENT_VERSION"
       touch "$AGENT_ENABLED"
-      echo "Previous Agent image restored." >&2
+      echo "Previous Agent image restored and container is healthy." >&2
+      agent_gateway_report
     else
       echo "Agent rollback did not pass the health check." >&2
       agent_diagnostics
     fi
   else
-    # Keep the failed container and its logs for diagnosis. The next start/update
-    # uses --force-recreate and can replace it without losing the diagnostic record.
-    agent_compose stop yak-ops-agent || true
+    # Do not stop or remove the failed container. Keep its state and logs available
+    # for diagnosis; a later start/update can replace it with --force-recreate.
+    echo "No previous Agent image is available for rollback; the current container has been preserved for diagnosis." >&2
   fi
   return 1
 }
