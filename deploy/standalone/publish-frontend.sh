@@ -17,7 +17,13 @@ INDEX_TMP="${TARGET_DIR}/.index.html.${VERSION}.$$"
 ASSET_SOURCE_DIR="${SOURCE_DIR}/assets/${VERSION}"
 ASSET_PARENT="${TARGET_DIR}/assets"
 ASSET_TARGET_DIR="${ASSET_PARENT}/${VERSION}"
-ASSET_STAGE_DIR="${ASSET_PARENT}/.${VERSION}.staging.$$"
+ASSET_STAGE_DIR="${ASSET_PARENT}/.${VERSION}.staging.$"
+
+cleanup_staging() {
+  rm -rf -- "${ASSET_STAGE_DIR}"
+  rm -f -- "${INDEX_TMP}"
+}
+trap cleanup_staging EXIT
 
 extract_asset_refs() {
   local html_file="$1"
