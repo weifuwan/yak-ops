@@ -108,14 +108,32 @@ if [[ "${MOUNT_TYPE:-}" != "bind" \
   exit 1
 fi
 
+# Resolve the gateway by Docker Compose labels instead of `compose ps -q`.
+# The Compose table can show a running service even when the quiet service
+# selector returns no ID on some Compose installations.
+gateway_container_id() {
+  local id
+  id="$(docker ps -aq \
+    --filter "label=com.docker.compose.project=yak-ops" \
+    --filter "label=com.docker.compose.service=gateway" \
+    --filter "label=com.docker.compose.oneoff=False" \
+    | head -n 1)"
+  if [[ -z "${id}" ]]; then
+    id="$(compose ps -a -q gateway 2>/dev/null | head -n 1 || true)"
+  fi
+  printf '%s' "${id}"
+}
+
 print_diagnostics() {
   echo "---- Yak Ops frontend update diagnostics ----" >&2
   compose ps >&2 || true
   docker inspect --format 'Application state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${CONTAINER_ID}" >&2 2>/dev/null || true
   local gateway_id
-  gateway_id="$(compose ps -q gateway 2>/dev/null || true)"
+  gateway_id="$(gateway_container_id)"
   if [[ -n "${gateway_id}" ]]; then
-    docker inspect --format 'Gateway state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${gateway_id}" >&2 2>/dev/null || true
+    docker inspect --format 'Gateway container={{.Name}} state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${gateway_id}" >&2 2>/dev/null || true
+  else
+    echo "Gateway container lookup failed (Compose project/service labels were not found)." >&2
   fi
   compose logs --tail=100 gateway yak-ops >&2 || true
   echo "---------------------------------------------" >&2
@@ -167,40 +185,43 @@ wait_for_gateway_ready() {
     timeout=45
   fi
 
-  gateway_id="$(compose ps -q gateway 2>/dev/null || true)"
+  gateway_id="$(gateway_container_id)"
   if [[ -z "${gateway_id}" ]]; then
-    echo "Nginx gateway container is not running." >&2
+    echo "Nginx gateway container could not be located by Docker Compose labels." >&2
+    compose ps -a gateway >&2 || true
     return 1
   fi
 
-  echo "Waiting for Nginx Docker health check (timeout: ${timeout}s)..."
+  echo "Checking Nginx gateway directly inside its container (timeout: ${timeout}s)..."
   while (( elapsed < timeout )); do
     gateway_state="$(docker inspect --format '{{.State.Status}}' "${gateway_id}" 2>/dev/null || true)"
     gateway_health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${gateway_id}" 2>/dev/null || true)"
 
     if [[ "${gateway_state}" != "running" ]]; then
-      echo "Nginx gateway entered state '${gateway_state:-unknown}'." >&2
+      echo "Nginx gateway entered state '${gateway_state:-unknown}' (health: ${gateway_health:-unknown})." >&2
       return 1
     fi
 
-    if [[ "${gateway_health}" == "healthy" ]]; then
-      echo "Nginx gateway is healthy (Docker health check passed)."
+    # Use the exact endpoint configured by the Compose healthcheck. This avoids
+    # depending on host port publishing or Compose's quiet service selector.
+    if docker exec "${gateway_id}" wget -q -T 5 -O /dev/null http://127.0.0.1:8080/gateway-health >/dev/null 2>&1; then
+      echo "Nginx gateway is healthy (container-local HTTP probe passed; Docker health: ${gateway_health})."
       return 0
     fi
 
     if [[ "${gateway_health}" == "unhealthy" ]]; then
-      echo "Nginx gateway Docker health check is unhealthy." >&2
+      echo "Nginx gateway Docker health check is unhealthy and its local probe failed." >&2
       return 1
     fi
 
     if (( elapsed == 0 || elapsed % 15 == 0 )); then
-      echo "[${elapsed}s] Nginx gateway state=${gateway_state}, health=${gateway_health}..."
+      echo "[${elapsed}s] Nginx gateway state=${gateway_state}, health=${gateway_health}; local HTTP probe is not ready..."
     fi
     sleep 3
     elapsed=$((elapsed + 3))
   done
 
-  echo "Nginx gateway did not become healthy within ${timeout}s (last health: ${gateway_health:-unknown})." >&2
+  echo "Nginx gateway local health endpoint did not respond within ${timeout}s (last Docker health: ${gateway_health:-unknown})." >&2
   return 1
 }
 
