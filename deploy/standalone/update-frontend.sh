@@ -113,11 +113,18 @@ fi
 # selector returns no ID on some Compose installations.
 gateway_container_id() {
   local id
-  id="$(docker ps -aq \
+  id="$(docker ps -q \
     --filter "label=com.docker.compose.project=yak-ops" \
     --filter "label=com.docker.compose.service=gateway" \
     --filter "label=com.docker.compose.oneoff=False" \
     | head -n 1)"
+  if [[ -z "${id}" ]]; then
+    id="$(docker ps -aq \
+      --filter "label=com.docker.compose.project=yak-ops" \
+      --filter "label=com.docker.compose.service=gateway" \
+      --filter "label=com.docker.compose.oneoff=False" \
+      | head -n 1)"
+  fi
   if [[ -z "${id}" ]]; then
     id="$(compose ps -a -q gateway 2>/dev/null | head -n 1 || true)"
   fi
