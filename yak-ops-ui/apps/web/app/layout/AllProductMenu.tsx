@@ -1,5 +1,5 @@
 import { Star } from "lucide-react";
-import { Link } from "react-router-dom";
+import ProductMenuLink from "./ProductMenuLink";
 
 import { ALL_PRODUCT_GROUPS } from "./navigation";
 
@@ -37,16 +37,14 @@ export default function AllProductMenu({
           {ALL_PRODUCT_GROUPS.map((group) => (
             <section key={group.id} className="flex min-h-12 border-b border-[#242629] py-2">
               <h3 className="m-0 w-36 shrink-0 py-1 text-xs font-normal leading-8 text-[#f4f4f4]">
-                <Link
+                <ProductMenuLink
                   to={group.path}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   tabIndex={open && interactive ? 0 : -1}
                   className="inline-flex h-8 items-center rounded px-0.5 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                   onClick={onNavigate}
                 >
                   {group.label}
-                </Link>
+                </ProductMenuLink>
               </h3>
 
               <div className="grid min-w-0 flex-1 grid-cols-2 content-start gap-x-3 gap-y-1">
@@ -60,10 +58,8 @@ export default function AllProductMenu({
                       key={product.id}
                       className="group my-0.5 flex h-8 min-w-0 items-center rounded px-2 text-[#cbced3] transition-colors hover:bg-[#282b2e] hover:text-[#f4f4f4]"
                     >
-                      <Link
+                      <ProductMenuLink
                         to={product.path}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         tabIndex={open && interactive ? 0 : -1}
                         className="flex h-full min-w-0 flex-1 cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                         onClick={onNavigate}
@@ -73,7 +69,7 @@ export default function AllProductMenu({
                           strokeWidth={1.8}
                         />
                         <span className="ml-2 min-w-0 flex-1 truncate">{product.label}</span>
-                      </Link>
+                      </ProductMenuLink>
 
                       <button
                         type="button"
