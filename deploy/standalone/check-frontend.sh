@@ -40,10 +40,12 @@ fi
 fetch_http_status() {
   local url="$1"
   local output_file="${2:-/dev/null}"
+  local accept_header="${3:-*/*}"
   local attempt status
 
   for attempt in 1 2 3; do
     status="$(curl -sS -L --connect-timeout 3 --max-time 15 \
+      -H "Accept: ${accept_header}" \
       -o "${output_file}" -w '%{http_code}' "${url}" 2>/dev/null || true)"
     [[ "${status}" =~ ^[0-9]{3}$ ]] || status="000"
 
@@ -72,7 +74,9 @@ case "${MODE}" in
     TEMP_HTML="$(mktemp)"
     HTML_FILE="${TEMP_HTML}"
     LOGIN_URL="${BASE_URL}/yak-ops/login"
-    LOGIN_STATUS="$(fetch_http_status "${LOGIN_URL}" "${HTML_FILE}")"
+    # Simulate a browser navigation so SpaFallbackFilter serves index.html.
+    # Without text/html, GET /login reaches LoginController's POST-only API and returns 405.
+    LOGIN_STATUS="$(fetch_http_status "${LOGIN_URL}" "${HTML_FILE}" "text/html")"
 
     if [[ "${LOGIN_STATUS}" =~ ^5[0-9]{2}$ || "${LOGIN_STATUS}" == "000" ]]; then
       echo "Gateway/backend is unavailable while checking ${LOGIN_URL} (HTTP ${LOGIN_STATUS})." >&2
