@@ -89,7 +89,7 @@ All state that must survive an application image update is stored outside the ap
 | `deploy/standalone/data/app` | Yak Ops resource files and task working/temp files |
 | `deploy/standalone/data/logs` | Application and task logs |
 | `deploy/standalone/data/web` | Persistent frontend files mounted read-only at `/opt/yak-ops/web` |
-| `deploy/standalone/data/frontend-backups` | Previous frontend entry pages used for automatic rollback |
+| `deploy/standalone/data/frontend-backups` | Previous frontend entry pages and per-release SHA-256 manifests |
 | `deploy/standalone/data/frontend-version` | Frontend release currently published to the persistent web directory |
 | `deploy/standalone/data/frontend-verified-version` | Last frontend release verified end-to-end through the gateway |
 | `deploy/standalone/data/agent` | Agent sessions, memory, and audit records |
