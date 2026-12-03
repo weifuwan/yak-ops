@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, FieldLabel, Input, Modal } from "@yak-ops/yak-ui";
+import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -33,6 +33,8 @@ const SCOPE_OPTIONS = [
   { value: "MULTI_TABLE", label: "多表同步" },
   { value: "SINGLE_TABLE", label: "单表同步" },
 ];
+
+type RealtimeStrategy = "FULL_INCREMENTAL" | "INCREMENTAL_ONLY";
 
 export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
@@ -97,7 +99,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       : ["SCHEMA", "FULL", "INCREMENTAL"]);
   };
 
-  const changeRealtimeStrategy = (strategy: "FULL_INCREMENTAL" | "INCREMENTAL_ONLY") => {
+  const changeRealtimeStrategy = (strategy: RealtimeStrategy) => {
     setSteps(strategy === "FULL_INCREMENTAL"
       ? ["SCHEMA", "FULL", "INCREMENTAL"]
       : ["SCHEMA", "INCREMENTAL"]);
@@ -138,13 +140,9 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
     );
   };
 
-  const modeButtonClass = (selected: boolean) =>
-    [
-      "flex min-h-[68px] flex-col items-start justify-center rounded-md border px-3 py-2 text-left transition-colors",
-      selected
-        ? "border-[var(--yak-color-primary)] bg-[var(--yak-color-hover)]"
-        : "border-[var(--yak-components-panel-border)] hover:bg-[var(--yak-color-hover)]",
-    ].join(" ");
+  const realtimeStrategy: RealtimeStrategy = steps.includes("FULL")
+    ? "FULL_INCREMENTAL"
+    : "INCREMENTAL_ONLY";
 
   return (
     <Modal
@@ -168,32 +166,23 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="space-y-4">
-        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel required className="pt-1">同步模式</FieldLabel>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={syncType === "REALTIME"}
-              className={modeButtonClass(syncType === "REALTIME")}
-              onClick={() => changeSyncType("REALTIME")}
-            >
-              <span className="text-sm font-medium">实时同步</span>
-              <span className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
-                CDC 持续捕获增量数据
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={syncType === "OFFLINE"}
-              className={modeButtonClass(syncType === "OFFLINE")}
-              onClick={() => changeSyncType("OFFLINE")}
-            >
-              <span className="text-sm font-medium">离线同步</span>
-              <span className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
-                JDBC 批量读取，一次性执行
-              </span>
-            </button>
-          </div>
+        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
+          <FieldLabel required>同步模式</FieldLabel>
+          <RadioGroup
+            aria-label="同步模式"
+            value={syncType}
+            onValueChange={(value) => changeSyncType(value as DataSyncType)}
+            className="flex flex-wrap items-center gap-6"
+          >
+            <label htmlFor="data-sync-type-realtime" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+              <Radio id="data-sync-type-realtime" value="REALTIME" />
+              <span>实时同步</span>
+            </label>
+            <label htmlFor="data-sync-type-offline" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+              <Radio id="data-sync-type-offline" value="OFFLINE" />
+              <span>离线同步</span>
+            </label>
+          </RadioGroup>
         </Field>
 
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
@@ -228,47 +217,35 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
           />
         </Field>
 
-        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel required className="pt-1.5">同步步骤</FieldLabel>
-          <div className="space-y-1.5">
-            <div className="flex min-h-8 items-center gap-5 text-sm text-[var(--yak-components-field-label)]">
-              <label className="flex items-center gap-2">
-                <Checkbox checked disabled aria-label="结构迁移" />
-                <span>结构迁移</span>
+        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3">
+          <FieldLabel required>同步步骤</FieldLabel>
+          <div className="flex min-h-8 flex-wrap items-center gap-x-5 gap-y-2">
+            <label className="inline-flex cursor-not-allowed items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+              <Checkbox checked disabled aria-label="结构迁移" />
+              <span>结构迁移</span>
+            </label>
+            {syncType === "OFFLINE" ? (
+              <label className="inline-flex cursor-not-allowed items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                <Checkbox checked disabled aria-label="全量同步" />
+                <span>全量同步</span>
               </label>
-              {syncType === "OFFLINE" ? (
-                <label className="flex items-center gap-2">
-                  <Checkbox checked disabled aria-label="全量同步" />
-                  <span>全量同步</span>
+            ) : (
+              <RadioGroup
+                aria-label="实时同步策略"
+                value={realtimeStrategy}
+                onValueChange={(value) => changeRealtimeStrategy(value as RealtimeStrategy)}
+                className="flex flex-wrap items-center gap-5"
+              >
+                <label htmlFor="data-sync-strategy-full-incremental" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                  <Radio id="data-sync-strategy-full-incremental" value="FULL_INCREMENTAL" />
+                  <span>全量 + 增量</span>
                 </label>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={steps.includes("FULL")}
-                    className={modeButtonClass(steps.includes("FULL"))}
-                    onClick={() => changeRealtimeStrategy("FULL_INCREMENTAL")}
-                  >
-                    <span className="text-xs font-medium">全量 + 增量</span>
-                    <span className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">先全量，再持续捕获变更</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={!steps.includes("FULL")}
-                    className={modeButtonClass(!steps.includes("FULL"))}
-                    onClick={() => changeRealtimeStrategy("INCREMENTAL_ONLY")}
-                  >
-                    <span className="text-xs font-medium">仅增量</span>
-                    <span className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">从最新位点开始捕获变更</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="text-xs text-[var(--yak-components-muted-text)]">
-              {syncType === "OFFLINE"
-                ? "离线任务固定执行一次全量读取，完成后结束。"
-                : "实时任务选择全量加增量，或仅从最新位点开始增量同步。"}
-            </div>
+                <label htmlFor="data-sync-strategy-incremental-only" className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                  <Radio id="data-sync-strategy-incremental-only" value="INCREMENTAL_ONLY" />
+                  <span>仅增量</span>
+                </label>
+              </RadioGroup>
+            )}
           </div>
         </Field>
 
