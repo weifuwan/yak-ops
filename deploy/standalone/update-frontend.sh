@@ -40,6 +40,8 @@ read_env_value() {
 
 SERVER_PORT="$(read_env_value SERVER_PORT)"
 SERVER_PORT="${SERVER_PORT:-12345}"
+SERVER_BIND_ADDRESS="$(read_env_value SERVER_BIND_ADDRESS)"
+SERVER_BIND_ADDRESS="${SERVER_BIND_ADDRESS:-0.0.0.0}"
 HTTP_PROXY="$(read_env_value HTTP_PROXY)"
 HTTPS_PROXY="$(read_env_value HTTPS_PROXY)"
 NO_PROXY="$(read_env_value NO_PROXY)"
@@ -110,6 +112,11 @@ print_diagnostics() {
   echo "---- Yak Ops frontend update diagnostics ----" >&2
   compose ps >&2 || true
   docker inspect --format 'Application state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${CONTAINER_ID}" >&2 2>/dev/null || true
+  local gateway_id
+  gateway_id="$(compose ps -q gateway 2>/dev/null || true)"
+  if [[ -n "${gateway_id}" ]]; then
+    docker inspect --format 'Gateway state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${gateway_id}" >&2 2>/dev/null || true
+  fi
   compose logs --tail=100 gateway yak-ops >&2 || true
   echo "---------------------------------------------" >&2
 }
@@ -154,7 +161,7 @@ wait_for_application_ready() {
 
 wait_for_gateway_ready() {
   local timeout="${YAK_OPS_GATEWAY_HEALTH_TIMEOUT:-45}"
-  local elapsed=0 gateway_id gateway_state status
+  local elapsed=0 gateway_id gateway_state gateway_health
 
   if [[ ! "${timeout}" =~ ^[0-9]+$ ]] || (( timeout < 1 )); then
     timeout=45
@@ -166,19 +173,34 @@ wait_for_gateway_ready() {
     return 1
   fi
 
+  echo "Waiting for Nginx Docker health check (timeout: ${timeout}s)..."
   while (( elapsed < timeout )); do
     gateway_state="$(docker inspect --format '{{.State.Status}}' "${gateway_id}" 2>/dev/null || true)"
-    status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
-      "http://127.0.0.1:${SERVER_PORT}/gateway-health" 2>/dev/null || true)"
-    if [[ "${gateway_state}" == "running" && "${status}" == "200" ]]; then
-      echo "Nginx gateway is healthy (HTTP 200)."
+    gateway_health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "${gateway_id}" 2>/dev/null || true)"
+
+    if [[ "${gateway_state}" != "running" ]]; then
+      echo "Nginx gateway entered state '${gateway_state:-unknown}'." >&2
+      return 1
+    fi
+
+    if [[ "${gateway_health}" == "healthy" ]]; then
+      echo "Nginx gateway is healthy (Docker health check passed)."
       return 0
+    fi
+
+    if [[ "${gateway_health}" == "unhealthy" ]]; then
+      echo "Nginx gateway Docker health check is unhealthy." >&2
+      return 1
+    fi
+
+    if (( elapsed == 0 || elapsed % 15 == 0 )); then
+      echo "[${elapsed}s] Nginx gateway state=${gateway_state}, health=${gateway_health}..."
     fi
     sleep 3
     elapsed=$((elapsed + 3))
   done
 
-  echo "Nginx gateway did not become healthy within ${timeout}s." >&2
+  echo "Nginx gateway did not become healthy within ${timeout}s (last health: ${gateway_health:-unknown})." >&2
   return 1
 }
 
@@ -229,7 +251,7 @@ if [[ ! -s "${BUILD_DIR}/index.html" || ! -d "${BUILD_DIR}/assets/${NEW_COMMIT}"
   exit 1
 fi
 
-if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${BUILD_DIR}" "${NEW_COMMIT}" local; then
+if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${BUILD_DIR}" "${NEW_COMMIT}" local "${SERVER_BIND_ADDRESS}"; then
   echo "Local frontend artifact validation failed. The published frontend was not changed." >&2
   exit 1
 fi
@@ -248,7 +270,7 @@ fi
 MANIFEST_SHA256="$(sha256sum "${MANIFEST_FILE}" | awk '{print $1}')"
 
 echo "[6/6] Checking the login page and its static assets through the gateway..."
-if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
+if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${WEB_DIR}" "${NEW_COMMIT}" http "${SERVER_BIND_ADDRESS}"; then
   printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
   printf '%s\n' "${NEW_COMMIT}" > "${VERIFIED_VERSION_FILE}"
   echo
