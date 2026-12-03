@@ -239,6 +239,14 @@ echo "[5/6] Publishing versioned static assets without restarting the applicatio
 bash "${DEPLOY_DIR}/publish-frontend.sh" \
   "${BUILD_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" publish
 printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
+MANIFEST_FILE="${BACKUP_DIR}/${NEW_COMMIT}/manifest.sha256"
+if [[ ! -s "${MANIFEST_FILE}" ]]; then
+  echo "Frontend release manifest was not generated: ${MANIFEST_FILE}" >&2
+  bash "${DEPLOY_DIR}/publish-frontend.sh" \
+    "${BUILD_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" rollback || true
+  exit 1
+fi
+MANIFEST_SHA256="$(sha256sum "${MANIFEST_FILE}" | awk '{print $1}')"
 
 echo "[6/6] Checking the login page and its static assets through the gateway..."
 if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
@@ -248,6 +256,7 @@ if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT}" "${WEB_DIR}" "${NEW_C
   echo "  Previous frontend: ${PREVIOUS_VERSION}"
   echo "  Current frontend:  ${NEW_COMMIT}"
   echo "  Verified frontend: ${NEW_COMMIT}"
+  echo "  Manifest SHA-256:  ${MANIFEST_SHA256}"
   echo "  Backend:           NOT REBUILT"
   echo "  Java process:      NOT RESTARTED"
   echo "  URL:               http://SERVER_IP:${SERVER_PORT}/yak-ops/login"
@@ -260,6 +269,7 @@ if [[ "${CHECK_STATUS}" -eq 20 ]]; then
   echo "Frontend release ${NEW_COMMIT} was published, but gateway/backend verification is unavailable." >&2
   echo "Keeping the new index.html and versioned assets; no frontend rollback was performed." >&2
   echo "Published version: $(cat "${VERSION_FILE}")" >&2
+  echo "Manifest SHA-256: ${MANIFEST_SHA256}" >&2
   echo "Last verified version: $(cat "${VERIFIED_VERSION_FILE}" 2>/dev/null || echo unknown)" >&2
   print_diagnostics
   echo "After the gateway/Java service is healthy, rerun yak-ops-update-frontend to verify the release." >&2
