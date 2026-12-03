@@ -15,9 +15,9 @@ import {
   toast,
 } from "@yak-ops/yak-ui";
 
+import { copyTextToClipboard } from "@/utils/clipboard";
 import type { AgentMessage } from "../../../model/types";
 import { formatConversationTime } from "../../../utils/message-formatters";
-import { copyTextToClipboard } from "@/utils/clipboard";
 
 type MessageFeedback = "positive" | "negative";
 

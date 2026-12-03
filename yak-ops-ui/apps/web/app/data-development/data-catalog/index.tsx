@@ -36,9 +36,9 @@ import {
 } from "@/service/datasource";
 import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import { ResourceTreeIcon } from "../../resources/components/resource-file-icon";
 import { useDataDevelopmentWorkbench } from "../workbench-context";
-import { copyTextToClipboard } from "@/utils/clipboard";
 
 type CatalogContextMenuState = {
   x: number;
