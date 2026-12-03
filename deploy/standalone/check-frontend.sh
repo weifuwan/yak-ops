@@ -5,7 +5,22 @@ SERVER_PORT="${1:-12345}"
 WEB_DIR="${2:-}"
 EXPECTED_VERSION="${3:-}"
 MODE="${4:-http}"
-BASE_URL="http://127.0.0.1:${SERVER_PORT}"
+SERVER_BIND_ADDRESS="${5:-0.0.0.0}"
+
+# Probe the address actually used by Docker's published port. A wildcard bind
+# must be reached through loopback; a specific bind must use that address.
+case "${SERVER_BIND_ADDRESS}" in
+  ""|0.0.0.0|::)
+    PROBE_ADDRESS="127.0.0.1"
+    ;;
+  *:*)
+    PROBE_ADDRESS="[${SERVER_BIND_ADDRESS}]"
+    ;;
+  *)
+    PROBE_ADDRESS="${SERVER_BIND_ADDRESS}"
+    ;;
+esac
+BASE_URL="http://${PROBE_ADDRESS}:${SERVER_PORT}"
 HTML_FILE=""
 TEMP_HTML=""
 
