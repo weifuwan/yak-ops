@@ -18,6 +18,7 @@ FRONTEND_COMPOSE_FILE="${DEPLOY_DIR}/compose.frontend.yaml"
 WEB_DIR="${DEPLOY_DIR}/data/web"
 BACKUP_DIR="${DEPLOY_DIR}/data/frontend-backups"
 VERSION_FILE="${DEPLOY_DIR}/data/frontend-version"
+VERIFIED_VERSION_FILE="${DEPLOY_DIR}/data/frontend-verified-version"
 LOCK_FILE="/run/lock/yak-ops-update.lock"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
@@ -66,6 +67,7 @@ source "${DEPLOY_DIR}/agent-common.sh"
 deployment_bootstrap
 deployment_tags
 export YAK_OPS_IMAGE_TAG="${NEW_COMMIT}"
+export YAK_OPS_ASSET_VERSION="${NEW_COMMIT}"
 
 compose() {
   docker compose \
@@ -210,6 +212,12 @@ fi
 docker rm "${FRONTEND_CONTAINER}" >/dev/null
 FRONTEND_CONTAINER=""
 
+if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${FRONTEND_SOURCE_DIR}" "${NEW_COMMIT}" local; then
+  echo "The new image contains an invalid or incomplete frontend build." >&2
+  rollback_application
+  exit 1
+fi
+
 PREVIOUS_FRONTEND_VERSION="$(cat "${VERSION_FILE}" 2>/dev/null || echo unknown)"
 if ! bash "${DEPLOY_DIR}/publish-frontend.sh" \
     "${FRONTEND_SOURCE_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" publish; then
@@ -220,12 +228,23 @@ if ! bash "${DEPLOY_DIR}/publish-frontend.sh" \
   exit 1
 fi
 
-if ! bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}"; then
-  echo "Frontend verification failed. Restoring the previous frontend..." >&2
-  bash "${DEPLOY_DIR}/publish-frontend.sh" \
-    "${FRONTEND_SOURCE_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" rollback || true
-  rollback_application
-  exit 1
+if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
+  printf '%s\n' "${NEW_COMMIT}" > "${VERIFIED_VERSION_FILE}"
+  FRONTEND_VERIFICATION_STATUS="verified"
+else
+  FRONTEND_CHECK_STATUS=$?
+  if [[ "${FRONTEND_CHECK_STATUS}" -eq 20 ]]; then
+    echo "Frontend assets were published, but Gateway/backend verification is unavailable." >&2
+    echo "Keeping the new application and frontend release; no rollback was performed for an upstream 5xx/connection failure." >&2
+    compose logs --tail=100 gateway yak-ops >&2 || true
+    FRONTEND_VERIFICATION_STATUS="pending"
+  else
+    echo "Frontend verification failed (check status ${FRONTEND_CHECK_STATUS}). Restoring the previous frontend and application..." >&2
+    bash "${DEPLOY_DIR}/publish-frontend.sh" \
+      "${FRONTEND_SOURCE_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" rollback || true
+    rollback_application
+    exit 1
+  fi
 fi
 
 printf '%s\n' "${NEW_COMMIT}" > "${VERSION_FILE}"
@@ -245,6 +264,7 @@ echo "  Previous commit:          ${OLD_COMMIT}"
 echo "  Current commit:           ${NEW_COMMIT}"
 echo "  Previous frontend:        ${PREVIOUS_FRONTEND_VERSION}"
 echo "  Current frontend:         ${NEW_COMMIT}"
+echo "  Frontend verification:    ${FRONTEND_VERIFICATION_STATUS}"
 echo "  Image:                    ${NEW_IMAGE}"
 echo "  Frontend directory:       ${WEB_DIR}"
 echo "  URL:                      http://SERVER_IP:${SERVER_PORT:-12345}/yak-ops/login"
