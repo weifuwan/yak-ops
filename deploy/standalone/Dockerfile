@@ -7,7 +7,21 @@ RUN --mount=type=cache,id=yak-ops-npm-cache,target=/root/.npm,sharing=locked \
 # Keep dependency installation cached while giving each production release its own asset directory.
 ARG YAK_OPS_ASSET_VERSION
 ENV YAK_OPS_ASSET_VERSION=${YAK_OPS_ASSET_VERSION}
-RUN npm run build
+# Pass the release id explicitly to Vite and fail the image build if versioned assets are not emitted.
+RUN set -eu; \
+    if [ -z "${YAK_OPS_ASSET_VERSION}" ]; then \
+      echo "YAK_OPS_ASSET_VERSION build argument is required for standalone frontend builds." >&2; \
+      exit 1; \
+    fi; \
+    echo "Building Yak Ops frontend asset release: ${YAK_OPS_ASSET_VERSION}"; \
+    YAK_OPS_ASSET_VERSION="${YAK_OPS_ASSET_VERSION}" npm run build; \
+    if [ ! -d "dist/assets/${YAK_OPS_ASSET_VERSION}" ] \
+      || ! find "dist/assets/${YAK_OPS_ASSET_VERSION}" -type f -print -quit | grep -q .; then \
+      echo "Vite did not emit the expected versioned asset directory: dist/assets/${YAK_OPS_ASSET_VERSION}" >&2; \
+      echo "Actual dist asset layout:" >&2; \
+      find dist -maxdepth 3 -type f -print | head -80 >&2 || true; \
+      exit 1; \
+    fi
 
 FROM maven:3.9.9-eclipse-temurin-17 AS server-builder
 ARG MAVEN_OPTS
