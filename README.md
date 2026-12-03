@@ -1,5 +1,3 @@
-# Yak Ops
-
 <p align="center">
   <img src="yak-ops-ui/apps/web/public/logo.png" alt="Yak Ops Logo" height="100" />
 </p>
@@ -11,10 +9,10 @@
 <p align="center">
   Unify data integration, development, workflow orchestration, data modeling, and operations in one platform.
 </p>
-
+<img width="1920" height="945" alt="image" src="https://github.com/user-attachments/assets/5580047e-b49f-4340-803f-e45059a0c9e5" />
 <p align="center">
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#core-capabilities">Features</a> ·
+  <a href="#key-features">Key Features</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#upstream-projects">Upstream Projects</a>
 </p>
@@ -32,147 +30,98 @@
 
 Yak Ops is an open-source DataOps platform designed to simplify the entire data engineering lifecycle.
 
-Built upon and extended from **Apache DolphinScheduler** and **Apache Flink CDC**, Yak Ops integrates data integration, development, workflow orchestration, data modeling, and operational management into a unified workspace.
-
-With a completely redesigned frontend, an independent product experience, and an extensible architecture, Yak Ops aims to make data engineering more efficient and accessible.
+Built upon and extended from **Apache DolphinScheduler** and **Apache Flink CDC**, Yak Ops brings data integration, development, workflow orchestration, data modeling, and operations together in a unified workspace, featuring a completely redesigned frontend and an independent product experience.
 
 ## Quick Start
 
-Yak Ops provides a standalone deployment based on Docker Compose.
+The easiest way to deploy Yak Ops is through Docker Compose.
 
 **Requirements**
 
 - Ubuntu or Debian
 - Docker Engine and Docker Compose
 
-**Install**
+**Installation**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/weifuwan/yak-ops/main/deploy/standalone/install.sh | sudo bash
 ```
 
-After installation, access Yak Ops at:
+Once installed, access Yak Ops at:
 
 ```text
 http://SERVER_IP:12345/yak-ops/login
 ```
 
-For detailed installation and configuration instructions, see the [Standalone Deployment Guide](deploy/standalone/README.md).
+For detailed instructions, see the [Standalone Deployment Guide](deploy/standalone/README.md).
 
-## Core Capabilities
+## Key Features
 
 **1. Data Integration**
 
-Build and manage batch and real-time data synchronization pipelines.
-
-- Batch data synchronization
-- Real-time Change Data Capture (CDC)
-- Single-table, multi-table, and database-level synchronization
-- Unified data source management
-- Synchronization monitoring and recovery
+Build and manage batch and real-time data synchronization pipelines with unified support for single-table, multi-table, and database-level operations.
 
 **2. Data Development**
 
-Develop and manage data processing tasks in a unified workspace.
-
-- SQL, Java, Python, Shell, HTTP, and other task types
-- Visual task development
-- Resource and script management
-- Reusable task configurations
+Develop and manage data processing tasks using SQL, Java, Python, Shell, HTTP, and other task types in an integrated development environment.
 
 **3. Workflow Orchestration**
 
-Design and orchestrate complex data workflows through a visual interface.
-
-- Visual DAG workflow editor
-- Drag-and-drop task orchestration
-- Conditional branching and workflow control
-- Scheduling and dependency management
-- Workflow versioning and execution history
-- Task recovery and execution management
+Design, schedule, and execute complex data workflows through a visual DAG editor with conditional branching, version management, and task recovery.
 
 **4. Data Modeling**
 
-Plan and manage data warehouse models and business metrics.
-
-- Data warehouse planning and architecture
-- Dimensional modeling based on Kimball methodology
-- Dimension and fact model management
-- Atomic, derived, and composite metrics
-- Data standards and metadata management
-- DDL generation and model publishing
+Plan data warehouses, manage Kimball dimensional models, define business metrics, and publish data models through automated DDL generation.
 
 **5. Operations & Monitoring**
 
-Monitor and manage data tasks and execution infrastructure.
-
-- Workflow and synchronization instance management
-- Real-time execution monitoring
-- Task logs and execution metrics
-- Master and Worker monitoring
-- Task lifecycle management and recovery
+Monitor workflow and synchronization instances, track execution metrics and logs, and manage task lifecycle and recovery through a unified operations center.
 
 **6. Data Agent**
 
-Integrate AI-assisted capabilities into data engineering workflows.
-
-- Data Agent integration
-- AI-assisted data interaction
-- Agent session management
+Integrate AI-assisted data interaction and agent capabilities into the data engineering workflow.
 
 ## Product Preview
 
-<!-- Product screenshots will be added here. -->
+<!-- Add Yak Ops product screenshots here. -->
 
 ## Documentation
 
-| Documentation | Description |
-|---|---|
-| [Standalone Deployment](deploy/standalone/README.md) | Installation, configuration, and updates |
-| [Data Integration](docs/data-sync/) | Data synchronization |
-| [Data Modeling](docs/data-modeling/) | Data warehouse and dimensional modeling |
-| [Workflow & Scheduler](docs/scheduler/) | Workflow orchestration and scheduling |
-| [Data Agent](docs/agent/) | Agent-related documentation |
+- [Standalone Deployment](deploy/standalone/README.md)
+- [Data Integration](docs/data-sync/)
+- [Data Modeling](docs/data-modeling/)
+- [Workflow & Scheduler](docs/scheduler/)
+- [Data Agent](docs/agent/)
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Frontend | React, TypeScript, Tailwind CSS |
-| Backend | Java, Spring Boot |
-| Workflow Orchestration | Apache DolphinScheduler |
-| Data Integration | Apache Flink CDC |
-| AI Agent | Python |
-| Deployment | Docker, Docker Compose |
+- **Frontend:** React, TypeScript, Tailwind CSS
+- **Backend:** Java, Spring Boot
+- **Workflow Orchestration:** Apache DolphinScheduler
+- **Data Integration:** Apache Flink CDC
+- **AI Agent:** Python
+- **Deployment:** Docker, Docker Compose
 
 ## Upstream Projects
 
-Yak Ops builds upon and extends capabilities from the following open-source projects:
+Yak Ops builds upon and adapts the following open-source projects:
 
-**[Apache DolphinScheduler](https://github.com/apache/dolphinscheduler)**
+- **[Apache DolphinScheduler](https://github.com/apache/dolphinscheduler)** — Backend scheduling, workflow orchestration, and related infrastructure.
+- **[Apache Flink CDC](https://github.com/apache/flink-cdc)** — CDC runtime and data integration connectors, based on Flink CDC 3.7.0.
 
-Provides the foundation for backend scheduling, workflow orchestration, and related infrastructure.
-
-**[Apache Flink CDC](https://github.com/apache/flink-cdc)**
-
-Provides the foundation for CDC runtime and data integration connectors. Yak Ops incorporates source code based on Flink CDC 3.7.0.
-
-Yak Ops has substantially restructured and extended these upstream components to support its own architecture and product requirements.
+Yak Ops substantially restructures and extends these upstream components to support its own architecture and product requirements.
 
 The frontend has been completely redesigned and reimplemented, providing an independent user interface and product experience.
 
 ## License & Acknowledgements
 
-Yak Ops is distributed under the [Apache License 2.0](LICENSE).
+Yak Ops is distributed under the [Apache License 2.0](LICENSE), subject to applicable third-party license terms.
 
-This project incorporates and adapts source code from:
-
-- [Apache DolphinScheduler](https://github.com/apache/dolphinscheduler) — Apache License 2.0.
-- [Apache Flink CDC](https://github.com/apache/flink-cdc) — Apache License 2.0.
+This project incorporates and adapts source code from Apache DolphinScheduler and Apache Flink CDC.
 
 We sincerely thank the Apache Software Foundation and all upstream contributors for their valuable work.
 
-For detailed license information and attribution notices, please refer to:
+Please refer to the following files for license information and attribution notices:
 
 - [LICENSE](LICENSE)
 - [NOTICE](NOTICE)
@@ -184,8 +133,6 @@ For detailed license information and attribution notices, please refer to:
 Yak Ops is an independent project and is not an official Apache Software Foundation project or endorsed by the Apache Software Foundation.
 
 ## Community & Contributions
-
-Contributions, bug reports, and feature requests are welcome.
 
 - [GitHub Repository](https://github.com/weifuwan/yak-ops)
 - [GitHub Issues](https://github.com/weifuwan/yak-ops/issues)
