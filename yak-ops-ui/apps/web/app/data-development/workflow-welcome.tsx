@@ -8,36 +8,17 @@ const SHORTCUTS = [
 ] as const;
 
 /**
- * 暂用 DataWorks 风格的线性图形作为欢迎页占位 Logo。
- * 后续替换 Yak-ops 品牌 SVG 时，只需要调整这个组件。
+ * 使用 Yak Ops 品牌牛牛图标作为工作流欢迎页 Logo。
  */
 function WorkflowWelcomeLogo() {
   return (
-    <svg
+    <img
+      src={`${import.meta.env.BASE_URL}favicon.ico`}
+      alt=""
       aria-hidden="true"
-      viewBox="0 0 240 240"
-      className="h-[220px] w-[220px] shrink-0 text-[#e4e4e4]"
-      fill="none"
-    >
-      <g
-        stroke="currentColor"
-        strokeWidth="14"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M 28 166 V 82 L 108 34 V 82 L 73 103 V 193" />
-        <path d="M 73 193 V 103 L 153 55 V 103 L 119 124 V 220" />
-        <path d="M 119 220 V 124 L 192 80 V 128 L 164 145 V 193" />
-        <path d="M 192 128 V 166" />
-      </g>
-      <g fill="currentColor">
-        <circle cx="28" cy="166" r="8" />
-        <circle cx="73" cy="193" r="8" />
-        <circle cx="119" cy="220" r="8" />
-        <circle cx="164" cy="193" r="8" />
-        <circle cx="192" cy="166" r="8" />
-      </g>
-    </svg>
+      draggable={false}
+      className="h-[220px] w-[220px] shrink-0 object-contain brightness-0 opacity-[0.11]"
+    />
   );
 }
 
