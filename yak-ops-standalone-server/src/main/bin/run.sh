@@ -53,6 +53,11 @@ if [[ ! -f "${STANDALONE_HOME}/conf/application.yaml" ]]; then
   echo "Missing conf/application.yaml. Run this script from a complete StandaloneServer distribution." >&2
   exit 1
 fi
+LOGBACK_CONFIG="${STANDALONE_HOME}/conf/logback-spring.xml"
+if [[ ! -f "${LOGBACK_CONFIG}" ]]; then
+  echo "Missing conf/logback-spring.xml. Cannot initialize task instance logging." >&2
+  exit 1
+fi
 if [[ ! -d "${STANDALONE_HOME}/libs" ]] || ! compgen -G "${STANDALONE_HOME}/libs/*.jar" >/dev/null; then
   echo "Missing runtime libraries under ${STANDALONE_HOME}/libs." >&2
   exit 1
@@ -60,7 +65,10 @@ fi
 
 JAVA_OPTS="${JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}"
 read -r -a JAVA_ARGS <<< "${JAVA_OPTS}"
-JAVA_ARGS+=("-Duser.timezone=${SPRING_JACKSON_TIME_ZONE}")
+JAVA_ARGS+=(
+  "-Duser.timezone=${SPRING_JACKSON_TIME_ZONE}"
+  "-Dlogging.config=file:${LOGBACK_CONFIG}"
+)
 
 cd "${STANDALONE_HOME}"
 echo "Starting Yak Ops StandaloneServer"
@@ -70,6 +78,7 @@ echo "  Java version: ${JAVA_VERSION}"
 echo "  Database profile: ${DATABASE}"
 echo "  HTTP port: ${SERVER_PORT:-12345}"
 echo "  Log directory: ${LOG_BASE}"
+echo "  Logback config: ${LOGBACK_CONFIG}"
 
 exec "${JAVA_BIN}" "${JAVA_ARGS[@]}" \
   -cp "${STANDALONE_HOME}/conf:${STANDALONE_HOME}/libs/*" \
