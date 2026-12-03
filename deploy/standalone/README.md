@@ -204,7 +204,9 @@ disables buffering for SSE. The Agent still validates the user's session
 and workspace permissions against Java. If using an external reverse proxy,
 forward the existing application port and disable buffering for Agent SSE there too.
 
-Agent is disabled by default. The first installation creates a private\n`.env.agent` template but does not build or start the Python image. On an\nexisting server, fetch main before running
+Agent is disabled by default. The first installation creates a private
+`.env.agent` template but does not build or start the Python image. On an
+existing server, fetch main before running
 the new update script once (this moves the published port from Java to Nginx):
 
 ```bash
@@ -229,8 +231,6 @@ http://host.docker.internal:7890, not 127.0.0.1 (which points back into the
 build container). This separation prevents an unrelated or unreachable npm
 proxy from breaking the Python image build.
 
-| Command | Action |
-|---|---|
 | Command | Action |
 |---|---|
 | yak-ops-update-agent | Fetch main, build, recreate only Agent and check health |
@@ -287,7 +287,7 @@ Health check: `curl -fsS http://127.0.0.1:12345/yak-ops/agent-api/health`
 or a full chat. The global `yak-ops-status` and dedicated
 `yak-ops-agent-status` distinguish Agent desired state (enabled/disabled),
 container state (created/running/exited), container health, and gateway
-reachability. A healthy Nginx gateway alone does not prove the Agent is healthy. 
+reachability. A healthy Nginx gateway alone does not prove the Agent is healthy.
 After enabling Agent, log in and send a real message to verify model
 connectivity and streaming. The current local-only Vite proxy remains
 unchanged.

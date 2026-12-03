@@ -12,7 +12,7 @@ deployment_commands() {
     cat > "/usr/local/bin/$name" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ "${EUID}" -eq 0 ]]; then
+if [[ "\${EUID}" -eq 0 ]]; then
   exec bash "$DEPLOY_DIR/$script" $action "\$@"
 fi
 exec sudo bash "$DEPLOY_DIR/$script" $action "\$@"
@@ -58,7 +58,7 @@ deployment_bootstrap() {
 deployment_env() {
   local value
   value="$(awk -v key="$1" 'index($0, key "=") == 1 {v=substr($0,length(key)+2)} END {print v}' "$ENV_FILE")"
-  if [[ "$value" == \"* || "$value" == \'* ]]; then
+  if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
     value="${value:1:${#value}-2}"
   fi
   printf '%s' "$value"
