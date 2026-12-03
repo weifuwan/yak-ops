@@ -21,7 +21,8 @@ ASSET_STAGE_DIR="${ASSET_PARENT}/.${VERSION}.staging.$"
 
 cleanup_staging() {
   rm -rf -- "${ASSET_STAGE_DIR}"
-  rm -f -- "${INDEX_TMP}"
+  rm -f -- "${INDEX_TMP}" "${BACKUP_DIR}/manifest.sha256.tmp.$"
+  return 0
 }
 trap cleanup_staging EXIT
 
