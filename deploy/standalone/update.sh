@@ -250,3 +250,4 @@ echo "  Frontend directory:       ${WEB_DIR}"
 echo "  URL:                      http://SERVER_IP:${SERVER_PORT:-12345}/yak-ops/login"
 echo
 compose ps
+agent_status_report

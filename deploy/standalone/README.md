@@ -21,6 +21,7 @@ The installer:
 5. Builds the frontend and Java backend inside Docker.
 6. Starts MySQL, Yak Ops and the gateway, then waits for the application HTTP readiness check.
 7. Installs the `yak-ops-*` management commands in `/usr/local/bin`.
+8. Leaves the optional Python Data Agent disabled; it is not built until explicitly enabled.
 
 The installer preserves an existing `.env`; it never replaces configured database passwords on a subsequent run.
 
@@ -60,13 +61,14 @@ This preserves the existing `.env`, MySQL volume, application data, and logs. It
 
 | Command | Action |
 |---|---|
-| `yak-ops-update` | Fetch latest main, rebuild backend and frontend, then deploy |
-| `yak-ops-update-frontend` | Build and publish only the frontend; no Java restart |
-| `yak-ops-status` | Show container and HTTP health status |
-| `yak-ops-logs` | Follow application logs |
-| `yak-ops-restart` | Restart the application container |
-| `yak-ops-start` | Start the Compose services |
-| `yak-ops-stop` | Stop the Compose services |
+| `yak-ops-update` | Fetch latest main, rebuild backend and frontend, then update Agent if enabled |
+| `yak-ops-update-frontend` | Build and publish only the frontend; no Java or Agent restart |
+| `yak-ops-status` | Show core services, Agent desired/runtime state, and gateway health |
+| `yak-ops-logs` | Follow application and Agent logs |
+| `yak-ops-restart` | Restart Java and gateway, and recreate the enabled Agent; MySQL is not restarted |
+| `yak-ops-start` | Start core services and every enabled optional service |
+| `yak-ops-stop` | Stop all services while preserving optional-service enablement |
+
 
 ## URLs and ports
 
@@ -88,6 +90,10 @@ All state that must survive an application image update is stored outside the ap
 | `deploy/standalone/data/logs` | Application and task logs |
 | `deploy/standalone/data/web` | Persistent frontend files mounted read-only at `/opt/yak-ops/web` |
 | `deploy/standalone/data/frontend-backups` | Previous frontend entry pages used for automatic rollback |
+| `deploy/standalone/data/agent` | Agent sessions, memory, and audit records |
+| `deploy/standalone/data/agent-enabled` | Persistent desired-state marker for automatic Agent startup |
+| `deploy/standalone/data/agent-version` | Last successfully deployed Agent image tag |
+| `deploy/standalone/.env.agent` | Private Agent model and feature configuration |
 | Docker volume `yak-ops-mysql-data` | MySQL database files |
 | `deploy/standalone/.env` | Database credentials and deployment settings |
 
@@ -198,7 +204,7 @@ disables buffering for SSE. The Agent still validates the user's session
 and workspace permissions against Java. If using an external reverse proxy,
 forward the existing application port and disable buffering for Agent SSE there too.
 
-Agent is disabled by default. On an existing server, fetch main before running
+Agent is disabled by default. The first installation creates a private\n`.env.agent` template but does not build or start the Python image. On an\nexisting server, fetch main before running
 the new update script once (this moves the published port from Java to Nginx):
 
 ```bash
@@ -225,17 +231,26 @@ proxy from breaking the Python image build.
 
 | Command | Action |
 |---|---|
+| Command | Action |
+|---|---|
 | yak-ops-update-agent | Fetch main, build, recreate only Agent and check health |
 | yak-ops-agent-start | Build current checkout, start and enable Agent |
-| yak-ops-agent-stop | Stop and disable Agent (no data removal) |
-| yak-ops-agent-restart | Recreate enabled Agent using its deployed image |
-| yak-ops-agent-status | Agent status and gateway health |
+| yak-ops-agent-stop | Stop Agent but preserve its enabled state; global start resumes it |
+| yak-ops-agent-disable | Stop Agent and remove its enabled state so global start skips it |
+| yak-ops-agent-restart | Recreate enabled Agent using its deployed image and current configuration |
+| yak-ops-agent-status | Show desired state, container state, health, and gateway reachability |
 | yak-ops-agent-logs | Follow Agent logs |
 
 Global update includes Agent only if enabled. Frontend-only updates never
-restart Agent. Global stop preserves the enable flag; global start resumes
-enabled services with their deployed images. Global restart restarts Java,
-gateway and enabled Agent; MySQL is not restarted. Full update and Agent
+restart Agent. Global stop preserves the Agent enable flag; global start resumes
+enabled services with their deployed images and prints an explicit skip message
+when Agent is disabled. `yak-ops-agent-stop` stops the process but preserves the
+enable flag; use `yak-ops-agent-disable` to opt out of automatic startup. Global
+restart restarts Java and gateway and recreates the enabled Agent; MySQL is not
+restarted. Agent startup failures print container state and the last 100 log
+lines. Failed containers are retained for diagnosis rather than immediately
+removed. Agent configuration is checked before an image build; an empty API key
+is warned about because some local providers do not require authentication. Full update and Agent
 operations share the frontend update lock. If an Agent build fails, the old
 container is not replaced; if startup/health fails, the previous running
 Agent image is restored when available. A failure after the Java/UI update
@@ -269,8 +284,12 @@ active turns and discard queued in-memory messages.
 
 Health check: `curl -fsS http://127.0.0.1:12345/yak-ops/agent-api/health`
 (adjust port). This checks process/gateway availability, not model credentials
-or a full chat. After enabling Agent, log in and send a real message to verify
-model connectivity and streaming. The current local-only Vite proxy remains
+or a full chat. The global `yak-ops-status` and dedicated
+`yak-ops-agent-status` distinguish Agent desired state (enabled/disabled),
+container state (created/running/exited), container health, and gateway
+reachability. A healthy Nginx gateway alone does not prove the Agent is healthy. 
+After enabling Agent, log in and send a real message to verify model
+connectivity and streaming. The current local-only Vite proxy remains
 unchanged.
 
 The Nginx template is syntax-checked before the application is replaced.

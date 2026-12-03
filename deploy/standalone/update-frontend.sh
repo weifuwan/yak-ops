@@ -63,6 +63,8 @@ echo "[1/5] Fetching the latest yak-ops main branch..."
 git -C "${ROOT_DIR}" fetch --prune origin main
 git -C "${ROOT_DIR}" checkout main
 git -C "${ROOT_DIR}" pull --ff-only origin main
+source "${DEPLOY_DIR}/agent-common.sh"
+deployment_bootstrap
 NEW_COMMIT="$(git -C "${ROOT_DIR}" rev-parse --short=12 HEAD)"
 
 compose() {

@@ -170,3 +170,7 @@ echo "Install directory: ${INSTALL_DIR}"
 echo "Configuration:     ${ENV_FILE}"
 echo
 bash "${DEPLOY_DIR}/update.sh"
+
+echo
+echo "Optional Data Agent is disabled by default and was not built during installation."
+echo "Configure ${DEPLOY_DIR}/.env.agent, then run: yak-ops-agent-start"
