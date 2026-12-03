@@ -228,6 +228,16 @@ if ! bash "${DEPLOY_DIR}/publish-frontend.sh" \
   exit 1
 fi
 
+MANIFEST_FILE="${BACKUP_DIR}/${NEW_COMMIT}/manifest.sha256"
+if [[ ! -s "${MANIFEST_FILE}" ]]; then
+  echo "Frontend release manifest was not generated: ${MANIFEST_FILE}" >&2
+  bash "${DEPLOY_DIR}/publish-frontend.sh" \
+    "${FRONTEND_SOURCE_DIR}" "${WEB_DIR}" "${BACKUP_DIR}" "${NEW_COMMIT}" rollback || true
+  rollback_application
+  exit 1
+fi
+FRONTEND_MANIFEST_SHA256="$(sha256sum "${MANIFEST_FILE}" | awk '{print $1}')"
+
 if bash "${DEPLOY_DIR}/check-frontend.sh" "${SERVER_PORT:-12345}" "${WEB_DIR}" "${NEW_COMMIT}" http; then
   printf '%s\n' "${NEW_COMMIT}" > "${VERIFIED_VERSION_FILE}"
   FRONTEND_VERIFICATION_STATUS="verified"
@@ -265,6 +275,7 @@ echo "  Current commit:           ${NEW_COMMIT}"
 echo "  Previous frontend:        ${PREVIOUS_FRONTEND_VERSION}"
 echo "  Current frontend:         ${NEW_COMMIT}"
 echo "  Frontend verification:    ${FRONTEND_VERIFICATION_STATUS}"
+echo "  Manifest SHA-256:         ${FRONTEND_MANIFEST_SHA256}"
 echo "  Image:                    ${NEW_IMAGE}"
 echo "  Frontend directory:       ${WEB_DIR}"
 echo "  URL:                      http://SERVER_IP:${SERVER_PORT:-12345}/yak-ops/login"
