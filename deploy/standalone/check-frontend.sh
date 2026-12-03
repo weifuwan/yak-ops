@@ -10,7 +10,10 @@ HTML_FILE=""
 TEMP_HTML=""
 
 cleanup() {
-  [[ -n "${TEMP_HTML}" ]] && rm -f -- "${TEMP_HTML}"
+  if [[ -n "${TEMP_HTML}" ]]; then
+    rm -f -- "${TEMP_HTML}"
+  fi
+  return 0
 }
 trap cleanup EXIT
 
