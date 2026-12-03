@@ -16,7 +16,8 @@
     "format": "oxfmt apps packages",
     "format:check": "oxfmt --check apps packages",
     "check": "npm run format:check",
-    "test:clipboard": "node --experimental-strip-types --test tests/clipboard.test.mjs"
+    "test:clipboard": "node --experimental-strip-types --test tests/clipboard.test.mjs",
+    "test:uuid": "node --experimental-strip-types --test tests/uuid.test.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

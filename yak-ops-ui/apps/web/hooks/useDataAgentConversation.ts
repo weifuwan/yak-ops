@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { handleAuthenticationFailure } from "@/service/http/request";
+import { createUuid } from "@/utils/uuid";
 import {
   confirmAgentSession,
   createAgentSession,
@@ -832,14 +833,14 @@ export function useDataAgentConversation({
       streamControllersRef.current.add(controller);
       const now = new Date().toISOString();
       const userMessage: AgentMessage = {
-        id: globalThis.crypto.randomUUID(),
+        id: createUuid(),
         role: "user",
         content,
         createdAt: now,
         status: "complete",
       };
       const assistantMessage: AgentMessage = {
-        id: globalThis.crypto.randomUUID(),
+        id: createUuid(),
         role: "assistant",
         content: "",
         createdAt: now,
