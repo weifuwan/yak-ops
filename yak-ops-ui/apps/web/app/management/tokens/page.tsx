@@ -21,6 +21,7 @@ import {
   type AccessTokenPageParams,
   type AccessTokenRecord,
 } from "@/service/access-token";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 import { AccessTokenForm } from "./token-form";
 import { AccessTokenTable } from "./token-table";
@@ -108,7 +109,7 @@ export function AccessTokenManagementPage() {
 
   const copyToken = async (token: string) => {
     try {
-      await navigator.clipboard.writeText(token);
+      await copyTextToClipboard(token);
       toast.success("Token 已复制");
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");

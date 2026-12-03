@@ -35,6 +35,7 @@ import {
 } from "@/service/data-modeling/models/dimension-modeling";
 import { listDataSources } from "@/service/datasource";
 import { SqlCodeEditor } from "@/app/data-development/task-editor/sql/sql-code-editor";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 type Props = {
   projectCode: string;
@@ -208,7 +209,7 @@ export function DorisPublishModal({
   const copyDdl = async () => {
     if (!preview?.ddl_content) return;
     try {
-      await navigator.clipboard.writeText(preview.ddl_content);
+      await copyTextToClipboard(preview.ddl_content);
       toast.success("DDL 已复制");
     } catch {
       toast.warning("复制失败，请手动选择 DDL");

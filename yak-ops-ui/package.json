@@ -15,7 +15,8 @@
     "lint:fix": "oxlint apps packages --fix",
     "format": "oxfmt apps packages",
     "format:check": "oxfmt --check apps packages",
-    "check": "npm run format:check"
+    "check": "npm run format:check",
+    "test:clipboard": "node --experimental-strip-types --test tests/clipboard.test.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

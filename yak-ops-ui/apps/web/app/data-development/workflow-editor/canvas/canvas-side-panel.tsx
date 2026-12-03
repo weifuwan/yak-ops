@@ -13,6 +13,7 @@ import {
 import { toast } from "@yak-ops/yak-ui";
 
 import type { WorkflowDagRecord } from "@/service/workflow/definition";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 import { TaskTypeBadgeIcon } from "../components/task-type-badge-icon";
 import { buildWorkflowSpec } from "../adapter/workflow-spec";
@@ -126,10 +127,7 @@ export function CanvasSidePanel({
 
   const handleCopy = async () => {
     try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(specText);
+      await copyTextToClipboard(specText);
       toast.success("Spec 已复制");
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");

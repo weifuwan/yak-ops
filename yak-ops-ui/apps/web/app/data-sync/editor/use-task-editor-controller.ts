@@ -24,6 +24,7 @@ import {
   updateNativeTask,
 } from "@/service/data-sync/native-definition";
 import { pipelineFingerprint } from "@/service/data-sync/versions";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import { useEditorDataSources } from "./use-editor-data-sources";
 import type { AuthoredTask, EditorValidator, TaskEditorProps } from "./editor-types";
 
@@ -203,7 +204,7 @@ export function useTaskEditorController(
   const copyPreviewYaml = async () => {
     if (!previewYaml) return;
     try {
-      await navigator.clipboard.writeText(previewYaml);
+      await copyTextToClipboard(previewYaml);
       toast.success("YAML 已复制");
     } catch {
       toast.error("复制失败");

@@ -17,6 +17,7 @@ import {
 
 import type { AgentMessage } from "../../../model/types";
 import { formatConversationTime } from "../../../utils/message-formatters";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 type MessageFeedback = "positive" | "negative";
 
@@ -67,10 +68,7 @@ export function MessageActions({
     onSuccess?: () => void,
   ) {
     try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(value);
+      await copyTextToClipboard(value);
       onSuccess?.();
       toast.success(successMessage);
     } catch {

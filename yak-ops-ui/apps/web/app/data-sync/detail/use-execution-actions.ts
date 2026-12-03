@@ -14,6 +14,7 @@ import {
 } from "@/service/data-sync";
 import { listLatestDataSyncTaskInstances } from "@/service/data-sync";
 import type { TaskInstanceRecord } from "@/service/task-execution/types";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 interface ActionsInput {
   taskId?: string;
@@ -105,7 +106,7 @@ export function useExecutionActions({
   const copyTaskId = async () => {
     if (!task) return;
     try {
-      await navigator.clipboard.writeText(task.id);
+      await copyTextToClipboard(task.id);
       toast.success("已复制任务 ID");
     } catch {
       toast.error("复制失败");

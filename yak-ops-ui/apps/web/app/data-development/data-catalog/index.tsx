@@ -38,6 +38,7 @@ import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
 import { ResourceTreeIcon } from "../../resources/components/resource-file-icon";
 import { useDataDevelopmentWorkbench } from "../workbench-context";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 type CatalogContextMenuState = {
   x: number;
@@ -254,10 +255,7 @@ export function DataCatalogPanel({ width }: { width: number }) {
   const copyNodeName = async () => {
     if (!contextMenu) return;
     try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(contextMenu.nodeName);
+      await copyTextToClipboard(contextMenu.nodeName);
       toast.success("名称已复制");
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");

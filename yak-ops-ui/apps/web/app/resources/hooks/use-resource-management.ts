@@ -18,6 +18,7 @@ import {
   type ResourceItemRecord,
   type WorkflowResourceNode,
 } from "@/service/resources";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 import { DEFAULT_PAGE_SIZE, RESOURCE_QUERY_KEY } from "../constants";
 import type {
@@ -435,10 +436,7 @@ export function useResourceManagement() {
 
   const copyResourcePath = async (item: ResourceItemRecord) => {
     try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(item.fullName);
+      await copyTextToClipboard(item.fullName);
       toast.success("资源路径已复制");
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");

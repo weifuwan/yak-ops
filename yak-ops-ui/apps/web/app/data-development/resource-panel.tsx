@@ -48,6 +48,7 @@ import {
   type WorkflowDefinitionRecord,
   type WorkflowTaskRecord,
 } from "@/service/workflow/definition";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 import {
   VirtualTree,
@@ -503,10 +504,7 @@ export function DataDevelopmentResourcePanel({ width }: { width: number }) {
 
   const copyText = async (value: string, label: string) => {
     try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(value);
+      await copyTextToClipboard(value);
       toast.success(`${label}已复制`);
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");

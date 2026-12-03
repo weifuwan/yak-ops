@@ -4,6 +4,7 @@ import { Button, Checkbox, Input, toast } from "@yak-ops/yak-ui";
 import { Trash2 } from "lucide-react";
 
 import type { DimensionFieldRecord } from "@/service/data-modeling/models/dimension-modeling";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import FieldGridSelect from "./field-grid-select";
 import FieldSpreadsheetToolbar from "./field-spreadsheet-toolbar";
 import {
@@ -231,9 +232,10 @@ export function FieldSpreadsheet({
         (field, index) => fieldRowId(field, index) === activeCell.rowId,
       );
       if (rowIndex >= 0) {
-        void navigator.clipboard?.writeText(
+        event.preventDefault();
+        void copyTextToClipboard(
           cellClipboardValue(fields[rowIndex], activeCell.column),
-        );
+        ).catch(() => toast.error("复制失败"));
       }
       return;
     }
@@ -243,10 +245,12 @@ export function FieldSpreadsheet({
         (field, index) => fieldRowId(field, index) === activeCell.rowId,
       );
       if (rowIndex >= 0) {
-        void navigator.clipboard?.writeText(
+        event.preventDefault();
+        void copyTextToClipboard(
           cellClipboardValue(fields[rowIndex], activeCell.column),
-        );
-        updateRow(rowIndex, patchFromClipboard(activeCell.column, ""));
+        )
+          .then(() => updateRow(rowIndex, patchFromClipboard(activeCell.column, "")))
+          .catch(() => toast.error("复制失败，未清空字段"));
       }
       return;
     }
