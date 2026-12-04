@@ -106,10 +106,7 @@
             <useTransitiveDependencies>true</useTransitiveDependencies>
             <scope>runtime</scope>
             <outputDirectory>libs</outputDirectory>
-            <!--
-                Keep yak-ops-cdc-base: the JDBC pipeline core has a direct runtime dependency on it.
-                The source pipeline JARs also embed it for their isolated Flink user-code classpaths.
-            -->
+            <!-- Connector implementations and their private runtime classes are loaded from plugins. -->
             <excludes>
                 <!--
                     CDC pipeline JARs own the source implementations and their shaded runtime.
@@ -119,6 +116,16 @@
                 <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-postgres-cdc</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-base</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</exclude>
+
+                <!-- These implementations are bundled by their respective connector plugins. -->
+                <exclude>org.apache.flink:flink-connector-jdbc</exclude>
+                <exclude>org.apache.doris:flink-doris-connector-1.20</exclude>
+                <exclude>mysql:mysql-connector-java</exclude>
 
                 <exclude>io.debezium:debezium-api</exclude>
                 <exclude>io.debezium:debezium-embedded</exclude>
@@ -130,6 +137,47 @@
                 <exclude>com.zendesk:mysql-binlog-connector-java</exclude>
 
             </excludes>
+        </dependencySet>
+
+        <!-- Each connector plugin is a self-contained shaded artifact in its own load boundary. -->
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <scope>runtime</scope>
+            <outputDirectory>plugins/cdc/mysql</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include>
+            </includes>
+        </dependencySet>
+
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <scope>runtime</scope>
+            <outputDirectory>plugins/cdc/postgresql</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</include>
+            </includes>
+        </dependencySet>
+
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <scope>runtime</scope>
+            <outputDirectory>plugins/cdc/jdbc</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</include>
+            </includes>
+        </dependencySet>
+
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <scope>runtime</scope>
+            <outputDirectory>plugins/cdc/doris</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</include>
+            </includes>
         </dependencySet>
     </dependencySets>
 </assembly>
