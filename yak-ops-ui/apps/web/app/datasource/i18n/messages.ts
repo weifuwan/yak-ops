@@ -99,6 +99,7 @@ export default {
   "pages.datasource.form.usernamePlaceholder": "请输入数据库用户名",
   "pages.datasource.form.password": "密码",
   "pages.datasource.form.passwordPlaceholder": "请输入数据库密码",
+  "pages.datasource.form.passwordConfiguredPlaceholder": "已配置，留空则保持原密码",
   "pages.datasource.form.authOption": "认证选项",
   "pages.datasource.form.noAuth": "无认证",
   "pages.datasource.form.version": "版本",
