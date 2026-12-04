@@ -657,7 +657,10 @@ export function setPipelineSinkDatabase(
       };
     }
     if (parsePostgresDatabaseRouteSource(route["source-table"])) {
-      const next = { ...route, "sink-table": database ? database + "_$1.$2" : "" };
+      const next = {
+        ...route,
+        "sink-table": database ? database + "_$1.$2" : "",
+      } as Record<string, string>;
       delete next["replace-symbol"];
       return next;
     }

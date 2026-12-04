@@ -83,6 +83,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
             database: source.database,
             schema: source.schema,
             name: source.table,
+            remarks: object.comment || undefined,
             primaryKeys: object.primaryKeys || [],
           };
         }));
