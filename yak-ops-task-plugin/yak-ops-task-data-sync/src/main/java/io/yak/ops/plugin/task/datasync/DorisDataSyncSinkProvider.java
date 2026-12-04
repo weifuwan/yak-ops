@@ -48,17 +48,15 @@ public final class DorisDataSyncSinkProvider implements DataSyncSinkProvider {
         }
 
         JsonNode rawParameters = JSONUtils.parseObject(sink.getConnectionParams(), JsonNode.class);
-        int feHttpPort = rawParameters == null
-                ? DEFAULT_FE_HTTP_PORT
-                : rawParameters.path("httpPort").asInt(DEFAULT_FE_HTTP_PORT);
-        if (feHttpPort < 1 || feHttpPort > 65535) {
-            throw new IllegalArgumentException("Doris FE HTTP port must be between 1 and 65535");
-        }
+        int feHttpPort = resolveFeHttpPort(rawParameters);
 
         Map<String, String> options = new LinkedHashMap<>();
         options.put("fenodes", toFeNodes(params.getAddress(), feHttpPort));
         options.put("username", username);
-        options.put("password", PasswordUtils.decodePassword(params.getPassword()));
+        String password = PasswordUtils.decodePassword(params.getPassword());
+        if (password != null && !password.isEmpty()) {
+            options.put("password", password);
+        }
         // Let FE redirect Stream Load requests to the actual BE nodes.
         options.put("auto-redirect", "true");
 
@@ -67,6 +65,33 @@ public final class DorisDataSyncSinkProvider implements DataSyncSinkProvider {
             options.put("jdbc-url", jdbcUrl);
         }
         return options;
+    }
+
+    private static int resolveFeHttpPort(JsonNode rawParameters) {
+        JsonNode configured = rawParameters == null ? null : rawParameters.get("httpPort");
+        if (configured == null || configured.isNull()) {
+            return DEFAULT_FE_HTTP_PORT;
+        }
+
+        final int port;
+        try {
+            if (configured.isNumber()) {
+                if (!configured.isIntegralNumber()) {
+                    throw new NumberFormatException("fractional port");
+                }
+                port = configured.asInt();
+            } else if (configured.isTextual()) {
+                port = Integer.parseInt(configured.asText().trim());
+            } else {
+                throw new NumberFormatException("unsupported port value");
+            }
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Doris FE HTTP port must be an integer", exception);
+        }
+        if (port < 1 || port > 65535) {
+            throw new IllegalArgumentException("Doris FE HTTP port must be between 1 and 65535");
+        }
+        return port;
     }
 
     private static String toFeNodes(String address, int httpPort) {
