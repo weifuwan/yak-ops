@@ -121,7 +121,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const sourceTableOptions = useMemo(() => {
     const tables = new Map(
       [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-        (table) => [table.name, table],
+        (table) => [postgresSource ? tableKey(catalogPath(table)) : table.name, table],
       ),
     );
     return Array.from(tables.values()).map((table) => ({

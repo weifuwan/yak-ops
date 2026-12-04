@@ -234,14 +234,18 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
             {offline ? "离线固定表映射" : "实时整库路由"}
           </div>
           <div className="mt-1 font-mono text-sm font-medium text-[var(--yak-components-field-label)]">
-            {offline
-              ? (editor.sourceDatasource?.database || "-") + ".* → " + (editor.sinkDatasource?.database || "-") + ".*"
-              : (editor.sourceDatasource?.database || "-") + ".* → " + (editor.sinkDatasource?.database || "-") + ".*"}
+            {editor.definition.source.type === "postgres" || selectedTables.some((table) => table.schema)
+              ? (editor.sourceDatasource?.database || "-") + ".<schema>.<table> → " +
+                (editor.sinkDatasource?.database || "-") + "_<schema>.<table>"
+              : (editor.sourceDatasource?.database || "-") + ".* → " +
+                (editor.sinkDatasource?.database || "-") + ".*"}
           </div>
           <div className="mt-2 text-xs text-[var(--yak-components-muted-text)]">
-            {offline
-              ? "已获取的表会逐张生成固定 Route，目标表默认保留来源表名。"
-              : "使用 Flink CDC replace-symbol 路由，目标表默认保留来源表名。"}
+            {editor.definition.source.type === "postgres" || selectedTables.some((table) => table.schema)
+              ? "每个来源 Schema 映射到独立目标库（目标库前缀_来源 Schema），表名保持不变。"
+              : offline
+                ? "已获取的表会逐张生成固定 Route，目标表默认保留来源表名。"
+                : "使用 Flink CDC replace-symbol 路由，目标表默认保留来源表名。"}
           </div>
         </div>
       </ContentSection>

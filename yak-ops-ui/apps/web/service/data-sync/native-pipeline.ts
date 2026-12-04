@@ -137,10 +137,6 @@ function sourceTablePathForConnector(value: string, connector: string): boolean 
   return (parts.length === 2 || parts.length === 3) && TABLE_PATH.test(value);
 }
 
-function defaultTargetTable(source: PipelineTable): string {
-  return source.schema ? source.schema + "__" + source.table : source.table;
-}
-
 function databaseTablePattern(database: string): string {
   if (!DATABASE_NAME.test(database)) throw new Error("数据库名称无效");
   return database + ".\\.*";

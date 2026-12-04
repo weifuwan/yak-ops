@@ -44,6 +44,9 @@ export function FieldMappingSection({
 
   const sourceDataSourceId = definition.source["datasource-id"];
   const targetDataSourceId = definition.sink["datasource-id"];
+  const targetCatalogDatabase = source.schema
+    ? targetDatabase + "_" + source.schema
+    : targetDatabase;
   const targetTable = targetTableName(definition, source);
   const ready = Boolean(
     sourceDataSourceId &&
@@ -86,14 +89,14 @@ export function FieldMappingSection({
       currentUser?.id,
       currentWorkspace?.id,
       targetDataSourceId,
-      targetDatabase,
+      targetCatalogDatabase,
       targetTable,
     ],
     queryFn: ({ signal }) =>
       pageDataSourceTables(
         targetDataSourceId,
         {
-          database: targetDatabase,
+          database: targetCatalogDatabase,
           keyword: targetTable,
           offset: 0,
           limit: 100,
@@ -114,13 +117,13 @@ export function FieldMappingSection({
       currentUser?.id,
       currentWorkspace?.id,
       targetDataSourceId,
-      targetDatabase,
+      targetCatalogDatabase,
       targetTable,
     ],
     queryFn: ({ signal }) =>
       listDataSourceColumns(
         targetDataSourceId,
-        { database: targetDatabase, table: targetTable },
+        { database: targetCatalogDatabase, table: targetTable },
         signal,
       ),
     enabled: ready && targetTableQuery.isSuccess && targetExists,
