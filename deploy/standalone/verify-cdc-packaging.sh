@@ -35,8 +35,16 @@ single_plugin_jar() {
 
 MYSQL_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
 POSTGRES_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
-JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'JDBC plugin')"
+# The JDBC plugin is intentionally made of exactly two sibling JARs:
+# the shaded Sink/runtime artifact and the bounded Source SPI component.
+JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-[0-9]*.jar' 'JDBC Sink/runtime plugin')"
 JDBC_SOURCE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar' 'JDBC source plugin component')"
+JDBC_PLUGIN_JARS=("${PLUGIN_ROOT}/jdbc"/*.jar)
+if (( ${#JDBC_PLUGIN_JARS[@]} != 2 )); then
+    echo "Connector packaging verification failed: expected exactly 2 JDBC plugin component JARs in ${PLUGIN_ROOT}/jdbc, found ${#JDBC_PLUGIN_JARS[@]}." >&2
+    printf '  %s\\n' "${JDBC_PLUGIN_JARS[@]}" >&2
+    exit 1
+fi
 DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
 
 for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${JDBC_SOURCE_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
