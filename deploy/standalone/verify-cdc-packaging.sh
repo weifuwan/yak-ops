@@ -62,8 +62,18 @@ if ! grep -Fq 'extends org.apache.flink.cdc.connectors.shaded.org.antlr.v4.runti
     exit 1
 fi
 
-if ! jar tf "${POSTGRES_PIPELINE_JAR}" | grep -Fxq 'io/debezium/connector/postgresql/PostgresConnector.class'; then
+if ! jar tf "${POSTGRES_PIPELINE_JAR}" > "${ENTRIES_FILE}"; then
+    echo "CDC packaging verification failed: cannot inspect ${POSTGRES_PIPELINE_JAR}" >&2
+    exit 1
+fi
+if ! grep -Fxq 'io/debezium/connector/postgresql/PostgresConnector.class' "${ENTRIES_FILE}"; then
     echo "CDC packaging verification failed: ${POSTGRES_PIPELINE_JAR} is missing the PostgreSQL connector implementation." >&2
+    exit 1
+fi
+
+# Restore the MySQL entry list for the existing MySqlConnection checks below.
+if ! jar tf "${MYSQL_PIPELINE_JAR}" > "${ENTRIES_FILE}"; then
+    echo "CDC packaging verification failed: cannot inspect ${MYSQL_PIPELINE_JAR}" >&2
     exit 1
 fi
 
@@ -199,7 +209,11 @@ if (( ${#JDBC_CATALOG_JARS[@]} != 1 )); then
 fi
 
 JDBC_CATALOG_JAR="${JDBC_CATALOG_JARS[0]}"
-if ! jar tf "${JDBC_CATALOG_JAR}" | grep -Fxq "${ABSTRACT_JDBC_CATALOG_CLASS}"; then
+if ! jar tf "${JDBC_CATALOG_JAR}" > "${ENTRIES_FILE}"; then
+    echo "CDC packaging verification failed: cannot inspect ${JDBC_CATALOG_JAR}" >&2
+    exit 1
+fi
+if ! grep -Fxq "${ABSTRACT_JDBC_CATALOG_CLASS}" "${ENTRIES_FILE}"; then
     echo "CDC packaging verification failed: ${JDBC_CATALOG_JAR} contains ${JDBC_CATALOG_CLASS}, but not its matching AbstractJdbcCatalog implementation." >&2
     exit 1
 fi
