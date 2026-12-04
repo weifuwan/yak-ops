@@ -186,8 +186,8 @@ for artifact_pattern in "${FORBIDDEN_RUNTIME_PATTERNS[@]}"; do
     matches=("${LIBS_DIR}"/${artifact_pattern})
     for artifact_path in "${matches[@]}"; do
         [[ -f "${artifact_path}" ]] || continue
-        if [[ -z "${SEEN_LEAKED_ARTIFACTS[${artifact_path}]+present}" ]]; then
-            SEEN_LEAKED_ARTIFACTS["${artifact_path}"]=1
+        if [[ -z "${SEEN_LEAKED_ARTIFACTS[$artifact_path]+present}" ]]; then
+            SEEN_LEAKED_ARTIFACTS["$artifact_path"]=1
             LEAKED_ARTIFACTS+=("${artifact_path}")
         fi
     done
@@ -195,7 +195,7 @@ done
 
 if (( ${#LEAKED_ARTIFACTS[@]} > 0 )); then
     echo "Connector packaging verification failed: plugin-owned artifacts leaked into standalone libs:" >&2
-    printf '  - %s\\n' "${LEAKED_ARTIFACTS[@]}" >&2
+    printf '  - %s\n' "${LEAKED_ARTIFACTS[@]}" >&2
     exit 1
 fi
 
