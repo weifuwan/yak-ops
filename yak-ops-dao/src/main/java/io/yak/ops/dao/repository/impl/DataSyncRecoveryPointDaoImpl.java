@@ -44,6 +44,16 @@ public class DataSyncRecoveryPointDaoImpl
     }
 
     @Override
+    public DataSyncRecoveryPoint queryCreatingByTaskInstanceId(int taskInstanceId) {
+        return mybatisMapper.selectOne(
+                new QueryWrapper<DataSyncRecoveryPoint>()
+                        .eq("task_instance_id", taskInstanceId)
+                        .eq("state", "CREATING")
+                        .orderByDesc("created_at")
+                        .last("LIMIT 1"));
+    }
+
+    @Override
     public DataSyncRecoveryPoint queryLatestAvailableByTaskInstanceId(int taskInstanceId) {
         return mybatisMapper.selectOne(
                 new QueryWrapper<DataSyncRecoveryPoint>()
