@@ -71,6 +71,14 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Doris Pipeline Sink -->
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-cdc-pipeline-connector-doris</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- SLF4J logging implementation -->
         <dependency>
             <groupId>ch.qos.logback</groupId>
