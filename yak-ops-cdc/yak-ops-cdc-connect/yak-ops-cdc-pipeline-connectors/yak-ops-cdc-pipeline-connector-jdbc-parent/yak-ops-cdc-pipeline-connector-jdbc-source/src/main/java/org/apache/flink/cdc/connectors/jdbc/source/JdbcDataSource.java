@@ -57,21 +57,21 @@ final class JdbcMetadataAccessor implements MetadataAccessor {
 
     @Override
     public List<String> listNamespaces() {
-        return catalog.listNamespaces();
+        return catalog().listNamespaces();
     }
 
     @Override
     public List<String> listSchemas(@Nullable String namespace) {
-        return catalog.listSchemas(namespace);
+        return catalog().listSchemas(namespace);
     }
 
     @Override
     public List<TableId> listTables(@Nullable String namespace, @Nullable String schemaName) {
-        return catalog.listTables(namespace, schemaName);
+        return catalog().listTables(namespace, schemaName);
     }
 
     @Override
     public Schema getTableSchema(TableId tableId) {
-        return catalog.getTableSchema(tableId);
+        return catalog().getTableSchema(tableId);
     }
 }
