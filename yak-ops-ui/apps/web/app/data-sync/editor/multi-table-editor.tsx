@@ -7,6 +7,7 @@ import {
   addPipelineSourceTables,
   chunkKeyColumn,
   setPipelineDatasource,
+  sinkConnectorForDataSourceType,
   setPipelineSinkDatabase,
   sourceTables,
 } from "@/service/data-sync/native-pipeline";
@@ -105,8 +106,13 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
   };
 
   const changeSink = (value: string) => {
-    let next = setPipelineDatasource(editor.definition, "sink", value);
     const target = editor.dataSources.find((item) => item.id === value);
+    let next = setPipelineDatasource(
+      editor.definition,
+      "sink",
+      value,
+      sinkConnectorForDataSourceType(target?.dbType),
+    );
     if (target?.database) {
       next = setPipelineSinkDatabase(next, target.database);
     }
