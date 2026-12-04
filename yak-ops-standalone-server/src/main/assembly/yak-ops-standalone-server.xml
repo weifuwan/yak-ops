@@ -107,12 +107,25 @@
             <scope>runtime</scope>
             <outputDirectory>libs</outputDirectory>
             <excludes>
-                <!-- CDC pipeline JARs carry the connector implementations and their matching Debezium runtime. -->
+                <!--
+                    CDC pipeline JARs own the source implementations and their shaded runtime.
+                    Keep the original source modules and Debezium/ANTLR artifacts off the standalone
+                    application classpath; otherwise unshaded classes can shadow the pipeline copies.
+                -->
                 <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
-                <exclude>io.debezium:debezium-core</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-postgres-cdc</exclude>
+
+                <exclude>io.debezium:debezium-api</exclude>
                 <exclude>io.debezium:debezium-embedded</exclude>
+                <exclude>io.debezium:debezium-core</exclude>
+                <exclude>io.debezium:debezium-ddl-parser</exclude>
                 <exclude>io.debezium:debezium-connector-mysql</exclude>
+                <exclude>io.debezium:debezium-connector-postgres</exclude>
+                <exclude>org.antlr:antlr4-runtime</exclude>
+                <exclude>com.zendesk:mysql-binlog-connector-java</exclude>
+
+                <!-- Keep yak-ops-cdc-base: the JDBC pipeline core has a direct runtime dependency on it. -->
             </excludes>
         </dependencySet>
     </dependencySets>
