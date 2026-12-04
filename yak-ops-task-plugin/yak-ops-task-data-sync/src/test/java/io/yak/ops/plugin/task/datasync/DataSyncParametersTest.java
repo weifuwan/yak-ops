@@ -82,6 +82,25 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void rejectsPostgresTablesFromDifferentDatabases() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.public.orders,other_db.sales.customers");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.public.orders")
+                .put("sink-table", "dst_db.orders");
+        definition.withArray("route")
+                .addObject()
+                .put("source-table", "other_db.sales.customers")
+                .put("sink-table", "dst_db.customers");
+
+        assertFalse(parameters.checkParameters());
+    }
+
+    @Test
     void acceptsOfflinePostgresJdbcSourceWithSchemaQualifiedTables() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
