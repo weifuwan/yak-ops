@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@yak-ops/yak-ui";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { DATA_SYNC_TASK_STATUS_ITEMS } from "./task-lifecycle";
 
 const TASK_SCOPE_ITEMS = {
@@ -35,6 +35,9 @@ interface Props {
   onRefresh: () => void;
   refreshing: boolean;
   refreshDisabled: boolean;
+  selectedCount: number;
+  batchDeletePending: boolean;
+  onBatchDelete: () => void;
 }
 
 export function TaskFilters({
@@ -46,6 +49,9 @@ export function TaskFilters({
   onRefresh,
   refreshing,
   refreshDisabled,
+  selectedCount,
+  batchDeletePending,
+  onBatchDelete,
 }: Props) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -146,6 +152,18 @@ export function TaskFilters({
         <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
         刷新状态
       </Button>
+      {selectedCount > 0 ? (
+        <Button
+          size="sm"
+          variant="danger"
+          isPending={batchDeletePending}
+          isDisabled={batchDeletePending}
+          onClick={onBatchDelete}
+        >
+          <Trash2 size={14} />
+          批量删除 ({selectedCount})
+        </Button>
+      ) : null}
     </div>
   );
 }
