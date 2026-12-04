@@ -113,7 +113,8 @@ export function DataSyncTaskLifecycleActions({
   onDelete,
 }: DataSyncTaskLifecycleActionsProps) {
   const published = isPublishedTask(record);
-  const canManage = !workflowActive && canManageTaskDefinition(instanceStateReady, activeInstance);
+  const canManage = !published && !workflowActive
+    && canManageTaskDefinition(instanceStateReady, activeInstance);
   const canUnpublish = instanceStateReady && !workflowActive && !activeInstance;
   const lifecycleAction = published ? "unpublish" : "publish";
   const actions: LifecycleAction[] = [
