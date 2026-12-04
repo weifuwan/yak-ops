@@ -4,6 +4,16 @@ import io.yak.ops.spi.datasource.BaseConnectionParam;
 
 public class DorisConnectionParam extends BaseConnectionParam {
 
+    private Integer httpPort;
+
+    public Integer getHttpPort() {
+        return httpPort;
+    }
+
+    public void setHttpPort(Integer httpPort) {
+        this.httpPort = httpPort;
+    }
+
     @Override
     public String toString() {
         return "DorisConnectionParam{"
