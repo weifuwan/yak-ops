@@ -14,7 +14,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.zip.CRC32;
 
@@ -130,7 +129,7 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
     static String slotName(long logicalTaskId, String database) {
         CRC32 checksum = new CRC32();
         checksum.update(
-                (database == null ? "" : database.toLowerCase(Locale.ROOT))
+                (database == null ? "" : database)
                         .getBytes(StandardCharsets.UTF_8));
         String databaseKey = Long.toString(checksum.getValue(), 36);
         return logicalTaskId <= 0
