@@ -748,6 +748,13 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     @Transactional(rollbackFor = Exception.class)
     public DataSyncInstanceActionResultVO performInstanceAction(
             User user, long projectCode, int instanceId, DataSyncInstanceAction action) {
+        return performInstanceAction(user, projectCode, instanceId, action, true);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public DataSyncInstanceActionResultVO performInstanceAction(
+            User user, long projectCode, int instanceId, DataSyncInstanceAction action, boolean savepoint) {
         authorizeWrite(user, projectCode);
         if (action == null) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "action");
@@ -787,6 +794,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                                 .taskInstance(instance)
                                 .workflowInstance(workflow)
                                 .recoveryPoint(recoveryPoint)
+                                .savepointEnabled(savepoint)
                                 .build(),
                         action);
 
