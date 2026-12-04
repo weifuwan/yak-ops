@@ -5,6 +5,16 @@ import io.yak.ops.spi.enums.DbType;
 
 public class DorisDataSourceParamDTO extends BaseDataSourceParamDTO {
 
+    private Integer httpPort;
+
+    public Integer getHttpPort() {
+        return httpPort;
+    }
+
+    public void setHttpPort(Integer httpPort) {
+        this.httpPort = httpPort;
+    }
+
     @Override
     public String toString() {
         return "DorisDataSourceParamDTO{"
@@ -12,6 +22,7 @@ public class DorisDataSourceParamDTO extends BaseDataSourceParamDTO {
                 + ", note='" + note + '\''
                 + ", host='" + host + '\''
                 + ", port=" + port
+                + ", httpPort=" + httpPort
                 + ", database='" + database + '\''
                 + ", userName='" + userName + '\''
                 + ", password='" + password + '\''
