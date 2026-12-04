@@ -12,6 +12,9 @@ public interface DataSyncRecoveryPointDao extends IDao<DataSyncRecoveryPoint> {
     /** Latest usable recovery point for RESUME / RECOVER_FAILURE. */
     DataSyncRecoveryPoint queryLatestAvailableByTaskInstanceId(int taskInstanceId);
 
+    /** Pending Savepoint creation, independent of any previously available checkpoint. */
+    DataSyncRecoveryPoint queryCreatingByTaskInstanceId(int taskInstanceId);
+
     List<DataSyncRecoveryPoint> queryByTaskInstanceIds(List<Integer> taskInstanceIds);
 
     /** Inserts a checkpoint once and atomically supersedes older checkpoints for the same execution. */
