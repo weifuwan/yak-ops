@@ -229,16 +229,14 @@ function OperationsDataSyncTasksPage({ syncType }: { syncType: DataSyncType }) {
                 label: "详情",
                 onClick: () => navigate(`/data-sync/${r.id}/detail`),
               },
-              {
+              ...(active || r.status === "ONLINE" ? [{
                 key: "runtime",
-                label: active ? "停止" : r.status === "ONLINE"
-                  ? syncType === "REALTIME" ? "启动" : "运行"
-                  : "已下线",
-                tone: active ? "danger" : "primary",
-                disabled: !active && r.status !== "ONLINE",
+                label: active ? "停止" : syncType === "REALTIME" ? "启动" : "运行",
+                tone: active ? "danger" as const : "primary" as const,
+                disabled: false,
                 loading: actionMutation.isPending,
                 onClick: () => actionMutation.mutate({ task: r, stop: active }),
-              },
+              }] : []),
             ]}
           />
         );
