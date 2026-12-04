@@ -18,16 +18,16 @@ import java.io.File;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /** MiniCluster-backed execution service used by the current embedded deployment. */
-public class MiniClusterExecutionService extends AbstractExecutionService {
+public class MiniClusterExecutionService implements ExecutionService {
 
     private static final long OPERATION_TIMEOUT_SECONDS = 60L;
 
     private final Map<String, RuntimeExecution> executions = new ConcurrentHashMap<>();
-
     private final FlinkRestRecoveryPointService recoveryPointService;
 
     public MiniClusterExecutionService() {
@@ -35,13 +35,26 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
     }
 
     MiniClusterExecutionService(FlinkRestRecoveryPointService recoveryPointService) {
-        this.recoveryPointService = recoveryPointService;
+        this.recoveryPointService = java.util.Objects.requireNonNull(
+                recoveryPointService, "recoveryPointService");
     }
 
     @Override
-    protected ExecutionHandle doSubmit(
-                                               FlinkPipelineExecution execution, String executionId,
-                                               int taskInstanceId, String restorePath) throws Exception {
+    public ExecutionHandle submit(
+            FlinkPipelineExecution execution,
+            String executionId,
+            int taskInstanceId,
+            String restorePath) throws Exception {
+        if (execution == null || executionId == null || executionId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Execution and executionId are required");
+        }
+        if (taskInstanceId <= 0) {
+            throw new IllegalArgumentException("taskInstanceId must be positive");
+        }
+        if (executions.containsKey(executionId)) {
+            throw new IllegalStateException("CDC execution already exists: " + executionId);
+        }
+
         JobGraph jobGraph = execution.getJobGraph();
         if (restorePath != null && !restorePath.trim().isEmpty()) {
             jobGraph.setSavepointRestoreSettings(SavepointRestoreSettings.forPath(restorePath, false));
@@ -50,6 +63,7 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
         for (JobVertex vertex : jobGraph.getVertices()) {
             parallelism = Math.max(parallelism, vertex.getParallelism());
         }
+
         Configuration configuration = new Configuration();
         configuration.set(RestOptions.ADDRESS, "127.0.0.1");
         configuration.set(RestOptions.BIND_ADDRESS, "127.0.0.1");
@@ -71,8 +85,8 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
             JobID jobId = client.submitJob(jobGraph)
                     .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             String restEndpoint = client.getWebInterfaceURL();
-            executions.put(executionId, new RuntimeExecution(miniCluster, client, jobId));
-            return ExecutionHandle.builder()
+
+            ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId(executionId)
                     .taskInstanceId(taskInstanceId)
                     .jobId(jobId.toString())
@@ -81,40 +95,97 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
                     .restEndpoint(restEndpoint)
                     .submittedAt(System.currentTimeMillis())
                     .build();
-        } catch (Exception exception) {
-            try {
-                if (client != null) {
-                    client.close();
-                }
-            } finally {
-                miniCluster.closeAsync().get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            RuntimeExecution runtime = new RuntimeExecution(miniCluster, client, jobId);
+            if (executions.putIfAbsent(executionId, runtime) != null) {
+                throw new IllegalStateException("CDC execution already exists: " + executionId);
             }
+            return handle;
+        } catch (Exception exception) {
+            closeAfterFailedSubmission(client, miniCluster, exception);
             throw exception;
         }
     }
 
     @Override
-    protected ExecutionState doQueryState(ExecutionHandle handle) throws Exception {
+    public ExecutionState queryState(ExecutionHandle handle) throws Exception {
         RuntimeExecution runtime = requireRuntime(handle);
-        JobStatus status = runtime.client.getJobStatus(runtime.jobId)
-                .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        return ExecutionState.from(status);
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            JobStatus status = runtime.client.getJobStatus(runtime.jobId)
+                    .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return ExecutionState.from(status);
+        }
     }
 
     @Override
-    protected String doTriggerSavepoint(ExecutionHandle handle) throws Exception {
+    public String triggerSavepoint(ExecutionHandle handle) throws Exception {
         RuntimeExecution runtime = requireRuntime(handle);
-        return runtime.client.triggerSavepoint(
-                runtime.jobId, savepointDirectory(), SavepointFormatType.CANONICAL)
-                .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            return runtime.client.triggerSavepoint(
+                    runtime.jobId, savepointDirectory(), SavepointFormatType.CANONICAL)
+                    .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
     }
 
     @Override
-    protected String doStopWithSavepoint(ExecutionHandle handle) throws Exception {
+    public String stopWithSavepoint(ExecutionHandle handle) throws Exception {
         RuntimeExecution runtime = requireRuntime(handle);
-        return runtime.client.stopWithSavepoint(
-                runtime.jobId, false, savepointDirectory(), SavepointFormatType.CANONICAL)
-                .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            return runtime.client.stopWithSavepoint(
+                    runtime.jobId, false, savepointDirectory(), SavepointFormatType.CANONICAL)
+                    .get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Override
+    public RecoveryPointSnapshot getLatestCompletedCheckpoint(ExecutionHandle handle)
+            throws Exception {
+        RuntimeExecution runtime = requireRuntime(handle);
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            return recoveryPointService.latestCompletedCheckpoint(handle);
+        }
+    }
+
+    @Override
+    public void cancel(ExecutionHandle handle) throws Exception {
+        if (handle == null || handle.getExecutionId() == null) {
+            return;
+        }
+        RuntimeExecution runtime = executions.get(handle.getExecutionId());
+        if (runtime == null) {
+            // Cancellation is idempotent after an execution has already been released.
+            return;
+        }
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            runtime.client.cancel(runtime.jobId).get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Override
+    public void release(ExecutionHandle handle) throws Exception {
+        if (handle == null || handle.getExecutionId() == null) {
+            return;
+        }
+        String executionId = handle.getExecutionId();
+        RuntimeExecution runtime = executions.get(executionId);
+        if (runtime == null) {
+            return;
+        }
+
+        synchronized (runtime) {
+            try {
+                runtime.close();
+            } finally {
+                // Keep a partially closed runtime registered so a later release() can retry it.
+                if (runtime.isClosed()) {
+                    executions.remove(executionId, runtime);
+                }
+            }
+        }
     }
 
     private String savepointDirectory() {
@@ -129,39 +200,36 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
                 "yak-ops/data-sync/savepoints").toURI().toString();
     }
 
-    @Override
-    protected RecoveryPointSnapshot doGetLatestCompletedCheckpoint(ExecutionHandle handle)
-            throws Exception {
-        return recoveryPointService.latestCompletedCheckpoint(handle);
-    }
-
-    @Override
-    protected void doCancel(ExecutionHandle handle) throws Exception {
-        RuntimeExecution runtime = executions.get(handle.getExecutionId());
-        if (runtime != null) {
-            runtime.client.cancel(runtime.jobId).get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        }
-    }
-
-    @Override
-    protected void doRelease(ExecutionHandle handle) throws Exception {
-        RuntimeExecution runtime = executions.remove(handle.getExecutionId());
-        if (runtime == null) {
-            return;
-        }
-        try {
-            runtime.client.close();
-        } finally {
-            runtime.miniCluster.closeAsync().get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        }
-    }
-
     private RuntimeExecution requireRuntime(ExecutionHandle handle) {
+        if (handle == null || handle.getExecutionId() == null || handle.getExecutionId().trim().isEmpty()) {
+            throw new IllegalArgumentException("CDC execution handle is required");
+        }
         RuntimeExecution runtime = executions.get(handle.getExecutionId());
         if (runtime == null) {
             throw new IllegalStateException("MiniCluster runtime not found: " + handle.getExecutionId());
         }
         return runtime;
+    }
+
+    private static void closeAfterFailedSubmission(
+            MiniClusterClient client,
+            MiniCluster miniCluster,
+            Exception originalFailure) {
+        if (client != null) {
+            try {
+                client.close();
+            } catch (Exception cleanupFailure) {
+                originalFailure.addSuppressed(cleanupFailure);
+            }
+        }
+        try {
+            miniCluster.closeAsync().get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException cleanupFailure) {
+            Thread.currentThread().interrupt();
+            originalFailure.addSuppressed(cleanupFailure);
+        } catch (Exception cleanupFailure) {
+            originalFailure.addSuppressed(cleanupFailure);
+        }
     }
 
     private static final class RuntimeExecution {
@@ -170,10 +238,63 @@ public class MiniClusterExecutionService extends AbstractExecutionService {
         private final MiniClusterClient client;
         private final JobID jobId;
 
+        private boolean clientClosed;
+        private boolean miniClusterClosed;
+        private CompletableFuture<Void> closeFuture;
+
         private RuntimeExecution(MiniCluster miniCluster, MiniClusterClient client, JobID jobId) {
             this.miniCluster = miniCluster;
             this.client = client;
             this.jobId = jobId;
+        }
+
+        private void ensureOpen() {
+            if (clientClosed || miniClusterClosed) {
+                throw new IllegalStateException("MiniCluster runtime is already being released: " + jobId);
+            }
+        }
+
+        private void close() throws Exception {
+            Exception failure = null;
+            if (!clientClosed) {
+                try {
+                    client.close();
+                    clientClosed = true;
+                } catch (Exception exception) {
+                    failure = exception;
+                }
+            }
+            if (!miniClusterClosed) {
+                try {
+                    if (closeFuture == null) {
+                        closeFuture = miniCluster.closeAsync();
+                    }
+                    closeFuture.get(OPERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    miniClusterClosed = true;
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    closeFuture = null;
+                    if (failure == null) {
+                        failure = exception;
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                } catch (Exception exception) {
+                    closeFuture = null;
+                    if (failure == null) {
+                        failure = exception;
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        }
+
+        private boolean isClosed() {
+            return clientClosed && miniClusterClosed;
         }
     }
 }

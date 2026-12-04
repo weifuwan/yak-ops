@@ -25,5 +25,9 @@ public interface ExecutionService {
 
     String stopWithSavepoint(ExecutionHandle handle) throws Exception;
 
+    /**
+     * Releases all resources for an execution. Implementations must make this operation
+     * idempotent and allow a retry when a previous release attempt failed partially.
+     */
     void release(ExecutionHandle handle) throws Exception;
 }

@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutionException;
 
 import lombok.extern.slf4j.Slf4j;
 
+/** Builds and submits one DATA_SYNC pipeline execution. */
 @Slf4j
 public final class JobRunner {
 
@@ -39,16 +40,23 @@ public final class JobRunner {
         execute(parameters, restorePath, null);
     }
 
-    void execute(DataSyncParameters parameters, String restorePath, String recoveryPointId) throws Exception {
+    public void execute(
+            DataSyncParameters parameters,
+            String restorePath,
+            String recoveryPointId) throws Exception {
         if (coordinator.isCancelRequested()) {
             return;
         }
+
+        ExecutionMode executionMode = ExecutionMode.fromRuntimeMode(
+                parameters.getDefinition().path("pipeline").path("execution.runtime-mode").asText());
         String pipelineDefinition = pipelineBuilder.build(context, parameters);
         PipelineDef pipeline = new YamlPipelineDefinitionParser().parse(
                 pipelineDefinition, new Configuration());
         if (coordinator.isCancelRequested()) {
             return;
         }
+
         org.apache.flink.configuration.Configuration flinkConfig =
                 new org.apache.flink.configuration.Configuration();
         YamlPipelineDefinitionParser.getFlinkConfigFromPipelineDef(pipelineDefinition)
@@ -58,8 +66,7 @@ public final class JobRunner {
         FlinkPipelineComposer composer =
                 FlinkPipelineComposer.ofMiniCluster(flinkConfig, Collections.emptyList());
         FlinkPipelineExecution execution = (FlinkPipelineExecution) composer.compose(pipeline);
-        ExecutionMode executionMode = ExecutionMode.fromRuntimeMode(
-                parameters.getDefinition().path("pipeline").path("execution.runtime-mode").asText());
+
         coordinator.execute(
                 execution, parameters.getTableMappings(), restorePath, recoveryPointId, executionMode);
         log.info("DATA_SYNC completed, taskInstanceId={}, cancelled={}",

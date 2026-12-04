@@ -27,9 +27,8 @@ public class DataSyncParameters extends AbstractParameters {
         new PipelineValidator().validate(definition, scope);
     }
 
-    /** Returns the validated source-to-sink routes used to associate table metrics. */
+    /** Extracts source-to-sink routes after the task configuration has passed validation. */
     public List<TableMapping> getTableMappings() {
-        validate();
         return TableMapping.fromDefinition(definition);
     }
 

@@ -5,11 +5,16 @@ public enum ExecutionMode {
     STREAMING,
     BATCH;
 
+    /**
+     * Resolves the pipeline runtime mode. An omitted value follows the Flink CDC
+     * streaming default; validation still rejects unsupported non-empty values.
+     */
     public static ExecutionMode fromRuntimeMode(String runtimeMode) {
-        if ("STREAMING".equalsIgnoreCase(runtimeMode)) {
+        if (runtimeMode == null || runtimeMode.trim().isEmpty()
+                || "STREAMING".equalsIgnoreCase(runtimeMode.trim())) {
             return STREAMING;
         }
-        if ("BATCH".equalsIgnoreCase(runtimeMode)) {
+        if ("BATCH".equalsIgnoreCase(runtimeMode.trim())) {
             return BATCH;
         }
         throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);

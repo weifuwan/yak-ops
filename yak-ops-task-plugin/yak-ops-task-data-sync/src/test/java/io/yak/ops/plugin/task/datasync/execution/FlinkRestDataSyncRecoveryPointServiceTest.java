@@ -105,4 +105,27 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
         assertThrows(IOException.class,
                 () -> new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle));
     }
+
+    @Test
+    void rejectsCompletedCheckpointWithoutStatusInsteadOfAssumingSuccess() throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = (HttpResponse<String>) mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"latest\":{\"completed\":{"
+                + "\"id\":14,\"latest_ack_timestamp\":1730000000000,"
+                + "\"external_path\":\"file:///checkpoints/chk-14\"}}}");
+        when(client.send(any(HttpRequest.class),
+                org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-1")
+                .jobId("job-1")
+                .restEndpoint("http://127.0.0.1:8081")
+                .build();
+
+        assertThrows(IOException.class,
+                () -> new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle));
+    }
+
 }

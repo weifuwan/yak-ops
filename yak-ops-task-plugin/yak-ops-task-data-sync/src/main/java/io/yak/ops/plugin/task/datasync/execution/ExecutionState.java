@@ -20,22 +20,25 @@ public enum ExecutionState {
             return CREATED;
         }
         switch (status) {
-            case FINISHED:
-                return FINISHED;
-            case CANCELED:
-            case SUSPENDED:
-                return CANCELED;
-            case FAILED:
-                return FAILED;
-            case INITIALIZING:
             case CREATED:
+            case INITIALIZING:
+                return CREATED;
             case RUNNING:
             case RESTARTING:
             case CANCELLING:
             case FAILING:
             case RECONCILING:
-            default:
                 return RUNNING;
+            case FINISHED:
+                return FINISHED;
+            case CANCELED:
+                return CANCELED;
+            case SUSPENDED:
+                // SUSPENDED is terminal but is not proof of an explicit user cancellation.
+                return FAILED;
+            case FAILED:
+            default:
+                return FAILED;
         }
     }
 }

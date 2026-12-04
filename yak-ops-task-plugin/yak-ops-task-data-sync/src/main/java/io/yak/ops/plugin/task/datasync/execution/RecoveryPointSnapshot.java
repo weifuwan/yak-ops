@@ -1,24 +1,20 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.Value;
 
-/** A completed Flink checkpoint that can be used to restore a new execution. */
-@Data
+/** Immutable snapshot of a completed Flink checkpoint usable for restoring a new execution. */
+@Value
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class RecoveryPointSnapshot {
 
-    private String recoveryPointId;
+    String recoveryPointId;
 
-    private String checkpointId;
+    String checkpointId;
 
-    private String recoveryType;
+    String recoveryType;
 
-    private String restorePath;
+    String restorePath;
 
-    private long completedAt;
+    long completedAt;
 }

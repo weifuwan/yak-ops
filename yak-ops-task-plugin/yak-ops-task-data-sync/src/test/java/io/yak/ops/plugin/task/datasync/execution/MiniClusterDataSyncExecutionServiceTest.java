@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync.execution;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
@@ -44,7 +45,9 @@ class MiniClusterDataSyncExecutionServiceTest {
             awaitState(service, handle, ExecutionState.CANCELED);
         } finally {
             service.release(handle);
+            service.release(handle);
         }
+        assertThrows(IllegalStateException.class, () -> service.queryState(handle));
     }
 
     private static void awaitState(

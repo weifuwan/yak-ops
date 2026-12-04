@@ -3,6 +3,7 @@ package io.yak.ops.plugin.task.datasync.pipeline;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
@@ -33,6 +34,7 @@ public final class PipelineBuilder {
         ObjectNode sink = (ObjectNode) definition.path("sink");
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
+        ExecutionMode executionMode = executionMode(pipeline);
 
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
@@ -40,7 +42,7 @@ public final class PipelineBuilder {
         Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
                 .sink(sinkResource.getType(), sink.path("type").asText())
                 .connectionOptions(sinkResource));
-        configureSinkMode(sink, sinkOptions, pipeline);
+        configureSinkMode(sink, sinkOptions, executionMode);
 
         sourceOptions.remove("server-id");
         source.remove("datasource-id");
@@ -50,13 +52,10 @@ public final class PipelineBuilder {
         maskPassword(source);
         maskPassword(sink);
 
-        String runtimeMode = pipeline.path("execution.runtime-mode").asText("STREAMING");
-        if ("STREAMING".equalsIgnoreCase(runtimeMode)) {
+        if (executionMode.isStreaming()) {
             configureCheckpointing(pipeline);
-        } else if ("BATCH".equalsIgnoreCase(runtimeMode)) {
-            clearCheckpointing(pipeline);
         } else {
-            throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);
+            clearCheckpointing(pipeline);
         }
 
         Map<String, Object> yaml = JSONUtils.parseObject(
@@ -75,13 +74,14 @@ public final class PipelineBuilder {
         DataSourceParameters sourceResource = resolve(context, DataSyncParameters.datasourceId(source));
         DataSourceParameters sinkResource = resolve(context, DataSyncParameters.datasourceId(sink));
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
+        ExecutionMode executionMode = executionMode(pipeline);
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(sourceResource, context.getTaskInstanceId(), parallelism);
         Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
                 .sink(sinkResource.getType(), sink.path("type").asText())
                 .connectionOptions(sinkResource));
-        configureSinkMode(sink, sinkOptions, pipeline);
+        configureSinkMode(sink, sinkOptions, executionMode);
 
         source.remove("datasource-id");
         sink.remove("datasource-id");
@@ -95,25 +95,24 @@ public final class PipelineBuilder {
         if (!pipeline.has("parallelism")) {
             pipeline.put("parallelism", 1);
         }
-        String runtimeMode = pipeline.path("execution.runtime-mode").asText("STREAMING");
-        if ("STREAMING".equalsIgnoreCase(runtimeMode)) {
+        if (executionMode.isStreaming()) {
             configureCheckpointing(pipeline);
-        } else if ("BATCH".equalsIgnoreCase(runtimeMode)) {
-            clearCheckpointing(pipeline);
         } else {
-            throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);
+            clearCheckpointing(pipeline);
         }
         return JSONUtils.toJsonString(definition);
     }
 
+    private static ExecutionMode executionMode(ObjectNode pipeline) {
+        return ExecutionMode.fromRuntimeMode(pipeline.path("execution.runtime-mode").asText());
+    }
+
     private static void configureSinkMode(
-            ObjectNode sink, Map<String, String> sinkOptions, ObjectNode pipeline) {
+            ObjectNode sink, Map<String, String> sinkOptions, ExecutionMode executionMode) {
         if (!"doris".equalsIgnoreCase(sink.path("type").asText())) {
             return;
         }
-        boolean batchMode = "BATCH".equalsIgnoreCase(
-                pipeline.path("execution.runtime-mode").asText("STREAMING"));
-        sinkOptions.put("sink.enable.batch-mode", Boolean.toString(batchMode));
+        sinkOptions.put("sink.enable.batch-mode", Boolean.toString(!executionMode.isStreaming()));
     }
 
     private static void clearCheckpointing(ObjectNode pipeline) {

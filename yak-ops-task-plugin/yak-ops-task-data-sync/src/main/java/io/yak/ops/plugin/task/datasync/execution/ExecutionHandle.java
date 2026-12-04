@@ -7,30 +7,38 @@ import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.Getter;
 
-/** Stable execution metadata shared by execution, metrics and reporting services. */
-@Data
+/**
+ * Stable runtime metadata for one submitted Flink job.
+ *
+ * <p>Table mappings are attached once by the coordinator before monitoring starts.
+ */
+@Getter
 @Builder
-@NoArgsConstructor
 @AllArgsConstructor
 public class ExecutionHandle {
 
-    private String executionId;
+    private final String executionId;
 
-    private int taskInstanceId;
+    private final int taskInstanceId;
 
-    private String jobId;
+    private final String jobId;
 
-    private String deploymentMode;
+    private final String deploymentMode;
 
-    private String clusterId;
+    private final String clusterId;
 
-    private String restEndpoint;
+    private final String restEndpoint;
 
-    private long submittedAt;
+    private final long submittedAt;
 
     @Builder.Default
     private List<TableMapping> tableMappings = Collections.emptyList();
+
+    public void setTableMappings(List<TableMapping> tableMappings) {
+        this.tableMappings = tableMappings == null || tableMappings.isEmpty()
+                ? Collections.emptyList()
+                : List.copyOf(tableMappings);
+    }
 }

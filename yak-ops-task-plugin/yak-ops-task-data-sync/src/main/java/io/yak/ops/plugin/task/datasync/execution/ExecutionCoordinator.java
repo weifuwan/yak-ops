@@ -10,7 +10,6 @@ import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +18,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Coordinates one DATA_SYNC job lifecycle.
+ *
+ * <p>A coordinator is single-use. It owns polling, cancellation, reporting and release,
+ * while the execution service owns the Flink runtime resources.
+ */
 @Slf4j
 public class ExecutionCoordinator {
 
@@ -32,12 +37,11 @@ public class ExecutionCoordinator {
     private final AtomicBoolean cancelRequested = new AtomicBoolean();
     private final AtomicBoolean cancelDispatched = new AtomicBoolean();
     private final AtomicBoolean executionStarted = new AtomicBoolean();
+    private final AtomicBoolean stopWithSavepointRequested = new AtomicBoolean();
 
     private volatile ExecutionHandle handle;
-    private volatile ExecutionService activeExecutionService;
     private volatile boolean cancellationConfirmed;
     private volatile ExecutionMode executionMode = ExecutionMode.BATCH;
-    private final AtomicBoolean stopWithSavepointRequested = new AtomicBoolean();
 
     public ExecutionCoordinator(TaskExecutionContext context) {
         this(context,
@@ -54,50 +58,16 @@ public class ExecutionCoordinator {
         this.context = context;
         this.executionService = java.util.Objects.requireNonNull(executionService, "executionService");
         this.metricsCollector = java.util.Objects.requireNonNull(metricsCollector, "metricsCollector");
-        this.executionReporter = new ExecutionReporter(reportPublisher);
+        this.executionReporter = new ExecutionReporter(
+                java.util.Objects.requireNonNull(reportPublisher, "reportPublisher"));
     }
 
-    public void execute(FlinkPipelineExecution execution) throws Exception {
-        execute(execution, Collections.emptyList(), null, null, false);
-    }
-
-    public void execute(
-                        FlinkPipelineExecution execution, List<TableMapping> tableMappings) throws Exception {
-        execute(execution, tableMappings, null, null, false);
-    }
-
-    public void execute(FlinkPipelineExecution execution, String restorePath) throws Exception {
-        execute(execution, Collections.emptyList(), restorePath, null, false);
-    }
-
-    public void execute(
-                        FlinkPipelineExecution execution, String restorePath, String recoveredFromRecoveryPointId)
-            throws Exception {
-        execute(execution, Collections.emptyList(), restorePath, recoveredFromRecoveryPointId, false);
-    }
-
-    public void execute(
-                        FlinkPipelineExecution execution,
-                        List<TableMapping> tableMappings,
-                        String restorePath,
-                        String recoveredFromRecoveryPointId) throws Exception {
-        execute(execution, tableMappings, restorePath, recoveredFromRecoveryPointId, false);
-    }
-
-    public void execute(
-            FlinkPipelineExecution execution,
-            List<TableMapping> tableMappings,
-            String restorePath,
-            String recoveredFromRecoveryPointId,
-            boolean realtime) throws Exception {
-        execute(
-                execution,
-                tableMappings,
-                restorePath,
-                recoveredFromRecoveryPointId,
-                realtime ? ExecutionMode.STREAMING : ExecutionMode.BATCH);
-    }
-
+    /**
+     * Executes one pipeline with its complete runtime configuration.
+     *
+     * <p>Keeping one entry point avoids ambiguous null overloads and prevents the
+     * boolean realtime flag from duplicating ExecutionMode.
+     */
     public void execute(
             FlinkPipelineExecution execution,
             List<TableMapping> tableMappings,
@@ -107,71 +77,100 @@ public class ExecutionCoordinator {
         if (executionMode == null) {
             throw new IllegalArgumentException("DATA_SYNC execution mode is required");
         }
+        if (!executionStarted.compareAndSet(false, true)) {
+            throw new IllegalStateException("DATA_SYNC execution coordinator can only be executed once");
+        }
+
         this.executionMode = executionMode;
-        boolean realtime = executionMode.isStreaming();
         if (cancelRequested.get()) {
             cancellationConfirmed = true;
             return;
         }
 
-        executionStarted.set(true);
-        if (cancelRequested.get()) {
-            cancellationConfirmed = true;
-            return;
-        }
         String executionId = UUID.randomUUID().toString();
         ExecutionSnapshot latestSnapshot = null;
         RecoveryPointSnapshot latestRecoveryPoint = null;
         long sequence = 0L;
         long nextMetricsTime = 0L;
-        ExecutionState finalState = ExecutionState.CREATED;
-        ExecutionService currentExecutionService = executionService;
-        activeExecutionService = currentExecutionService;
+
         try {
-            handle = currentExecutionService.submit(execution, executionId, context.getTaskInstanceId(), restorePath);
+            handle = executionService.submit(
+                    execution, executionId, context.getTaskInstanceId(), restorePath);
+            if (handle == null) {
+                throw new IllegalStateException("DATA_SYNC execution service returned an empty execution handle");
+            }
             handle.setTableMappings(tableMappings == null
                     ? Collections.emptyList()
-                    : new ArrayList<>(tableMappings));
+                    : tableMappings);
+
+            boolean realtime = executionMode.isStreaming();
             ExecutionSummaryTracker summaryTracker = realtime
-                    && handle.getTableMappings() != null
                     && !handle.getTableMappings().isEmpty()
                     ? new ExecutionSummaryTracker(
                             handle.getTableMappings(), restorePath != null && !restorePath.trim().isEmpty())
                     : null;
+
             if (cancelRequested.get()) {
                 dispatchCancellation();
             }
 
             while (true) {
-                finalState = currentExecutionService.queryState(handle);
-                long now = System.currentTimeMillis();
-                if (latestSnapshot == null || now >= nextMetricsTime || finalState.isTerminal()) {
-                    latestSnapshot = collectOrReuse(handle, latestSnapshot);
-                    if (realtime) {
-                        latestRecoveryPoint = collectLatestCheckpointOrReuse(
-                                currentExecutionService, handle, latestRecoveryPoint);
-                    }
-                    executionReporter.publish(handle, ++sequence, "SNAPSHOT", executionMode, finalState, latestSnapshot,
-                            latestRecoveryPoint, recoveredFromRecoveryPointId, summaryTracker);
-                    nextMetricsTime = now + METRICS_POLL_INTERVAL_MILLIS;
+                ExecutionState state = executionService.queryState(handle);
+                if (state == null) {
+                    throw new IllegalStateException(
+                            "Flink returned an empty execution state, jobId=" + handle.getJobId());
                 }
 
-                if (finalState.isTerminal()) {
-                    ExecutionSnapshot finalSnapshot = collectOrReuse(handle, latestSnapshot);
+                long now = System.currentTimeMillis();
+                if (state.isTerminal()) {
+                    // Collect once at termination and publish only FINAL. Do not emit a
+                    // terminal SNAPSHOT followed by a second, potentially different sample.
+                    latestSnapshot = collectOrReuse(handle, latestSnapshot);
                     if (realtime) {
-                        latestRecoveryPoint = collectLatestCheckpointOrReuse(
-                                executionService, handle, latestRecoveryPoint);
+                        latestRecoveryPoint = collectLatestCheckpointOrReuse(handle, latestRecoveryPoint);
                     }
-                    executionReporter.publish(handle, ++sequence, "FINAL", executionMode, finalState, finalSnapshot,
-                            latestRecoveryPoint, recoveredFromRecoveryPointId, summaryTracker);
-                    if (finalState == ExecutionState.CANCELED) {
-                        cancellationConfirmed = true;
-                    }
-                    if (finalState == ExecutionState.FAILED) {
+                    executionReporter.publish(
+                            handle,
+                            ++sequence,
+                            "FINAL",
+                            executionMode,
+                            state,
+                            latestSnapshot,
+                            latestRecoveryPoint,
+                            recoveredFromRecoveryPointId,
+                            summaryTracker);
+
+                    if (state == ExecutionState.CANCELED) {
+                        if (cancelRequested.get()) {
+                            cancellationConfirmed = true;
+                            return;
+                        }
                         throw new IllegalStateException(
-                                "Flink CDC job failed: " + handle.getJobId());
+                                "Flink CDC job was canceled without a Yak Ops cancellation request: "
+                                        + handle.getJobId());
+                    }
+                    if (state == ExecutionState.FAILED) {
+                        throw new IllegalStateException("Flink CDC job failed: " + handle.getJobId());
                     }
                     return;
+                }
+
+                if (latestSnapshot == null || now >= nextMetricsTime) {
+                    latestSnapshot = collectOrReuse(handle, latestSnapshot);
+                    if (realtime) {
+                        latestRecoveryPoint = collectLatestCheckpointOrReuse(handle, latestRecoveryPoint);
+                    }
+                    executionReporter.publish(
+                            handle,
+                            ++sequence,
+                            "SNAPSHOT",
+                            executionMode,
+                            state,
+                            latestSnapshot,
+                            latestRecoveryPoint,
+                            recoveredFromRecoveryPointId,
+                            summaryTracker);
+                    nextMetricsTime = now + METRICS_POLL_INTERVAL_MILLIS;
                 }
 
                 if (cancelRequested.get()) {
@@ -180,20 +179,7 @@ public class ExecutionCoordinator {
                 Thread.sleep(STATE_POLL_INTERVAL_MILLIS);
             }
         } finally {
-            ExecutionHandle current = handle;
-            if (current != null) {
-                try {
-                    currentExecutionService.release(current);
-                } catch (Exception exception) {
-                    log.warn("Failed to release CDC execution, taskInstanceId={}, executionId={}, jobId={}",
-                            current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
-                } finally {
-                    handle = null;
-                    activeExecutionService = null;
-                }
-            } else {
-                activeExecutionService = null;
-            }
+            releaseExecution();
         }
     }
 
@@ -209,6 +195,7 @@ public class ExecutionCoordinator {
                 throw new ExecutionException(exception);
             }
         } else if (!executionStarted.get()) {
+            // Cancellation before execute() means no Flink job will be submitted.
             cancellationConfirmed = true;
         }
     }
@@ -218,8 +205,7 @@ public class ExecutionCoordinator {
             throw new IllegalStateException("Savepoint is only supported for STREAMING DATA_SYNC executions");
         }
         ExecutionHandle current = handle;
-        ExecutionService executionService = activeExecutionService;
-        if (current == null || executionService == null) {
+        if (current == null) {
             throw new IllegalStateException("CDC execution is not active");
         }
         return executionService.triggerSavepoint(current);
@@ -233,8 +219,7 @@ public class ExecutionCoordinator {
             throw new IllegalStateException("CDC stop with savepoint is already in progress");
         }
         ExecutionHandle current = handle;
-        ExecutionService executionService = activeExecutionService;
-        if (current == null || executionService == null) {
+        if (current == null) {
             stopWithSavepointRequested.set(false);
             throw new IllegalStateException("CDC execution is not active");
         }
@@ -263,8 +248,7 @@ public class ExecutionCoordinator {
 
     private void dispatchCancellation() throws Exception {
         ExecutionHandle current = handle;
-        ExecutionService executionService = activeExecutionService;
-        if (current != null && executionService != null && cancelDispatched.compareAndSet(false, true)) {
+        if (current != null && cancelDispatched.compareAndSet(false, true)) {
             try {
                 executionService.cancel(current);
             } catch (Exception exception) {
@@ -275,9 +259,8 @@ public class ExecutionCoordinator {
     }
 
     private RecoveryPointSnapshot collectLatestCheckpointOrReuse(
-                                                                         ExecutionService executionService,
-                                                                         ExecutionHandle current,
-                                                                         RecoveryPointSnapshot previous) throws InterruptedException {
+            ExecutionHandle current,
+            RecoveryPointSnapshot previous) throws InterruptedException {
         try {
             RecoveryPointSnapshot latest = executionService.getLatestCompletedCheckpoint(current);
             if (latest == null) {
@@ -334,4 +317,32 @@ public class ExecutionCoordinator {
         }
     }
 
+    private void releaseExecution() {
+        ExecutionHandle current = handle;
+        if (current == null) {
+            return;
+        }
+        try {
+            executionService.release(current);
+        } catch (Exception firstFailure) {
+            if (firstFailure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+                log.error("Interrupted while releasing CDC execution, taskInstanceId={}, executionId={}, jobId={}",
+                        current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), firstFailure);
+                return;
+            }
+            try {
+                // release() is required to be idempotent and retryable after a partial failure.
+                executionService.release(current);
+                log.warn("CDC execution resources were released on retry, taskInstanceId={}, executionId={}, jobId={}",
+                        current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), firstFailure);
+            } catch (Exception retryFailure) {
+                firstFailure.addSuppressed(retryFailure);
+                log.error("Failed to release CDC execution after retry, taskInstanceId={}, executionId={}, jobId={}",
+                        current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), firstFailure);
+            }
+        } finally {
+            handle = null;
+        }
+    }
 }
