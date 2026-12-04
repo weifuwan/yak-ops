@@ -113,18 +113,24 @@ final class ConnectorPluginManager {
         }
 
         List<PluginFactory> matches = new ArrayList<>();
-        ServiceLoader<Factory> loader = ServiceLoader.load(Factory.class, discoveryClassLoader);
         try {
-            for (Factory factory : loader) {
-                if (factory != null && matches(factory, identifier, factoryClass)) {
-                    matches.add(new PluginFactory(factory, "application classpath"));
-                }
-            }
+            return FactoryDiscoveryUtils.withContextClassLoader(
+                    discoveryClassLoader,
+                    () -> {
+                        ServiceLoader<Factory> loader =
+                                ServiceLoader.load(Factory.class, discoveryClassLoader);
+                        for (Factory factory : loader) {
+                            if (factory != null && matches(factory, identifier, factoryClass)) {
+                                matches.add(
+                                        new PluginFactory(factory, "application classpath"));
+                            }
+                        }
+                        return matches;
+                    });
         } catch (ServiceConfigurationError error) {
             throw new IllegalStateException(
                     "Failed to discover factories from the application classpath", error);
         }
-        return matches;
     }
 
     private List<PluginFactory> getPluginFactories() {
