@@ -126,11 +126,11 @@
                 <exclude>io.yak.ops:yak-ops-connector-jdbc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</exclude>
 
-                <!-- These implementations are bundled by their respective connector plugins. -->
+                <!-- The JDBC plugin owns the complete Flink JDBC 3.3 artifact family.
+                     Its shaded plugin JAR contains the core and dialect modules; none belong on
+                     the application classpath. Exclude the aggregator and every split module. -->
                 <exclude>org.apache.flink:flink-connector-jdbc</exclude>
-                <!-- Flink JDBC 3.3 splits its runtime into this transitive core artifact.
-                     It is shaded into the isolated JDBC plugin and must not enter application libs. -->
-                <exclude>org.apache.flink:flink-connector-jdbc-core</exclude>
+                <exclude>org.apache.flink:flink-connector-jdbc-*</exclude>
                 <exclude>org.apache.doris:flink-doris-connector-1.20</exclude>
                 <exclude>mysql:mysql-connector-java</exclude>
 
