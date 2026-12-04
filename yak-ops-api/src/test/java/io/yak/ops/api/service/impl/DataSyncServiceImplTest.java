@@ -527,7 +527,6 @@ class DataSyncServiceImplTest {
         WorkflowTaskRelation secondRelation = relation(102L, 100L);
 
         when(taskDefinitionDao.queryByCode(99L)).thenReturn(firstTask);
-        when(taskDefinitionDao.queryByCode(100L)).thenReturn(secondTask);
         when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(firstRelation));
         when(workflowTaskRelationDao.queryByTaskCode(100L)).thenReturn(Collections.singletonList(secondRelation));
         when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
