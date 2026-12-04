@@ -63,6 +63,7 @@ The distribution contains:
 - `libs/`: StandaloneServer and shared application runtime dependencies
 - `plugins/cdc/`: isolated CDC connector plugins
 - `web/`: built frontend served at the servlet context root
+- `deploy/systemd/yak-ops-standalone.service`: example systemd unit
 
 Connector plugins are packaged separately from the application classpath:
 
@@ -77,7 +78,6 @@ plugins/cdc/
 Each plugin directory has its own child-first plugin class loader. Flink CDC SPI, Flink runtime and CDC common APIs are shared from the application class loader. During pipeline composition, the selected Source and Sink plugin JARs are attached to `pipeline.jars`; Flink then loads the submitted job with its own per-job user-code class loader.
 
 Keep connector JARs under their plugin directories rather than copying them into `libs/`. Plugin class loaders are initialized lazily and retained for the lifetime of the StandaloneServer process, so restart the server after replacing a plugin JAR.
-- `deploy/systemd/yak-ops-standalone.service`: example systemd unit
 
 ## Deploy on Ubuntu
 
