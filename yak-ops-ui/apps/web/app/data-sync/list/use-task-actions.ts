@@ -64,7 +64,7 @@ export function useTaskListActions(scope: string) {
         const actionResult = result as DataSyncInstanceActionResult | undefined;
         if (command.action === "STOP" && command.task.syncType === "REALTIME") {
           toast.success(command.savepoint === false
-            ? "实时任务已停止，未生成新的 Savepoint"
+            ? "停止请求已提交，未生成新的 Savepoint"
             : "实时任务已停止，Savepoint 已保存");
         } else if (actionResult?.newWorkflowInstanceId) {
           toast.success(
