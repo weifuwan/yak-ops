@@ -252,7 +252,23 @@ public class ExecutionCoordinator {
     private void waitForSavepointReadiness(ExecutionHandle current) throws Exception {
         long deadline = System.nanoTime()
                 + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(SAVEPOINT_READINESS_TIMEOUT_MILLIS);
-        while (!executionService.areAllTasksRunning(current)) {
+        while (true) {
+            boolean ready;
+            try {
+                ready = executionService.areAllTasksRunning(current);
+            } catch (java.io.IOException exception) {
+                if (System.nanoTime() >= deadline) {
+                    throw new IllegalStateException(
+                            "Could not verify Flink task readiness within 30 seconds; no Savepoint was created",
+                            exception);
+                }
+                Thread.sleep(STATE_POLL_INTERVAL_MILLIS);
+                continue;
+            }
+            if (ready) {
+                return;
+            }
+
             ExecutionState state = executionService.queryState(current);
             if (state == null || state.isTerminal()) {
                 throw new IllegalStateException(
