@@ -477,6 +477,87 @@ class DataSyncServiceImplTest {
     }
 
     @Test
+    void batchDeleteArchivesEveryTaskAfterAllTasksPassValidation() {
+        TaskDefinition firstTask = taskDefinition(99L);
+        TaskDefinition secondTask = taskDefinition(100L);
+        WorkflowDefinition firstWorkflow = workflow(101L, 99L);
+        WorkflowDefinition secondWorkflow = workflow(102L, 100L);
+        WorkflowTaskRelation firstRelation = relation(101L, 99L);
+        WorkflowTaskRelation secondRelation = relation(102L, 100L);
+
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(firstTask);
+        when(taskDefinitionDao.queryByCode(100L)).thenReturn(secondTask);
+        when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(firstRelation));
+        when(workflowTaskRelationDao.queryByTaskCode(100L)).thenReturn(Collections.singletonList(secondRelation));
+        when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
+                .thenReturn(Collections.singletonList(firstRelation));
+        when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(102L))
+                .thenReturn(Collections.singletonList(secondRelation));
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(firstWorkflow));
+        when(workflowDefinitionDao.queryByCode(102L)).thenReturn(Optional.of(secondWorkflow));
+        when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any()))
+                .thenReturn(Collections.emptyList());
+        when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(102L), any()))
+                .thenReturn(Collections.emptyList());
+        when(taskDefinitionDao.updateById(firstTask)).thenReturn(true);
+        when(taskDefinitionDao.updateById(secondTask)).thenReturn(true);
+        when(workflowDefinitionDao.updateById(firstWorkflow)).thenReturn(true);
+        when(workflowDefinitionDao.updateById(secondWorkflow)).thenReturn(true);
+
+        service.deleteTasks(new User(), PROJECT_CODE, "99,100");
+
+        assertEquals(Flag.NO, firstTask.getFlag());
+        assertEquals(Flag.NO, secondTask.getFlag());
+        assertEquals(Flag.NO, firstWorkflow.getFlag());
+        assertEquals(Flag.NO, secondWorkflow.getFlag());
+        verify(taskDefinitionDao).updateById(firstTask);
+        verify(taskDefinitionDao).updateById(secondTask);
+        verify(workflowDefinitionDao).updateById(firstWorkflow);
+        verify(workflowDefinitionDao).updateById(secondWorkflow);
+        verifyNoInteractions(workflowDefinitionService, taskInstanceDao);
+    }
+
+    @Test
+    void batchDeleteValidatesEveryTaskBeforeArchivingAnyTask() {
+        TaskDefinition firstTask = taskDefinition(99L);
+        TaskDefinition secondTask = taskDefinition(100L);
+        WorkflowDefinition firstWorkflow = workflow(101L, 99L);
+        WorkflowDefinition secondWorkflow = workflow(102L, 100L);
+        WorkflowTaskRelation firstRelation = relation(101L, 99L);
+        WorkflowTaskRelation secondRelation = relation(102L, 100L);
+
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(firstTask);
+        when(taskDefinitionDao.queryByCode(100L)).thenReturn(secondTask);
+        when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(firstRelation));
+        when(workflowTaskRelationDao.queryByTaskCode(100L)).thenReturn(Collections.singletonList(secondRelation));
+        when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
+                .thenReturn(Collections.singletonList(firstRelation));
+        when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(102L))
+                .thenReturn(Collections.singletonList(secondRelation));
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(firstWorkflow));
+        when(workflowDefinitionDao.queryByCode(102L)).thenReturn(Optional.of(secondWorkflow));
+        when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any()))
+                .thenReturn(Collections.emptyList());
+        when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(102L), any()))
+                .thenReturn(Collections.singletonList(null));
+
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> service.deleteTasks(new User(), PROJECT_CODE, "99,100"));
+
+        assertEquals(Status.WORKFLOW_INSTANCE_EXIST.getCode(), error.getCode());
+        verify(taskDefinitionDao, never()).updateById(any(TaskDefinition.class));
+        verify(workflowDefinitionDao, never()).updateById(any(WorkflowDefinition.class));
+    }
+
+    @Test
+    void batchDeleteRejectsMalformedTaskCodeListBeforeQueryingTasks() {
+        assertThrows(ServiceException.class,
+                () -> service.deleteTasks(new User(), PROJECT_CODE, "99,,100"));
+
+        verifyNoInteractions(taskDefinitionDao, workflowDefinitionDao, workflowInstanceDao, workflowTaskRelationDao);
+    }
+
+    @Test
     void archivedTaskInstancesRemainQueryableByTaskCode() {
         TaskDefinition task = taskDefinition(99L);
         task.setFlag(Flag.NO);
