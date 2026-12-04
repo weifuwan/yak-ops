@@ -138,6 +138,7 @@ export function TaskTable({
     return awaitingSubmission(record) || Boolean(workflow && isWorkflowActive(workflow.state));
   };
   const canManageTask = (record: DataSyncTaskRecord) =>
+    record.status === "OFFLINE" &&
     !workflowActive(record) &&
     canManageTaskDefinition(
       stateReadyByTask.get(record.id) === true,
@@ -368,7 +369,10 @@ export function TaskTable({
             actionKey={actionKey}
             runtimeAction={(() => {
               const latest = latestByTask.get(record.id);
-              const available = latest?.availableActions ?? [];
+              const serverActions = latest?.availableActions ?? [];
+              const available = record.status === "ONLINE"
+                ? serverActions
+                : serverActions.filter((action) => action === "STOP");
               const primaryAction: DataSyncInstanceAction | undefined =
                 available.includes("STOP")
                   ? "STOP"
@@ -420,9 +424,13 @@ export function TaskTable({
               const latest = latestByTask.get(record.id);
               if (!latest) return [];
               const ordered: DataSyncInstanceAction[] = ["STOP", "RESUME", "RECOVER_FAILURE", "RERUN"];
+              const serverActions = latest.availableActions ?? [];
+              const available = record.status === "ONLINE"
+                ? serverActions
+                : serverActions.filter((action) => action === "STOP");
               const primaryAction: DataSyncInstanceAction | undefined =
-                ordered.find((action) => latest.availableActions?.includes(action));
-              return (latest.availableActions ?? [])
+                ordered.find((action) => available.includes(action));
+              return available
                 .filter((action) => action !== primaryAction)
                 .map((action): DataSyncTaskRuntimeMenuAction => ({
                   key: action,
