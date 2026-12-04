@@ -9,6 +9,7 @@ import {
   createPipelineDefinition,
   setPipelineSinkConnector,
   sinkConnectorForDataSourceType,
+  sourceConnectorForDataSourceType,
   setPipelineSteps,
 } from "@/service/data-sync/native-pipeline";
 import {
@@ -109,7 +110,9 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
 
   const next = () => {
     if (!ready || !name.trim()) return;
-    const connector = syncType === "REALTIME" ? "mysql" : "jdbc";
+    const connector = syncType === "REALTIME"
+      ? sourceConnectorForDataSourceType(sourceType)
+      : "jdbc";
     const canReuse = Boolean(
       previous.current &&
       previous.current.syncType === syncType &&

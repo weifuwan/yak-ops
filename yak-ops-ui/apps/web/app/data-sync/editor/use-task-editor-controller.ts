@@ -87,7 +87,12 @@ export function useTaskEditorController(
   const modeLabel = definition.source.type === "jdbc"
     ? "一次性全量"
     : hasFull && hasIncremental ? "全量 + 增量" : hasFull ? "全量" : "增量";
-  const syncPlan = `${definition.source.type === "jdbc" ? "JDBC 离线" : "MySQL CDC"} · ${scopeLabel} · ${modeLabel}`;
+  const sourceLabel = definition.source.type === "jdbc"
+    ? "JDBC 离线"
+    : definition.source.type === "postgres"
+      ? "PostgreSQL CDC"
+      : "MySQL CDC";
+  const syncPlan = `${sourceLabel} · ${scopeLabel} · ${modeLabel}`;
 
   const sourceId = definition.source["datasource-id"];
   const sinkId = definition.sink["datasource-id"];

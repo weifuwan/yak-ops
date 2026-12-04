@@ -62,7 +62,7 @@ class DataSyncParametersTest {
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ObjectNode source = (ObjectNode) definition.path("source");
         source.put("type", "postgres");
-        source.put("tables", "src_db.\\\\.*.\\\\.*");
+        source.put("tables", "src_db.\\.*.\\.*");
         definition.putArray("route")
                 .addObject()
                 .put("source-table", "src_db.(.*).(.*)")
