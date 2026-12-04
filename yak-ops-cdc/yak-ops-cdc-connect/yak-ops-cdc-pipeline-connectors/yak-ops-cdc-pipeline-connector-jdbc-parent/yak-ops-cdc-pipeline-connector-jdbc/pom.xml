@@ -47,6 +47,10 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
+                            <!-- Standalone Assembly consumes the main artifact from plugins/cdc/jdbc.
+                                 Replace the thin JAR with the shaded artifact instead of attaching
+                                 the complete JDBC runtime under a separate -shade classifier. -->
+                            <shadedArtifactAttached>false</shadedArtifactAttached>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <filters combine.children="append">
                                 <filter combine.children="append">
