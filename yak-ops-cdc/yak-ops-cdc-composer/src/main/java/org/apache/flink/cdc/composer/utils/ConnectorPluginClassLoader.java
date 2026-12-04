@@ -5,6 +5,8 @@ import org.apache.flink.cdc.common.factories.Factory;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 
@@ -85,13 +87,40 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
     }
 
     @Override
+    public URL getResource(String name) {
+        URL resource = findResource(name);
+        if (resource != null) {
+            return resource;
+        }
+        ClassLoader parent = getParent();
+        return parent == null
+                ? ClassLoader.getSystemResource(name)
+                : parent.getResource(name);
+    }
+
+    @Override
     public Enumeration<URL> getResources(String name) throws IOException {
         if (FACTORY_SERVICE_RESOURCE.equals(name)) {
             // A plugin must expose only its own Factory declarations. Parent service files belong
             // to other plugins and must not be mixed into this plugin's discovery scope.
             return findResources(name);
         }
-        return super.getResources(name);
+
+        // Prefer plugin resources (including JDBC driver service declarations), then retain
+        // access to shared application resources.
+        List<URL> resources = new ArrayList<>();
+        Enumeration<URL> pluginResources = findResources(name);
+        while (pluginResources.hasMoreElements()) {
+            resources.add(pluginResources.nextElement());
+        }
+
+        ClassLoader parent = getParent();
+        Enumeration<URL> parentResources =
+                parent == null ? ClassLoader.getSystemResources(name) : parent.getResources(name);
+        while (parentResources.hasMoreElements()) {
+            resources.add(parentResources.nextElement());
+        }
+        return Collections.enumeration(resources);
     }
 
     private Class<?> loadFromParent(String name) throws ClassNotFoundException {
