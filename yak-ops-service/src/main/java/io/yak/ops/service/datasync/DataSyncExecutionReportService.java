@@ -15,4 +15,7 @@ public interface DataSyncExecutionReportService {
 
     /** Returns the latest stage observation for each supplied task instance in one batch query. */
     Map<Integer, String> getLatestExecutionReports(List<Integer> taskInstanceIds);
+
+    /** Deletes execution reports and their table, offset, and recovery-point records. */
+    void deleteByTaskInstanceIds(List<Integer> taskInstanceIds);
 }
