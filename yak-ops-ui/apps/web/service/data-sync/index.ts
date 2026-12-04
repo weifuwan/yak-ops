@@ -257,10 +257,11 @@ export const listDataSyncTaskExecutionStates = async (
 export const operateDataSyncInstance = async (
   instanceId: string,
   action: DataSyncInstanceAction,
+  savepoint?: boolean,
 ): Promise<DataSyncInstanceActionResult> =>
   HttpUtils.postData<DataSyncInstanceActionResult>(
     instanceUrl(instanceId) + "/actions",
-    { action },
+    { action, ...(savepoint === undefined ? {} : { savepoint }) },
   );
 
 export const getDataSyncInstanceLogs = async (
