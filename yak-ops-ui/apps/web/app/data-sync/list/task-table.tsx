@@ -88,9 +88,23 @@ interface Props {
   failed: boolean;
   data: Data;
   actions: Actions;
+  selectedTaskIds: string[];
+  selectionDisabled: boolean;
+  onSelectionChange: (selectedTaskIds: string[]) => void;
 }
 
-export function TaskTable({ records, pageNo, total, loading, failed, data, actions }: Props) {
+export function TaskTable({
+  records,
+  pageNo,
+  total,
+  loading,
+  failed,
+  data,
+  actions,
+  selectedTaskIds,
+  selectionDisabled,
+  onSelectionChange,
+}: Props) {
   const navigate = useNavigate();
   const {
     dataSourceMap,
@@ -442,6 +456,18 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
       rowKey="id"
       loading={loading}
       bordered
+      rowSelection={{
+        selectedRowKeys: selectedTaskIds,
+        columnWidth: 48,
+        getCheckboxProps: (record) => ({
+          disabled:
+            selectionDisabled ||
+            isUnreadable(record) ||
+            record.status !== "OFFLINE" ||
+            !canManageTask(record),
+        }),
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+      }}
       size="medium"
       rowHeight={64}
       scroll={{ x: 1630 }}
