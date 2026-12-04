@@ -1,7 +1,9 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -15,6 +17,47 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 
 class FlinkRestDataSyncRecoveryPointServiceTest {
+
+    @Test
+    void reportsAllTasksRunningOnlyWhenEveryVertexIsFullyRunning() throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = (HttpResponse<String>) mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"state\":\"RUNNING\",\"vertices\":["
+                + "{\"parallelism\":2,\"tasks\":{\"RUNNING\":2}},"
+                + "{\"parallelism\":1,\"tasks\":{\"RUNNING\":1}}]}");
+        when(client.send(any(HttpRequest.class),
+                org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-1")
+                .jobId("job-1")
+                .restEndpoint("http://127.0.0.1:8081")
+                .build();
+
+        assertTrue(new FlinkRestRecoveryPointService(client).areAllTasksRunning(handle));
+    }
+
+    @Test
+    void reportsNotReadyWhenAnyVertexSubtaskIsNotRunning() throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked")
+        HttpResponse<String> response = (HttpResponse<String>) mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"state\":\"RUNNING\",\"vertices\":["
+                + "{\"parallelism\":2,\"tasks\":{\"RUNNING\":1,\"RESTARTING\":1}}]}");
+        when(client.send(any(HttpRequest.class),
+                org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-1")
+                .jobId("job-1")
+                .restEndpoint("http://127.0.0.1:8081")
+                .build();
+
+        assertFalse(new FlinkRestRecoveryPointService(client).areAllTasksRunning(handle));
+    }
 
     @Test
     void parsesLatestCompletedCheckpoint() throws Exception {
