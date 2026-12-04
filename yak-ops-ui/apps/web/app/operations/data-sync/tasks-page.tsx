@@ -231,7 +231,9 @@ function OperationsDataSyncTasksPage({ syncType }: { syncType: DataSyncType }) {
               },
               {
                 key: "runtime",
-                label: active ? "停止" : syncType === "REALTIME" ? "启动" : "运行",
+                label: active ? "停止" : r.status === "ONLINE"
+                  ? syncType === "REALTIME" ? "启动" : "运行"
+                  : "已下线",
                 tone: active ? "danger" : "primary",
                 disabled: !active && r.status !== "ONLINE",
                 loading: actionMutation.isPending,
