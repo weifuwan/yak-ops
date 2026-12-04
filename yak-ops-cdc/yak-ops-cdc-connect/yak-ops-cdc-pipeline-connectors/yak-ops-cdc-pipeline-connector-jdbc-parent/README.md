@@ -10,7 +10,14 @@ flush and retry. The first database-specific implementation is MySQL.
   JDBC dialect SPI, catalog API, output-format builder and row converter.
 - `yak-ops-cdc-pipeline-connector-jdbc-mysql`: MySQL dialect, catalog, type mapping,
   SQL generation and dialect provider.
-- `yak-ops-cdc-pipeline-connector-jdbc`: shaded connector assembly.
+- `yak-ops-cdc-pipeline-connector-jdbc-source`: bounded JDBC Pipeline Source factory,
+  source wrapper and its Factory service declaration.
+- `yak-ops-cdc-pipeline-connector-jdbc`: shaded JDBC Sink/runtime assembly.
+
+The standalone distribution places the JDBC source module JAR beside the shaded JDBC
+JAR under `plugins/cdc/jdbc`. Both JARs are loaded by one isolated
+`ConnectorPluginClassLoader`, so the source and sink share the plugin's private
+runtime without moving JDBC dependencies onto the application classpath.
 
 ## Execution model
 
