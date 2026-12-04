@@ -107,8 +107,11 @@
             <scope>runtime</scope>
             <outputDirectory>libs</outputDirectory>
             <excludes>
-                <!-- These are bundled in the shaded MySQL pipeline connector; keep one class definition at runtime. -->
+                <!-- CDC pipeline JARs carry the connector implementations and their matching Debezium runtime. -->
+                <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
+                <exclude>io.debezium:debezium-core</exclude>
+                <exclude>io.debezium:debezium-embedded</exclude>
                 <exclude>io.debezium:debezium-connector-mysql</exclude>
             </excludes>
         </dependencySet>
