@@ -27,6 +27,7 @@ export interface FormValues {
   jdbcUrl: string;
   host: string;
   port: string;
+  httpPort: string;
   database: string;
   username: string;
   password: string;
@@ -43,6 +44,7 @@ export type FormErrorKey =
   | "jdbcUrl"
   | "host"
   | "port"
+  | "httpPort"
   | "database"
   | "username"
   | "compatibleMode"
@@ -118,6 +120,7 @@ export const EMPTY_FORM: FormValues = {
   jdbcUrl: "",
   host: DEFAULT_HOST,
   port: defaultPort("MYSQL"),
+  httpPort: "8030",
   database: "",
   username: "",
   password: "",
@@ -165,6 +168,7 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
     return {
       ...jdbc,
       port: jdbc.port || defaultPort(dbType),
+      ...(dbType === "DORIS" ? { httpPort: "8030" } : {}),
     };
   }
   try {
@@ -208,6 +212,12 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
       driverId: normalizeMySqlDriverId(value.driverId),
       properties: parseProperties(value.properties),
       compatibleMode: value.compatibleMode === "oracle" ? "oracle" : "mysql",
+      httpPort:
+        dbType === "DORIS"
+          ? typeof value.httpPort === "number" || typeof value.httpPort === "string"
+            ? String(value.httpPort)
+            : "8030"
+          : "",
       // Never populate sensitive SSH keys from masked backend records.
       privateKey: "",
     };
@@ -217,6 +227,7 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
     return {
       ...jdbc,
       port: jdbc.port || defaultPort(dbType),
+      ...(dbType === "DORIS" ? { httpPort: "8030" } : {}),
     };
   }
 };
