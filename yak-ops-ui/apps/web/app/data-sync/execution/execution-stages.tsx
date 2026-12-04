@@ -297,19 +297,16 @@ export function ExecutionStages({
     visibleSteps = [active?.step || stageSteps[stageSteps.length - 1]];
   }
   return (
-    <div className={compact ? "space-y-1" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
+    <div className={compact ? "min-w-0" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
       {visibleSteps.map((step) => (
         <div key={step} className="min-w-0">
           {compact ? (
-            <>
-              <div className="mb-1 text-xs">{LABELS[step]}</div>
-              <StageProgress
-                stage={resolvedStages?.find((stage) => stage.step === step)}
-                status={status}
-                stale={stale}
-                label={LABELS[step]}
-              />
-            </>
+            <StageProgress
+              stage={resolvedStages?.find((stage) => stage.step === step)}
+              status={status}
+              stale={stale}
+              label={LABELS[step]}
+            />
           ) : (
             <>
               <StageProgress
