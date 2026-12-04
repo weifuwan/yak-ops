@@ -36,6 +36,17 @@ class ConnectorRegistryTest {
     }
 
     @Test
+    void acceptsDeclaredSourceCustomProperties() {
+        ObjectNode definition = definition();
+        ((ObjectNode) definition.path("source"))
+                .put("debezium.snapshot.mode", "initial")
+                .put("jdbc.properties.requireSSL", "true");
+
+        assertDoesNotThrow(() -> registry.validateConnectorOptions(
+                definition, datasource(DbType.MYSQL), datasource(DbType.DORIS)));
+    }
+
+    @Test
     void acceptsSingleBackendReplicationConfiguration() {
         ObjectNode definition = definition();
         ((ObjectNode) definition.path("sink")).put("table.create.properties.replication_num", 1);

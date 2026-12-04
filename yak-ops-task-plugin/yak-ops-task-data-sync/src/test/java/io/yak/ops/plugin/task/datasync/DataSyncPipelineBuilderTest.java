@@ -260,7 +260,9 @@ class DataSyncPipelineBuilderTest {
         sink.put("type", "doris");
         sink.put("table.create.properties.replication_num", 1);
 
-        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(dorisContext(), parameters));
+        String definition = new PipelineBuilder().build(dorisContext(), parameters);
+        new YamlPipelineDefinitionParser().parse(definition, new Configuration());
+        JsonNode pipeline = YAML.readTree(definition);
         assertEquals(1, pipeline.path("sink")
                 .path("table.create.properties.replication_num").asInt());
     }

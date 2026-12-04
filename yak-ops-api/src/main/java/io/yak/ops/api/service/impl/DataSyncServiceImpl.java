@@ -1284,7 +1284,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
             connectorRegistry.validateConnectorOptions(definition, sourceParameters, sinkParameters);
         } catch (RuntimeException error) {
             String reason = error.getMessage();
-            log.warn("Unsupported DATA_SYNC datasource connector: {}", reason);
+            log.warn("Invalid DATA_SYNC connector configuration: {}", reason);
             throw new ServiceException(
                     Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                     "datasource type: " + (reason == null ? "unsupported connector" : reason));
