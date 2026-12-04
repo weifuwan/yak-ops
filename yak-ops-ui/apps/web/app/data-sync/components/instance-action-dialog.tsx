@@ -1,4 +1,6 @@
-import { Button, Modal } from "@yak-ops/yak-ui";
+import { useEffect, useState } from "react";
+
+import { Button, Checkbox, Modal } from "@yak-ops/yak-ui";
 
 import type { DataSyncInstanceAction } from "@/service/data-sync";
 
@@ -13,9 +15,7 @@ export function dataSyncInstanceActionLabel(
   syncType: string,
   action: DataSyncInstanceAction,
 ): string {
-  return syncType === "REALTIME" && action === "STOP"
-    ? "停止并保存"
-    : DATA_SYNC_INSTANCE_ACTION_LABELS[action];
+  return DATA_SYNC_INSTANCE_ACTION_LABELS[action];
 }
 
 export function dataSyncInstanceActionDescription(
@@ -24,7 +24,7 @@ export function dataSyncInstanceActionDescription(
 ): string {
   if (syncType === "REALTIME") {
     const descriptions: Record<DataSyncInstanceAction, string> = {
-      STOP: "请求 Flink 生成 Savepoint 后停止当前实时任务。成功后会保存恢复点。",
+      STOP: "停止当前实时同步任务。可以选择在停止前生成 Savepoint，以便后续从该恢复点继续同步。",
       RESUME: "使用当前实例最近的有效 Checkpoint 或 Savepoint 创建新实例，从原进度继续执行。",
       RECOVER_FAILURE: "使用当前实例最近的有效 Checkpoint 或 Savepoint 创建新实例，恢复失败的实时同步。",
       RERUN: "创建全新的实时同步实例，从头开始执行，不加载旧 Checkpoint 或 Savepoint。",
@@ -58,9 +58,15 @@ export function InstanceActionConfirmDialog({
   instanceId?: string;
   pending: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (savepoint: boolean) => void;
 }) {
+  const [savepoint, setSavepoint] = useState(true);
+  const showSavepointOption = syncType === "REALTIME" && action === "STOP";
   const label = action ? dataSyncInstanceActionLabel(syncType, action) : "操作";
+
+  useEffect(() => {
+    setSavepoint(showSavepointOption);
+  }, [open, showSavepointOption]);
 
   return (
     <Modal
@@ -86,7 +92,7 @@ export function InstanceActionConfirmDialog({
             variant="primary"
             isPending={pending}
             isDisabled={!action}
-            onClick={onConfirm}
+            onClick={() => onConfirm(savepoint)}
           >
             确认{label}
           </Button>
@@ -96,6 +102,23 @@ export function InstanceActionConfirmDialog({
       {action ? (
         <div className="space-y-2 text-sm">
           <p>{dataSyncInstanceActionDescription(syncType, action)}</p>
+          {showSavepointOption ? (
+            <div className="space-y-2 rounded-md border border-[var(--yak-components-panel-border)] px-3 py-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={savepoint}
+                  disabled={pending}
+                  onCheckedChange={(checked) => setSavepoint(checked === true)}
+                />
+                <span className="font-medium">同时保存 Savepoint</span>
+              </label>
+              <p className="pl-6 text-xs leading-5 text-[var(--yak-components-muted-text)]">
+                {savepoint
+                  ? "停止前等待 Flink 所有任务就绪并生成 Savepoint，成功后可从该恢复点继续同步。"
+                  : "直接取消当前 Flink 作业，不生成新的 Savepoint；已有有效 Checkpoint / Savepoint 会保留。"}
+              </p>
+            </div>
+          ) : null}
           <div className="rounded-md bg-[#f7f8fa] px-3 py-2 text-xs text-[var(--yak-components-muted-text)]">
             {taskName ? <div>任务：{taskName}</div> : null}
             {instanceId ? <div className="mt-1">实例：#{instanceId}</div> : null}
