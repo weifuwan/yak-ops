@@ -33,6 +33,8 @@ public final class PipelineBuilder {
         ObjectNode source = (ObjectNode) definition.path("source");
         ObjectNode sink = (ObjectNode) definition.path("sink");
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
+        connectors.validateConnectors(definition, sourceResource, sinkResource);
+        connectors.validateConnectorOptions(definition, sourceResource, sinkResource);
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
         ExecutionMode executionMode = executionMode(pipeline);
 
@@ -75,6 +77,8 @@ public final class PipelineBuilder {
         DataSourceParameters sinkResource = resolve(context, PipelineValidator.datasourceId(sink));
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
         ExecutionMode executionMode = executionMode(pipeline);
+        connectors.validateConnectors(definition, sourceResource, sinkResource);
+        connectors.validateConnectorOptions(definition, sourceResource, sinkResource);
         long logicalTaskId = context.getWorkflowDefinitionCode() == null
                 ? 0L
                 : context.getWorkflowDefinitionCode();

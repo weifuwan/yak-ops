@@ -16,7 +16,6 @@ import {
   SelectItemText,
   SelectTrigger,
   SelectValue,
-  Switch,
   Tabs,
   TabsList,
   TabsPanel,
@@ -33,40 +32,11 @@ import type {
   DataSyncSchemaChangeEvent,
 } from "@/service/data-sync";
 import { EditorDrawer } from "./editor-drawer";
+import { ConnectorParameterEditor } from "./connector-parameter-editor";
 
 type MainTab = "parameters" | "ddl" | "engine";
 type EndpointTab = "source" | "sink";
 type Endpoint = "source" | "sink";
-
-interface BaseAdvancedOption {
-  key: string;
-  label: string;
-  description: string;
-}
-
-interface NumberAdvancedOption extends BaseAdvancedOption {
-  type: "number";
-  defaultValue: number;
-  min?: number;
-  max?: number;
-  suffix?: string;
-}
-
-interface StringAdvancedOption extends BaseAdvancedOption {
-  type: "string";
-  defaultValue: string;
-  placeholder?: string;
-}
-
-interface BooleanAdvancedOption extends BaseAdvancedOption {
-  type: "boolean";
-  defaultValue: boolean;
-}
-
-type AdvancedOption =
-  | NumberAdvancedOption
-  | StringAdvancedOption
-  | BooleanAdvancedOption;
 
 const BEHAVIOR_LABELS: Record<
   DataSyncSchemaChangeBehavior,
@@ -92,152 +62,6 @@ const EVENT_LABELS: Record<
   "truncate.table": "清空表",
   "alter.table.comment": "修改表注释",
 };
-
-const MYSQL_SOURCE_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
-  {
-    key: "scan.incremental.snapshot.chunk.size",
-    label: "快照分片大小",
-    type: "number",
-    defaultValue: 8096,
-    min: 2,
-    description: "每个快照分片读取的记录数。",
-  },
-  {
-    key: "scan.snapshot.fetch.size",
-    label: "单次读取条数",
-    type: "number",
-    defaultValue: 1024,
-    min: 2,
-    description: "每次从数据库读取的记录数。",
-  },
-  {
-    key: "connect.timeout",
-    label: "连接超时时间",
-    type: "string",
-    defaultValue: "30s",
-    placeholder: "例如 30s",
-    description: "连接数据库的最大等待时间。",
-  },
-  {
-    key: "connect.max-retries",
-    label: "连接重试次数",
-    type: "number",
-    defaultValue: 3,
-    min: 1,
-    description: "数据库连接失败后的重试次数。",
-  },
-  {
-    key: "connection.pool.size",
-    label: "连接池大小",
-    type: "number",
-    defaultValue: 20,
-    min: 2,
-    description: "读取数据使用的数据库连接数。",
-  },
-  {
-    key: "heartbeat.interval",
-    label: "心跳间隔",
-    type: "string",
-    defaultValue: "30s",
-    placeholder: "例如 30s",
-    description: "Binlog 心跳发送间隔。",
-  },
-  {
-    key: "include-comments.enabled",
-    label: "同步注释",
-    type: "boolean",
-    defaultValue: false,
-    description: "同步表和字段注释。",
-  },
-  {
-    key: "treat-tinyint1-as-boolean.enabled",
-    label: "TINYINT(1) 转布尔值",
-    type: "boolean",
-    defaultValue: true,
-    description: "将 TINYINT(1) 按布尔值处理。",
-  },
-];
-
-const JDBC_SOURCE_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
-  {
-    key: "scan.fetch-size",
-    label: "JDBC Fetch Size",
-    type: "number",
-    defaultValue: 1000,
-    min: 1,
-    max: 100000,
-    description: "每次从来源数据库批量读取的记录数。",
-  },
-  {
-    key: "scan.split-size",
-    label: "JDBC Split Size",
-    type: "number",
-    defaultValue: 100000,
-    min: 1,
-    max: 10000000,
-    description: "每个读取分片的目标记录数。",
-  },
-];
-
-const JDBC_SINK_ADVANCED_OPTIONS: readonly AdvancedOption[] = [
-  {
-    key: "connect.timeout",
-    label: "连接超时时间",
-    type: "string",
-    defaultValue: "30s",
-    placeholder: "例如 30s",
-    description: "连接目标数据库的最大等待时间。",
-  },
-  {
-    key: "connect.max-retries",
-    label: "连接重试次数",
-    type: "number",
-    defaultValue: 3,
-    min: 0,
-    description: "数据库连接失败后的重试次数。",
-  },
-  {
-    key: "connection.pool.size",
-    label: "连接池大小",
-    type: "number",
-    defaultValue: 20,
-    min: 1,
-    description: "写入数据使用的数据库连接数。",
-  },
-  {
-    key: "write.batch.interval.ms",
-    label: "批量写入间隔",
-    type: "number",
-    defaultValue: 1000,
-    min: 0,
-    suffix: "ms",
-    description: "定时提交一批数据的间隔。",
-  },
-  {
-    key: "write.batch.size",
-    label: "单批写入条数",
-    type: "number",
-    defaultValue: 512,
-    min: 1,
-    description: "每批最多写入的记录数。",
-  },
-  {
-    key: "write.max-open-tables",
-    label: "最大打开表数",
-    type: "number",
-    defaultValue: 32,
-    min: 1,
-    description: "同时保持打开的最大表数量。",
-  },
-  {
-    key: "write.max.retries",
-    label: "写入重试次数",
-    type: "number",
-    defaultValue: 3,
-    min: 0,
-    description: "数据写入失败后的重试次数。",
-  },
-];
 
 const MAIN_TAB_CLASS = [
   "relative -mb-px -ml-px first:!ml-0",
@@ -276,72 +100,6 @@ function effectiveExcluded(
     : [];
 }
 
-function hasOwn(
-  object: Record<string, unknown>,
-  key: string,
-): boolean {
-  return Object.prototype.hasOwnProperty.call(
-    object,
-    key,
-  );
-}
-
-function effectiveNumberValue(
-  object: Record<string, unknown>,
-  option: NumberAdvancedOption,
-): number {
-  const value = object[option.key];
-
-  if (
-    typeof value === "number" &&
-    Number.isFinite(value)
-  ) {
-    return value;
-  }
-
-  if (
-    typeof value === "string" &&
-    value.trim() !== "" &&
-    Number.isFinite(Number(value))
-  ) {
-    return Number(value);
-  }
-
-  return option.defaultValue;
-}
-
-function effectiveStringValue(
-  object: Record<string, unknown>,
-  option: StringAdvancedOption,
-): string {
-  const value = object[option.key];
-
-  return typeof value === "string"
-    ? value
-    : option.defaultValue;
-}
-
-function effectiveBooleanValue(
-  object: Record<string, unknown>,
-  option: BooleanAdvancedOption,
-): boolean {
-  const value = object[option.key];
-
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (value === "true") {
-    return true;
-  }
-
-  if (value === "false") {
-    return false;
-  }
-
-  return option.defaultValue;
-}
-
 export function AdvancedConfigDrawer({
   value,
   open,
@@ -349,8 +107,12 @@ export function AdvancedConfigDrawer({
   onClose,
   onClosed,
   onDirtyChange,
+  sourceDbType,
+  sinkDbType,
 }: {
   value: PipelineDefinition;
+  sourceDbType: string;
+  sinkDbType: string;
   open: boolean;
   onApply: (value: PipelineDefinition) => void;
   onClose: () => void;
@@ -405,7 +167,7 @@ export function AdvancedConfigDrawer({
     change((definition) => {
       const target = definition[endpoint];
 
-      if (optionValue === defaultValue) {
+      if (optionValue === defaultValue || optionValue === undefined || optionValue === null) {
         delete target[key];
         return;
       }
@@ -532,6 +294,8 @@ export function AdvancedConfigDrawer({
           <TabsPanel value="parameters">
             <AdvancedParameters
               definition={form}
+              sourceDbType={sourceDbType}
+              sinkDbType={sinkDbType}
               endpointTab={endpointTab}
               onEndpointTabChange={
                 setEndpointTab
@@ -572,451 +336,62 @@ export function AdvancedConfigDrawer({
 
 function AdvancedParameters({
   definition,
+  sourceDbType,
+  sinkDbType,
   endpointTab,
   onEndpointTabChange,
   onChange,
   onReset,
 }: {
   definition: PipelineDefinition;
+  sourceDbType: string;
+  sinkDbType: string;
   endpointTab: EndpointTab;
-  onEndpointTabChange: (
-    value: EndpointTab,
-  ) => void;
+  onEndpointTabChange: (value: EndpointTab) => void;
   onChange: (
     endpoint: Endpoint,
     key: string,
     value: unknown,
     defaultValue: unknown,
   ) => void;
-  onReset: (
-    endpoint: Endpoint,
-    key: string,
-  ) => void;
+  onReset: (endpoint: Endpoint, key: string) => void;
 }) {
   return (
     <div className="pt-4">
       <Tabs
         value={endpointTab}
-        onValueChange={(next) =>
-          onEndpointTabChange(
-            next as EndpointTab,
-          )
-        }
+        onValueChange={(next) => onEndpointTabChange(next as EndpointTab)}
       >
         <TabsList>
-          <TabsTab value="source">
-            来源参数
-          </TabsTab>
-
-          <TabsTab value="sink">
-            目标参数
-          </TabsTab>
+          <TabsTab value="source">来源参数</TabsTab>
+          <TabsTab value="sink">目标参数</TabsTab>
         </TabsList>
 
-        <TabsPanel
-          value="source"
-          className="pt-3"
-        >
-          <AdvancedOptionTable
+        <TabsPanel value="source" className="pt-3">
+          <ConnectorParameterEditor
             endpoint="source"
+            direction="SOURCE"
+            dbType={sourceDbType}
+            connectorType={definition.source.type}
             values={definition.source}
-            options={
-              definition.source.type === "jdbc"
-                ? JDBC_SOURCE_ADVANCED_OPTIONS
-                : MYSQL_SOURCE_ADVANCED_OPTIONS
-            }
             onChange={onChange}
             onReset={onReset}
           />
         </TabsPanel>
 
-        <TabsPanel
-          value="sink"
-          className="pt-3"
-        >
-          <AdvancedOptionTable
+        <TabsPanel value="sink" className="pt-3">
+          <ConnectorParameterEditor
             endpoint="sink"
+            direction="SINK"
+            dbType={sinkDbType}
+            connectorType={definition.sink.type}
             values={definition.sink}
-            options={
-              JDBC_SINK_ADVANCED_OPTIONS
-            }
             onChange={onChange}
             onReset={onReset}
           />
         </TabsPanel>
       </Tabs>
     </div>
-  );
-}
-
-function AdvancedOptionTable({
-  endpoint,
-  values,
-  options,
-  onChange,
-  onReset,
-}: {
-  endpoint: Endpoint;
-  values: Record<string, unknown>;
-  options: readonly AdvancedOption[];
-  onChange: (
-    endpoint: Endpoint,
-    key: string,
-    value: unknown,
-    defaultValue: unknown,
-  ) => void;
-  onReset: (
-    endpoint: Endpoint,
-    key: string,
-  ) => void;
-}) {
-  return (
-    <div className="overflow-hidden border border-[var(--yak-components-panel-border)]">
-      <div className="grid grid-cols-[200px_220px_minmax(0,1fr)] bg-[var(--yak-color-hover)] text-xs font-medium text-[var(--yak-components-field-label)]">
-        <div className="px-3 py-2">
-          参数名称
-        </div>
-
-        <div className="border-l border-[var(--yak-components-panel-border)] px-3 py-2">
-          参数值
-        </div>
-
-        <div className="border-l border-[var(--yak-components-panel-border)] px-3 py-2">
-          参数说明
-        </div>
-      </div>
-
-      {options.map((option) => {
-        const configured = hasOwn(
-          values,
-          option.key,
-        );
-
-        return (
-          <div
-            key={option.key}
-            className="grid min-h-[48px] grid-cols-[200px_220px_minmax(0,1fr)] border-t border-[var(--yak-components-panel-border)] text-xs"
-          >
-            <div className="flex items-center px-3">
-              {option.label}
-            </div>
-
-            <div className="flex items-center border-l border-[var(--yak-components-panel-border)] px-3 py-2">
-              <OptionEditor
-                values={values}
-                option={option}
-                onChange={(next) =>
-                  onChange(
-                    endpoint,
-                    option.key,
-                    next,
-                    option.defaultValue,
-                  )
-                }
-                onReset={() =>
-                  onReset(
-                    endpoint,
-                    option.key,
-                  )
-                }
-              />
-            </div>
-
-            <div className="border-l border-[var(--yak-components-panel-border)] px-3 py-2 leading-5 text-[var(--yak-components-muted-text)]">
-              <div>
-                {option.description}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span>
-                  默认值：
-                  <DefaultValue
-                    option={option}
-                  />
-                </span>
-
-                {configured ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="!h-auto !min-h-0 !px-0 !py-0 text-xs font-normal text-[var(--yak-color-primary)]"
-                    onClick={() =>
-                      onReset(
-                        endpoint,
-                        option.key,
-                      )
-                    }
-                  >
-                    恢复默认
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function OptionEditor({
-  values,
-  option,
-  onChange,
-  onReset,
-}: {
-  values: Record<string, unknown>;
-  option: AdvancedOption;
-  onChange: (value: unknown) => void;
-  onReset: () => void;
-}) {
-  if (option.type === "boolean") {
-    const value =
-      effectiveBooleanValue(
-        values,
-        option,
-      );
-
-    return (
-      <div className="flex items-center gap-2">
-        <Switch
-          size="small"
-          checked={value}
-          aria-label={option.label}
-          onCheckedChange={(checked) =>
-            onChange(checked)
-          }
-        />
-
-        <span className="text-[var(--yak-components-muted-text)]">
-          {value ? "开启" : "关闭"}
-        </span>
-      </div>
-    );
-  }
-
-  if (option.type === "number") {
-    return (
-      <NumberOptionInput
-        value={effectiveNumberValue(
-          values,
-          option,
-        )}
-        option={option}
-        onChange={onChange}
-        onReset={onReset}
-      />
-    );
-  }
-
-  return (
-    <StringOptionInput
-      value={effectiveStringValue(
-        values,
-        option,
-      )}
-      option={option}
-      onChange={onChange}
-      onReset={onReset}
-    />
-  );
-}
-
-function NumberOptionInput({
-  value,
-  option,
-  onChange,
-  onReset,
-}: {
-  value: number;
-  option: NumberAdvancedOption;
-  onChange: (value: number) => void;
-  onReset: () => void;
-}) {
-  const [draft, setDraft] =
-    useState(String(value));
-
-  const [error, setError] =
-    useState<string>();
-
-  useEffect(() => {
-    setDraft(String(value));
-    setError(undefined);
-  }, [value]);
-
-  const commit = () => {
-    const text = draft.trim();
-
-    if (!text) {
-      onReset();
-      return;
-    }
-
-    const next = Number(text);
-
-    if (
-      !Number.isFinite(next) ||
-      !Number.isInteger(next)
-    ) {
-      setError("请输入整数");
-      return;
-    }
-
-    if (
-      option.min !== undefined &&
-      next < option.min
-    ) {
-      setError(
-        `不能小于 ${option.min}`,
-      );
-      return;
-    }
-
-    if (
-      option.max !== undefined &&
-      next > option.max
-    ) {
-      setError(
-        `不能大于 ${option.max}`,
-      );
-      return;
-    }
-
-    setError(undefined);
-    onChange(next);
-  };
-
-  return (
-    <div className="w-full">
-      <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          size="small"
-          variant="outlined"
-          value={draft}
-          min={option.min}
-          max={option.max}
-          step={1}
-          aria-label={option.label}
-          onChange={(event) => {
-            setError(undefined);
-            setDraft(
-              event.target.value,
-            );
-          }}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter"
-            ) {
-              event.currentTarget.blur();
-            }
-
-            if (
-              event.key === "Escape"
-            ) {
-              setDraft(
-                String(value),
-              );
-              setError(undefined);
-              event.currentTarget.blur();
-            }
-          }}
-        />
-
-        {option.suffix ? (
-          <span className="shrink-0 text-[var(--yak-components-muted-text)]">
-            {option.suffix}
-          </span>
-        ) : null}
-      </div>
-
-      {error ? (
-        <div className="mt-1 text-[11px] text-[var(--yak-color-danger)]">
-          {error}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function StringOptionInput({
-  value,
-  option,
-  onChange,
-  onReset,
-}: {
-  value: string;
-  option: StringAdvancedOption;
-  onChange: (value: string) => void;
-  onReset: () => void;
-}) {
-  const [draft, setDraft] =
-    useState(value);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  const commit = () => {
-    const next = draft.trim();
-
-    if (!next) {
-      onReset();
-      return;
-    }
-
-    onChange(next);
-  };
-
-  return (
-    <Input
-      size="small"
-      variant="outlined"
-      value={draft}
-      placeholder={option.placeholder}
-      aria-label={option.label}
-      onChange={(event) =>
-        setDraft(event.target.value)
-      }
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.currentTarget.blur();
-        }
-
-        if (event.key === "Escape") {
-          setDraft(value);
-          event.currentTarget.blur();
-        }
-      }}
-    />
-  );
-}
-
-function DefaultValue({
-  option,
-}: {
-  option: AdvancedOption;
-}) {
-  if (option.type === "boolean") {
-    return (
-      <>
-        {option.defaultValue
-          ? "开启"
-          : "关闭"}
-      </>
-    );
-  }
-
-  return (
-    <>
-      {option.defaultValue}
-      {option.type === "number" &&
-      option.suffix
-        ? ` ${option.suffix}`
-        : ""}
-    </>
   );
 }
 

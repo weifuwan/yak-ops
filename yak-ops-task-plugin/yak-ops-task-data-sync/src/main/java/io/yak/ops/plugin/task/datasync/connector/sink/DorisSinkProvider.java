@@ -8,8 +8,11 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,6 +30,61 @@ public final class DorisSinkProvider implements SinkProvider {
     @Override
     public String getConnectorType() {
         return "doris";
+    }
+
+    private static final List<ConnectorOption> OPTIONS = List.of(
+            ConnectorOption.builder("sink.check-interval", "写入检查间隔")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(10000).min(1).suffix("ms")
+                    .group("write", "写入策略").description("检查写入异常的时间间隔。").build(),
+            ConnectorOption.builder("sink.max-retries", "写入重试次数")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(0)
+                    .group("write", "写入策略").description("写入失败后的最大重试次数。").build(),
+            ConnectorOption.builder("sink.enable-delete", "启用删除")
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
+                    .group("write", "写入策略").description("是否将删除事件同步到 Doris。").build(),
+            ConnectorOption.builder("sink.enable-2pc", "启用两阶段提交")
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
+                    .group("write", "写入策略").description("启用 Stream Load 两阶段提交。").build(),
+            ConnectorOption.builder("sink.label-prefix", "Label 前缀")
+                    .type(ConnectorOptionType.STRING).defaultValue("")
+                    .group("write", "写入策略").description("Stream Load Label 的自定义前缀。").build(),
+            ConnectorOption.builder("sink.buffer-size", "缓冲区大小")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(1048576).min(1).suffix("bytes")
+                    .group("write", "写入策略").description("缓存 Stream Load 数据的缓冲区大小。").build(),
+            ConnectorOption.builder("sink.buffer-count", "缓冲区数量")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(1)
+                    .group("write", "写入策略").description("用于缓存数据的缓冲区数量。").build(),
+            ConnectorOption.builder("sink.buffer-flush.max-rows", "单批最大行数")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(50000).min(1)
+                    .group("write", "写入策略").description("每批刷新数据的最大记录数。").build(),
+            ConnectorOption.builder("sink.buffer-flush.max-bytes", "单批最大字节数")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(10485760).min(1).suffix("bytes")
+                    .group("write", "写入策略").description("每批刷新数据的最大字节数。").build(),
+            ConnectorOption.builder("sink.buffer-flush.interval", "缓冲刷新间隔")
+                    .type(ConnectorOptionType.STRING).defaultValue("10s").placeholder("例如 10s")
+                    .group("write", "写入策略").description("异步线程刷新缓冲区的时间间隔。").build(),
+            ConnectorOption.builder("sink.flush.queue-size", "刷新队列长度")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(2).min(1)
+                    .group("write", "写入策略").description("异步 Stream Load 刷新队列的长度。").build(),
+            ConnectorOption.builder("sink.ignore.update-before", "忽略 UPDATE_BEFORE")
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
+                    .group("write", "写入策略").description("忽略更新前镜像，采用 Upsert 语义。").build(),
+            ConnectorOption.builder("sink.use-cache", "启用缓存")
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
+                    .group("write", "写入策略").description("是否启用断点恢复使用的缓冲缓存。").build(),
+            ConnectorOption.builder("table.create.properties.replication_num", "副本数")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(null).min(1)
+                    .group("table-create", "目标表创建")
+                    .description("自动建表时设置的副本数量。留空时使用 Doris 集群默认值。").build()
+    );
+
+    @Override
+    public List<ConnectorOption> getOptions() { return OPTIONS; }
+
+    @Override
+    public List<String> getCustomOptionPrefixes() {
+        return List.of("table.create.properties.", "sink.properties.",
+                "table.create.auto-partition.properties.");
     }
 
     @Override

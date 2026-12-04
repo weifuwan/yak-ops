@@ -113,6 +113,8 @@ export function TaskEditorFrame({
       {editor.advancedOpen !== undefined ? (
         <AdvancedConfigDrawer
           value={editor.definition}
+          sourceDbType={editor.sourceType}
+          sinkDbType={editor.sinkType}
           open={editor.advancedOpen}
           onApply={(next) => {
             editor.edit(next);

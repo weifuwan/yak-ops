@@ -16,6 +16,7 @@ import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
+import io.yak.ops.api.vo.DataSyncConnectorOptionsVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -68,6 +69,10 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.sink.SinkProvider;
+import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
+import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
 
@@ -84,6 +89,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -171,6 +177,69 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 .realtimeSourceTypes(new ArrayList<>(realtimeSources))
                 .offlineSourceTypes(connectorRegistry.supportedSourceTypes("jdbc"))
                 .sinkTypes(connectorRegistry.supportedSinkTypes())
+                .build();
+    }
+
+    @Override
+    public DataSyncConnectorOptionsVO getConnectorOptions(
+            User user, long projectCode, String direction, String dbType, String connectorType) {
+        authorizeRead(user, projectCode);
+        if (direction == null || dbType == null || connectorType == null
+                || connectorType.trim().isEmpty()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "connector options");
+        }
+
+        final DbType databaseType;
+        try {
+            databaseType = DbType.valueOf(dbType.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException error) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dbType");
+        }
+
+        String endpointDirection = direction.trim().toUpperCase(Locale.ROOT);
+        List<ConnectorOption> options;
+        List<String> customPrefixes;
+        try {
+            if ("SOURCE".equals(endpointDirection)) {
+                SourceProvider provider = connectorRegistry.source(databaseType, connectorType.trim());
+                options = provider.getOptions();
+                customPrefixes = provider.getCustomOptionPrefixes();
+            } else if ("SINK".equals(endpointDirection)) {
+                SinkProvider provider = connectorRegistry.sink(databaseType, connectorType.trim());
+                options = provider.getOptions();
+                customPrefixes = provider.getCustomOptionPrefixes();
+            } else {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "direction");
+            }
+        } catch (IllegalArgumentException error) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "connector: " + (error.getMessage() == null ? "unsupported connector" : error.getMessage()));
+        }
+
+        List<DataSyncConnectorOptionsVO.Option> optionVOs = options.stream()
+                .map(option -> DataSyncConnectorOptionsVO.Option.builder()
+                        .key(option.getKey())
+                        .label(option.getLabel())
+                        .description(option.getDescription())
+                        .type(option.getType().name())
+                        .defaultValue(option.getDefaultValue())
+                        .min(option.getMin())
+                        .max(option.getMax())
+                        .suffix(option.getSuffix())
+                        .placeholder(option.getPlaceholder())
+                        .group(option.getGroup())
+                        .groupLabel(option.getGroupLabel())
+                        .required(option.isRequired())
+                        .advanced(option.isAdvanced())
+                        .build())
+                .collect(Collectors.toList());
+
+        return DataSyncConnectorOptionsVO.builder()
+                .direction(endpointDirection)
+                .dbType(databaseType.name())
+                .connectorType(connectorType.trim())
+                .options(optionVOs)
+                .customOptionPrefixes(customPrefixes)
                 .build();
     }
 
@@ -1209,10 +1278,10 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
         try {
-            connectorRegistry.validateConnectors(
-                    definition,
-                    toDataSourceParameters(source),
-                    toDataSourceParameters(sink));
+            DataSourceParameters sourceParameters = toDataSourceParameters(source);
+            DataSourceParameters sinkParameters = toDataSourceParameters(sink);
+            connectorRegistry.validateConnectors(definition, sourceParameters, sinkParameters);
+            connectorRegistry.validateConnectorOptions(definition, sourceParameters, sinkParameters);
         } catch (RuntimeException error) {
             String reason = error.getMessage();
             log.warn("Unsupported DATA_SYNC datasource connector: {}", reason);

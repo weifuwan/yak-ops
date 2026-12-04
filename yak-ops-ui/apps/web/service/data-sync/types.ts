@@ -11,6 +11,33 @@ export interface DataSyncCapabilities {
   sinkTypes: string[];
 }
 
+export type DataSyncConnectorDirection = "SOURCE" | "SINK";
+export type DataSyncConnectorOptionType = "INTEGER" | "DECIMAL" | "STRING" | "BOOLEAN";
+
+export interface DataSyncConnectorOption {
+  key: string;
+  label: string;
+  description: string;
+  type: DataSyncConnectorOptionType;
+  defaultValue: string | number | boolean | null;
+  min?: number | null;
+  max?: number | null;
+  suffix?: string | null;
+  placeholder?: string | null;
+  group: string;
+  groupLabel: string;
+  required: boolean;
+  advanced: boolean;
+}
+
+export interface DataSyncConnectorOptions {
+  direction: DataSyncConnectorDirection;
+  dbType: string;
+  connectorType: string;
+  options: DataSyncConnectorOption[];
+  customOptionPrefixes: string[];
+}
+
 export type DataSyncScope = "SINGLE_TABLE" | "MULTI_TABLE" | "DATABASE";
 export type DataSyncStep = "SCHEMA" | "FULL" | "INCREMENTAL";
 

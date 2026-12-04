@@ -253,6 +253,19 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void forwardsDorisReplicationNumberToAutomaticTableCreation() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        com.fasterxml.jackson.databind.node.ObjectNode sink =
+                (com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink");
+        sink.put("type", "doris");
+        sink.put("table.create.properties.replication_num", 1);
+
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(dorisContext(), parameters));
+        assertEquals(1, pipeline.path("sink")
+                .path("table.create.properties.replication_num").asInt());
+    }
+
+    @Test
     void usesConfiguredDorisFeHttpPort() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink"))

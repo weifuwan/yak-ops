@@ -7,8 +7,11 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,6 +46,18 @@ public final class JdbcSourceProvider implements SourceProvider {
     public boolean supports(DbType type, String connectorType) {
         return "jdbc".equalsIgnoreCase(connectorType) && SUPPORTED_TYPES.contains(type);
     }
+
+    private static final List<ConnectorOption> OPTIONS = List.of(
+            ConnectorOption.builder("scan.fetch-size", "单次读取条数")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(1000).min(1).max(100000)
+                    .group("read", "数据读取").description("每次从来源数据库批量读取的记录数。").build(),
+            ConnectorOption.builder("scan.split-size", "读取分片大小")
+                    .type(ConnectorOptionType.INTEGER).defaultValue(100000).min(1).max(10000000)
+                    .group("read", "数据读取").description("每个读取分片的目标记录数。").build()
+    );
+
+    @Override
+    public List<ConnectorOption> getOptions() { return OPTIONS; }
 
     @Override
     public Map<String, String> connectionOptions(

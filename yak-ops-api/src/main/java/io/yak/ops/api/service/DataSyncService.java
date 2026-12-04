@@ -7,6 +7,7 @@ import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
+import io.yak.ops.api.vo.DataSyncConnectorOptionsVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -32,6 +33,9 @@ public interface DataSyncService {
     DataSyncOverviewVO getOverview(User user, long projectCode);
 
     DataSyncCapabilitiesVO getCapabilities(User user, long projectCode);
+
+    DataSyncConnectorOptionsVO getConnectorOptions(
+            User user, long projectCode, String direction, String dbType, String connectorType);
 
     DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
                                                LocalDate startDate, LocalDate endDate);

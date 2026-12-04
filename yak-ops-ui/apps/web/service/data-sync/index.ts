@@ -17,6 +17,8 @@ import { YAK_OPS_API_PREFIX } from "@/config/api";
 import { requireActiveProjectCode } from "@/service/workspace/project-scope";
 import type {
   DataSyncCapabilities,
+  DataSyncConnectorDirection,
+  DataSyncConnectorOptions,
   DataSyncInstancePageParams,
   DataSyncInstanceRecord,
   DataSyncMetricsExecutionReport,
@@ -55,6 +57,17 @@ const url = (path: string) =>
 
 export const getDataSyncCapabilities = (): Promise<DataSyncCapabilities> =>
   HttpUtils.getData<DataSyncCapabilities>(url("/capabilities"));
+
+export const getDataSyncConnectorOptions = (
+  direction: DataSyncConnectorDirection,
+  dbType: string,
+  connectorType: string,
+  signal?: AbortSignal,
+): Promise<DataSyncConnectorOptions> =>
+  HttpUtils.getData<DataSyncConnectorOptions>(
+    url("/connectors/options?" + qp({ direction, dbType, connectorType })),
+    { signal },
+  );
 
 export const isRejectedTaskWrite = (failure: unknown) => failure instanceof BizError;
 
