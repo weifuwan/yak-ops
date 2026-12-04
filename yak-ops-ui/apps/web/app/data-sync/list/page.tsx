@@ -198,6 +198,7 @@ export function DataSyncPage() {
               refreshDisabled={!page.safeToAct || page.validRecords.length === 0}
               selectedCount={selectedTaskIds.length}
               batchDeletePending={commands.batchDeletePending}
+              batchDeleteDisabled={commands.pending}
               onBatchDelete={() => setPendingBatchDelete(true)}
             />
             {page.error ? (
@@ -346,7 +347,7 @@ export function DataSyncPage() {
               size="sm"
               variant="danger"
               isPending={commands.batchDeletePending}
-              isDisabled={!selectedTaskIds.length || !page.safeToAct}
+              isDisabled={commands.pending || !selectedTaskIds.length || !page.safeToAct}
               onClick={confirmBatchDelete}
             >
               确认删除
