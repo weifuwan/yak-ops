@@ -965,7 +965,8 @@ class DataSyncServiceImplTest {
         pending.setState("CREATING");
         when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
-        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(pending);
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableCheckpoint(57L));
+        when(dataSyncRecoveryPointDao.queryCreatingByTaskInstanceId(42)).thenReturn(pending);
 
         assertThrows(ServiceException.class,
                 () -> service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, false));
