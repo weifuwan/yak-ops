@@ -34,6 +34,7 @@ export interface BackendDataSourceRecord {
   database?: string;
   userName?: string;
   password?: string;
+  passwordConfigured?: boolean;
   other?: Record<string, string>;
   connectType?: string;
   compatibleMode?: string;
@@ -228,6 +229,7 @@ export function fromBackendDataSource(raw: BackendDataSourceRecord): DataSourceR
     displayJdbcUrl: displayUrl,
     remark: raw.note || "",
     originalJson: JSON.stringify(safeEdit),
+    passwordConfigured: raw.passwordConfigured === true,
     createTime: raw.createTime,
     updateTime: raw.updateTime,
   };
