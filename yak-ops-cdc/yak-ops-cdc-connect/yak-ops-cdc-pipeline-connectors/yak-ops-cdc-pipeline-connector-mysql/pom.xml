@@ -35,6 +35,8 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
+                            <!-- Standalone Assembly consumes the main artifact from libs; keep the shaded connector as that artifact instead of attaching a separate -shade JAR. -->
+                            <shadedArtifactAttached>false</shadedArtifactAttached>
                             <artifactSet>
                                 <includes>
                                     <include>io.debezium:debezium-api</include>
@@ -130,9 +132,7 @@
                                 </relocation>
                                 <relocation>
                                     <pattern>com.zaxxer</pattern>
-                                    <shadedPattern>
-                                        org.apache.flink.cdc.connectors.shaded.com.zaxxer
-                                    </shadedPattern>
+                                    <shadedPattern>org.apache.flink.cdc.connectors.shaded.com.zaxxer</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>

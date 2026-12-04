@@ -16,6 +16,11 @@ if (( ${#MYSQL_PIPELINE_JARS[@]} != 1 )); then
 fi
 
 MYSQL_PIPELINE_JAR="${MYSQL_PIPELINE_JARS[0]}"
+if [[ "${MYSQL_PIPELINE_JAR}" == *-shade.jar ]]; then
+    echo "CDC packaging verification failed: expected the shaded MySQL pipeline as the primary artifact, but found the attached -shade classifier: ${MYSQL_PIPELINE_JAR}" >&2
+    exit 1
+fi
+
 ENTRIES_FILE="$(mktemp)"
 trap 'rm -f "${ENTRIES_FILE}"' EXIT
 
@@ -26,7 +31,7 @@ fi
 
 MYSQL_CONNECTION_CLASS="io/debezium/connector/mysql/MySqlConnection.class"
 if ! grep -Fxq "${MYSQL_CONNECTION_CLASS}" "${ENTRIES_FILE}"; then
-    echo "CDC packaging verification failed: the MySQL pipeline JAR does not contain the Yak Ops MySqlConnection implementation." >&2
+    echo "CDC packaging verification failed: ${MYSQL_PIPELINE_JAR} is missing ${MYSQL_CONNECTION_CLASS}; the standalone package must use the shaded MySQL pipeline main artifact." >&2
     exit 1
 fi
 
@@ -55,4 +60,4 @@ for jar_file in "${LIBS_DIR}"/*.jar; do
     fi
 done
 
-echo "CDC packaging verified: the MySQL pipeline JAR contains the JDBC-properties-aware MySqlConnection implementation, with no duplicate copy in standalone libs."
+echo "CDC packaging verified: the MySQL pipeline main JAR contains the JDBC-properties-aware MySqlConnection implementation, with no duplicate copy in standalone libs."
