@@ -85,8 +85,13 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
   ]);
 
   const changeSource = (value: string) => {
-    let next = setPipelineDatasource(editor.definition, "source", value);
     const source = editor.dataSources.find((item) => item.id === value);
+    const sourceConnector = editor.definition.source.type === "jdbc"
+      ? "jdbc"
+      : sourceConnectorForDataSourceType(source?.dbType);
+    let next = setPipelineDatasource(
+      editor.definition, "source", value, undefined, sourceConnector,
+    );
     if (offline) {
       setReplaceTableList(true);
     } else if (source?.database) {

@@ -16,6 +16,7 @@ import {
   setPipelineSourceTable,
   setPipelineTargetTableName,
   setPipelineTransformValue,
+  sourceConnectorForDataSourceType,
   sourceTables,
   targetTableName,
   transformValue,
@@ -147,7 +148,11 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     setSourceTableSearch("");
     setSourceTableKeyword("");
     setSourceSchema("");
-    edit(setPipelineDatasource(editor.definition, "source", value));
+    const source = editor.dataSources.find((item) => item.id === value);
+    const sourceConnector = editor.definition.source.type === "jdbc"
+      ? "jdbc"
+      : sourceConnectorForDataSourceType(source?.dbType);
+    edit(setPipelineDatasource(editor.definition, "source", value, undefined, sourceConnector));
   };
 
   const changeSink = (value: string) => {

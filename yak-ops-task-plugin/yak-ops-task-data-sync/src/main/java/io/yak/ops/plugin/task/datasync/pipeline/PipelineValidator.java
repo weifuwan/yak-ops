@@ -216,7 +216,7 @@ public final class PipelineValidator {
 
         JsonNode chunkKeyColumn =
                 source.path("scan.incremental.snapshot.chunk.key-column");
-        if (jdbcSource && !chunkKeyColumn.isMissingNode()) {
+        if (!mysqlSource && !chunkKeyColumn.isMissingNode()) {
             throw new IllegalArgumentException(
                     "source.scan.incremental.snapshot.chunk.key-column is only supported by MySQL CDC");
         }

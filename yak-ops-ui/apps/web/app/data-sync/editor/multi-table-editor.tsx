@@ -14,6 +14,7 @@ import {
   setPipelineDatasource,
   sinkConnectorForDataSourceType,
   setPipelineSinkDatabase,
+  sourceConnectorForDataSourceType,
   sourceTables,
 } from "@/service/data-sync/native-pipeline";
 import { catalogPath, tableKey } from "./table-catalog";
@@ -132,7 +133,11 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     setSourcePageNo(1);
     setSourceChecked([]);
     setSourceSchema("");
-    edit(setPipelineDatasource(editor.definition, "source", value));
+    const source = editor.dataSources.find((item) => item.id === value);
+    const sourceConnector = editor.definition.source.type === "jdbc"
+      ? "jdbc"
+      : sourceConnectorForDataSourceType(source?.dbType);
+    edit(setPipelineDatasource(editor.definition, "source", value, undefined, sourceConnector));
   };
 
   const changeSink = (value: string) => {

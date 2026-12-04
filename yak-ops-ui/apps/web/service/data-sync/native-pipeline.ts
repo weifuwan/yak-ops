@@ -555,10 +555,12 @@ export function setPipelineDatasource(
   side: PipelineEndpoint,
   id: string,
   sinkConnector?: PipelineSinkConnector,
+  sourceConnector?: PipelineSourceConnector,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   if (side === "source") {
     next.source["datasource-id"] = id;
+    if (sourceConnector) next.source.type = sourceConnector;
     next.source.tables = "";
     delete next.source["scan.incremental.snapshot.chunk.key-column"];
     next.route = [];
