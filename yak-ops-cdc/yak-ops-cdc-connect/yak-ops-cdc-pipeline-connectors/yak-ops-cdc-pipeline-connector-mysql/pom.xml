@@ -42,9 +42,9 @@
                                     <include>io.debezium:debezium-core</include>
                                     <include>io.debezium:debezium-ddl-parser</include>
                                     <include>io.debezium:debezium-connector-mysql</include>
-                                    <include>org.apache.flink:flink-connector-debezium</include>
-                                    <include>org.apache.flink:flink-connector-mysql-cdc</include>
                                     <include>io.yak.ops:yak-ops-cdc-base</include>
+                                    <include>io.yak.ops:yak-ops-connector-debezium</include>
+                                    <include>io.yak.ops:yak-ops-connector-mysql-cdc</include>
                                     <include>org.antlr:antlr4-runtime</include>
                                     <include>org.apache.kafka:*</include>
                                     <include>com.zendesk:mysql-binlog-connector-java</include>
@@ -67,6 +67,13 @@
                                             dependency graph, nor are any jersey files bundled. -->
                                         <exclude>NOTICE</exclude>
                                         <exclude>common/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>io.debezium:debezium-connector-mysql</artifact>
+                                    <excludes>
+                                        <!-- Use the JDBC-properties-aware implementation supplied by Yak Ops. -->
+                                        <exclude>io/debezium/connector/mysql/MySqlConnection*.class</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
