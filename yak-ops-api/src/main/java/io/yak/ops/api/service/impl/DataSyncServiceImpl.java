@@ -162,7 +162,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         return DataSyncCapabilitiesVO.builder()
                 .realtimeSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("mysql"))
                 .offlineSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("jdbc"))
-                .sinkTypes(dataSyncPipelineBuilder.supportedSinkTypes("jdbc"))
+                .sinkTypes(dataSyncPipelineBuilder.supportedSinkTypes())
                 .build();
     }
 
