@@ -5,10 +5,12 @@ import org.apache.flink.api.connector.source.SplitEnumerator;
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
-import org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
-import org.apache.flink.cdc.connectors.jdbc.connection.JdbcConnectionFactory;
-import org.apache.flink.cdc.connectors.jdbc.dialect.JdbcDialect;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.connection.JdbcSourceConnectionFactory;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialectFactory;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialectResolver;
 import org.apache.flink.cdc.connectors.jdbc.split.JdbcSourceSplit;
 import org.apache.flink.cdc.connectors.jdbc.split.JdbcSplitPlanner;
 
@@ -91,12 +93,14 @@ public final class JdbcSplitEnumerator
 
     private List<JdbcSourceSplit> discoverSplits() throws SQLException {
         List<JdbcSourceSplit> splits = new ArrayList<>();
-        try (Connection connection = JdbcConnectionFactory.openConnection(config)) {
-            JdbcDialect dialect = JdbcDialect.create(connection.getMetaData());
-            JdbcCatalog catalog = new JdbcCatalog(config);
+        try (Connection connection = JdbcSourceConnectionFactory.openConnection(config)) {
+            JdbcSourceDialectFactory factory =
+                    JdbcSourceDialectResolver.resolveFactory(connection.getMetaData());
+            JdbcSourceDialect dialect = factory.createDialect(connection.getMetaData());
+            JdbcSourceCatalog catalog = factory.createCatalog(config, dialect);
             for (String tableName : config.getTables()) {
                 TableId tableId = TableId.parse(tableName);
-                Schema schema = catalog.getTableSchema(connection, dialect, tableId);
+                Schema schema = catalog.getTableSchema(connection, tableId);
                 splits.addAll(
                         JdbcSplitPlanner.plan(
                                 connection,

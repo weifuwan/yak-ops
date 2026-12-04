@@ -1,16 +1,17 @@
-package org.apache.flink.cdc.connectors.jdbc.connection;
+package org.apache.flink.cdc.connectors.jdbc.source.connection;
 
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.Properties;
 
-/** Creates read-only JDBC connections used by metadata discovery and source readers. */
-public final class JdbcConnectionFactory {
+/** Creates read-only JDBC connections used by source metadata discovery and readers. */
+public final class JdbcSourceConnectionFactory {
 
-    private JdbcConnectionFactory() {}
+    private JdbcSourceConnectionFactory() {}
 
     public static Connection openConnection(JdbcSourceConfig config) throws SQLException {
         try {
@@ -31,7 +32,7 @@ public final class JdbcConnectionFactory {
         if (!config.getPassword().isEmpty()) {
             properties.setProperty("password", config.getPassword());
         }
-        if (config.getUrl().toLowerCase(java.util.Locale.ROOT).startsWith("jdbc:mysql:")) {
+        if (config.getUrl().toLowerCase(Locale.ROOT).startsWith("jdbc:mysql:")) {
             properties.setProperty("useCursorFetch", "true");
             properties.setProperty("useServerPrepStmts", "true");
         }

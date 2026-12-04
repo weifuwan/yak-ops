@@ -13,8 +13,9 @@ import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
 import org.apache.flink.cdc.common.types.DecimalType;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
-import org.apache.flink.cdc.connectors.jdbc.connection.JdbcConnectionFactory;
-import org.apache.flink.cdc.connectors.jdbc.dialect.JdbcDialect;
+import org.apache.flink.cdc.connectors.jdbc.source.connection.JdbcSourceConnectionFactory;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialectResolver;
 import org.apache.flink.cdc.connectors.jdbc.split.JdbcSourceSplit;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.splitreader.SplitReader;
@@ -37,7 +38,6 @@ import java.time.LocalTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Queue;
 
 /** Executes one JDBC split at a time and returns bounded batches to Flink's split fetcher. */
@@ -118,15 +118,12 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
     }
 
     private void openSplit(JdbcSourceSplit split) throws SQLException {
-        connection = JdbcConnectionFactory.openConnection(config);
-        String product =
-                connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
-        cursorTransaction = product.contains("mysql") || product.contains("postgres");
+        connection = JdbcSourceConnectionFactory.openConnection(config);
+        JdbcSourceDialect dialect = JdbcSourceDialectResolver.resolve(connection.getMetaData());
+        cursorTransaction = dialect.useCursorTransaction();
         if (cursorTransaction) {
             connection.setAutoCommit(false);
         }
-
-        JdbcDialect dialect = JdbcDialect.create(connection.getMetaData());
         String currentSchema = null;
         try {
             currentSchema = connection.getSchema();
@@ -366,6 +363,12 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
             case TIMESTAMP_WITHOUT_TIME_ZONE:
                 if (value instanceof Timestamp) {
                     return TimestampData.fromLocalDateTime(((Timestamp) value).toLocalDateTime());
+                }
+                if (value instanceof Date) {
+                    return TimestampData.fromLocalDateTime(((Date) value).toLocalDate().atStartOfDay());
+                }
+                if (value instanceof LocalDate) {
+                    return TimestampData.fromLocalDateTime(((LocalDate) value).atStartOfDay());
                 }
                 if (value instanceof LocalDateTime) {
                     return TimestampData.fromLocalDateTime((LocalDateTime) value);

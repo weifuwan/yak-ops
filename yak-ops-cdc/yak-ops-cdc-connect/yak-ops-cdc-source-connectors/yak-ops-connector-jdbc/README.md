@@ -45,12 +45,18 @@ Independent JDBC connections do not share a global snapshot by default. Concurre
 ## Package responsibilities
 
 - `config`: immutable source configuration.
-- `connection`: JDBC driver and connection creation.
-- `catalog`: metadata discovery and schema mapping.
-- `dialect`: identifier quoting and catalog/schema naming rules.
-- `split`: split model, range planning and split serialization.
-- `enumerator`: asynchronous discovery, split assignment and enumerator state.
-- `reader`: Flink reader lifecycle, JDBC split reads, record emission and progress state.
+- `source.connection`: JDBC driver loading and source connection creation.
+- `source.catalog`: source-side metadata discovery and schema mapping.
+- `source.dialect`: database dialect SPI, ServiceLoader discovery and vendor implementations.
+- `split`, `enumerator`, `reader`: split planning, checkpoint state, JDBC reads and record emission.
+
+The source-side Catalog and connection factory deliberately live below `source.*`. This keeps
+their class names separate from the JDBC Pipeline Sink's target Catalog and pooled connection
+factory when both connectors are assembled into the same shaded connector JAR.
+
+MySQL/MariaDB, PostgreSQL and Oracle have explicit dialect/catalog providers. Unknown JDBC drivers
+use the generic JDBC metadata implementation. Vendor-specific type mapping, identifier quoting,
+catalog/schema lookup and cursor transaction behavior are selected through the dialect SPI.
 
 ## Deliberate V1 exclusions
 

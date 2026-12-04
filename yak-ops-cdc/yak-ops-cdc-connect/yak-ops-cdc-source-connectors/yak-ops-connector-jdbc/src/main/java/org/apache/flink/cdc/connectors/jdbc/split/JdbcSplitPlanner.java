@@ -5,7 +5,7 @@ import org.apache.flink.cdc.common.schema.Column;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
-import org.apache.flink.cdc.connectors.jdbc.dialect.JdbcDialect;
+import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,7 +24,7 @@ public final class JdbcSplitPlanner {
 
     public static List<JdbcSourceSplit> plan(
             Connection connection,
-            JdbcDialect dialect,
+            JdbcSourceDialect dialect,
             TableId tableId,
             Schema schema,
             int splitSize,

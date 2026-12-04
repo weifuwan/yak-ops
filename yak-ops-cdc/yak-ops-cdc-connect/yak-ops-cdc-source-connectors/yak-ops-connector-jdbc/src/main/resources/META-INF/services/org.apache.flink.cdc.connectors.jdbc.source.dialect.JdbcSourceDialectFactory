@@ -1,0 +1,4 @@
+org.apache.flink.cdc.connectors.jdbc.source.dialect.mysql.MySqlJdbcSourceDialectFactory
+org.apache.flink.cdc.connectors.jdbc.source.dialect.postgresql.PostgreSqlJdbcSourceDialectFactory
+org.apache.flink.cdc.connectors.jdbc.source.dialect.oracle.OracleJdbcSourceDialectFactory
+org.apache.flink.cdc.connectors.jdbc.source.dialect.GenericJdbcSourceDialectFactory
