@@ -1,5 +1,6 @@
 package io.yak.ops.api.service.impl;
 
+import io.yak.ops.api.dto.datasync.DataSyncBatchDeleteRequest;
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
 import io.yak.ops.api.enums.DataSyncInstanceAction;
@@ -106,6 +107,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
 
     private static final String TASK_TYPE = "DATA_SYNC";
     private static final int MAX_EXECUTION_STATE_TASK_CODES = 100;
+    private static final int MAX_BATCH_DELETE_TASK_CODES = 100;
     private final ProjectService projectService;
     private final DataSourceDao dataSourceDao;
     private final TaskDefinitionDao taskDefinitionDao;
@@ -458,7 +460,41 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         if (workflow.getReleaseState() == ReleaseState.ONLINE) {
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
-        TaskDefinition definition = requireTask(projectCode, taskCode);
+        archiveTask(requireTask(projectCode, taskCode), workflow);
+    }
+
+    @Override
+    @Transactional
+    public void deleteTasks(User user, long projectCode, List<Long> taskCodes) {
+        authorizeWrite(user, projectCode);
+        if (taskCodes == null || taskCodes.isEmpty() || taskCodes.size() > MAX_BATCH_DELETE_TASK_CODES
+                || taskCodes.stream().anyMatch(code -> code == null || code <= 0)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
+        }
+
+        List<Long> uniqueTaskCodes = new ArrayList<>(new LinkedHashSet<>(taskCodes));
+        List<TaskDefinition> definitions = new ArrayList<>(uniqueTaskCodes.size());
+        List<WorkflowDefinition> workflows = new ArrayList<>(uniqueTaskCodes.size());
+
+        // Validate every task before changing any definition, so the batch is all-or-nothing.
+        for (Long taskCode : uniqueTaskCodes) {
+            WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
+            ensureStopped(workflow.getCode());
+            if (workflow.getReleaseState() == ReleaseState.ONLINE) {
+                throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
+            }
+            definitions.add(requireTask(projectCode, taskCode));
+            workflows.add(workflow);
+        }
+
+        for (int i = 0; i < definitions.size(); i++) {
+            archiveTask(definitions.get(i), workflows.get(i));
+        }
+
+        log.info("Batch deleted {} data sync tasks, projectCode: {}", uniqueTaskCodes.size(), projectCode);
+    }
+
+    private void archiveTask(TaskDefinition definition, WorkflowDefinition workflow) {
         definition.setFlag(Flag.NO);
         workflow.setFlag(Flag.NO);
         if (!taskDefinitionDao.updateById(definition)) {
