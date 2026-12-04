@@ -61,7 +61,10 @@ public final class DataSyncPipelineValidator {
         if (!jdbcSource && !"mysql".equals(sourceType)) {
             throw new IllegalArgumentException("source.type: unsupported value");
         }
-        require(sink, "type", "jdbc", "sink.type");
+        String sinkType = text(sink, "type").toLowerCase(Locale.ROOT);
+        if (!Set.of("jdbc", "doris").contains(sinkType)) {
+            throw new IllegalArgumentException("sink.type: unsupported value");
+        }
         String runtimeMode = text(pipeline, "execution.runtime-mode").toUpperCase(Locale.ROOT);
         if (jdbcSource) {
             if (!"BATCH".equals(runtimeMode)) {
