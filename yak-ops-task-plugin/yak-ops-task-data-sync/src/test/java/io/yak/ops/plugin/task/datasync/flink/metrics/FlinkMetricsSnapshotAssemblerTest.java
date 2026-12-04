@@ -72,7 +72,7 @@ class FlinkMetricsSnapshotAssemblerTest {
                 .sinkTable("target_db.orders_target")
                 .build();
 
-        ExecutionSnapshot snapshot = assemble(rawMetrics, mapping);
+        ExecutionSnapshot snapshot = assemble(Collections.emptyMap(), mapping);
         assertEquals("UNAVAILABLE", snapshot.getMetricsState());
         assertEquals(1, snapshot.getTables().size());
         TableMetrics table = snapshot.getTables().get(0);
