@@ -383,6 +383,7 @@ export function TaskTable({
                       : available.includes("RERUN")
                         ? "RERUN"
                         : undefined;
+              if (record.status !== "ONLINE" && !primaryAction) return undefined;
               const activeWorkflow = workflowActive(record);
               const fallbackLabel = record.status !== "ONLINE"
                 ? "已下线"
