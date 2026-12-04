@@ -160,7 +160,6 @@ final class ConnectorPluginManager {
                     classLoaders.add(classLoader);
 
                     int registrationStart = discovered.size();
-                    int factoryCount = 0;
                     try {
                         FactoryDiscoveryUtils.withContextClassLoader(
                                 classLoader,
@@ -172,7 +171,6 @@ final class ConnectorPluginManager {
                                             String identifier = factory.identifier();
                                             discovered.add(
                                                     new PluginFactory(factory, directory.toString()));
-                                            factoryCount++;
                                             LOG.info(
                                                     "Loaded connector factory '{}' from plugin directory {}",
                                                     identifier,
@@ -192,6 +190,7 @@ final class ConnectorPluginManager {
                         continue;
                     }
 
+                    int factoryCount = discovered.size() - registrationStart;
                     if (factoryCount == 0) {
                         LOG.debug(
                                 "No Factory service declarations found in plugin directory {}",
