@@ -54,7 +54,7 @@ The source-side Catalog and connection factory deliberately live below `source.*
 their class names separate from the JDBC Pipeline Sink's target Catalog and pooled connection
 factory when both connectors are assembled into the same shaded connector JAR.
 
-MySQL/MariaDB, PostgreSQL and Oracle have explicit dialect/catalog providers. Unknown JDBC drivers
+MySQL, PostgreSQL and Oracle have explicit dialect/catalog providers. Unknown JDBC drivers
 use the generic JDBC metadata implementation. Vendor-specific type mapping, identifier quoting,
 catalog/schema lookup and cursor transaction behavior are selected through the dialect SPI.
 

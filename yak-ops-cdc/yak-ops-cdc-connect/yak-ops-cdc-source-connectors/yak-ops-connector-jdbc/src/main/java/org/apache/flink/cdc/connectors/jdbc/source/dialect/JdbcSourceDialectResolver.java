@@ -8,7 +8,9 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 
@@ -49,16 +51,26 @@ public final class JdbcSourceDialectResolver {
     }
 
     private static List<JdbcSourceDialectFactory> loadFactories() {
-        ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        if (loader == null) {
-            loader = JdbcSourceDialectResolver.class.getClassLoader();
+        Map<String, JdbcSourceDialectFactory> discovered = new LinkedHashMap<>();
+        ClassLoader connectorLoader = JdbcSourceDialectResolver.class.getClassLoader();
+        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        loadFactories(connectorLoader, discovered);
+        if (contextLoader != null && contextLoader != connectorLoader) {
+            loadFactories(contextLoader, discovered);
         }
-        List<JdbcSourceDialectFactory> factories = new ArrayList<>();
+        return new ArrayList<>(discovered.values());
+    }
+
+    private static void loadFactories(
+            ClassLoader loader, Map<String, JdbcSourceDialectFactory> discovered) {
+        if (loader == null) {
+            return;
+        }
         try {
-            ServiceLoader.load(JdbcSourceDialectFactory.class, loader).forEach(factories::add);
+            ServiceLoader.load(JdbcSourceDialectFactory.class, loader)
+                    .forEach(factory -> discovered.putIfAbsent(factory.getClass().getName(), factory));
         } catch (ServiceConfigurationError e) {
             throw new IllegalStateException("Failed to load JDBC source dialect providers", e);
         }
-        return factories;
     }
 }

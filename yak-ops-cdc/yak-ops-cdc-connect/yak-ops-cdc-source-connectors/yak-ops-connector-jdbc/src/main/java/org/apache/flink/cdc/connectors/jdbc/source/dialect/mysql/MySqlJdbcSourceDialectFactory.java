@@ -24,8 +24,7 @@ public final class MySqlJdbcSourceDialectFactory implements JdbcSourceDialectFac
         if (product == null) {
             return false;
         }
-        String normalized = product.toLowerCase(Locale.ROOT);
-        return normalized.contains("mysql") || normalized.contains("mariadb");
+        return product.toLowerCase(Locale.ROOT).contains("mysql");
     }
 
     @Override
