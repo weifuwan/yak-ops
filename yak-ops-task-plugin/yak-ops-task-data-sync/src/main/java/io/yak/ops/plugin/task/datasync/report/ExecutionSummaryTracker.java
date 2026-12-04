@@ -422,6 +422,7 @@ public final class ExecutionSummaryTracker {
         try {
             return Long.valueOf(recoveryPoint.getCheckpointId());
         } catch (NumberFormatException ignored) {
+            // Checkpoint ID is optional report metadata; malformed values must not block metrics reporting.
             return null;
         }
     }

@@ -43,8 +43,10 @@ public final class ExecutionReporter {
             try {
                 executionSummary = summaryTracker.update(snapshot, state, recoveryPoint);
             } catch (RuntimeException exception) {
-                log.warn("Failed to build CDC execution stage summary, executionId={}",
-                        current.getExecutionId(), exception);
+                // A stage summary is observability metadata; its failure must not interrupt metrics reporting.
+                log.warn("Failed to build CDC execution stage summary, executionId={}, sequence={}, state={}, metricsState={}",
+                        current.getExecutionId(), sequence, state,
+                        snapshot == null ? null : snapshot.getMetricsState(), exception);
             }
         }
         DataSyncBatchReport batchReport = executionMode.isStreaming()
