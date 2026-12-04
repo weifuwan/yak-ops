@@ -122,7 +122,9 @@ export const deleteDataSyncTask = async (id: string) => {
 };
 
 export const deleteDataSyncTasks = async (taskCodes: string[]) => {
-  await HttpUtils.postData<void>(url("/tasks/batch-delete"), { taskCodes });
+  await HttpUtils.postData<void>(
+    url("/tasks/batch-delete?" + qp({ taskCodes: taskCodes.join(",") })),
+  );
 };
 
 export const publishDataSyncTask = async (
