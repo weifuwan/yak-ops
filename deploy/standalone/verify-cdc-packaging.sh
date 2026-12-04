@@ -106,6 +106,10 @@ check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connector
 check_service_provider "${JDBC_SOURCE_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
 
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSinkFactory.class'
+# The JDBC Sink shades only Flink JDBC Core APIs, not the all-dialect aggregate.
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/connector/jdbc/JdbcConnectionOptions.class'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/connector/jdbc/JdbcExecutionOptions.class'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/connector/jdbc/internal/JdbcOutputFormat.class'
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcSource.class'
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/config/JdbcSourceConfig.class'
 check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
