@@ -137,7 +137,7 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
       className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3"
     >
       <FieldLabel required htmlFor="datasource-doris-http-port" className="pt-1.5 text-xs leading-4">
-        FE HTTP 端口（Sink）
+        {intl.formatMessage({ id: "pages.datasource.form.dorisHttpPort" })}
       </FieldLabel>
       <div className="min-w-0">
         <Input
@@ -152,7 +152,7 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
           onChange={(event) => patch("httpPort", event.target.value)}
         />
         <p className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
-          Doris Sink 写入使用的 FE HTTP 端口，默认 8030。
+          {intl.formatMessage({ id: "pages.datasource.form.dorisHttpPortHint" })}
         </p>
         <FieldError match={Boolean(errors.httpPort)} className="mt-1">
           {errors.httpPort}
