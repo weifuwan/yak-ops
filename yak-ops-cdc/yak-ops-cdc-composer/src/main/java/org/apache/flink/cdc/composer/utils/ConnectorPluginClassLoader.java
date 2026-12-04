@@ -32,7 +32,7 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
                     "org.apache.logging.log4j.",
                     "org.apache.flink.api.",
                     "org.apache.flink.configuration.",
-                    "org.apache.flink.connector.",
+                    "org.apache.flink.connector.base.",
                     "org.apache.flink.core.",
                     "org.apache.flink.metrics.",
                     "org.apache.flink.runtime.",
