@@ -27,6 +27,39 @@ public class FlinkRestRecoveryPointService {
         this.restClient = java.util.Objects.requireNonNull(restClient, "restClient");
     }
 
+    /**
+     * Checks the Flink job and all operator subtasks through the public REST API.
+     * Stop-with-Savepoint requires every required task to be RUNNING.
+     */
+    public boolean areAllTasksRunning(ExecutionHandle handle)
+            throws IOException, InterruptedException {
+        if (handle == null
+                || StringUtils.isAnyBlank(handle.getExecutionId(), handle.getRestEndpoint(), handle.getJobId())) {
+            throw new IllegalArgumentException("Execution id, Flink REST endpoint and job id are required");
+        }
+
+        String baseUrl = FlinkRestClient.normalizeBaseUrl(handle.getRestEndpoint());
+        JsonNode job = restClient.getJson(
+                baseUrl + "/jobs/" + handle.getJobId(),
+                Duration.ofSeconds(5));
+        if (!"RUNNING".equalsIgnoreCase(job.path("state").asText())) {
+            return false;
+        }
+
+        JsonNode vertices = job.path("vertices");
+        if (!vertices.isArray() || vertices.size() == 0) {
+            return false;
+        }
+        for (JsonNode vertex : vertices) {
+            int parallelism = vertex.path("parallelism").asInt(0);
+            int runningTasks = vertex.path("tasks").path("RUNNING").asInt(0);
+            if (parallelism <= 0 || runningTasks < parallelism) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public RecoveryPointSnapshot latestCompletedCheckpoint(ExecutionHandle handle)
             throws IOException, InterruptedException {
         if (handle == null
