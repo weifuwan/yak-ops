@@ -29,14 +29,14 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
         when(client.send(any(HttpRequest.class),
                 org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-1")
                 .jobId("job-1")
                 .restEndpoint("http://127.0.0.1:8081/")
                 .build();
 
-        DataSyncRecoveryPointSnapshot point =
-                new FlinkRestDataSyncRecoveryPointService(client).latestCompletedCheckpoint(handle);
+        RecoveryPointSnapshot point =
+                new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle);
 
         assertEquals("execution-1:checkpoint:12", point.getRecoveryPointId());
         assertEquals("12", point.getCheckpointId());
@@ -55,13 +55,13 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
         when(client.send(any(HttpRequest.class),
                 org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-1")
                 .jobId("job-1")
                 .restEndpoint("http://127.0.0.1:8081")
                 .build();
 
-        assertNull(new FlinkRestDataSyncRecoveryPointService(client).latestCompletedCheckpoint(handle));
+        assertNull(new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle));
     }
 
     @Test
@@ -77,13 +77,13 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
         when(client.send(any(HttpRequest.class),
                 org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-1")
                 .jobId("job-1")
                 .restEndpoint("http://127.0.0.1:8081")
                 .build();
 
-        assertNull(new FlinkRestDataSyncRecoveryPointService(client).latestCompletedCheckpoint(handle));
+        assertNull(new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle));
     }
 
     @Test
@@ -96,13 +96,13 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
         when(client.send(any(HttpRequest.class),
                 org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-1")
                 .jobId("job-1")
                 .restEndpoint("http://127.0.0.1:8081")
                 .build();
 
         assertThrows(IOException.class,
-                () -> new FlinkRestDataSyncRecoveryPointService(client).latestCompletedCheckpoint(handle));
+                () -> new FlinkRestRecoveryPointService(client).latestCompletedCheckpoint(handle));
     }
 }

@@ -3,9 +3,9 @@ package io.yak.ops.plugin.task.datasync.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionHandle;
-import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionState;
-import io.yak.ops.plugin.task.datasync.execution.MiniClusterDataSyncExecutionService;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
+import io.yak.ops.plugin.task.datasync.execution.MiniClusterExecutionService;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
 import org.apache.flink.cdc.connectors.mysql.source.metrics.MySqlSourceReaderMetrics;
@@ -34,22 +34,22 @@ class FlinkRestDataSyncMetricsServiceMiniClusterTest {
 
     @Test
     void collectsSingleTableSourceAndSinkMetricsWhileRunningAndAfterFinished() throws Exception {
-        MiniClusterDataSyncExecutionService executionService =
-                new MiniClusterDataSyncExecutionService();
-        FlinkRestDataSyncMetricsService metricsService =
-                new FlinkRestDataSyncMetricsService();
-        DataSyncExecutionHandle handle = executionService.submit(
+        MiniClusterExecutionService executionService =
+                new MiniClusterExecutionService();
+        FlinkRestMetricsService metricsService =
+                new FlinkRestMetricsService();
+        ExecutionHandle handle = executionService.submit(
                 createPipeline(), "execution-mini-cluster-metrics", 1);
 
         try {
-            DataSyncExecutionSnapshot runningSnapshot =
+            ExecutionSnapshot runningSnapshot =
                     awaitAvailableSnapshot(metricsService, handle);
-            assertEquals(DataSyncExecutionState.RUNNING, executionService.queryState(handle));
+            assertEquals(ExecutionState.RUNNING, executionService.queryState(handle));
             assertMetrics(runningSnapshot);
 
-            awaitState(executionService, handle, DataSyncExecutionState.FINISHED);
+            awaitState(executionService, handle, ExecutionState.FINISHED);
 
-            DataSyncExecutionSnapshot finalSnapshot = metricsService.collect(handle);
+            ExecutionSnapshot finalSnapshot = metricsService.collect(handle);
             assertMetrics(finalSnapshot);
         } finally {
             executionService.release(handle);
@@ -70,12 +70,12 @@ class FlinkRestDataSyncMetricsServiceMiniClusterTest {
         return new FlinkPipelineExecution(environment, "data-sync-metrics-integration", true);
     }
 
-    private static DataSyncExecutionSnapshot awaitAvailableSnapshot(
-                                                                    FlinkRestDataSyncMetricsService metricsService,
-                                                                    DataSyncExecutionHandle handle) throws Exception {
+    private static ExecutionSnapshot awaitAvailableSnapshot(
+                                                                    FlinkRestMetricsService metricsService,
+                                                                    ExecutionHandle handle) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
         Exception lastException = null;
-        DataSyncExecutionSnapshot lastSnapshot = null;
+        ExecutionSnapshot lastSnapshot = null;
         while (System.nanoTime() < deadline) {
             try {
                 lastSnapshot = metricsService.collect(handle);
@@ -101,11 +101,11 @@ class FlinkRestDataSyncMetricsServiceMiniClusterTest {
     }
 
     private static void awaitState(
-                                   MiniClusterDataSyncExecutionService executionService,
-                                   DataSyncExecutionHandle handle,
-                                   DataSyncExecutionState expected) throws Exception {
+                                   MiniClusterExecutionService executionService,
+                                   ExecutionHandle handle,
+                                   ExecutionState expected) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
-        DataSyncExecutionState actual = executionService.queryState(handle);
+        ExecutionState actual = executionService.queryState(handle);
         while (actual != expected && System.nanoTime() < deadline) {
             Thread.sleep(100L);
             actual = executionService.queryState(handle);
@@ -113,7 +113,7 @@ class FlinkRestDataSyncMetricsServiceMiniClusterTest {
         assertEquals(expected, actual);
     }
 
-    private static void assertMetrics(DataSyncExecutionSnapshot snapshot) {
+    private static void assertMetrics(ExecutionSnapshot snapshot) {
         assertNotNull(snapshot);
         assertEquals("AVAILABLE", snapshot.getMetricsState());
         assertEquals(7L, snapshot.getReadRecords());
@@ -125,7 +125,7 @@ class FlinkRestDataSyncMetricsServiceMiniClusterTest {
         assertEquals(7L, snapshot.getCommittedRecords());
 
         assertEquals(1, snapshot.getTables().size());
-        DataSyncTableMetrics table = snapshot.getTables().get(0);
+        TableMetrics table = snapshot.getTables().get(0);
         assertEquals("db.orders", table.getSourceTable());
         assertEquals("db.orders", table.getSinkTable());
         assertEquals("AVAILABLE", table.getMetricsState());

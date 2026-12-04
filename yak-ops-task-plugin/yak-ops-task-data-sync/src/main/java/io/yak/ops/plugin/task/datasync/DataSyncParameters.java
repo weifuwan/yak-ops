@@ -3,6 +3,8 @@ package io.yak.ops.plugin.task.datasync;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.AbstractParameters;
 import io.yak.ops.plugin.task.api.parameters.resource.ResourceParametersHelper;
+import io.yak.ops.plugin.task.datasync.pipeline.PipelineValidator;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 
 import java.util.List;
 
@@ -22,13 +24,13 @@ public class DataSyncParameters extends AbstractParameters {
     private JsonNode definition;
 
     public void validate() {
-        new DataSyncPipelineValidator().validate(definition, scope);
+        new PipelineValidator().validate(definition, scope);
     }
 
     /** Returns the validated source-to-sink routes used to associate table metrics. */
-    public List<DataSyncTableMapping> getTableMappings() {
+    public List<TableMapping> getTableMappings() {
         validate();
-        return DataSyncTableMapping.fromDefinition(definition);
+        return TableMapping.fromDefinition(definition);
     }
 
     @Override
@@ -45,20 +47,9 @@ public class DataSyncParameters extends AbstractParameters {
     public ResourceParametersHelper getResources() {
         validate();
         ResourceParametersHelper resources = super.getResources();
-        resources.put(ResourceType.DATASOURCE, datasourceId(definition.path("source")));
-        resources.put(ResourceType.DATASOURCE, datasourceId(definition.path("sink")));
+        resources.put(ResourceType.DATASOURCE, PipelineValidator.datasourceId(definition.path("source")));
+        resources.put(ResourceType.DATASOURCE, PipelineValidator.datasourceId(definition.path("sink")));
         return resources;
     }
 
-    public static int datasourceId(JsonNode endpoint) {
-        JsonNode value = endpoint.path("datasource-id");
-        if (!value.isTextual() || !value.asText().matches("[1-9][0-9]*")) {
-            throw new IllegalArgumentException("datasource-id must be a positive integer string");
-        }
-        try {
-            return Integer.parseInt(value.asText());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("datasource-id is out of range", e);
-        }
-    }
 }

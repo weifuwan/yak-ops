@@ -1,0 +1,2 @@
+io.yak.ops.plugin.task.datasync.connector.sink.JdbcSinkProvider
+io.yak.ops.plugin.task.datasync.connector.sink.DorisSinkProvider

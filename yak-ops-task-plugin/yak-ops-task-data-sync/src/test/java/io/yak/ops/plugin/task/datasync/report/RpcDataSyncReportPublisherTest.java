@@ -29,7 +29,7 @@ class RpcDataSyncReportPublisherTest {
         AtomicInteger attempts = new AtomicInteger();
         AtomicInteger delivered = new AtomicInteger();
 
-        RpcDataSyncReportPublisher publisher = new RpcDataSyncReportPublisher(
+        RpcReportPublisher publisher = new RpcReportPublisher(
                 context,
                 temporaryDirectory,
                 (masterAddress, request) -> {
@@ -62,7 +62,7 @@ class RpcDataSyncReportPublisherTest {
         context.setWorkflowInstanceHost("master:12345");
         AtomicInteger attempts = new AtomicInteger();
 
-        RpcDataSyncReportPublisher publisher = new RpcDataSyncReportPublisher(
+        RpcReportPublisher publisher = new RpcReportPublisher(
                 context,
                 temporaryDirectory,
                 (masterAddress, request) -> {
@@ -82,7 +82,7 @@ class RpcDataSyncReportPublisherTest {
     void persistsFinalReportWhenWorkerThreadIsInterruptedDuringDelivery() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setWorkflowInstanceHost("master:12345");
-        RpcDataSyncReportPublisher publisher = new RpcDataSyncReportPublisher(
+        RpcReportPublisher publisher = new RpcReportPublisher(
                 context,
                 temporaryDirectory,
                 (masterAddress, request) -> {

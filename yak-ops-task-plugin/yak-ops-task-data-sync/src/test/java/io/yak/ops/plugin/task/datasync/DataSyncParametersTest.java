@@ -1,5 +1,7 @@
 package io.yak.ops.plugin.task.datasync;
 
+import io.yak.ops.plugin.task.datasync.pipeline.PipelineValidator;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -198,7 +200,7 @@ class DataSyncParametersTest {
     void exposesValidatedSourceAndSinkTableMappings() {
         DataSyncParameters parameters = valid();
 
-        List<DataSyncTableMapping> mappings = parameters.getTableMappings();
+        List<TableMapping> mappings = parameters.getTableMappings();
 
         assertEquals(1, mappings.size());
         assertEquals("src_db.orders", mappings.get(0).getSourceTable());
@@ -217,7 +219,7 @@ class DataSyncParametersTest {
                 .put("sink-table", "dst_db.<>")
                 .put("replace-symbol", "<>");
 
-        List<DataSyncTableMapping> mappings = parameters.getTableMappings();
+        List<TableMapping> mappings = parameters.getTableMappings();
 
         assertEquals(1, mappings.size());
         assertEquals("src_db.\\.*", mappings.get(0).getSourceTable());
