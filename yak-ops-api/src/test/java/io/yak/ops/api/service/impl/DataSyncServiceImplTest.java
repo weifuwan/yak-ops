@@ -936,6 +936,45 @@ class DataSyncServiceImplTest {
     }
 
     @Test
+    void stopRealtimeInstanceWithoutSavepointCancelsTaskAndPreservesExistingCheckpoint() {
+        User user = testUser();
+        TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
+        DataSyncRecoveryPoint checkpoint = availableCheckpoint(57L);
+        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(checkpoint);
+
+        DataSyncInstanceActionResultVO result =
+                service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, false);
+
+        assertEquals(DataSyncInstanceAction.STOP, result.getAction());
+        verify(taskInstanceService).cancelStreamingDataSyncTask(user, PROJECT_CODE, 42);
+        verify(taskInstanceService, never()).stopTaskWithSavepoint(user, PROJECT_CODE, 42);
+        verify(dataSyncRecoveryPointDao, never()).insertPending(any(DataSyncRecoveryPoint.class));
+        verify(dataSyncRecoveryPointDao, never()).markAllAvailableSuperseded(42);
+        assertEquals("AVAILABLE", checkpoint.getState());
+    }
+
+    @Test
+    void stopWithoutSavepointDoesNotCancelWhileAnotherSavepointIsBeingCreated() {
+        User user = testUser();
+        TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
+        DataSyncRecoveryPoint pending = availableRecoveryPoint(55L);
+        pending.setState("CREATING");
+        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(pending);
+
+        assertThrows(ServiceException.class,
+                () -> service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, false));
+
+        verify(taskInstanceService, never()).cancelStreamingDataSyncTask(user, PROJECT_CODE, 42);
+        verify(dataSyncRecoveryPointDao, never()).insertPending(any(DataSyncRecoveryPoint.class));
+    }
+
+    @Test
     void retriesSavepointMetadataPersistenceAfterATransientFailure() {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
