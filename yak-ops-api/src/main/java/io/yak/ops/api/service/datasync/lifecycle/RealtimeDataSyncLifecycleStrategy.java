@@ -72,7 +72,7 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
 
         taskInstanceService.cancelStreamingDataSyncTask(
                 context.getUser(), context.getProjectCode(), context.getTaskInstance().getId());
-        log.info("Stopped realtime DATA_SYNC instance without creating a Savepoint, taskInstanceId={}",
+        log.info("Submitted realtime DATA_SYNC cancellation without creating a Savepoint, taskInstanceId={}",
                 context.getTaskInstance().getId());
     }
 
