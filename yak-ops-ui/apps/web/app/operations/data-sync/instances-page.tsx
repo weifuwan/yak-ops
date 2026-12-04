@@ -91,8 +91,8 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
       }
       await queryClient.invalidateQueries({ queryKey: ["operations", "data-sync-instances"] });
     },
-    onError: async () => {
-      toast.error("实例操作失败，请刷新状态后重试");
+    onError: async (error) => {
+      toast.error(error instanceof Error ? error.message : "实例操作失败，请刷新状态后重试");
       await queryClient.invalidateQueries({ queryKey: ["operations", "data-sync-instances"] });
     },
   });
