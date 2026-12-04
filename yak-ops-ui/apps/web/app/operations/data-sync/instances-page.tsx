@@ -274,7 +274,9 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
           actionMutation.mutate({
             instanceId: confirmAction.instance.id,
             action: confirmAction.action,
-            savepoint,
+            savepoint: confirmAction.action === "STOP" && syncType === "REALTIME"
+              ? savepoint
+              : undefined,
           });
         }}
       />
