@@ -24,10 +24,15 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     const draft = value?.draft;
     const syncType: DataSyncType =
       draft?.syncType || (draft?.definition?.source?.type === "jdbc" ? "OFFLINE" : "REALTIME");
+    const targetType =
+      typeof draft?.targetType === "string" ? draft.targetType.trim().toUpperCase() : "";
+    const expectedSinkConnector = targetType === "DORIS" ? "doris" : "jdbc";
     if (syncType !== "OFFLINE" && syncType !== "REALTIME") return undefined;
     if ((value?.version !== 2 && value?.version !== 3) || !draft ||
-        typeof draft.sourceType !== "string" || !draft.sourceType || draft.sourceType === "SSH" ||
-        draft.targetType !== "MYSQL" ||
+        typeof draft.sourceType !== "string" || !draft.sourceType.trim() ||
+        draft.sourceType.trim().toUpperCase() === "SSH" ||
+        !targetType || targetType === "SSH" ||
+        draft.definition?.sink?.type !== expectedSinkConnector ||
         !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(draft.scope) ||
         !Array.isArray(draft.steps) ||
         !draft.steps.includes("SCHEMA") ||
