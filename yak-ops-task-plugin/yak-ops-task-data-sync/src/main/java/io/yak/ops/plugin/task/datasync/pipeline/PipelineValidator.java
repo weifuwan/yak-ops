@@ -70,7 +70,9 @@ public final class PipelineValidator {
         datasourceId(sink);
         String sourceType = text(source, "type").toLowerCase(Locale.ROOT);
         boolean jdbcSource = "jdbc".equals(sourceType);
-        if (!jdbcSource && !"mysql".equals(sourceType)) {
+        boolean postgresSource = "postgres".equals(sourceType);
+        boolean mysqlSource = "mysql".equals(sourceType);
+        if (!jdbcSource && !mysqlSource && !postgresSource) {
             throw new IllegalArgumentException("source.type: unsupported value");
         }
         String sinkType = text(sink, "type").toLowerCase(Locale.ROOT);
@@ -106,7 +108,10 @@ public final class PipelineValidator {
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .collect(Collectors.toList());
-        boolean databaseScope = sourceTables.size() == 1 && isDatabasePattern(sourceTables.get(0));
+        boolean databaseScope = sourceTables.size() == 1
+                && (postgresSource
+                        ? isPostgresDatabasePattern(sourceTables.get(0))
+                        : isDatabasePattern(sourceTables.get(0)));
         validateScope(scope, jdbcSource, databaseScope, sourceTables);
         if (jdbcSource && databaseScope) {
             throw new IllegalArgumentException(
@@ -114,10 +119,11 @@ public final class PipelineValidator {
         }
         if (!databaseScope
                 && (sourceTables.isEmpty()
-                        || sourceTables.stream().anyMatch(value -> !isTablePath(value))
+                        || sourceTables.stream().anyMatch(value -> !isSourceTablePath(value, sourceType))
                         || new LinkedHashSet<>(sourceTables).size() != sourceTables.size())) {
             throw new IllegalArgumentException(
-                    "source.tables: expected unique database.table values or one database-wide pattern");
+                    "source.tables: expected unique database.table or database.schema.table values "
+                            + "or one database-wide pattern");
         }
 
         JsonNode routes = definition.path("route");
@@ -128,11 +134,16 @@ public final class PipelineValidator {
             }
             JsonNode route = routes.get(0);
             object(route, "route[0]");
-            if (!sourceTables.get(0).equals(text(route, "source-table"))
-                    || !isDatabaseSinkPattern(text(route, "sink-table"))
-                    || !"<>".equals(text(route, "replace-symbol"))) {
+            String routeSource = text(route, "source-table");
+            String routeSink = text(route, "sink-table");
+            boolean validRoute = postgresSource
+                    ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, route)
+                    : sourceTables.get(0).equals(routeSource)
+                            && isDatabaseSinkPattern(routeSink)
+                            && "<>".equals(text(route, "replace-symbol"));
+            if (!validRoute) {
                 throw new IllegalArgumentException(
-                        "route[0]: database sync must preserve source table names");
+                        "route[0]: database sync must preserve source table identity");
             }
         } else {
             if (!routes.isArray() || routes.size() != sourceTables.size()) {
@@ -146,13 +157,13 @@ public final class PipelineValidator {
                 object(route, "route[" + index + "]");
                 String routeSource = text(route, "source-table");
                 String routeTarget = text(route, "sink-table");
-                if (!isTablePath(routeSource)
+                if (!isSourceTablePath(routeSource, sourceType)
                         || !sourceTableSet.contains(routeSource)
                         || !routedSources.add(routeSource)) {
                     throw new IllegalArgumentException(
                             "route[" + index + "].source-table must uniquely reference source.tables");
                 }
-                if (!isTablePath(routeTarget)) {
+                if (!isSinkTablePath(routeTarget)) {
                     throw new IllegalArgumentException(
                             "route[" + index + "].sink-table: expected database.table");
                 }
@@ -333,8 +344,46 @@ public final class PipelineValidator {
         }
     }
 
-    private static boolean isTablePath(String value) {
+    private static boolean isSourceTablePath(String value, String sourceType) {
+        if ("postgres".equals(sourceType)) {
+            return isThreePartTablePath(value);
+        }
+        if ("jdbc".equals(sourceType)) {
+            return isTwoPartTablePath(value) || isThreePartTablePath(value);
+        }
+        return isTwoPartTablePath(value);
+    }
+
+    private static boolean isSinkTablePath(String value) {
+        return isTwoPartTablePath(value);
+    }
+
+    private static boolean isTwoPartTablePath(String value) {
         return value.matches("[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+");
+    }
+
+    private static boolean isThreePartTablePath(String value) {
+        return value.matches("[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+");
+    }
+
+    private static boolean isPostgresDatabasePattern(String value) {
+        String[] parts = value.split("\\.", -1);
+        return parts.length == 3
+                && parts[0].matches("[A-Za-z0-9_$-]+")
+                && "\\\\.*".equals(parts[1])
+                && "\\\\.*".equals(parts[2]);
+    }
+
+    private static boolean isPostgresDatabaseRoute(
+            String sourcePattern, String routeSource, String routeSink, JsonNode route) {
+        String[] sourceParts = sourcePattern.split("\\.", -1);
+        if (sourceParts.length != 3 || !isPostgresDatabasePattern(sourcePattern)) {
+            return false;
+        }
+        String expectedSource = sourceParts[0] + ".(.*).(.*)";
+        return expectedSource.equals(routeSource)
+                && routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1__\\$2")
+                && route.path("replace-symbol").isMissingNode();
     }
 
     private static boolean isDatabasePattern(String value) {

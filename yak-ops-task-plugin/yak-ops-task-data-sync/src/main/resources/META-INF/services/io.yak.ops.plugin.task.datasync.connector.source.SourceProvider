@@ -1,2 +1,3 @@
 io.yak.ops.plugin.task.datasync.connector.source.MySqlCdcSourceProvider
 io.yak.ops.plugin.task.datasync.connector.source.JdbcSourceProvider
+io.yak.ops.plugin.task.datasync.connector.source.PostgresCdcSourceProvider

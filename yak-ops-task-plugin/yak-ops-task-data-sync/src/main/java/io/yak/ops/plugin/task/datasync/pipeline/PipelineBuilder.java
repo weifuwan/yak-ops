@@ -75,9 +75,13 @@ public final class PipelineBuilder {
         DataSourceParameters sinkResource = resolve(context, PipelineValidator.datasourceId(sink));
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
         ExecutionMode executionMode = executionMode(pipeline);
+        long logicalTaskId = context.getWorkflowDefinitionCode() == null
+                ? 0L
+                : context.getWorkflowDefinitionCode();
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
-                .connectionOptions(sourceResource, context.getTaskInstanceId(), parallelism);
+                .connectionOptions(
+                        sourceResource, context.getTaskInstanceId(), parallelism, logicalTaskId);
         Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
                 .sink(sinkResource.getType(), sink.path("type").asText())
                 .connectionOptions(sinkResource));

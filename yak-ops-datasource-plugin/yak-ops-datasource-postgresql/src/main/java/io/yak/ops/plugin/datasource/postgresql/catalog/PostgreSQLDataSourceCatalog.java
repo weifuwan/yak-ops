@@ -77,6 +77,9 @@ public class PostgreSQLDataSourceCatalog implements DataSourceCatalog {
              ResultSet result = statement.executeQuery()) {
             while (result.next()) {
                 String name = result.getString(1);
+                if (isSystemSchema(name)) {
+                    continue;
+                }
                 CatalogPath path = new CatalogPath(null, configuredDatabase, name, null, null);
                 namespaces.add(new CatalogNamespace(name, NamespaceLevel.SCHEMA, path, true));
             }
@@ -210,6 +213,14 @@ public class PostgreSQLDataSourceCatalog implements DataSourceCatalog {
         columns.forEach((name, values) -> indexes.add(new CatalogIndex(
                 name, values, Boolean.TRUE.equals(unique.get(name)), name.toLowerCase().endsWith("_pkey"))));
         return indexes;
+    }
+
+    private static boolean isSystemSchema(String schema) {
+        return schema == null
+                || "information_schema".equalsIgnoreCase(schema)
+                || "pg_catalog".equalsIgnoreCase(schema)
+                || schema.toLowerCase(java.util.Locale.ROOT).startsWith("pg_toast")
+                || schema.toLowerCase(java.util.Locale.ROOT).startsWith("pg_temp_");
     }
 
     private static String requireConfiguredDatabase(Connection connection, String requestedDatabase) {
