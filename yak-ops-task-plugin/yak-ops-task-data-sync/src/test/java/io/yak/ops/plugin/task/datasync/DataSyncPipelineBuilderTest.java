@@ -61,6 +61,35 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void buildsPostgresPipelineWithStableLogicalReplicationSlot() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        com.fasterxml.jackson.databind.node.ObjectNode definition =
+                (com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition();
+        com.fasterxml.jackson.databind.node.ObjectNode source =
+                (com.fasterxml.jackson.databind.node.ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.public.orders");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.public.orders")
+                .put("sink-table", "dst_db.orders");
+
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(postgresContext(), parameters));
+        new YamlPipelineDefinitionParser().parse(
+                new PipelineBuilder().build(postgresContext(), parameters), new Configuration());
+
+        assertEquals("postgres", pipeline.path("source").path("type").asText());
+        assertEquals("127.0.0.1", pipeline.path("source").path("hostname").asText());
+        assertEquals(5432, pipeline.path("source").path("port").asInt());
+        assertEquals("cdc_reader", pipeline.path("source").path("username").asText());
+        assertEquals("secret_source", pipeline.path("source").path("password").asText());
+        assertEquals("pgoutput", pipeline.path("source").path("decoding.plugin.name").asText());
+        assertEquals("yak_ops_9001", pipeline.path("source").path("slot.name").asText());
+        assertEquals("true", pipeline.path("source").path("table-id.include-database").asText());
+        assertEquals("src_db.public.orders", pipeline.path("source").path("tables").asText());
+    }
+
+    @Test
     void rejectsDisabledCheckpointingInterval() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         checkpointConfig(parameters)
@@ -338,6 +367,26 @@ class DataSyncPipelineBuilderTest {
         return context;
     }
 
+
+    private static TaskExecutionContext postgresContext() {
+        ResourceParametersHelper helper = new ResourceParametersHelper();
+        DataSourceParameters source = new DataSourceParameters();
+        source.setType(DbType.POSTGRESQL);
+        source.setConnectionParams(JSONUtils.toJsonString(java.util.Map.of(
+                "jdbcUrl", "jdbc:postgresql://127.0.0.1:5432/src_db",
+                "user", "cdc_reader",
+                "password", "secret_source",
+                "database", "src_db")));
+        helper.put(ResourceType.DATASOURCE, 1, source);
+        helper.put(ResourceType.DATASOURCE, 2,
+                datasource("jdbc:mysql://127.0.0.1:3307/dst_db", "writer", "secret_target"));
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskName("postgres_sync");
+        context.setTaskInstanceId(41);
+        context.setWorkflowDefinitionCode(9001L);
+        context.setResourceParametersHelper(helper);
+        return context;
+    }
 
     private static TaskExecutionContext context(String sourcePassword, String targetPassword) {
         ResourceParametersHelper helper = new ResourceParametersHelper();

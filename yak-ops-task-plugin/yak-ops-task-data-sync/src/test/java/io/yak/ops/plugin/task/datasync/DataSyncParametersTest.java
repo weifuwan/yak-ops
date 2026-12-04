@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync;
 
 import io.yak.ops.plugin.task.datasync.pipeline.PipelineValidator;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,12 +33,71 @@ class DataSyncParametersTest {
     @Test
     void rejectsUnsupportedConnectorsAndRuntimeModes() {
         DataSyncParameters parameters = valid();
-        ((ObjectNode) parameters.getDefinition().path("source")).put("type", "postgres");
+        ((ObjectNode) parameters.getDefinition().path("source")).put("type", "oracle");
         assertFalse(parameters.checkParameters());
 
         parameters = valid();
         ((ObjectNode) parameters.getDefinition().path("pipeline")).put("execution.runtime-mode", "BATCH");
         assertFalse(parameters.checkParameters());
+    }
+
+    @Test
+    void acceptsPostgresRealtimeSourceWithDatabaseSchemaTablePaths() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.public.orders");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.public.orders")
+                .put("sink-table", "dst_db.orders");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
+    void acceptsPostgresDatabaseScopeAndMapsSchemaIntoTargetTableName() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.\\\\.*.\\\\.*");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.(.*).(.*)")
+                .put("sink-table", "dst_db.$1__$2");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+        List<TableMapping> mappings = parameters.getTableMappings();
+        assertEquals(1, mappings.size());
+        TableMapping mapping = mappings.get(0);
+        assertTrue(mapping.isDatabaseScope());
+        assertTrue(mapping.isSchemaScope());
+        assertTrue(mapping.matchesSourceTable("src_db.public.orders"));
+        assertEquals("dst_db.public__orders", mapping.resolveSinkTable("src_db.public.orders"));
+        assertTrue(mapping.matchesSinkTable("dst_db.public__orders"));
+        assertEquals("src_db.public.orders", mapping.resolveSourceTable("dst_db.public__orders"));
+    }
+
+    @Test
+    void acceptsOfflinePostgresJdbcSourceWithSchemaQualifiedTables() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "jdbc");
+        source.remove("scan.startup.mode");
+        source.put("tables", "src_db.public.orders");
+        source.put("scan.fetch-size", 1000);
+        source.put("scan.split-size", 100000);
+        ((ObjectNode) definition.path("pipeline")).put("execution.runtime-mode", "BATCH");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.public.orders")
+                .put("sink-table", "dst_db.orders");
+
+        assertTrue(parameters.checkParameters());
     }
 
     @Test

@@ -367,20 +367,19 @@ public final class PipelineValidator {
     }
 
     private static boolean isPostgresDatabasePattern(String value) {
-        String[] parts = value.split("\\.", -1);
-        return parts.length == 3
-                && parts[0].matches("[A-Za-z0-9_$-]+")
-                && "\\\\.*".equals(parts[1])
-                && "\\\\.*".equals(parts[2]);
+        int separator = value.indexOf('.');
+        return separator > 0
+                && value.substring(0, separator).matches("[A-Za-z0-9_$-]+")
+                && "\\.*.\\.*".equals(value.substring(separator + 1));
     }
 
     private static boolean isPostgresDatabaseRoute(
             String sourcePattern, String routeSource, String routeSink, JsonNode route) {
-        String[] sourceParts = sourcePattern.split("\\.", -1);
-        if (sourceParts.length != 3 || !isPostgresDatabasePattern(sourcePattern)) {
+        int separator = sourcePattern.indexOf('.');
+        if (separator <= 0 || !isPostgresDatabasePattern(sourcePattern)) {
             return false;
         }
-        String expectedSource = sourceParts[0] + ".(.*).(.*)";
+        String expectedSource = sourcePattern.substring(0, separator) + ".(.*).(.*)";
         return expectedSource.equals(routeSource)
                 && routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1__\\$2")
                 && route.path("replace-symbol").isMissingNode();
