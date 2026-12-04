@@ -452,6 +452,13 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     @Transactional
     public DataSyncTaskVO unpublish(User user, long projectCode, long taskCode) {
         authorizeWrite(user, projectCode);
+        // Serialize unpublish with instance actions, which lock the same task definition
+        // before checking its release state and starting a replacement execution.
+        TaskDefinition definition = taskDefinitionDao.queryByCodeForUpdate(taskCode);
+        if (definition == null || definition.getProjectCode() != projectCode
+                || !TASK_TYPE.equals(definition.getTaskType()) || definition.getFlag() == Flag.NO) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+        }
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
         ensureStopped(workflow.getCode());
         workflowDefinitionService.offlineWorkflowDefinition(user, projectCode, workflow.getCode());
@@ -773,16 +780,26 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         WorkflowInstance workflow = instance.getWorkflowInstanceId() > 0
                 ? workflowInstanceDao.queryById(instance.getWorkflowInstanceId())
                 : null;
+        WorkflowDefinition taskWorkflow = workflow == null ? null
+                : workflowDefinitionDao.queryByCode(workflow.getWorkflowDefinitionCode()).orElse(null);
+        ReleaseState taskReleaseState = lockedDefinition.getFlag() == Flag.NO
+                || taskWorkflow == null
+                || taskWorkflow.getFlag() == Flag.NO
+                || taskWorkflow.getProjectCode() != projectCode
+                ? null
+                : taskWorkflow.getReleaseState();
         DataSyncRecoveryPoint recoveryPoint = instance.getTaskExecuteType() == TaskExecuteType.STREAM
                 ? dataSyncRecoveryPointDao.queryByTaskInstanceId(instanceId)
                 : null;
         boolean recoveryPointAvailable = hasUsableRecoveryPoint(recoveryPoint);
 
-        List<DataSyncInstanceAction> availableActions =
-                DataSyncInstanceActionPolicy.availableActions(instance, workflow, recoveryPointAvailable);
+        List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
+                instance, workflow, taskReleaseState, recoveryPointAvailable);
         if (!availableActions.contains(action)) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                    "当前实例状态不允许执行操作：" + action);
+            String message = action != DataSyncInstanceAction.STOP && taskReleaseState != ReleaseState.ONLINE
+                    ? "任务已下线，不能执行恢复或重新运行操作，请先上线"
+                    : "当前实例状态不允许执行操作：" + action;
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, message);
         }
 
         Integer newWorkflowInstanceId = lifecycleStrategyResolver
@@ -1025,6 +1042,14 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         Map<Integer, WorkflowInstance> workflows = workflowIds.isEmpty() ? Collections.emptyMap()
                 : workflowInstanceDao.queryByIds(workflowIds).stream()
                         .collect(Collectors.toMap(WorkflowInstance::getId, Function.identity()));
+        Set<Long> workflowDefinitionCodes = workflows.values().stream()
+                .map(WorkflowInstance::getWorkflowDefinitionCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, WorkflowDefinition> workflowDefinitions = workflowDefinitionCodes.isEmpty()
+                ? Collections.emptyMap()
+                : workflowDefinitionDao.queryByCodes(workflowDefinitionCodes).stream()
+                        .collect(Collectors.toMap(WorkflowDefinition::getCode, Function.identity()));
 
         List<Integer> instanceIds = instances.stream()
                 .map(TaskInstance::getId)
@@ -1048,17 +1073,30 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         final Map<Integer, String> executionReportByInstance = executionReports;
 
         return instances.stream()
-                .map(instance -> toInstanceVO(
-                        instance,
-                        workflows.get(instance.getWorkflowInstanceId()),
-                        recoveryPoints.get(instance.getId()),
-                        executionReportByInstance.get(instance.getId())))
+                .map(instance -> {
+                    WorkflowInstance workflow = workflows.get(instance.getWorkflowInstanceId());
+                    WorkflowDefinition taskWorkflow = workflow == null
+                            ? null : workflowDefinitions.get(workflow.getWorkflowDefinitionCode());
+                    if (taskWorkflow != null
+                            && (taskWorkflow.getProjectCode() != instance.getProjectCode()
+                                    || taskWorkflow.getFlag() == Flag.NO
+                                    || !("data_sync_" + instance.getTaskCode()).equals(taskWorkflow.getName()))) {
+                        taskWorkflow = null;
+                    }
+                    return toInstanceVO(
+                            instance,
+                            workflow,
+                            taskWorkflow,
+                            recoveryPoints.get(instance.getId()),
+                            executionReportByInstance.get(instance.getId()));
+                })
                 .collect(Collectors.toList());
     }
 
     private DataSyncInstanceVO toInstanceVO(
             TaskInstance instance,
             WorkflowInstance workflow,
+            WorkflowDefinition taskWorkflow,
             DataSyncRecoveryPoint recoveryPoint,
             String executionReport) {
         boolean stream = instance.getTaskExecuteType() == TaskExecuteType.STREAM;
@@ -1066,8 +1104,9 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 || instance.getState() == TaskExecutionStatus.PAUSE
                 || instance.getState() == TaskExecutionStatus.FAILURE
                 || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
+        ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
         List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
-                instance, workflow, hasUsableRecoveryPoint(recoveryPoint));
+                instance, workflow, taskReleaseState, hasUsableRecoveryPoint(recoveryPoint));
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
                 .definitionId(String.valueOf(instance.getTaskCode()))
