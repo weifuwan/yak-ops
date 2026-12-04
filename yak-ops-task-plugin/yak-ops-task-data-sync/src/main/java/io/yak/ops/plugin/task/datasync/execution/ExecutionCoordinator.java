@@ -3,7 +3,8 @@ package io.yak.ops.plugin.task.datasync.execution;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
-import io.yak.ops.plugin.task.datasync.metrics.MetricsService;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
+import io.yak.ops.plugin.task.datasync.flink.metrics.FlinkRestMetricsCollector;
 import io.yak.ops.plugin.task.datasync.report.ExecutionReporter;
 import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
@@ -26,7 +27,7 @@ public class ExecutionCoordinator {
 
     private final TaskExecutionContext context;
     private final ExecutionService executionService;
-    private final MetricsService metricsService;
+    private final ExecutionMetricsCollector metricsCollector;
     private final ExecutionReporter executionReporter;
     private final AtomicBoolean cancelRequested = new AtomicBoolean();
     private final AtomicBoolean cancelDispatched = new AtomicBoolean();
@@ -41,18 +42,18 @@ public class ExecutionCoordinator {
     public ExecutionCoordinator(TaskExecutionContext context) {
         this(context,
                 new MiniClusterExecutionService(),
-                new io.yak.ops.plugin.task.datasync.metrics.FlinkRestMetricsService(),
+                new FlinkRestMetricsCollector(),
                 new io.yak.ops.plugin.task.datasync.report.RpcReportPublisher(context));
     }
 
     public ExecutionCoordinator(
             TaskExecutionContext context,
             ExecutionService executionService,
-            MetricsService metricsService,
+            ExecutionMetricsCollector metricsCollector,
             ReportPublisher reportPublisher) {
         this.context = context;
         this.executionService = java.util.Objects.requireNonNull(executionService, "executionService");
-        this.metricsService = metricsService;
+        this.metricsCollector = metricsCollector;
         this.executionReporter = new ExecutionReporter(reportPublisher);
     }
 
@@ -300,9 +301,9 @@ public class ExecutionCoordinator {
                                                      ExecutionHandle current,
                                                      ExecutionSnapshot previous) {
         try {
-            ExecutionSnapshot collected = metricsService.collect(current);
+            ExecutionSnapshot collected = metricsCollector.collect(current);
             if (collected == null) {
-                throw new IllegalStateException("Metrics service returned an empty snapshot");
+                throw new IllegalStateException("Metrics collector returned an empty snapshot");
             }
             if (previous == null) {
                 return collected;

@@ -1,4 +1,4 @@
-package io.yak.ops.plugin.task.datasync.metrics;
+package io.yak.ops.plugin.task.datasync.flink.metrics;
 
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 
@@ -11,12 +11,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Raw Flink observations before counter aggregation. */
+/** Raw Flink observations before execution snapshot assembly. */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RawMetrics {
+final class RawFlinkMetrics {
 
     @Builder.Default
     private Map<String, Long> counters = Collections.emptyMap();
@@ -24,7 +24,7 @@ public class RawMetrics {
     @Builder.Default
     private List<DataSyncSourceOffset> sourceOffsets = Collections.emptyList();
 
-    public static RawMetrics ofCounters(Map<String, Long> counters) {
-        return RawMetrics.builder().counters(counters).build();
+    public static RawFlinkMetrics ofCounters(Map<String, Long> counters) {
+        return RawFlinkMetrics.builder().counters(counters).build();
     }
 }

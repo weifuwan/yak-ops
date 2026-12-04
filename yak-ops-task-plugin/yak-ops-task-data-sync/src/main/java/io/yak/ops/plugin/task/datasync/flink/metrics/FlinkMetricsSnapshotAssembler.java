@@ -1,7 +1,10 @@
-package io.yak.ops.plugin.task.datasync.metrics;
+package io.yak.ops.plugin.task.datasync.flink.metrics;
 
 import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
-import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
+import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
+import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Shared aggregation rules for Flink metric identifiers. */
-public abstract class AbstractMetricsService implements MetricsService {
+/** Assembles raw Flink metrics into a normalized execution snapshot. */
+final class FlinkMetricsSnapshotAssembler {
 
     private static final String SNAPSHOT = "numSnapshotRecords";
     private static final String INSERT = "numInsertDMLRecords";
@@ -26,20 +29,19 @@ public abstract class AbstractMetricsService implements MetricsService {
     private static final String SNAPSHOT_SPLITS_REMAINING = "numSnapshotSplitsRemaining";
     private static final String SNAPSHOT_SPLITS_FINISHED = "numSnapshotSplitsFinished";
 
-    @Override
-    public final ExecutionSnapshot collect(ExecutionHandle handle) throws Exception {
-        RawMetrics raw = collectRawMetrics(handle);
+    ExecutionSnapshot assemble(
+            RawFlinkMetrics raw,
+            List<TableMapping> mappings,
+            long collectedAt) {
         Map<String, Long> metrics = raw == null ? Collections.emptyMap() : raw.getCounters();
-        List<TableMapping> mappings = handle == null || handle.getTableMappings() == null
-                ? Collections.emptyList()
-                : handle.getTableMappings();
-        return aggregate(metrics, System.currentTimeMillis(), mappings).toBuilder()
-                .sourceOffsets(raw == null || raw.getSourceOffsets() == null
-                        ? Collections.emptyList() : raw.getSourceOffsets())
+        List<DataSyncSourceOffset> sourceOffsets =
+                raw == null || raw.getSourceOffsets() == null
+                        ? Collections.emptyList()
+                        : raw.getSourceOffsets();
+        return aggregate(metrics, collectedAt, mappings).toBuilder()
+                .sourceOffsets(sourceOffsets)
                 .build();
     }
-
-    protected abstract RawMetrics collectRawMetrics(ExecutionHandle handle) throws Exception;
 
     private ExecutionSnapshot aggregate(
                                                 Map<String, Long> metrics, long collectedAt,

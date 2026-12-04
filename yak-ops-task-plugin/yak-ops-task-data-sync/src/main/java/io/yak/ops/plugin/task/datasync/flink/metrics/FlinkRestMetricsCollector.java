@@ -1,6 +1,8 @@
-package io.yak.ops.plugin.task.datasync.metrics;
+package io.yak.ops.plugin.task.datasync.flink.metrics;
 
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 
@@ -19,8 +21,8 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Flink REST implementation shared by embedded and remote deployment modes. */
-public class FlinkRestMetricsService extends AbstractMetricsService {
+/** Collects Flink execution metrics through the public REST API. */
+public final class FlinkRestMetricsCollector implements ExecutionMetricsCollector {
 
     private static final int MAX_ERROR_BODY_LENGTH = 2_048;
 
@@ -45,21 +47,37 @@ public class FlinkRestMetricsService extends AbstractMetricsService {
             "schemaPrepared");
 
     private final FlinkRestClient restClient;
+    private final FlinkMetricsSnapshotAssembler snapshotAssembler;
 
-    public FlinkRestMetricsService() {
+    public FlinkRestMetricsCollector() {
         this(new FlinkRestClient());
     }
 
-    FlinkRestMetricsService(HttpClient httpClient) {
+    FlinkRestMetricsCollector(HttpClient httpClient) {
         this(new FlinkRestClient(httpClient));
     }
 
-    FlinkRestMetricsService(FlinkRestClient restClient) {
-        this.restClient = restClient;
+    FlinkRestMetricsCollector(FlinkRestClient restClient) {
+        this(restClient, new FlinkMetricsSnapshotAssembler());
+    }
+
+    FlinkRestMetricsCollector(
+            FlinkRestClient restClient,
+            FlinkMetricsSnapshotAssembler snapshotAssembler) {
+        this.restClient = java.util.Objects.requireNonNull(restClient, "restClient");
+        this.snapshotAssembler = java.util.Objects.requireNonNull(snapshotAssembler, "snapshotAssembler");
     }
 
     @Override
-    protected RawMetrics collectRawMetrics(ExecutionHandle handle) throws Exception {
+    public ExecutionSnapshot collect(ExecutionHandle handle) throws Exception {
+        RawFlinkMetrics raw = collectRawMetrics(handle);
+        return snapshotAssembler.assemble(
+                raw,
+                handle.getTableMappings(),
+                System.currentTimeMillis());
+    }
+
+    private RawFlinkMetrics collectRawMetrics(ExecutionHandle handle) throws Exception {
         Map<String, Long> result = new LinkedHashMap<>();
         List<DataSyncSourceOffset> sourceOffsets = new ArrayList<>();
         String baseUrl = FlinkRestClient.normalizeBaseUrl(handle.getRestEndpoint());
@@ -134,7 +152,7 @@ public class FlinkRestMetricsService extends AbstractMetricsService {
             }
             collectCoordinatorMetrics(baseUrl, handle.getJobId(), vertexId, result);
         }
-        return RawMetrics.builder()
+        return RawFlinkMetrics.builder()
                 .counters(result)
                 .sourceOffsets(sourceOffsets)
                 .build();
