@@ -21,6 +21,10 @@ class ConnectorRegistryTest {
     void exposesConnectorSpecificSchemasAndCustomPrefixes() {
         assertTrue(registry.source(DbType.MYSQL, "mysql").getOptions().stream()
                 .anyMatch(option -> "treat-tinyint1-as-boolean.enabled".equals(option.getKey())));
+        assertTrue(registry.source(DbType.MYSQL, "mysql").getCustomOptionPrefixes()
+                .contains("debezium."));
+        assertTrue(registry.source(DbType.POSTGRESQL, "postgres").getCustomOptionPrefixes()
+                .contains("jdbc.properties."));
         assertFalse(registry.source(DbType.POSTGRESQL, "postgres").getOptions().stream()
                 .anyMatch(option -> "treat-tinyint1-as-boolean.enabled".equals(option.getKey())));
         assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()

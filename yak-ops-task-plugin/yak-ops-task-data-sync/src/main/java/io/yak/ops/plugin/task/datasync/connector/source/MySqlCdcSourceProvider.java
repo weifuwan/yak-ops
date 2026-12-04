@@ -59,6 +59,11 @@ public final class MySqlCdcSourceProvider implements SourceProvider {
     public List<ConnectorOption> getOptions() { return OPTIONS; }
 
     @Override
+    public List<String> getCustomOptionPrefixes() {
+        return List.of("jdbc.properties.", "debezium.");
+    }
+
+    @Override
     public Map<String, String> connectionOptions(DataSourceParameters source, long taskInstanceId, int parallelism) {
         DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(source.getType());
         if (processor == null) {
