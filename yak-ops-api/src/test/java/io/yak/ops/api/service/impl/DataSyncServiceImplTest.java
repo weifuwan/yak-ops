@@ -233,7 +233,7 @@ class DataSyncServiceImplTest {
         String executionReport = "{\\"version\\":3}";
         when(dataSyncExecutionReportService.getLatestExecutionReports(eq(Collections.singletonList(42))))
                 .thenReturn(Collections.singletonMap(42, executionReport));
-        when(workflowDefinitionDao.queryByCodes(eq(Collections.singletonList(501L))))
+        when(workflowDefinitionDao.queryByCodes(eq(Collections.singleton(501L))))
                 .thenReturn(Collections.singletonList(onlineWorkflow(501L)));
 
         List<DataSyncTaskExecutionStateVO> result =
