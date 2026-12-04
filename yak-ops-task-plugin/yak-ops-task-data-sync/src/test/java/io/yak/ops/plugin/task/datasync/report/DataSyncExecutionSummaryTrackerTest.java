@@ -1,13 +1,14 @@
 package io.yak.ops.plugin.task.datasync.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.yak.ops.extract.master.transportor.DataSyncExecutionSummary;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 
 import java.util.Collections;
 import java.util.List;
@@ -74,6 +75,118 @@ class DataSyncExecutionSummaryTrackerTest {
         assertEquals("FINISHED", finished.getStages().get(1).getStatus());
         assertEquals("FINISHED", finished.getStages().get(2).getStatus());
         assertEquals(100, finished.getStages().get(2).getProgressPercent());
+    }
+
+    @Test
+    void keepsIncrementalCommitCountUnknownWhenFirstObservationIsAlreadyStreaming() {
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .build();
+        ExecutionSummaryTracker tracker =
+                new ExecutionSummaryTracker(List.of(mapping), false);
+
+        DataSyncExecutionSummary first = tracker.update(
+                snapshot(false, true, 1, List.of("target_db.orders_target"),
+                        12L, 3L, 15L, 10L, 10L),
+                ExecutionState.RUNNING,
+                null);
+
+        assertEquals("STREAMING", first.getPhase());
+        assertNull(first.getStages().get(1).getCommittedRows());
+        assertNull(first.getStages().get(2).getCommittedRows());
+
+        DataSyncExecutionSummary next = tracker.update(
+                snapshot(false, true, 1, List.of("target_db.orders_target"),
+                        12L, 8L, 20L, 10L, 10L),
+                ExecutionState.RUNNING,
+                null);
+        assertNull(next.getStages().get(2).getCommittedRows());
+    }
+
+    @Test
+    void reportsFailureInTheStageThatWasRunning() {
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .build();
+        ExecutionSummaryTracker tracker =
+                new ExecutionSummaryTracker(List.of(mapping), false);
+
+        tracker.update(
+                snapshot(true, false, 1, List.of("target_db.orders_target"),
+                        12L, 0L, 12L, 10L, 4L),
+                ExecutionState.RUNNING,
+                null);
+        DataSyncExecutionSummary failed = tracker.update(
+                snapshot(true, false, 1, List.of("target_db.orders_target"),
+                        12L, 0L, 12L, 10L, 4L),
+                ExecutionState.FAILED,
+                null);
+
+        assertEquals("FINISHED", failed.getStages().get(0).getStatus());
+        assertEquals("FAILED", failed.getStages().get(1).getStatus());
+        assertEquals("WAITING", failed.getStages().get(2).getStatus());
+    }
+
+    @Test
+    void preservesPartialCounterTotalsAndRequiresCompleteSplitTotals() {
+        TableMapping firstMapping = TableMapping.builder()
+                .sourceTable("source_db.first")
+                .sinkTable("target_db.first")
+                .build();
+        TableMapping secondMapping = TableMapping.builder()
+                .sourceTable("source_db.second")
+                .sinkTable("target_db.second")
+                .build();
+        ExecutionSummaryTracker tracker =
+                new ExecutionSummaryTracker(List.of(firstMapping, secondMapping), false);
+
+        ExecutionSnapshot observed = ExecutionSnapshot.builder()
+                .collectedAt(System.currentTimeMillis())
+                .metricsState("AVAILABLE")
+                .snapshotting(true)
+                .streamReading(false)
+                .sourceTablesTotal(2)
+                .schemaTablesPrepared(2)
+                .schemaPreparedTables(List.of("target_db.first", "target_db.second"))
+                .tables(List.of(
+                        TableMetrics.builder()
+                                .sourceTable("source_db.first")
+                                .sinkTable("target_db.first")
+                                .snapshotRecords(5L)
+                                .build(),
+                        TableMetrics.builder()
+                                .sourceTable("source_db.second")
+                                .sinkTable("target_db.second")
+                                .committedRecords(3L)
+                                .build()))
+                .tableSplits(List.of(
+                        TableSplitMetrics.builder()
+                                .tableIdentifier("source_db.first")
+                                .plannedSplits(10L)
+                                .completedSplits(5L)
+                                .build(),
+                        TableSplitMetrics.builder()
+                                .tableIdentifier("source_db.second")
+                                .plannedSplits(10L)
+                                .build()))
+                .build();
+
+        DataSyncExecutionSummary summary = tracker.update(
+                observed, ExecutionState.RUNNING, null);
+        DataSyncExecutionSummary.StageResult schema = summary.getStages().get(0);
+        DataSyncExecutionSummary.StageResult full = summary.getStages().get(1);
+
+        assertEquals(2, schema.getPlannedTables());
+        assertEquals(2, schema.getCompletedTables());
+        assertEquals(100, schema.getProgressPercent());
+        assertEquals("SNAPSHOT", summary.getPhase());
+        assertEquals(5L, full.getReadRows());
+        assertEquals(3L, full.getCommittedRows());
+        assertEquals(20L, full.getPlannedSplits());
+        assertNull(full.getCompletedSplits());
+        assertNull(full.getProgressPercent());
     }
 
     private static ExecutionSnapshot snapshot(
