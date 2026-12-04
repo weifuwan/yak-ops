@@ -11,6 +11,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,6 +28,10 @@ public final class DataSyncPipelineBuilder {
 
     public List<String> supportedSinkTypes(String connectorType) {
         return providers.supportedSinkTypes(connectorType);
+    }
+
+    public List<String> supportedSinkTypes() {
+        return providers.supportedSinkTypes();
     }
 
     /** Validates that selected datasource types have installed providers for this Pipeline. */
@@ -53,9 +58,10 @@ public final class DataSyncPipelineBuilder {
         Map<String, String> sourceOptions = providers
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(sourceResource, 0L, parallelism);
-        Map<String, String> sinkOptions = providers
+        Map<String, String> sinkOptions = new LinkedHashMap<>(providers
                 .sink(sinkResource.getType(), sink.path("type").asText())
-                .connectionOptions(sinkResource);
+                .connectionOptions(sinkResource));
+        configureSinkMode(sink, sinkOptions, pipeline);
 
         sourceOptions.remove("server-id");
         source.remove("datasource-id");
@@ -93,9 +99,10 @@ public final class DataSyncPipelineBuilder {
         Map<String, String> sourceOptions = providers
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(sourceResource, context.getTaskInstanceId(), parallelism);
-        Map<String, String> sinkOptions = providers
+        Map<String, String> sinkOptions = new LinkedHashMap<>(providers
                 .sink(sinkResource.getType(), sink.path("type").asText())
-                .connectionOptions(sinkResource);
+                .connectionOptions(sinkResource));
+        configureSinkMode(sink, sinkOptions, pipeline);
 
         source.remove("datasource-id");
         sink.remove("datasource-id");
@@ -118,6 +125,16 @@ public final class DataSyncPipelineBuilder {
             throw new IllegalArgumentException("Unsupported DATA_SYNC execution.runtime-mode: " + runtimeMode);
         }
         return JSONUtils.toJsonString(definition);
+    }
+
+    private static void configureSinkMode(
+            ObjectNode sink, Map<String, String> sinkOptions, ObjectNode pipeline) {
+        if (!"doris".equalsIgnoreCase(sink.path("type").asText())) {
+            return;
+        }
+        boolean batchMode = "BATCH".equalsIgnoreCase(
+                pipeline.path("execution.runtime-mode").asText("STREAMING"));
+        sinkOptions.put("sink.enable.batch-mode", Boolean.toString(batchMode));
     }
 
     private static void clearCheckpointing(ObjectNode pipeline) {
