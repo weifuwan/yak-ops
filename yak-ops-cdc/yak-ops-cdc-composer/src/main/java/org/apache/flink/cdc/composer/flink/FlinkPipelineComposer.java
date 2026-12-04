@@ -197,7 +197,7 @@ public class FlinkPipelineComposer implements PipelineComposer {
                         pipelineDef.getTransforms(),
                         pipelineDef.getUdfs(),
                         pipelineDef.getModels(),
-                        dataSource.supportedMetadataColumns());
+                        supportedMetadataColumns);
 
         // PreTransform ---> PostTransform
         if (pipelineDefConfig.get(PipelineOptions.PIPELINE_TRANSFORM_ASYNC_EXECUTION_ENABLED)) {
@@ -210,7 +210,7 @@ public class FlinkPipelineComposer implements PipelineComposer {
                                     PipelineOptions.PIPELINE_TRANSFORM_DECIMAL_PRECISION_MODE),
                             pipelineDef.getUdfs(),
                             pipelineDef.getModels(),
-                            dataSource.supportedMetadataColumns(),
+                            supportedMetadataColumns,
                             operatorUidGenerator,
                             pipelineDefConfig.get(
                                     PipelineOptions.PIPELINE_TRANSFORM_ASYNC_EXECUTION_TIMEOUT),
@@ -230,7 +230,7 @@ public class FlinkPipelineComposer implements PipelineComposer {
                                     PipelineOptions.PIPELINE_TRANSFORM_DECIMAL_PRECISION_MODE),
                             pipelineDef.getUdfs(),
                             pipelineDef.getModels(),
-                            dataSource.supportedMetadataColumns(),
+                            supportedMetadataColumns,
                             operatorUidGenerator,
                             env);
         }
