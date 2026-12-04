@@ -16,6 +16,9 @@ public interface ExecutionService {
 
     ExecutionState queryState(ExecutionHandle handle) throws Exception;
 
+    /** True only when the Flink job and every vertex subtask are RUNNING. */
+    boolean areAllTasksRunning(ExecutionHandle handle) throws Exception;
+
     /** Returns the latest completed, externally-restorable Flink checkpoint, if one exists. */
     RecoveryPointSnapshot getLatestCompletedCheckpoint(ExecutionHandle handle) throws Exception;
 
