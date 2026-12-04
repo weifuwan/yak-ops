@@ -628,7 +628,7 @@ function rejectCredentials(value: unknown): void {
   }
 }
 
-/** Validates the enabled MySQL -> JDBC Pipeline profiles. */
+/** Validates the enabled MySQL CDC / JDBC Source -> JDBC / Doris Sink Pipeline profiles. */
 export function validatePipelineDefinition(
   definition: unknown,
   explicitScope?: DataSyncScope,
@@ -699,9 +699,10 @@ export function validatePipelineDefinition(
     : (startupMode === "snapshot" && runtimeMode === "BATCH") ||
       ((startupMode === "initial" || startupMode === "latest-offset") &&
         runtimeMode === "STREAMING");
-  if ((source.type !== "mysql" && !jdbcSource) || sink.type !== "jdbc" ||
+  const supportedSink = sink.type === "jdbc" || sink.type === "doris";
+  if ((source.type !== "mysql" && !jdbcSource) || !supportedSink ||
       !supportedRuntimeMode || (!jdbcSource && !supportedStartupMode)) {
-    throw new Error("MySQL CDC 或 JDBC BATCH Source → JDBC Sink 配置无效");
+    throw new Error("MySQL CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
   }
   if (jdbcSource) {
     for (const key of ["scan.fetch-size", "scan.split-size"] as const) {
