@@ -26,6 +26,6 @@ public interface DataSyncExecutionReportMapper extends BaseMapper<DataSyncExecut
             "ORDER BY task_instance_id ASC, submitted_at DESC, create_time DESC, id DESC",
             "</script>"
     })
-    java.util.List<DataSyncExecutionReport> queryLatestByTaskInstanceIds(
+    java.util.List<DataSyncExecutionReport> queryByTaskInstanceIds(
             @Param("taskInstanceIds") java.util.List<Integer> taskInstanceIds);
 }
