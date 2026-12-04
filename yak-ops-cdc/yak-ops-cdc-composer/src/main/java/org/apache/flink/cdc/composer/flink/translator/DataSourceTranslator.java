@@ -31,12 +31,14 @@ public class DataSourceTranslator {
             StreamExecutionEnvironment env,
             int sourceParallelism,
             OperatorUidGenerator operatorUidGenerator) {
-        // Get source provider
-        EventSourceProvider eventSourceProvider = dataSource.getEventSourceProvider();
-
-        return createDataStreamSource(env, eventSourceProvider, sourceDef)
-                .setParallelism(sourceParallelism)
-                .uid(operatorUidGenerator.generateUid("source"));
+        return FactoryDiscoveryUtils.withContextClassLoader(
+                dataSource.getClass().getClassLoader(),
+                () -> {
+                    EventSourceProvider eventSourceProvider = dataSource.getEventSourceProvider();
+                    return createDataStreamSource(env, eventSourceProvider, sourceDef)
+                            .setParallelism(sourceParallelism)
+                            .uid(operatorUidGenerator.generateUid("source"));
+                });
     }
 
     private DataStreamSource<Event> createDataStreamSource(
