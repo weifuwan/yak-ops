@@ -18,6 +18,9 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.DataStreamSource;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
+import java.net.URL;
+import java.util.List;
+
 /** Translator used to build {@link DataSource} which will generate a {@link DataStream}. */
 @Internal
 public class DataSourceTranslator {
@@ -63,26 +66,31 @@ public class DataSourceTranslator {
         // Unknown provider type
         throw new IllegalStateException(
                 String.format(
-                        "Unsupported EventSourceProvider type \"%s\"",
+                        "Unsupported EventSourceProvider type '%s'",
                         eventSourceProvider.getClass().getCanonicalName()));
     }
 
     public DataSource createDataSource(
             SourceDef sourceDef, Configuration pipelineConfig, StreamExecutionEnvironment env) {
-        // Search the data source factory
         DataSourceFactory sourceFactory =
                 FactoryDiscoveryUtils.getFactoryByIdentifier(
                         sourceDef.getType(), DataSourceFactory.class);
-        // Add source JAR to environment
-        FactoryDiscoveryUtils.getJarPathByIdentifier(sourceFactory)
-                .ifPresent(jar -> FlinkEnvironmentUtils.addJar(env, jar));
+
+        ClassLoader factoryClassLoader = sourceFactory.getClass().getClassLoader();
+        List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(sourceFactory);
+        if (!pluginJars.isEmpty()) {
+            FlinkEnvironmentUtils.addJar(env, pluginJars);
+        }
+
         FactoryHelper.DefaultContext context =
                 new FactoryHelper.DefaultContext(
                         sourceDef.getConfig(),
                         pipelineConfig,
-                        Thread.currentThread().getContextClassLoader(),
+                        factoryClassLoader,
                         env.getConfiguration());
-        return sourceFactory.createDataSource(context);
+
+        return FactoryDiscoveryUtils.withContextClassLoader(
+                factoryClassLoader, () -> sourceFactory.createDataSource(context));
     }
 
     private String generateDefaultSourceName(SourceDef sourceDef) {
