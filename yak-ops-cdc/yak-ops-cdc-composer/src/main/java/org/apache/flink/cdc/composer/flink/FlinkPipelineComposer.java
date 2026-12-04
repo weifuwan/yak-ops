@@ -29,6 +29,7 @@ import org.apache.flink.cdc.composer.flink.translator.TransformTranslator;
 import org.apache.flink.cdc.composer.utils.FactoryDiscoveryUtils;
 import org.apache.flink.cdc.runtime.partitioning.PartitioningEvent;
 import org.apache.flink.cdc.runtime.serializer.event.EventSerializer;
+import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.core.fs.Path;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
@@ -84,11 +85,10 @@ public class FlinkPipelineComposer implements PipelineComposer {
      */
     private static void configurePluginClassLoading(
             org.apache.flink.configuration.Configuration flinkConfig) {
-        flinkConfig.setString("classloader.resolve-order", "child-first");
-        flinkConfig.setString(
-                "classloader.parent-first-patterns.default",
-                String.join(
-                        ";",
+        flinkConfig.set(CoreOptions.CLASSLOADER_RESOLVE_ORDER, "child-first");
+        flinkConfig.set(
+                CoreOptions.ALWAYS_PARENT_FIRST_LOADER_PATTERNS,
+                List.of(
                         "java.",
                         "scala.",
                         "org.apache.flink.api.",
