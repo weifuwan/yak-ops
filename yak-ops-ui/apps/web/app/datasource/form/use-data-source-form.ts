@@ -301,9 +301,9 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
       if (isDoris) {
         const httpPort = Number(values.httpPort);
         if (!values.httpPort.trim()) {
-          next.httpPort = "FE HTTP 端口不能为空";
+          next.httpPort = intl.formatMessage({ id: "pages.datasource.form.dorisHttpPortRequired" });
         } else if (!Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535) {
-          next.httpPort = "FE HTTP 端口必须是 1 到 65535 之间的整数";
+          next.httpPort = intl.formatMessage({ id: "pages.datasource.form.dorisHttpPortInvalid" });
         }
       }
 
