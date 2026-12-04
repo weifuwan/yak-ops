@@ -63,6 +63,10 @@ public final class JobRunner {
                 .forEach(flinkConfig::setString);
         // The embedded MiniCluster must keep its REST endpoint bound to the local host.
         flinkConfig.setString("rest.bind-address", "127.0.0.1");
+        // Connector JARs are attached to this job through pipeline.jars. Child-first resolution
+        // keeps plugin-private dependencies ahead of the application classpath; Flink's configured
+        // parent-first patterns continue to share the Flink and CDC runtime APIs.
+        flinkConfig.setString("classloader.resolve-order", "child-first");
         FlinkPipelineComposer composer =
                 FlinkPipelineComposer.ofMiniCluster(flinkConfig, Collections.emptyList());
         FlinkPipelineExecution execution = (FlinkPipelineExecution) composer.compose(pipeline);
