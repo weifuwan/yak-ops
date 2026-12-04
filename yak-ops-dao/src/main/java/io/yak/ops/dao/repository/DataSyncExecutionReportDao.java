@@ -10,5 +10,5 @@ public interface DataSyncExecutionReportDao extends IDao<DataSyncExecutionReport
 
     DataSyncExecutionReport queryLatestByTaskInstanceId(int taskInstanceId);
 
-    List<DataSyncExecutionReport> queryLatestByTaskInstanceIds(List<Integer> taskInstanceIds);
+    List<DataSyncExecutionReport> queryByTaskInstanceIds(List<Integer> taskInstanceIds);
 }
