@@ -102,7 +102,11 @@ export function useExecutionActions({
           ? "实时任务已停止，Savepoint 已保存"
           : "停止请求已提交，未生成新的 Savepoint"
         : "停止请求已提交");
-      await Promise.all([refreshAfterCancel(), refreshActiveInstances()]);
+      try {
+        await Promise.all([refreshAfterCancel(), refreshActiveInstances()]);
+      } catch {
+        toast.error("停止请求已提交，但实例状态刷新失败，请稍后手动刷新");
+      }
       return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "停止失败，请刷新状态后重试");
