@@ -26,6 +26,8 @@ import org.apache.commons.collections4.MapUtils;
 @AutoService(DataSourceProcessor.class)
 public class DorisDataSourceProcessor extends AbstractDataSourceProcessor {
 
+    private static final int DEFAULT_FE_HTTP_PORT = 8030;
+
     private final DorisDataSourceCatalog catalog = new DorisDataSourceCatalog();
 
     @Override
@@ -46,6 +48,8 @@ public class DorisDataSourceProcessor extends AbstractDataSourceProcessor {
         datasourceParam.setUserName(connectionParams.getUser());
         datasourceParam.setDatabase(connectionParams.getDatabase());
         datasourceParam.setOther(connectionParams.getOther());
+        datasourceParam.setHttpPort(connectionParams.getHttpPort() == null
+                ? DEFAULT_FE_HTTP_PORT : connectionParams.getHttpPort());
 
         String address = connectionParams.getAddress();
         if (address == null || address.trim().isEmpty()) {
@@ -88,6 +92,12 @@ public class DorisDataSourceProcessor extends AbstractDataSourceProcessor {
         connectionParam.setJdbcUrl(jdbcUrl);
         connectionParam.setDatabase(dorisParam.getDatabase());
         connectionParam.setAddress(address);
+        int httpPort = dorisParam.getHttpPort() == null
+                ? DEFAULT_FE_HTTP_PORT : dorisParam.getHttpPort();
+        if (httpPort < 1 || httpPort > 65535) {
+            throw new IllegalArgumentException("Doris FE HTTP port must be between 1 and 65535");
+        }
+        connectionParam.setHttpPort(httpPort);
         connectionParam.setUser(dorisParam.getUserName());
         connectionParam.setPassword(PasswordUtils.encodePassword(dorisParam.getPassword()));
         connectionParam.setDriverClassName(getDatasourceDriver());
