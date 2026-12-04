@@ -41,6 +41,8 @@ export function DataSyncPage() {
     new URLSearchParams(location.search).get("create") === "1",
   );
   const [pendingDelete, setPendingDelete] = useState<DataSyncTaskRecord>();
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [pendingBatchDelete, setPendingBatchDelete] = useState(false);
   const [pendingRun, setPendingRun] = useState<DataSyncTaskRecord>();
   const [pendingAlertConfig, setPendingAlertConfig] = useState<DataSyncTaskRecord>();
   const [pendingInstanceAction, setPendingInstanceAction] = useState<
@@ -51,9 +53,16 @@ export function DataSyncPage() {
   useEffect(() => {
     setPendingAlertConfig(undefined);
     setPendingRun(undefined);
+    setSelectedTaskIds([]);
+    setPendingBatchDelete(false);
     setPendingInstanceAction(undefined);
     setAlertDefaultsByTask({});
   }, [scope]);
+
+  useEffect(() => {
+    setSelectedTaskIds([]);
+    setPendingBatchDelete(false);
+  }, [scope, filters.pageNo, filters.keyword, filters.status, filters.scope, filters.syncType]);
 
   const isWorkflowActiveForTask = (taskId: string) => {
     const workflow = instances.workflowsByTask.get(taskId);
@@ -81,6 +90,20 @@ export function DataSyncPage() {
       isStateReadyForTask(task.id),
       instances.activeByTask.get(task.id),
     );
+
+  const selectableTaskIdsKey = page.validRecords
+    .filter((task) => task.status === "OFFLINE" && canManage(task))
+    .map((task) => task.id)
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    const selectableIds = new Set(selectableTaskIdsKey ? selectableTaskIdsKey.split(",") : []);
+    setSelectedTaskIds((current) => {
+      const next = current.filter((id) => selectableIds.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [selectableTaskIdsKey]);
 
   const command = (value: TaskCommand) => {
     if (!scope || commands.pending || !page.safeToAct || !isStateReadyForTask(value.task.id)) return;
@@ -134,6 +157,27 @@ export function DataSyncPage() {
     });
   };
 
+  const confirmBatchDelete = () => {
+    if (!selectedTaskIds.length || commands.pending || !page.safeToAct) return;
+    const selectedTasks = page.validRecords.filter((task) => selectedTaskIds.includes(task.id));
+    const deletableTasks = selectedTasks.filter(
+      (task) => task.status === "OFFLINE" && canManage(task),
+    );
+    if (deletableTasks.length !== selectedTaskIds.length) {
+      setSelectedTaskIds(deletableTasks.map((task) => task.id));
+      setPendingBatchDelete(false);
+      instances.refresh();
+      toast.error("部分任务状态已变化，请重新选择后删除");
+      return;
+    }
+    commands.batchDelete(selectedTaskIds, {
+      onSuccess: () => {
+        setPendingBatchDelete(false);
+        setSelectedTaskIds([]);
+      },
+    });
+  };
+
   return (
     <>
       <div className="flex min-h-full flex-col bg-[var(--yak-color-hover)] text-[var(--yak-components-panel-text)]">
@@ -146,9 +190,15 @@ export function DataSyncPage() {
               onKeywordChange={filters.setKeywordInput}
               onFilterChange={filters.update}
               onCreate={() => setCreateOpen(true)}
-              onRefresh={instances.refresh}
+              onRefresh={() => {
+                setSelectedTaskIds([]);
+                instances.refresh();
+              }}
               refreshing={instances.refreshing}
               refreshDisabled={!page.safeToAct || page.validRecords.length === 0}
+              selectedCount={selectedTaskIds.length}
+              batchDeletePending={commands.batchDeletePending}
+              onBatchDelete={() => setPendingBatchDelete(true)}
             />
             {page.error ? (
               <div className="mt-3 flex items-center gap-2 text-sm text-[var(--yak-components-danger-text)]">
@@ -178,6 +228,9 @@ export function DataSyncPage() {
                 total={page.total}
                 loading={page.loading}
                 failed={page.error}
+                selectedTaskIds={selectedTaskIds}
+                selectionDisabled={commands.pending || !page.safeToAct}
+                onSelectionChange={setSelectedTaskIds}
                 data={{
                   dataSourceMap: sources.dataSourceMap,
                   dataSourcesLoading: sources.loading,
@@ -270,6 +323,50 @@ export function DataSyncPage() {
         onCancel={() => setPendingInstanceAction(undefined)}
         onConfirm={confirmInstanceAction}
       />
+
+      <Modal
+        open={pendingBatchDelete}
+        centered
+        width={440}
+        title="批量删除同步任务"
+        onClose={() => {
+          if (!commands.pending) setPendingBatchDelete(false);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              isDisabled={commands.pending}
+              onClick={() => setPendingBatchDelete(false)}
+            >
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              isPending={commands.batchDeletePending}
+              isDisabled={!selectedTaskIds.length || !page.safeToAct}
+              onClick={confirmBatchDelete}
+            >
+              确认删除
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-sm leading-6 text-[var(--yak-components-collapse-section-icon)]">
+          <p>
+            确定删除选中的{" "}
+            <span className="font-medium text-[var(--yak-components-panel-text)]">
+              {selectedTaskIds.length}
+            </span>{" "}
+            个同步任务吗？
+          </p>
+          <div className="rounded-md bg-[#f7f8fa] px-3 py-2 text-xs text-[var(--yak-components-muted-text)]">
+            仅允许删除已下线且没有运行中实例的任务。任务定义将被软删除，历史执行记录会保留。
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(pendingDelete)}
