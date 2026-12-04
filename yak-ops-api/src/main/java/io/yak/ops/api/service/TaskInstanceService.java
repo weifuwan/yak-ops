@@ -78,8 +78,11 @@ public interface TaskInstanceService {
      */
     Result stopTask(User loginUser, long projectCode, Integer taskInstanceId);
 
-    /** Stop a streaming task gracefully and return its durable savepoint path. */
+    /** Stop a streaming DATA_SYNC task gracefully and return its durable Savepoint path. */
     String stopTaskWithSavepoint(User loginUser, long projectCode, Integer taskInstanceId);
+
+    /** Cancel a streaming DATA_SYNC task without creating a new Savepoint. */
+    void cancelStreamingDataSyncTask(User loginUser, long projectCode, Integer taskInstanceId);
 
     void deleteByWorkflowInstanceId(Integer workflowInstanceId);
 }
