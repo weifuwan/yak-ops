@@ -7,6 +7,8 @@ import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
 import { useAuth } from "@/hooks/use-auth";
 import {
   createPipelineDefinition,
+  setPipelineSinkConnector,
+  sinkConnectorForDataSourceType,
   setPipelineSteps,
 } from "@/service/data-sync/native-pipeline";
 import {
@@ -115,9 +117,13 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       previous.current.targetType === targetType &&
       previous.current.scope === scope,
     );
-    const definition = canReuse
+    const baseDefinition = canReuse
       ? setPipelineSteps(previous.current!.definition, steps, connector)
       : createPipelineDefinition(steps, connector);
+    const definition = setPipelineSinkConnector(
+      baseDefinition,
+      sinkConnectorForDataSourceType(targetType),
+    );
     const draft: NativeSyncDraft = {
       name: name.trim(),
       remark: previous.current?.remark || "",
