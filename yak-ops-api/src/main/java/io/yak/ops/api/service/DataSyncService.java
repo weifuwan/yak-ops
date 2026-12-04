@@ -50,6 +50,8 @@ public interface DataSyncService {
 
     void deleteTask(User user, long projectCode, long taskCode);
 
+    void deleteTasks(User user, long projectCode, List<Long> taskCodes);
+
     DataSyncTaskVersionVO getVersion(User user, long projectCode, long taskCode, int version);
 
     PageInfo<DataSyncInstanceVO> listInstances(
