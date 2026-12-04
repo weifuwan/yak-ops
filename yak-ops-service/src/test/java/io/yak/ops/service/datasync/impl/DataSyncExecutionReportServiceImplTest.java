@@ -455,7 +455,7 @@ class DataSyncExecutionReportServiceImplTest {
                 + "\"phase\":\"SNAPSHOT\","
                 + "\"checkpoints\":{\"handoffId\":null,\"completedId\":null},"
                 + "\"stages\":[],\"tables\":[]}}";
-        when(executionReportDao.queryLatestByTaskInstanceIds(java.util.List.of(42, 43)))
+        when(executionReportDao.queryByTaskInstanceIds(java.util.List.of(42, 43)))
                 .thenReturn(java.util.List.of(
                         DataSyncExecutionReport.builder()
                                 .taskInstanceId(42)
@@ -476,7 +476,24 @@ class DataSyncExecutionReportServiceImplTest {
         assertTrue(reports.containsKey(42));
         assertTrue(reports.get(42).contains("SNAPSHOT"));
         assertFalse(reports.containsKey(43));
-        verify(executionReportDao).queryLatestByTaskInstanceIds(java.util.List.of(42, 43));
+        verify(executionReportDao).queryByTaskInstanceIds(java.util.List.of(42, 43));
+    }
+
+    @Test
+    void deletesExecutionReportsAndAllDependentMetricsForTaskInstances() {
+        when(executionReportDao.queryByTaskInstanceIds(java.util.List.of(42, 43)))
+                .thenReturn(java.util.List.of(
+                        DataSyncExecutionReport.builder().taskInstanceId(42).executionId("execution-1").build(),
+                        DataSyncExecutionReport.builder().taskInstanceId(42).executionId("execution-2").build(),
+                        DataSyncExecutionReport.builder().taskInstanceId(43).executionId("execution-3").build()));
+
+        service.deleteByTaskInstanceIds(java.util.Arrays.asList(42, 43, 42, null));
+
+        verify(executionReportDao).queryByTaskInstanceIds(java.util.List.of(42, 43));
+        verify(tableReportDao).deleteByWrapper(any());
+        verify(offsetPointDao).deleteByWrapper(any());
+        verify(recoveryPointDao).deleteByWrapper(any());
+        verify(executionReportDao).deleteByWrapper(any());
     }
 
     private static DataSyncReportRequest request(long sequence, String reportType) {
