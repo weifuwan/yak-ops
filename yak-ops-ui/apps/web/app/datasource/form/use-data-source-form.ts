@@ -451,6 +451,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
     values,
     errors,
     editing,
+    passwordConfigured: editing && record?.passwordConfigured === true,
     busy,
     isOracle,
     isSSH,
