@@ -1,6 +1,5 @@
 package io.yak.ops.api.service.impl;
 
-import io.yak.ops.api.dto.datasync.DataSyncBatchDeleteRequest;
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
 import io.yak.ops.api.enums.DataSyncInstanceAction;
