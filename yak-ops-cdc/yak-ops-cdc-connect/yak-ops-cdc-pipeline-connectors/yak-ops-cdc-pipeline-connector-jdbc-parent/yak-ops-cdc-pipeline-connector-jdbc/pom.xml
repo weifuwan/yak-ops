@@ -65,6 +65,9 @@
                                     <exclude>org.apache.flink:flink-streaming-java</exclude>
                                     <exclude>org.apache.flink:flink-table-api-java-bridge</exclude>
                                     <exclude>org.apache.flink:flink-table-common</exclude>
+                                    <!-- The bounded JDBC Source SPI is distributed as a sibling JAR
+                                         in the same isolated plugin directory. -->
+                                    <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-source</exclude>
                                     <!-- Use the Yak Ops runtime's managed Commons Lang version.
                                          Do not bundle the CDC module's older copy into the application classpath. -->
                                     <exclude>org.apache.commons:commons-lang3</exclude>
