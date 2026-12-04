@@ -15,6 +15,7 @@ fi
 DATABASE="${DATABASE:-mysql}"
 SPRING_JACKSON_TIME_ZONE="${SPRING_JACKSON_TIME_ZONE:-UTC}"
 LOG_BASE="${LOG_BASE:-logs}"
+PLUGIN_DIR="${YAK_OPS_PLUGIN_DIR:-${STANDALONE_HOME}/plugins}"
 export DATABASE SPRING_JACKSON_TIME_ZONE LOG_BASE
 
 if [[ "${LOG_BASE}" != /* ]]; then
@@ -22,6 +23,19 @@ if [[ "${LOG_BASE}" != /* ]]; then
 fi
 mkdir -p "${LOG_BASE}"
 export LOG_BASE
+
+if [[ "${PLUGIN_DIR}" != /* ]]; then
+  PLUGIN_DIR="${STANDALONE_HOME}/${PLUGIN_DIR}"
+fi
+if [[ ! -d "${PLUGIN_DIR}" ]]; then
+  echo "Missing connector plugin directory: ${PLUGIN_DIR}" >&2
+  exit 1
+fi
+PLUGIN_JAR="$(find "${PLUGIN_DIR}" -type f -name '*.jar' -print -quit)"
+if [[ -z "${PLUGIN_JAR}" ]]; then
+  echo "No connector plugin JARs found under ${PLUGIN_DIR}." >&2
+  exit 1
+fi
 
 if [[ -n "${JAVA_HOME:-}" ]]; then
   JAVA_BIN="${JAVA_HOME}/bin/java"
@@ -68,6 +82,7 @@ read -r -a JAVA_ARGS <<< "${JAVA_OPTS}"
 JAVA_ARGS+=(
   "-Duser.timezone=${SPRING_JACKSON_TIME_ZONE}"
   "-Dlogging.config=file:${LOGBACK_CONFIG}"
+  "-Dyak.ops.plugins.directory=${PLUGIN_DIR}"
 )
 
 cd "${STANDALONE_HOME}"
@@ -79,6 +94,7 @@ echo "  Database profile: ${DATABASE}"
 echo "  HTTP port: ${SERVER_PORT:-12345}"
 echo "  Log directory: ${LOG_BASE}"
 echo "  Logback config: ${LOGBACK_CONFIG}"
+echo "  Plugin directory: ${PLUGIN_DIR}"
 
 exec "${JAVA_BIN}" "${JAVA_ARGS[@]}" \
   -cp "${STANDALONE_HOME}/conf:${STANDALONE_HOME}/libs/*" \
