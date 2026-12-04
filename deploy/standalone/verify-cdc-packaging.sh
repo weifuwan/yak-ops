@@ -36,6 +36,7 @@ single_plugin_jar() {
 MYSQL_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
 POSTGRES_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
 JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'JDBC plugin')"
+JDBC_SOURCE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar' 'JDBC source plugin component')"
 DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
 
 for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
@@ -89,9 +90,14 @@ check_service_provider "${MYSQL_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.my
 check_required_class "${POSTGRES_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/postgres/factory/PostgresDataSourceFactory.class'
 check_service_provider "${POSTGRES_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.postgres.factory.PostgresDataSourceFactory'
 
-check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSourceFactory.class'
+# The JDBC Source SPI is intentionally kept as a sibling JAR. Both JARs are
+# loaded by one ConnectorPluginClassLoader for plugins/cdc/jdbc.
+check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSourceFactory.class'
+check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcDataSource.class'
+check_service_provider "${JDBC_SOURCE_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
+
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSinkFactory.class'
-check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcSource.class'
 check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
 
 check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
