@@ -54,7 +54,7 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         }
 
         BaseConnectionParam params = (BaseConnectionParam) decoded;
-        String jdbcUrl = processor.getJdbcUrl(decoded);
+        String jdbcUrl = processor.getJdbcUrl(params);
         if (jdbcUrl == null || !jdbcUrl.startsWith(JDBC_PREFIX)) {
             throw new IllegalArgumentException(
                     "PostgreSQL CDC source requires a jdbc:postgresql:// URL");
@@ -91,7 +91,11 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         }
         DataSourceProcessor processor = processor(source);
         ConnectionParam connectionParam = processor.createConnectionParams(source.getConnectionParams());
-        String jdbcUrl = processor.getJdbcUrl(connectionParam);
+        if (!(connectionParam instanceof BaseConnectionParam)) {
+            throw new IllegalArgumentException(
+                    "PostgreSQL CDC source requires standard JDBC connection parameters");
+        }
+        String jdbcUrl = processor.getJdbcUrl((BaseConnectionParam) connectionParam);
         URI uri = URI.create(jdbcUrl.substring("jdbc:".length()));
         String slotName = slotName(logicalTaskId, databaseName(uri));
         try (Connection connection = processor.getConnection(connectionParam)) {
