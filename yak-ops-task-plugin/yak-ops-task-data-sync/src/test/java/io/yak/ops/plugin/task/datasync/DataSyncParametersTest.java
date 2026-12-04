@@ -66,7 +66,7 @@ class DataSyncParametersTest {
         definition.putArray("route")
                 .addObject()
                 .put("source-table", "src_db.(.*).(.*)")
-                .put("sink-table", "dst_db.$1__$2");
+                .put("sink-table", "dst_db_$1.$2");
         parameters.setScope("DATABASE");
 
         assertTrue(parameters.checkParameters());
