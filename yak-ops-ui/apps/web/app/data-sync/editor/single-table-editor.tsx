@@ -7,6 +7,7 @@ import {
   chunkKeyColumn,
   setPipelineChunkKeyColumn,
   setPipelineDatasource,
+  sinkConnectorForDataSourceType,
   setPipelineSinkDatabase,
   setPipelineSourceTable,
   setPipelineTargetTableName,
@@ -117,8 +118,13 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   };
 
   const changeSink = (value: string) => {
-    let next = setPipelineDatasource(editor.definition, "sink", value);
     const target = editor.dataSources.find((item) => item.id === value);
+    let next = setPipelineDatasource(
+      editor.definition,
+      "sink",
+      value,
+      sinkConnectorForDataSourceType(target?.dbType),
+    );
     if (target?.database) {
       next = setPipelineSinkDatabase(next, target.database);
     }
