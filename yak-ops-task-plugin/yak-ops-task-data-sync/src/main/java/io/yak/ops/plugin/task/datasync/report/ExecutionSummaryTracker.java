@@ -82,7 +82,7 @@ public final class ExecutionSummaryTracker {
         }
 
         DataSyncExecutionSummary.StageResult schema = schemaStage(
-                completedSchemaTables, schemaComplete, statuses.schema());
+                mappings.size(), completedSchemaTables, statuses.schema());
         DataSyncExecutionSummary.StageResult full = aggregateFullStage(
                 fullTableStages, statuses.full());
         DataSyncExecutionSummary.StageResult incremental = aggregateIncrementalStage(
@@ -359,10 +359,9 @@ public final class ExecutionSummaryTracker {
     }
 
     private static DataSyncExecutionSummary.StageResult schemaStage(
+            int plannedTables,
             int completedTables,
-            boolean schemaComplete,
             String status) {
-        int plannedTables = schemaComplete || completedTables > 0 ? completedTables : 0;
         return DataSyncExecutionSummary.StageResult.builder()
                 .step("SCHEMA")
                 .status(status)
@@ -370,7 +369,7 @@ public final class ExecutionSummaryTracker {
                         ? 0
                         : (int) (100L * completedTables / plannedTables))
                 .progressUnit("TABLES")
-                .plannedTables(schemaComplete ? completedTables : plannedTables)
+                .plannedTables(plannedTables)
                 .completedTables(completedTables)
                 .failureCode("FAILED".equals(status) ? "SCHEMA_PREPARATION_FAILED" : null)
                 .build();

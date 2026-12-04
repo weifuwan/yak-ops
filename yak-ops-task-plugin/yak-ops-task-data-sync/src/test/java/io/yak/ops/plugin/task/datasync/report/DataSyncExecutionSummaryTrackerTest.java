@@ -175,8 +175,12 @@ class DataSyncExecutionSummaryTrackerTest {
 
         DataSyncExecutionSummary summary = tracker.update(
                 observed, ExecutionState.RUNNING, null);
+        DataSyncExecutionSummary.StageResult schema = summary.getStages().get(0);
         DataSyncExecutionSummary.StageResult full = summary.getStages().get(1);
 
+        assertEquals(2, schema.getPlannedTables());
+        assertEquals(2, schema.getCompletedTables());
+        assertEquals(100, schema.getProgressPercent());
         assertEquals("SNAPSHOT", summary.getPhase());
         assertEquals(5L, full.getReadRows());
         assertEquals(3L, full.getCommittedRows());
