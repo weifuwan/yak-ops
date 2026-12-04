@@ -27,6 +27,7 @@ import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
+import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
@@ -104,6 +105,8 @@ class DataSyncServiceImplTest {
     private WorkflowTaskRelationDao workflowTaskRelationDao;
     @Mock
     private WorkflowDefinitionService workflowDefinitionService;
+    @Mock
+    private WorkflowInstanceService workflowInstanceService;
     @Mock
     private DataSyncExecutionReportService dataSyncExecutionReportService;
     @Mock
@@ -451,7 +454,7 @@ class DataSyncServiceImplTest {
     }
 
     @Test
-    void archiveHidesTaskWithoutDeletingHistoricalInstances() {
+    void archiveHidesTaskAndDeletesHistoricalInstances() {
         TaskDefinition task = taskDefinition(99L);
         task.setTaskParams("{}");
         WorkflowDefinition workflow = workflow(101L, 99L);
@@ -473,6 +476,7 @@ class DataSyncServiceImplTest {
         assertTrue(service.getTask(new User(), PROJECT_CODE, 99L).isArchived());
         assertThrows(ServiceException.class, () -> service.publish(new User(), PROJECT_CODE, 99L,
                 publication(1)));
+        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(101L);
         verifyNoInteractions(workflowDefinitionService, taskInstanceDao);
     }
 
@@ -514,6 +518,8 @@ class DataSyncServiceImplTest {
         verify(taskDefinitionDao).updateById(secondTask);
         verify(workflowDefinitionDao).updateById(firstWorkflow);
         verify(workflowDefinitionDao).updateById(secondWorkflow);
+        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(101L);
+        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(102L);
         verifyNoInteractions(workflowDefinitionService, taskInstanceDao);
     }
 
@@ -545,6 +551,7 @@ class DataSyncServiceImplTest {
         assertEquals(Status.WORKFLOW_INSTANCE_EXIST.getCode(), error.getCode());
         verify(taskDefinitionDao, never()).updateById(any(TaskDefinition.class));
         verify(workflowDefinitionDao, never()).updateById(any(WorkflowDefinition.class));
+        verifyNoInteractions(workflowInstanceService);
     }
 
     @Test
