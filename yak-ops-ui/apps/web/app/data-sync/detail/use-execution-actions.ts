@@ -82,23 +82,27 @@ export function useExecutionActions({
       setRunning(false);
     }
   };
-  const cancel = async () => {
+  const cancel = async (savepoint: boolean): Promise<boolean> => {
     const workflowId = getCancelableDataSyncWorkflowInstanceId(workflow, activeInstance);
-    if (!workflowId || canceling) return;
+    if (!workflowId || canceling) return false;
     setCanceling(true);
     try {
       if (!activeInstance?.id) {
         toast.error("当前实例信息尚未加载，请稍后重试");
-        return;
+        return false;
       }
-      await operateDataSyncInstance(activeInstance.id, "STOP");
+      await operateDataSyncInstance(activeInstance.id, "STOP", savepoint);
       setPendingWorkflowInstanceId(undefined);
       toast.success(task?.syncType === "REALTIME"
-        ? "实时任务已停止，恢复点已保存"
+        ? savepoint
+          ? "实时任务已停止，Savepoint 已保存"
+          : "停止请求已提交，未生成新的 Savepoint"
         : "停止请求已提交");
       await Promise.all([refreshAfterCancel(), refreshActiveInstances()]);
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "停止失败，请刷新状态后重试");
+      return false;
     } finally {
       setCanceling(false);
     }
