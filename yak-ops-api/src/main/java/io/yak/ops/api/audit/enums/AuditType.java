@@ -13,6 +13,7 @@ import static io.yak.ops.api.audit.constants.AuditLogConstants.PRIORITY;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.PROJECT_CODE;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.QUEUE_ID;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.TASK_CODE;
+import static io.yak.ops.api.audit.constants.AuditLogConstants.TASK_CODES;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.TYPE;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.USER_ID;
 import static io.yak.ops.api.audit.constants.AuditLogConstants.VERSION;
@@ -140,7 +141,7 @@ public enum AuditType {
     DATA_SYNC_CREATE(TASK, CREATE, TaskAuditOperatorImpl.class, new String[]{}, new String[]{ID}),
     DATA_SYNC_UPDATE(TASK, UPDATE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
     DATA_SYNC_DELETE(TASK, DELETE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
-    DATA_SYNC_BATCH_DELETE(TASK, BATCH_DELETE, TaskAuditOperatorImpl.class, new String[]{}, new String[]{}),
+    DATA_SYNC_BATCH_DELETE(TASK, BATCH_DELETE, TaskAuditOperatorImpl.class, new String[]{TASK_CODES}, new String[]{}),
     DATA_SYNC_PUBLISH(TASK, ONLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
     DATA_SYNC_UNPUBLISH(TASK, OFFLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
 
