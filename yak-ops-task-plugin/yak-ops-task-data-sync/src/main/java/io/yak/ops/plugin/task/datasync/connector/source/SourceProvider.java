@@ -26,8 +26,20 @@ public interface SourceProvider {
         return connectionOptions(source, taskInstanceId, parallelism);
     }
 
+    /** Supplies the source database identity to connectors with database-scoped external resources. */
+    default Map<String, String> connectionOptions(
+            DataSourceParameters source, long taskInstanceId, int parallelism,
+            long logicalTaskId, String sourceDatabase) {
+        return connectionOptions(source, taskInstanceId, parallelism, logicalTaskId);
+    }
+
     /** Releases connector-owned resources when a task definition is permanently archived. */
     default void releaseResources(DataSourceParameters source, long logicalTaskId) {
         // Most source connectors do not allocate persistent external resources.
+    }
+
+    default void releaseResources(
+            DataSourceParameters source, long logicalTaskId, String sourceDatabase) {
+        releaseResources(source, logicalTaskId);
     }
 }

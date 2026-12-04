@@ -82,10 +82,19 @@ public final class PipelineBuilder {
             throw new IllegalArgumentException(
                     "PostgreSQL CDC requires a stable workflow definition code for its replication slot");
         }
+        String sourceDatabase = null;
+        if ("postgres".equalsIgnoreCase(source.path("type").asText())) {
+            String sourceTables = source.path("tables").asText();
+            int separator = sourceTables.indexOf('.');
+            if (separator > 0) {
+                sourceDatabase = sourceTables.substring(0, separator);
+            }
+        }
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(
-                        sourceResource, context.getTaskInstanceId(), parallelism, logicalTaskId);
+                        sourceResource, context.getTaskInstanceId(), parallelism,
+                        logicalTaskId, sourceDatabase);
         Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
                 .sink(sinkResource.getType(), sink.path("type").asText())
                 .connectionOptions(sinkResource));

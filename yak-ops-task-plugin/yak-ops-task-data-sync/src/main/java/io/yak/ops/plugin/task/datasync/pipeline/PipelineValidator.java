@@ -125,6 +125,13 @@ public final class PipelineValidator {
                     "source.tables: expected unique database.table or database.schema.table values "
                             + "or one database-wide pattern");
         }
+        if (postgresSource && sourceTables.stream()
+                .map(PipelineValidator::sourceDatabase)
+                .distinct()
+                .count() > 1) {
+            throw new IllegalArgumentException(
+                    "source.tables: PostgreSQL CDC tables must belong to the same database");
+        }
 
         JsonNode routes = definition.path("route");
         Set<String> sourceTableSet = new LinkedHashSet<>(sourceTables);
@@ -342,6 +349,11 @@ public final class PipelineValidator {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("source." + key + " must be a positive integer", e);
         }
+    }
+
+    private static String sourceDatabase(String tablePath) {
+        int separator = tablePath.indexOf('.');
+        return separator < 0 ? tablePath : tablePath.substring(0, separator);
     }
 
     private static boolean isSourceTablePath(String value, String sourceType) {

@@ -426,6 +426,9 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 workflow.getCode(), request.getRemark() == null ? "" : request.getRemark(),
                 "[]", "[]", 0, JSONUtils.toJsonString(Collections.singletonList(relation)),
                 JSONUtils.toJsonString(Collections.singletonList(updated)), WorkflowExecutionTypeEnum.SERIAL_DISCARD);
+        if (isPostgresSourceChanged(original, parameters)) {
+            releasePostgresReplicationSlot(original, workflow, projectCode);
+        }
         return getTask(user, projectCode, taskCode);
     }
 
@@ -532,7 +535,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
             }
             DataSourceParameters parameters = toDataSourceParameters(dataSource);
             connectorRegistry.source(dataSource.getType(), "postgres")
-                    .releaseResources(parameters, workflow.getCode());
+                    .releaseResources(parameters, workflow.getCode(), sourceDatabase(source));
         } catch (RuntimeException exception) {
             // Archiving the task must not be blocked by an unavailable PostgreSQL server.
             // The stable slot name is logged so an administrator can remove it manually if needed.
@@ -540,6 +543,33 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                             + "taskCode={}, workflowCode={}",
                     definition.getCode(), workflow.getCode(), exception);
         }
+    }
+
+    private static boolean isPostgresSourceChanged(
+            TaskDefinition original, JsonNode updatedParameters) {
+        JsonNode originalSource = JSONUtils.parseObject(original.getTaskParams())
+                .path("definition").path("source");
+        if (!"postgres".equalsIgnoreCase(originalSource.path("type").asText())) {
+            return false;
+        }
+        JsonNode updatedSource = updatedParameters == null
+                ? null
+                : updatedParameters.path("definition").path("source");
+        return updatedSource == null
+                || !"postgres".equalsIgnoreCase(updatedSource.path("type").asText())
+                || !originalSource.path("datasource-id").asText()
+                        .equals(updatedSource.path("datasource-id").asText())
+                || !sourceDatabase(originalSource).equals(sourceDatabase(updatedSource));
+    }
+
+    private static String sourceDatabase(JsonNode source) {
+        String tables = source == null ? "" : source.path("tables").asText();
+        int comma = tables.indexOf(',');
+        if (comma >= 0) {
+            tables = tables.substring(0, comma);
+        }
+        int separator = tables.indexOf('.');
+        return separator > 0 ? tables.substring(0, separator) : "";
     }
 
     private void archiveTask(TaskDefinition definition, WorkflowDefinition workflow) {

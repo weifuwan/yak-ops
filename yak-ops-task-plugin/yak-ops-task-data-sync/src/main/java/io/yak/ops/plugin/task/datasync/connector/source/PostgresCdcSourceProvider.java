@@ -45,6 +45,13 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
     @Override
     public Map<String, String> connectionOptions(
             DataSourceParameters source, long taskInstanceId, int parallelism, long logicalTaskId) {
+        return connectionOptions(source, taskInstanceId, parallelism, logicalTaskId, null);
+    }
+
+    @Override
+    public Map<String, String> connectionOptions(
+            DataSourceParameters source, long taskInstanceId, int parallelism,
+            long logicalTaskId, String sourceDatabase) {
         DataSourceProcessor processor = processor(source);
         ConnectionParam decoded = processor.createConnectionParams(source.getConnectionParams());
         if (!(decoded instanceof BaseConnectionParam)) {
@@ -74,7 +81,9 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         options.put("port", String.valueOf(uri.getPort() < 0 ? 5432 : uri.getPort()));
         options.put("username", params.getUser() == null ? "" : params.getUser());
         options.put("password", PasswordUtils.decodePassword(params.getPassword()));
-        String database = databaseName(uri);
+        String database = sourceDatabase == null || sourceDatabase.trim().isEmpty()
+                ? databaseName(uri)
+                : sourceDatabase.trim();
         options.put("decoding.plugin.name", "pgoutput");
         options.put("slot.name", slotName(logicalTaskId, database));
         // PostgreSQL Table IDs must retain database.schema.table so same-named
@@ -85,6 +94,12 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
 
     @Override
     public void releaseResources(DataSourceParameters source, long logicalTaskId) {
+        releaseResources(source, logicalTaskId, null);
+    }
+
+    @Override
+    public void releaseResources(
+            DataSourceParameters source, long logicalTaskId, String sourceDatabase) {
         if (logicalTaskId <= 0) {
             return;
         }
@@ -96,7 +111,10 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         }
         String jdbcUrl = processor.getJdbcUrl((BaseConnectionParam) connectionParam);
         URI uri = URI.create(jdbcUrl.substring("jdbc:".length()));
-        String slotName = slotName(logicalTaskId, databaseName(uri));
+        String database = sourceDatabase == null || sourceDatabase.trim().isEmpty()
+                ? databaseName(uri)
+                : sourceDatabase.trim();
+        String slotName = slotName(logicalTaskId, database);
         try (Connection connection = processor.getConnection(connectionParam)) {
             boolean active;
             try (PreparedStatement statement = connection.prepareStatement(
