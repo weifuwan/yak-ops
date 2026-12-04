@@ -1,6 +1,6 @@
 ---
 name: data-sync-create
-description: 数据同步任务创建/修改的参数结构——MySQL CDC 与 JDBC BATCH Source → JDBC Sink 的 Pipeline definition、单表/多表路由、Transform 复用、数据源 ID 与常见校验错误。新建或修改同步任务、项目内没有现成任务可抄时使用。
+description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDBC BATCH Source → JDBC / Doris Sink 的 Pipeline definition、单表/多表路由、Transform 复用、数据源 ID 与常见校验错误。新建或修改同步任务、项目内没有现成任务可抄时使用。
 ---
 
 # 数据同步任务创建
@@ -29,8 +29,8 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC 与 J
 - `source` / `sink` / `route` / `pipeline` 都在 `definition` 内，不在 `parameters` 顶层，也不要再套 `pipeline.definition`。
 - `datasource-id` 必须是**字符串**（`"2"`，不是 `2`）。
 - 不允许写 `password` / `token` / `secret` 等凭据；连接信息由数据源 id 在运行时注入。
-- `source.type` 支持 `mysql`（CDC）或 `jdbc`（V1 全量离线读取），`sink.type` 固定 `jdbc`。
-- JDBC Source V1 使用一个通用 JDBC Source，支持已安装的 JDBC 数据源插件（不含 SSH）、显式单表或多表，不支持整库通配符、自定义 SQL、增量捕获。
+- `source.type` 支持 `mysql`（CDC）或 `jdbc`（V1 全量离线读取）；`sink.type` 支持 `jdbc`（MySQL 目标端）或 `doris`（Doris 目标端）。
+- JDBC Source V1 使用一个通用 JDBC Source，支持已安装的 JDBC 数据源插件（不含 SSH）、显式单表或多表，不支持整库通配符、自定义 SQL、增量捕获；目标端可选择 JDBC 或 Doris Sink。
 - `route` 必须与 `source.tables` 一一对应：每个源表恰好一条映射，`sink-table` 不能重复。
 
 ## 最小骨架（单表）
@@ -65,6 +65,26 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC 与 J
 - `route.sink-table` 也是 `database.table`；目标表不存在时由 `schema.change.behavior=evolve` 自动建表。
 - `sink.exclude.schema.changes` 可选，取值：`create.table` / `add.column` / `alter.column.type` / `rename.column` / `drop.column` / `truncate.table` / `drop.table` / `alter.table.comment`。
 - `pipeline.parallelism` 可选，1–128，默认 1。
+
+## Doris Sink
+
+当目标数据源是 Doris 时，将 `sink.type` 设置为 `doris`，`datasource-id` 指向 Doris 数据源：
+
+```json
+{
+  "sink": {
+    "type": "doris",
+    "datasource-id": "3",
+    "exclude.schema.changes": ["drop.column", "truncate.table", "drop.table"]
+  }
+}
+```
+
+- 不要在 Pipeline 中手动填写 `fenodes`、`username`、`password` 或 `jdbc-url`；运行时由 Doris Sink Provider 根据数据源 ID 注入。
+- Doris 数据源配置中的 FE HTTP 端口用于 Sink 写入，默认 `8030`；旧数据源未保存该字段时也按 8030 处理。
+- Provider 使用 FE 自动重定向，不要求手动配置 BE 节点。
+- 实时模式自动使用 Doris Streaming Sink；离线 BATCH 模式自动使用 Doris Batch Sink。不要手动设置 `sink.enable.batch-mode`。
+- 支持 MySQL CDC → Doris，以及 JDBC BATCH Source → Doris。
 
 ## 启动模式与运行时模式（强联动）
 
@@ -121,6 +141,8 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC 与 J
 - 字段增减、过滤、主键声明全部复用现有 `transform.projection` / `transform.filter` / `transform.primary-keys`，不要在 Source 配置中重复声明字段映射。
 - JDBC Source 是 Bounded Source，不得配置 `scan.startup.mode`、CDC chunk key 或 Streaming runtime mode。
 - V1 不承诺多个 JDBC Connection 之间的全局一致性快照；失败恢复按 Split 级别 At-Least-Once 处理。
+
+JDBC Source V1 示例默认使用 JDBC Sink。若目标数据源为 Doris，只需将示例中的 `sink.type` 改为 `doris`，并确保 `sink.datasource-id` 指向 Doris 数据源；其他 Source、Route、Transform 配置不变。
 
 ## 多表 / 整库
 
