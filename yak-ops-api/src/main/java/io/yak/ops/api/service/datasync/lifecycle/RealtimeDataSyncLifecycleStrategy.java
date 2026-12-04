@@ -65,8 +65,7 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
     }
 
     private void stopWithoutSavepoint(DataSyncLifecycleContext context) {
-        DataSyncRecoveryPoint existing = context.getRecoveryPoint();
-        if (existing != null && "CREATING".equals(existing.getState())) {
+        if (recoveryPointDao.queryCreatingByTaskInstanceId(context.getTaskInstance().getId()) != null) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                     "该实例的恢复点正在生成，请稍后刷新");
         }
@@ -80,15 +79,15 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
     private void stopWithSavepoint(DataSyncLifecycleContext context) {
         int instanceId = context.getTaskInstance().getId();
         DataSyncRecoveryPoint existing = context.getRecoveryPoint();
+        if (recoveryPointDao.queryCreatingByTaskInstanceId(instanceId) != null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "该实例的恢复点正在生成，请稍后刷新");
+        }
         if (existing != null
                 && "SAVEPOINT".equals(existing.getRecoveryType())
                 && hasUsableRecoveryPoint(existing)) {
             // A retried stop request returns the already persisted Savepoint.
             return;
-        }
-        if (existing != null && "CREATING".equals(existing.getState())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                    "该实例的恢复点正在生成，请稍后刷新");
         }
 
         DataSyncRecoveryPoint point = DataSyncRecoveryPoint.builder()
