@@ -520,7 +520,6 @@ class DataSyncServiceImplTest {
     @Test
     void batchDeleteValidatesEveryTaskBeforeArchivingAnyTask() {
         TaskDefinition firstTask = taskDefinition(99L);
-        TaskDefinition secondTask = taskDefinition(100L);
         WorkflowDefinition firstWorkflow = workflow(101L, 99L);
         WorkflowDefinition secondWorkflow = workflow(102L, 100L);
         WorkflowTaskRelation firstRelation = relation(101L, 99L);
