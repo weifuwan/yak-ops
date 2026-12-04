@@ -209,6 +209,8 @@ limitations under the License.
                             <goal>shade</goal>
                         </goals>
                         <configuration>
+                            <!-- Standalone Assembly consumes the shaded main artifact from libs. -->
+                            <shadedArtifactAttached>false</shadedArtifactAttached>
                             <shadeTestJar>false</shadeTestJar>
                             <artifactSet>
                                 <includes>
