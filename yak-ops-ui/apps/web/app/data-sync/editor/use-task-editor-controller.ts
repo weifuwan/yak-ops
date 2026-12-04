@@ -102,9 +102,11 @@ export function useTaskEditorController(
   const sourceDataSources = dataSources.filter((item) =>
     supportedSourceTypes.includes(normalizeDataSourceType(item.dbType)),
   );
-  const targetDataSources = dataSources.filter((item) =>
-    supportedSinkTypes.includes(normalizeDataSourceType(item.dbType)),
-  );
+  const normalizedSinkType = normalizeDataSourceType(sinkType);
+  const targetDataSources = dataSources.filter((item) => {
+    const dataSourceType = normalizeDataSourceType(item.dbType);
+    return supportedSinkTypes.includes(dataSourceType) && dataSourceType === normalizedSinkType;
+  });
   const refreshDataSources = () => {
     void loadDataSources();
     void capabilitiesQuery.refetch();
