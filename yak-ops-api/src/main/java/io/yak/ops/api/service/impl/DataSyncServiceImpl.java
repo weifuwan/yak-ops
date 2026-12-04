@@ -65,7 +65,8 @@ import io.yak.ops.plugin.task.api.TaskPluginManager;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
-import io.yak.ops.plugin.task.datasync.DataSyncPipelineBuilder;
+import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
 
@@ -116,7 +117,8 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
     private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
-    private final DataSyncPipelineBuilder dataSyncPipelineBuilder = new DataSyncPipelineBuilder();
+    private final PipelineBuilder pipelineBuilder = new PipelineBuilder();
+    private final ConnectorRegistry connectorRegistry = new ConnectorRegistry();
 
     @Override
     public PageInfo<DataSyncTaskVO> listTasks(User user, long projectCode,
@@ -160,9 +162,9 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     public DataSyncCapabilitiesVO getCapabilities(User user, long projectCode) {
         authorizeRead(user, projectCode);
         return DataSyncCapabilitiesVO.builder()
-                .realtimeSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("mysql"))
-                .offlineSourceTypes(dataSyncPipelineBuilder.supportedSourceTypes("jdbc"))
-                .sinkTypes(dataSyncPipelineBuilder.supportedSinkTypes())
+                .realtimeSourceTypes(connectorRegistry.supportedSourceTypes("mysql"))
+                .offlineSourceTypes(connectorRegistry.supportedSourceTypes("jdbc"))
+                .sinkTypes(connectorRegistry.supportedSinkTypes())
                 .build();
     }
 
@@ -360,7 +362,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     public String preview(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
         DataSource[] dataSources = validate(request.getName(), request.getParameters(), projectCode);
-        return dataSyncPipelineBuilder.preview(
+        return pipelineBuilder.preview(
                 request.getParameters().path("definition"),
                 toDataSourceParameters(dataSources[0]),
                 toDataSourceParameters(dataSources[1]));
@@ -1044,7 +1046,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
         try {
-            dataSyncPipelineBuilder.validateConnectors(
+            connectorRegistry.validateConnectors(
                     definition,
                     toDataSourceParameters(source),
                     toDataSourceParameters(sink));

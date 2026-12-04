@@ -1,5 +1,8 @@
 package io.yak.ops.plugin.task.datasync;
 
+import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,7 +34,7 @@ class DataSyncPipelineBuilderTest {
 
     @Test
     void buildsNativeFlinkCdcYamlUsingDatasourcePlugin() throws Exception {
-        String yaml = new DataSyncPipelineBuilder().build(context(), DataSyncParametersTest.valid());
+        String yaml = new PipelineBuilder().build(context(), DataSyncParametersTest.valid());
         new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
         JsonNode pipeline = YAML.readTree(yaml);
         assertEquals("mysql", pipeline.path("source").path("type").asText());
@@ -64,7 +67,7 @@ class DataSyncPipelineBuilderTest {
                 .put("execution.checkpointing.interval", "0s");
 
         assertThrows(IllegalArgumentException.class,
-                () -> new DataSyncPipelineBuilder().build(context(), parameters));
+                () -> new PipelineBuilder().build(context(), parameters));
     }
 
     @Test
@@ -74,7 +77,7 @@ class DataSyncPipelineBuilderTest {
                 .put("execution.checkpointing.storage", "jobmanager");
 
         assertThrows(IllegalArgumentException.class,
-                () -> new DataSyncPipelineBuilder().build(context(), parameters));
+                () -> new PipelineBuilder().build(context(), parameters));
     }
 
     @Test
@@ -84,7 +87,7 @@ class DataSyncPipelineBuilderTest {
                 .put("execution.checkpointing.externalized-checkpoint-retention", "DELETE_ON_CANCELLATION");
 
         assertThrows(IllegalArgumentException.class,
-                () -> new DataSyncPipelineBuilder().build(context(), parameters));
+                () -> new PipelineBuilder().build(context(), parameters));
     }
 
     @Test
@@ -93,7 +96,7 @@ class DataSyncPipelineBuilderTest {
         checkpointConfig(parameters)
                 .put("state.checkpoints.dir", "hdfs://namenode/yak/legacy-checkpoints");
 
-        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(context(), parameters));
 
         assertEquals("hdfs://namenode/yak/legacy-checkpoints", pipeline.path("pipeline").path("flink-conf")
                 .path("execution.checkpointing.dir").asText());
@@ -106,7 +109,7 @@ class DataSyncPipelineBuilderTest {
         checkpointConfig(parameters)
                 .put("execution.checkpointing.num-retained", 1);
 
-        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(context(), parameters));
 
         assertEquals(3, pipeline.path("pipeline").path("flink-conf")
                 .path("execution.checkpointing.num-retained").asInt());
@@ -119,7 +122,7 @@ class DataSyncPipelineBuilderTest {
                 .put("execution.checkpointing.interval", "2min")
                 .put("execution.checkpointing.dir", "hdfs://namenode/yak/checkpoints");
 
-        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(context(), parameters));
 
         assertEquals("2min", pipeline.path("pipeline").path("flink-conf")
                 .path("execution.checkpointing.interval").asText());
@@ -141,7 +144,7 @@ class DataSyncPipelineBuilderTest {
                 .put("projection", "*,name AS user_name")
                 .put("filter", "id > 0");
 
-        String yaml = new DataSyncPipelineBuilder().build(context(), parameters);
+        String yaml = new PipelineBuilder().build(context(), parameters);
         new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
         JsonNode pipeline = YAML.readTree(yaml);
 
@@ -173,7 +176,7 @@ class DataSyncPipelineBuilderTest {
                 .put("source-table", "src_db.customers")
                 .put("sink-table", "dst_db.customers");
 
-        String yaml = new DataSyncPipelineBuilder().build(context(), parameters);
+        String yaml = new PipelineBuilder().build(context(), parameters);
         new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
         JsonNode pipeline = YAML.readTree(yaml);
 
@@ -193,7 +196,7 @@ class DataSyncPipelineBuilderTest {
                 "jdbcUrl", "jdbc:mysql://127.0.0.1:3307/dst_db",
                 "user", "writer", "password", "secret_target",
                 "other", java.util.Map.of("useUnicode", "true"))));
-        JsonNode pipeline = YAML.readTree(new DataSyncPipelineBuilder().build(ctx, DataSyncParametersTest.valid()));
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(ctx, DataSyncParametersTest.valid()));
         assertTrue(pipeline.path("sink").path("url").asText().contains("useUnicode=true"));
     }
 
@@ -204,9 +207,9 @@ class DataSyncPipelineBuilderTest {
                 .put("type", "doris");
 
         JsonNode pipeline = YAML.readTree(
-                new DataSyncPipelineBuilder().build(dorisContext(), parameters));
+                new PipelineBuilder().build(dorisContext(), parameters));
         new YamlPipelineDefinitionParser().parse(
-                new DataSyncPipelineBuilder().build(dorisContext(), parameters), new Configuration());
+                new PipelineBuilder().build(dorisContext(), parameters), new Configuration());
 
         JsonNode sink = pipeline.path("sink");
         assertEquals("doris", sink.path("type").asText());
@@ -227,7 +230,7 @@ class DataSyncPipelineBuilderTest {
                 .put("type", "doris");
 
         JsonNode pipeline = YAML.readTree(
-                new DataSyncPipelineBuilder().build(dorisContext(18030), parameters));
+                new PipelineBuilder().build(dorisContext(18030), parameters));
         assertEquals("doris-fe:18030,doris-fe-2:18030",
                 pipeline.path("sink").path("fenodes").asText());
     }
@@ -247,14 +250,14 @@ class DataSyncPipelineBuilderTest {
                 .put("execution.runtime-mode", "BATCH");
 
         JsonNode pipeline = YAML.readTree(
-                new DataSyncPipelineBuilder().build(dorisContext(), parameters));
+                new PipelineBuilder().build(dorisContext(), parameters));
         assertTrue(pipeline.path("sink").path("sink.enable.batch-mode").asBoolean());
         assertTrue(pipeline.path("pipeline").get("flink-conf") == null);
     }
 
     @Test
     void advertisesDorisWhenItsSinkProviderIsInstalled() {
-        assertTrue(new DataSyncPipelineBuilder().supportedSinkTypes().contains("DORIS"));
+        assertTrue(new ConnectorRegistry().supportedSinkTypes().contains("DORIS"));
     }
 
     @Test
@@ -268,7 +271,7 @@ class DataSyncPipelineBuilderTest {
             TaskExecutionContext ctx = context(PasswordUtils.encodePassword("secret_source"),
                     PasswordUtils.encodePassword("secret_target"));
             JsonNode pipeline = YAML.readTree(
-                    new DataSyncPipelineBuilder().build(ctx, DataSyncParametersTest.valid()));
+                    new PipelineBuilder().build(ctx, DataSyncParametersTest.valid()));
             assertEquals("secret_source", pipeline.path("source").path("password").asText());
             assertEquals("secret_target", pipeline.path("sink").path("password").asText());
         }
@@ -279,9 +282,9 @@ class DataSyncPipelineBuilderTest {
         TaskExecutionContext firstContext = context();
         TaskExecutionContext nextContext = context();
         nextContext.setTaskInstanceId(42);
-        String first = YAML.readTree(new DataSyncPipelineBuilder().build(
+        String first = YAML.readTree(new PipelineBuilder().build(
                 firstContext, DataSyncParametersTest.valid())).path("source").path("server-id").asText();
-        String next = YAML.readTree(new DataSyncPipelineBuilder().build(
+        String next = YAML.readTree(new PipelineBuilder().build(
                 nextContext, DataSyncParametersTest.valid())).path("source").path("server-id").asText();
         assertFalse(first.equals(next));
     }
@@ -291,7 +294,7 @@ class DataSyncPipelineBuilderTest {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
                 .put("parallelism", 2);
-        JsonNode tree = YAML.readTree(new DataSyncPipelineBuilder().build(context(), parameters));
+        JsonNode tree = YAML.readTree(new PipelineBuilder().build(context(), parameters));
         String[] range = tree.path("source").path("server-id").asText().split("-");
         assertEquals(2, range.length);
         assertEquals(Long.parseLong(range[0]) + 2, Long.parseLong(range[1]));

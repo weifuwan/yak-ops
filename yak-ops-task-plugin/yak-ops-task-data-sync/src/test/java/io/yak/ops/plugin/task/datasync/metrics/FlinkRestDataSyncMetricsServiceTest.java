@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionHandle;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import org.apache.flink.cdc.connectors.base.source.metrics.SourceOffset;
 
 import java.io.IOException;
@@ -62,14 +62,14 @@ class FlinkRestDataSyncMetricsServiceTest {
         server.start();
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
-            DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+            ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId("execution-1")
                     .jobId("job-1")
                     .restEndpoint(endpoint)
                     .build();
 
-            DataSyncExecutionSnapshot snapshot =
-                    new FlinkRestDataSyncMetricsService().collect(handle);
+            ExecutionSnapshot snapshot =
+                    new FlinkRestMetricsService().collect(handle);
 
             assertEquals(39L, snapshot.getReadRecords());
             assertEquals(20L, snapshot.getCommittedRecords());
@@ -79,7 +79,7 @@ class FlinkRestDataSyncMetricsServiceTest {
             assertEquals("binlog.000001:1000", snapshot.getSourceOffsets().get(0).getDisplayValue());
             assertTrue(snapshot.getSourceOffsets().get(0).getSourceKey().contains("source.subtask."));
             assertEquals(1, snapshot.getTables().size());
-            DataSyncTableMetrics table = snapshot.getTables().get(0);
+            TableMetrics table = snapshot.getTables().get(0);
             assertEquals("db.orders", table.getSourceTable());
             assertEquals("db.orders", table.getSinkTable());
             assertEquals(39L, table.getReadRecords());
@@ -133,14 +133,14 @@ class FlinkRestDataSyncMetricsServiceTest {
         server.start();
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
-            DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+            ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId("execution-phase")
                     .jobId("job-1")
                     .restEndpoint(endpoint)
                     .build();
 
-            DataSyncExecutionSnapshot snapshot =
-                    new FlinkRestDataSyncMetricsService().collect(handle);
+            ExecutionSnapshot snapshot =
+                    new FlinkRestMetricsService().collect(handle);
 
             assertEquals(Boolean.TRUE, snapshot.getSnapshotting());
             assertEquals(Boolean.FALSE, snapshot.getStreamReading());
@@ -202,14 +202,14 @@ class FlinkRestDataSyncMetricsServiceTest {
         server.start();
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
-            DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+            ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId("execution-initializing")
                     .jobId("job-1")
                     .restEndpoint(endpoint)
                     .build();
 
-            DataSyncExecutionSnapshot snapshot =
-                    new FlinkRestDataSyncMetricsService().collect(handle);
+            ExecutionSnapshot snapshot =
+                    new FlinkRestMetricsService().collect(handle);
 
             assertEquals(Boolean.TRUE, snapshot.getSnapshotting());
             assertEquals(1, snapshot.getSchemaTablesPrepared());
@@ -235,7 +235,7 @@ class FlinkRestDataSyncMetricsServiceTest {
         server.start();
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort();
-            DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+            ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId("execution-404")
                     .jobId("missing-job")
                     .restEndpoint(endpoint)
@@ -243,7 +243,7 @@ class FlinkRestDataSyncMetricsServiceTest {
 
             IOException exception = assertThrows(
                     IOException.class,
-                    () -> new FlinkRestDataSyncMetricsService().collect(handle));
+                    () -> new FlinkRestMetricsService().collect(handle));
 
             assertTrue(exception.getMessage().contains("HTTP 404"));
             assertTrue(exception.getMessage().contains("Job not found in dispatcher"));

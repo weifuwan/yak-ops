@@ -9,6 +9,7 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.model.Property;
 import io.yak.ops.plugin.task.api.parameters.AbstractParameters;
 import io.yak.ops.plugin.task.api.stream.StreamTask;
+import io.yak.ops.plugin.task.datasync.execution.JobRunner;
 
 import java.util.concurrent.ExecutionException;
 
@@ -18,11 +19,11 @@ import lombok.extern.slf4j.Slf4j;
 public class DataSyncTask extends AbstractTask implements StreamTask {
 
     private DataSyncParameters parameters;
-    private final DataSyncJobRunner jobRunner;
+    private final JobRunner jobRunner;
 
     public DataSyncTask(TaskExecutionContext context) {
         super(context);
-        jobRunner = new DataSyncJobRunner(context);
+        jobRunner = new JobRunner(context);
     }
 
     @Override

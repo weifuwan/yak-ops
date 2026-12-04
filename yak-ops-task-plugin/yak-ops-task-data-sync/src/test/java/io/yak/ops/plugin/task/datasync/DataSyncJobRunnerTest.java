@@ -6,7 +6,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
-import io.yak.ops.plugin.task.datasync.execution.DataSyncExecutionCoordinator;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionCoordinator;
+import io.yak.ops.plugin.task.datasync.execution.JobRunner;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,8 +15,8 @@ class DataSyncJobRunnerTest {
 
     @Test
     void cancellationIsDelegatedToExecutionCoordinator() throws Exception {
-        DataSyncExecutionCoordinator coordinator = mock(DataSyncExecutionCoordinator.class);
-        DataSyncJobRunner runner = new DataSyncJobRunner(new TaskExecutionContext(), coordinator);
+        ExecutionCoordinator coordinator = mock(ExecutionCoordinator.class);
+        JobRunner runner = new JobRunner(new TaskExecutionContext(), coordinator);
 
         runner.cancel();
 
@@ -24,9 +25,9 @@ class DataSyncJobRunnerTest {
 
     @Test
     void cancelBeforeSubmitDoesNotStartFlink() throws Exception {
-        DataSyncExecutionCoordinator coordinator = mock(DataSyncExecutionCoordinator.class);
+        ExecutionCoordinator coordinator = mock(ExecutionCoordinator.class);
         when(coordinator.isCancelRequested()).thenReturn(true);
-        DataSyncJobRunner runner = new DataSyncJobRunner(new TaskExecutionContext(), coordinator);
+        JobRunner runner = new JobRunner(new TaskExecutionContext(), coordinator);
 
         runner.execute(null);
 
@@ -35,9 +36,9 @@ class DataSyncJobRunnerTest {
 
     @Test
     void cancellationStateIsExposedFromCoordinator() {
-        DataSyncExecutionCoordinator coordinator = mock(DataSyncExecutionCoordinator.class);
+        ExecutionCoordinator coordinator = mock(ExecutionCoordinator.class);
         when(coordinator.isCancellationConfirmed()).thenReturn(true);
-        DataSyncJobRunner runner = new DataSyncJobRunner(new TaskExecutionContext(), coordinator);
+        JobRunner runner = new JobRunner(new TaskExecutionContext(), coordinator);
 
         assertTrue(runner.isCancellationConfirmed());
     }

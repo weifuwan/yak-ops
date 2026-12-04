@@ -12,11 +12,11 @@ import static org.mockito.Mockito.when;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
-import io.yak.ops.plugin.task.datasync.DataSyncTableMapping;
-import io.yak.ops.plugin.task.datasync.metrics.DataSyncExecutionSnapshot;
-import io.yak.ops.plugin.task.datasync.metrics.DataSyncMetricsService;
-import io.yak.ops.plugin.task.datasync.metrics.DataSyncTableMetrics;
-import io.yak.ops.plugin.task.datasync.report.DataSyncReportPublisher;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
+import io.yak.ops.plugin.task.datasync.metrics.MetricsService;
+import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
+import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
 
@@ -33,12 +33,12 @@ class DataSyncExecutionCoordinatorTest {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
-        DataSyncExecutionService executionService = mock(DataSyncExecutionService.class);
-        DataSyncMetricsService metricsService = mock(DataSyncMetricsService.class);
-        DataSyncReportPublisher reportPublisher = mock(DataSyncReportPublisher.class);
+        ExecutionService executionService = mock(ExecutionService.class);
+        MetricsService metricsService = mock(MetricsService.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-1")
                 .taskInstanceId(42)
                 .jobId("job-1")
@@ -47,7 +47,7 @@ class DataSyncExecutionCoordinatorTest {
                 .restEndpoint("http://127.0.0.1:8081")
                 .submittedAt(100L)
                 .build();
-        DataSyncExecutionSnapshot snapshot = DataSyncExecutionSnapshot.builder()
+        ExecutionSnapshot snapshot = ExecutionSnapshot.builder()
                 .readRecords(10L)
                 .snapshotRecords(10L)
                 .committedRecords(8L)
@@ -57,14 +57,14 @@ class DataSyncExecutionCoordinatorTest {
 
         when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
                 .thenReturn(handle);
-        when(executionService.queryState(handle)).thenReturn(DataSyncExecutionState.FINISHED);
+        when(executionService.queryState(handle)).thenReturn(ExecutionState.FINISHED);
         when(metricsService.collect(handle)).thenReturn(snapshot);
         when(reportPublisher.publish(any()))
                 .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
 
-        DataSyncExecutionCoordinator coordinator = new DataSyncExecutionCoordinator(
-                context, () -> executionService, metricsService, reportPublisher);
-        DataSyncTableMapping mapping = DataSyncTableMapping.builder()
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsService, reportPublisher);
+        TableMapping mapping = TableMapping.builder()
                 .sourceTable("source_db.orders")
                 .sinkTable("target_db.orders_target")
                 .build();
@@ -93,19 +93,19 @@ class DataSyncExecutionCoordinatorTest {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
-        DataSyncExecutionService executionService = mock(DataSyncExecutionService.class);
-        DataSyncMetricsService metricsService = mock(DataSyncMetricsService.class);
-        DataSyncReportPublisher reportPublisher = mock(DataSyncReportPublisher.class);
+        ExecutionService executionService = mock(ExecutionService.class);
+        MetricsService metricsService = mock(MetricsService.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-realtime")
                 .taskInstanceId(42)
                 .jobId("job-realtime")
                 .deploymentMode("LOCAL_MINICLUSTER")
                 .submittedAt(100L)
                 .build();
-        DataSyncExecutionSnapshot snapshot = DataSyncExecutionSnapshot.builder()
+        ExecutionSnapshot snapshot = ExecutionSnapshot.builder()
                 .snapshotRecords(12L)
                 .incrementalRecords(3L)
                 .committedRecords(15L)
@@ -114,7 +114,7 @@ class DataSyncExecutionCoordinatorTest {
                 .streamReading(true)
                 .schemaTablesPrepared(1)
                 .schemaPreparedTables(Collections.singletonList("target_db.orders_target"))
-                .tables(Collections.singletonList(DataSyncTableMetrics.builder()
+                .tables(Collections.singletonList(TableMetrics.builder()
                         .sourceTable("source_db.orders")
                         .sinkTable("target_db.orders_target")
                         .snapshotRecords(12L)
@@ -122,20 +122,20 @@ class DataSyncExecutionCoordinatorTest {
                         .committedRecords(15L)
                         .build()))
                 .build();
-        DataSyncTableMapping mapping = DataSyncTableMapping.builder()
+        TableMapping mapping = TableMapping.builder()
                 .sourceTable("source_db.orders")
                 .sinkTable("target_db.orders_target")
                 .build();
 
         when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
                 .thenReturn(handle);
-        when(executionService.queryState(handle)).thenReturn(DataSyncExecutionState.FINISHED);
+        when(executionService.queryState(handle)).thenReturn(ExecutionState.FINISHED);
         when(metricsService.collect(handle)).thenReturn(snapshot);
         when(reportPublisher.publish(any()))
                 .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
 
-        DataSyncExecutionCoordinator coordinator = new DataSyncExecutionCoordinator(
-                context, () -> executionService, metricsService, reportPublisher);
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsService, reportPublisher);
         coordinator.execute(pipeline, Collections.singletonList(mapping), null, null, true);
 
         ArgumentCaptor<DataSyncReportRequest> reports =
@@ -152,23 +152,23 @@ class DataSyncExecutionCoordinatorTest {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
-        DataSyncExecutionService executionService = mock(DataSyncExecutionService.class);
-        DataSyncMetricsService metricsService = mock(DataSyncMetricsService.class);
-        DataSyncReportPublisher reportPublisher = mock(DataSyncReportPublisher.class);
+        ExecutionService executionService = mock(ExecutionService.class);
+        MetricsService metricsService = mock(MetricsService.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-restored")
                 .taskInstanceId(42)
                 .jobId("job-restored")
                 .deploymentMode("LOCAL_MINICLUSTER")
                 .submittedAt(100L)
                 .build();
-        DataSyncExecutionSnapshot snapshot = DataSyncExecutionSnapshot.builder()
+        ExecutionSnapshot snapshot = ExecutionSnapshot.builder()
                 .metricsState("AVAILABLE")
                 .collectedAt(200L)
                 .build();
-        DataSyncRecoveryPointSnapshot checkpoint = DataSyncRecoveryPointSnapshot.builder()
+        RecoveryPointSnapshot checkpoint = RecoveryPointSnapshot.builder()
                 .recoveryPointId("source-execution:checkpoint:12")
                 .checkpointId("12")
                 .recoveryType("CHECKPOINT")
@@ -178,14 +178,14 @@ class DataSyncExecutionCoordinatorTest {
 
         when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42),
                 org.mockito.ArgumentMatchers.eq("file:///checkpoints/chk-12"))).thenReturn(handle);
-        when(executionService.queryState(handle)).thenReturn(DataSyncExecutionState.FINISHED);
+        when(executionService.queryState(handle)).thenReturn(ExecutionState.FINISHED);
         when(executionService.getLatestCompletedCheckpoint(handle)).thenReturn(checkpoint);
         when(metricsService.collect(handle)).thenReturn(snapshot);
         when(reportPublisher.publish(any()))
                 .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
 
-        DataSyncExecutionCoordinator coordinator = new DataSyncExecutionCoordinator(
-                context, () -> executionService, metricsService, reportPublisher);
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsService, reportPublisher);
         coordinator.execute(pipeline, "file:///checkpoints/chk-12", "source-execution:checkpoint:12");
 
         ArgumentCaptor<DataSyncReportRequest> reports =
@@ -205,24 +205,24 @@ class DataSyncExecutionCoordinatorTest {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
-        DataSyncExecutionService executionService = mock(DataSyncExecutionService.class);
-        DataSyncMetricsService metricsService = mock(DataSyncMetricsService.class);
-        DataSyncReportPublisher reportPublisher = mock(DataSyncReportPublisher.class);
+        ExecutionService executionService = mock(ExecutionService.class);
+        MetricsService metricsService = mock(MetricsService.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
-        DataSyncExecutionHandle handle = DataSyncExecutionHandle.builder()
+        ExecutionHandle handle = ExecutionHandle.builder()
                 .executionId("execution-stale")
                 .taskInstanceId(42)
                 .jobId("job-stale")
                 .deploymentMode("LOCAL_MINICLUSTER")
                 .submittedAt(100L)
                 .build();
-        DataSyncExecutionSnapshot available = DataSyncExecutionSnapshot.builder()
+        ExecutionSnapshot available = ExecutionSnapshot.builder()
                 .readRecords(10L)
                 .committedRecords(8L)
                 .metricsState("AVAILABLE")
                 .collectedAt(200L)
-                .tables(Collections.singletonList(DataSyncTableMetrics.builder()
+                .tables(Collections.singletonList(TableMetrics.builder()
                         .sourceTable("db.orders")
                         .sinkTable("db.orders")
                         .metricsState("AVAILABLE")
@@ -230,7 +230,7 @@ class DataSyncExecutionCoordinatorTest {
                         .committedRecords(8L)
                         .build()))
                 .build();
-        DataSyncExecutionSnapshot unavailable = DataSyncExecutionSnapshot.builder()
+        ExecutionSnapshot unavailable = ExecutionSnapshot.builder()
                 .metricsState("UNAVAILABLE")
                 .errorMessage("REST temporarily unavailable")
                 .collectedAt(300L)
@@ -238,13 +238,13 @@ class DataSyncExecutionCoordinatorTest {
 
         when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
                 .thenReturn(handle);
-        when(executionService.queryState(handle)).thenReturn(DataSyncExecutionState.FINISHED);
+        when(executionService.queryState(handle)).thenReturn(ExecutionState.FINISHED);
         when(metricsService.collect(handle)).thenReturn(available, unavailable);
         when(reportPublisher.publish(any()))
                 .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
 
-        DataSyncExecutionCoordinator coordinator = new DataSyncExecutionCoordinator(
-                context, () -> executionService, metricsService, reportPublisher);
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsService, reportPublisher);
         coordinator.execute(pipeline);
 
         ArgumentCaptor<DataSyncReportRequest> reports =

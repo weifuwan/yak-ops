@@ -32,27 +32,27 @@ class MiniClusterDataSyncExecutionServiceTest {
                 })
                 .name("data-sync-lifecycle-sink");
 
-        MiniClusterDataSyncExecutionService service = new MiniClusterDataSyncExecutionService();
+        MiniClusterExecutionService service = new MiniClusterExecutionService();
         FlinkPipelineExecution pipeline = new FlinkPipelineExecution(environment, "data-sync-p0", true);
-        DataSyncExecutionHandle handle = service.submit(pipeline, "execution-p1", 42);
+        ExecutionHandle handle = service.submit(pipeline, "execution-p1", 42);
         try {
             assertNotNull(handle.getJobId());
             assertTrue(handle.getRestEndpoint().startsWith("http://"));
-            awaitState(service, handle, DataSyncExecutionState.RUNNING);
+            awaitState(service, handle, ExecutionState.RUNNING);
 
             service.cancel(handle);
-            awaitState(service, handle, DataSyncExecutionState.CANCELED);
+            awaitState(service, handle, ExecutionState.CANCELED);
         } finally {
             service.release(handle);
         }
     }
 
     private static void awaitState(
-                                   MiniClusterDataSyncExecutionService service,
-                                   DataSyncExecutionHandle handle,
-                                   DataSyncExecutionState expected) throws Exception {
+                                   MiniClusterExecutionService service,
+                                   ExecutionHandle handle,
+                                   ExecutionState expected) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-        DataSyncExecutionState state = service.queryState(handle);
+        ExecutionState state = service.queryState(handle);
         while (state != expected && System.nanoTime() < deadline) {
             Thread.sleep(100L);
             state = service.queryState(handle);
