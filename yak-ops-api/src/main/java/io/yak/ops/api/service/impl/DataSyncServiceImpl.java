@@ -464,14 +464,27 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
 
     @Override
     @Transactional
-    public void deleteTasks(User user, long projectCode, List<Long> taskCodes) {
+    public void deleteTasks(User user, long projectCode, String taskCodes) {
         authorizeWrite(user, projectCode);
-        if (taskCodes == null || taskCodes.isEmpty() || taskCodes.size() > MAX_BATCH_DELETE_TASK_CODES
-                || taskCodes.stream().anyMatch(code -> code == null || code <= 0)) {
+        if (taskCodes == null || taskCodes.trim().isEmpty()) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
         }
 
-        List<Long> uniqueTaskCodes = new ArrayList<>(new LinkedHashSet<>(taskCodes));
+        List<Long> parsedTaskCodes;
+        try {
+            parsedTaskCodes = Arrays.stream(taskCodes.split(",", -1))
+                    .map(String::trim)
+                    .map(Long::valueOf)
+                    .collect(Collectors.toList());
+        } catch (NumberFormatException error) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
+        }
+        if (parsedTaskCodes.isEmpty() || parsedTaskCodes.size() > MAX_BATCH_DELETE_TASK_CODES
+                || parsedTaskCodes.stream().anyMatch(code -> code <= 0)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
+        }
+
+        List<Long> uniqueTaskCodes = new ArrayList<>(new LinkedHashSet<>(parsedTaskCodes));
         List<TaskDefinition> definitions = new ArrayList<>(uniqueTaskCodes.size());
         List<WorkflowDefinition> workflows = new ArrayList<>(uniqueTaskCodes.size());
 
