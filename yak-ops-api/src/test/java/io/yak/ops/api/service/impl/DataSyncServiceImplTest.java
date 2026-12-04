@@ -124,6 +124,8 @@ class DataSyncServiceImplTest {
     void stubTaskDefinitionActionLock() {
         lenient().when(taskDefinitionDao.queryByCodeForUpdate(anyLong()))
                 .thenAnswer(invocation -> taskDefinition(invocation.getArgument(0)));
+        lenient().when(workflowDefinitionDao.queryByCode(anyLong()))
+                .thenAnswer(invocation -> Optional.of(onlineWorkflow(invocation.getArgument(0))));
     }
 
     @Test
@@ -229,6 +231,8 @@ class DataSyncServiceImplTest {
         String executionReport = "{\\"version\\":3}";
         when(dataSyncExecutionReportService.getLatestExecutionReports(eq(Collections.singletonList(42))))
                 .thenReturn(Collections.singletonMap(42, executionReport));
+        when(workflowDefinitionDao.queryByCodes(eq(Collections.singletonList(501L))))
+                .thenReturn(Collections.singletonList(onlineWorkflow(501L)));
 
         List<DataSyncTaskExecutionStateVO> result =
                 service.latestExecutionStates(user, PROJECT_CODE, Arrays.asList(99L, 100L));
@@ -790,6 +794,12 @@ class DataSyncServiceImplTest {
         return workflow;
     }
 
+    private static WorkflowDefinition onlineWorkflow(long code) {
+        WorkflowDefinition workflow = workflow(code, 99L);
+        workflow.setReleaseState(ReleaseState.ONLINE);
+        return workflow;
+    }
+
     private static WorkflowTaskRelation relation(long workflowCode, long taskCode) {
         WorkflowTaskRelation relation = new WorkflowTaskRelation();
         relation.setWorkflowDefinitionCode(workflowCode);
@@ -1042,6 +1052,40 @@ class DataSyncServiceImplTest {
         assertEquals(DataSyncInstanceAction.STOP, result.getAction());
         verifyNoInteractions(taskInstanceService);
         verify(dataSyncRecoveryPointDao, never()).insertPending(any(DataSyncRecoveryPoint.class));
+    }
+
+    @Test
+    void offlineTaskCannotResumeEvenWhenSavepointExists() {
+        User user = testUser();
+        TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.KILL);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
+        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableRecoveryPoint(55L));
+
+        assertThrows(ServiceException.class,
+                () -> service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RESUME));
+
+        verifyNoInteractions(executorService, taskInstanceService);
+    }
+
+    @Test
+    void offlineRunningTaskCanStillBeStopped() {
+        User user = testUser();
+        TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
+        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
+
+        DataSyncInstanceActionResultVO result =
+                service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, false);
+
+        assertEquals(DataSyncInstanceAction.STOP, result.getAction());
+        verify(taskInstanceService).cancelStreamingDataSyncTask(user, PROJECT_CODE, 42);
+        verifyNoInteractions(executorService);
     }
 
     @Test
