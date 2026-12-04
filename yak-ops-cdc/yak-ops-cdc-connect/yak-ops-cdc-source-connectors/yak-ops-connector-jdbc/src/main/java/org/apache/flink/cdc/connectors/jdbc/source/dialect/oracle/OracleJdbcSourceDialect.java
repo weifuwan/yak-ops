@@ -54,7 +54,19 @@ public final class OracleJdbcSourceDialect extends AbstractJdbcSourceDialect {
             return DataTypes.STRING();
         }
         if ("NUMBER".equals(nativeType) || jdbcType == Types.NUMERIC || jdbcType == Types.DECIMAL) {
-            return DataTypes.DECIMAL(decimalPrecision(precision), decimalScale(precision, scale));
+            int decimalPrecision = precision <= 0 ? 38 : precision;
+            int decimalScale = scale;
+            if (decimalScale < 0) {
+                decimalPrecision -= decimalScale;
+                decimalScale = 0;
+            } else if (decimalScale > decimalPrecision) {
+                decimalPrecision = decimalScale;
+            }
+            if (decimalPrecision > 38) {
+                return DataTypes.STRING();
+            }
+            return DataTypes.DECIMAL(
+                    Math.max(1, decimalPrecision), Math.max(0, decimalScale));
         }
         if ("BINARY_FLOAT".equals(nativeType)) {
             return DataTypes.FLOAT();

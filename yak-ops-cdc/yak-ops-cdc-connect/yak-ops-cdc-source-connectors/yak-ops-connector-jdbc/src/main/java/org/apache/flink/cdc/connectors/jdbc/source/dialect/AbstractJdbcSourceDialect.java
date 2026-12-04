@@ -123,7 +123,7 @@ public abstract class AbstractJdbcSourceDialect implements JdbcSourceDialect {
                 return DataTypes.DOUBLE();
             case Types.NUMERIC:
             case Types.DECIMAL:
-                return DataTypes.DECIMAL(p, s);
+                return precision > 38 ? DataTypes.STRING() : DataTypes.DECIMAL(p, s);
             case Types.DATE:
                 return DataTypes.DATE();
             case Types.TIME:

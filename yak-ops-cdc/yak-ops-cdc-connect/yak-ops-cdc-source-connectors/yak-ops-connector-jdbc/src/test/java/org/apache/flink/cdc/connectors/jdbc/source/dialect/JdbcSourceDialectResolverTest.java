@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.source.dialect;
 
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
+import org.apache.flink.cdc.common.types.DecimalType;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.mysql.MySqlJdbcSourceCatalog;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.oracle.OracleJdbcSourceCatalog;
@@ -73,6 +74,9 @@ class JdbcSourceDialectResolverTest {
                 mysql.toDataType(Types.OTHER, "JSON", 0, 0).getTypeRoot());
         assertTrue(mysql.useCursorTransaction());
         assertEquals(
+                DataTypeRoot.VARCHAR,
+                mysql.toDataType(Types.DECIMAL, "DECIMAL", 65, 30).getTypeRoot());
+        assertEquals(
                 "`appdb`.`orders`",
                 mysql.qualifiedTable(TableId.tableId("appdb", "orders"), null, null));
 
@@ -97,6 +101,10 @@ class JdbcSourceDialectResolverTest {
                 DataTypeRoot.TIMESTAMP_WITHOUT_TIME_ZONE,
                 oracle.toDataType(Types.DATE, "DATE", 7, 0).getTypeRoot());
         assertFalse(oracle.useCursorTransaction());
+        DecimalType negativeScaleNumber =
+                (DecimalType) oracle.toDataType(Types.NUMERIC, "NUMBER", 5, -2);
+        assertEquals(7, negativeScaleNumber.getPrecision());
+        assertEquals(0, negativeScaleNumber.getScale());
         assertEquals(
                 "\"HR\".\"EMP\"",
                 oracle.qualifiedTable(TableId.tableId("HR", "EMP"), null, "HR"));

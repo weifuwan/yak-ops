@@ -70,7 +70,9 @@ public final class MySqlJdbcSourceDialect extends AbstractJdbcSourceDialect {
                 return unsigned ? DataTypes.DECIMAL(20, 0) : DataTypes.BIGINT();
             case Types.DECIMAL:
             case Types.NUMERIC:
-                return DataTypes.DECIMAL(decimalPrecision(precision), decimalScale(precision, scale));
+                return precision > 38
+                        ? DataTypes.STRING()
+                        : DataTypes.DECIMAL(decimalPrecision(precision), decimalScale(precision, scale));
             case Types.TIME:
                 return scale > 3
                         ? DataTypes.STRING()
