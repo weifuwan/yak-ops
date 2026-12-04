@@ -12,6 +12,21 @@ export type PipelineDefinition = DataSyncPipelineDefinition;
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 
+export type PipelineSinkConnector = "jdbc" | "doris";
+
+export function sinkConnectorForDataSourceType(dbType?: string): PipelineSinkConnector {
+  return String(dbType || "").trim().toUpperCase() === "DORIS" ? "doris" : "jdbc";
+}
+
+export function setPipelineSinkConnector(
+  definition: PipelineDefinition,
+  connector: PipelineSinkConnector,
+): PipelineDefinition {
+  const next = structuredClone(definition);
+  next.sink.type = connector;
+  return next;
+}
+
 export interface PipelineTable {
   database: string;
   table: string;
@@ -461,6 +476,7 @@ export function setPipelineDatasource(
   definition: PipelineDefinition,
   side: PipelineEndpoint,
   id: string,
+  sinkConnector?: PipelineSinkConnector,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   if (side === "source") {
@@ -471,6 +487,9 @@ export function setPipelineDatasource(
     delete next.transform;
   } else {
     next.sink["datasource-id"] = id;
+    if (sinkConnector) {
+      next.sink.type = sinkConnector;
+    }
     next.route = next.route.map((route) => ({ ...route, "sink-table": "" }));
   }
   return next;
