@@ -271,9 +271,6 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
             title="查看本次执行"
             onClick={() => navigate(`/data-sync/${record.id}/detail?executionId=${instance.id}`)}
           >
-            {statusText ? (
-              <div className="mb-1 text-xs text-[var(--yak-components-tab-text-hover)]">{statusText}</div>
-            ) : null}
             {summary || batchReport ? (
               <ExecutionStages
                 compact
@@ -284,7 +281,6 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
               />
             ) : (
               <>
-                <div className="mb-1 text-xs text-[var(--yak-components-tab-text-hover)]">执行进度</div>
                 <ExecutionProgressBar
                   status={instance.status}
                   percent={instance.progressPercent}
