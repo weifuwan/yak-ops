@@ -6,6 +6,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Objects;
+
+import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,7 +26,7 @@ public final class FlinkRestClient {
     }
 
     public FlinkRestClient(HttpClient httpClient) {
-        this.httpClient = httpClient;
+        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
     }
 
     public JsonNode getJson(String url, Duration timeout) throws IOException, InterruptedException {
@@ -38,14 +41,23 @@ public final class FlinkRestClient {
                             + " for " + url
                             + "; response body: " + truncateResponseBody(response.body()));
         }
-        return OBJECT_MAPPER.readTree(response.body());
+        JsonNode body;
+        try {
+            body = OBJECT_MAPPER.readTree(response.body());
+        } catch (IOException exception) {
+            throw new IOException("Flink REST returned invalid JSON for " + url, exception);
+        }
+        if (body == null) {
+            throw new IOException("Flink REST returned an empty JSON response for " + url);
+        }
+        return body;
     }
 
     public static String normalizeBaseUrl(String endpoint) {
-        if (endpoint == null || endpoint.trim().isEmpty()) {
+        if (StringUtils.isBlank(endpoint)) {
             throw new IllegalArgumentException("Flink REST endpoint is required");
         }
-        return endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
+        return StringUtils.stripEnd(endpoint.trim(), "/");
     }
 
     private static String truncateResponseBody(String body) {

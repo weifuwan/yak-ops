@@ -10,7 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Immutable point-in-time execution and table metrics. */
+/** Point-in-time execution and table metrics. */
 @Data
 @Builder(toBuilder = true)
 @NoArgsConstructor

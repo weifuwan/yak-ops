@@ -6,25 +6,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 /** Raw Flink observations before execution snapshot assembly. */
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-final class RawFlinkMetrics {
+record RawFlinkMetrics(Map<String, Long> counters, List<DataSyncSourceOffset> sourceOffsets) {
 
-    @Builder.Default
-    private Map<String, Long> counters = Collections.emptyMap();
+    RawFlinkMetrics {
+        counters = counters == null ? Collections.emptyMap() : counters;
+        sourceOffsets = sourceOffsets == null ? Collections.emptyList() : sourceOffsets;
+    }
 
-    @Builder.Default
-    private List<DataSyncSourceOffset> sourceOffsets = Collections.emptyList();
-
-    public static RawFlinkMetrics ofCounters(Map<String, Long> counters) {
-        return RawFlinkMetrics.builder().counters(counters).build();
+    static RawFlinkMetrics ofCounters(Map<String, Long> counters) {
+        return new RawFlinkMetrics(counters, Collections.emptyList());
     }
 }

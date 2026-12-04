@@ -1,41 +1,49 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
+import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
+import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
-import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
-import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.math.BigInteger;
-import java.util.Base64;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+
+import lombok.extern.slf4j.Slf4j;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Collects Flink execution metrics through the public REST API. */
+/** Collects CDC metrics exposed by the Flink JobManager REST API. */
+@Slf4j
 public final class FlinkRestMetricsCollector implements ExecutionMetricsCollector {
 
-    private static final int MAX_ERROR_BODY_LENGTH = 2_048;
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final String SOURCE_OFFSET = "yakOpsSourceOffset";
 
-    private static final List<String> METRIC_NAMES = List.of(
+    private static final Set<String> SUBTASK_METRICS = Set.of(
             "numSnapshotRecords",
             "numInsertDMLRecords",
             "numUpdateDMLRecords",
             "numDeleteDMLRecords",
             "numDDLRecords",
             "numCommittedRecords",
-            "numRecordsInErrors");
+            "numRecordsInErrors",
+            SOURCE_OFFSET);
 
-    private static final List<String> COORDINATOR_METRIC_NAMES = List.of(
+    private static final Set<String> COORDINATOR_METRICS = Set.of(
             "isSnapshotting",
             "isStreamReading",
             "numTablesSnapshotted",
@@ -47,239 +55,209 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
             "schemaPrepared");
 
     private final FlinkRestClient restClient;
-    private final FlinkMetricsSnapshotAssembler snapshotAssembler;
+    private final FlinkMetricsSnapshotAssembler snapshotAssembler = new FlinkMetricsSnapshotAssembler();
 
     public FlinkRestMetricsCollector() {
         this(new FlinkRestClient());
     }
 
-    FlinkRestMetricsCollector(HttpClient httpClient) {
-        this(new FlinkRestClient(httpClient));
-    }
-
     FlinkRestMetricsCollector(FlinkRestClient restClient) {
-        this(restClient, new FlinkMetricsSnapshotAssembler());
-    }
-
-    FlinkRestMetricsCollector(
-            FlinkRestClient restClient,
-            FlinkMetricsSnapshotAssembler snapshotAssembler) {
-        this.restClient = java.util.Objects.requireNonNull(restClient, "restClient");
-        this.snapshotAssembler = java.util.Objects.requireNonNull(snapshotAssembler, "snapshotAssembler");
+        this.restClient = Objects.requireNonNull(restClient, "restClient");
     }
 
     @Override
-    public ExecutionSnapshot collect(ExecutionHandle handle) throws Exception {
+    public ExecutionSnapshot collect(ExecutionHandle handle) throws IOException, InterruptedException {
+        if (handle == null || StringUtils.isBlank(handle.getJobId())) {
+            throw new IllegalArgumentException("Execution handle and Flink job id are required");
+        }
+
         RawFlinkMetrics raw = collectRawMetrics(handle);
+        List<TableMapping> mappings = handle.getTableMappings();
         return snapshotAssembler.assemble(
                 raw,
-                handle.getTableMappings(),
+                mappings == null ? List.of() : mappings,
                 System.currentTimeMillis());
     }
 
-    private RawFlinkMetrics collectRawMetrics(ExecutionHandle handle) throws Exception {
-        Map<String, Long> result = new LinkedHashMap<>();
-        List<DataSyncSourceOffset> sourceOffsets = new ArrayList<>();
+    private RawFlinkMetrics collectRawMetrics(ExecutionHandle handle)
+            throws IOException, InterruptedException {
+        String jobId = handle.getJobId();
         String baseUrl = FlinkRestClient.normalizeBaseUrl(handle.getRestEndpoint());
-
-        // Flink 1.20 exposes the vertex list on the JobDetails endpoint. There is no
-        // /jobs/{jobId}/vertices collection endpoint.
-        JsonNode jobResponse = getJson(baseUrl + "/jobs/" + handle.getJobId());
-        JsonNode vertices = jobResponse.path("vertices");
+        JsonNode vertices = restClient.getJson(
+                baseUrl + "/jobs/" + jobId, REQUEST_TIMEOUT).path("vertices");
         if (!vertices.isArray()) {
-            throw new IOException(
-                    "Flink REST job response does not contain a vertices array for job "
-                            + handle.getJobId()
-                            + "; response body: "
-                            + truncateResponseBody(jobResponse.toString()));
+            throw new IOException("Flink REST job response does not contain a vertices array, jobId=" + jobId);
         }
+
+        Map<String, Long> counters = new LinkedHashMap<>();
+        List<DataSyncSourceOffset> sourceOffsets = new ArrayList<>();
+        IOException lastFailure = null;
+        int unavailableEndpoints = 0;
 
         for (JsonNode vertex : vertices) {
             String vertexId = vertex.path("id").asText();
-            int parallelism = Math.max(1, vertex.path("parallelism").asInt(1));
-            for (int subtask = 0; subtask < parallelism; subtask++) {
-                String metricPath = "/jobs/" + handle.getJobId() + "/vertices/" + vertexId
-                        + "/subtasks/" + subtask + "/metrics";
-                JsonNode availableMetrics;
-                try {
-                    availableMetrics = getJson(baseUrl + metricPath);
-                } catch (IOException ignored) {
-                    // A vertex can still be initializing while its JobManager metrics are available.
-                    continue;
-                }
-                List<String> metricIds = new ArrayList<>();
-                if (availableMetrics.isArray()) {
-                    for (JsonNode metric : availableMetrics) {
-                        String metricId = metric.path("id").asText();
-                        if (isSupportedMetric(metricId) || isSourceOffsetMetric(metricId)) {
-                            metricIds.add(metricId);
-                        }
-                    }
-                }
-                if (metricIds.isEmpty()) {
-                    continue;
-                }
+            if (StringUtils.isBlank(vertexId)) {
+                log.debug("Skipping Flink vertex without an id, jobId={}", jobId);
+                continue;
+            }
 
-                String requestedMetrics = metricIds.stream()
-                        .map(value -> URLEncoder.encode(value, StandardCharsets.UTF_8))
-                        .collect(Collectors.joining(","));
-                JsonNode values;
+            int parallelism = vertex.path("parallelism").asInt(1);
+            for (int subtask = 0; subtask < parallelism; subtask++) {
+                String path = "/jobs/" + jobId + "/vertices/" + vertexId
+                        + "/subtasks/" + subtask + "/metrics";
                 try {
-                    values = getJson(baseUrl + metricPath + "?get=" + requestedMetrics);
-                } catch (IOException ignored) {
-                    continue;
-                }
-                if (values.isArray()) {
-                    for (JsonNode metric : values) {
-                        String metricId = metric.path("id").asText();
-                        String value = metric.path("value").asText();
-                        if (isSourceOffsetMetric(metricId)) {
-                            DataSyncSourceOffset offset = parseSourceOffset(value, vertexId, subtask);
-                            if (offset != null) {
-                                sourceOffsets.add(offset);
-                            }
-                            continue;
-                        }
-                        try {
-                            result.put(
-                                    vertexId + ".subtask." + subtask + "." + metricId,
-                                    Long.parseLong(value));
-                        } catch (NumberFormatException ignored) {
-                            // Non-numeric metric values are not record counters.
-                        }
+                    collectSubtaskMetrics(
+                            getMetricValues(baseUrl, path, SUBTASK_METRICS),
+                            jobId, vertexId, subtask, counters, sourceOffsets);
+                } catch (IOException exception) {
+                    unavailableEndpoints++;
+                    if (lastFailure == null) {
+                        lastFailure = new IOException(
+                                "Failed to collect Flink subtask metrics, jobId=" + jobId
+                                        + ", vertexId=" + vertexId + ", subtask=" + subtask,
+                                exception);
                     }
                 }
             }
-            collectCoordinatorMetrics(baseUrl, handle.getJobId(), vertexId, result);
+
+            try {
+                collectCoordinatorMetrics(baseUrl, jobId, vertexId, counters);
+            } catch (IOException exception) {
+                unavailableEndpoints++;
+                if (lastFailure == null) {
+                    lastFailure = new IOException(
+                            "Failed to collect Flink coordinator metrics, jobId=" + jobId
+                                    + ", vertexId=" + vertexId,
+                            exception);
+                }
+            }
         }
-        return RawFlinkMetrics.builder()
-                .counters(result)
-                .sourceOffsets(sourceOffsets)
-                .build();
+
+        if (counters.isEmpty() && sourceOffsets.isEmpty() && lastFailure != null) {
+            throw lastFailure;
+        }
+        if (unavailableEndpoints > 0) {
+            log.debug("Some Flink metric endpoints are not ready, jobId={}, unavailableEndpoints={}",
+                    jobId, unavailableEndpoints, lastFailure);
+        } else if (counters.isEmpty() && sourceOffsets.isEmpty()) {
+            log.debug("No supported Flink metrics are exposed yet, jobId={}", jobId);
+        }
+
+        return new RawFlinkMetrics(counters, sourceOffsets);
     }
 
-    private void collectCoordinatorMetrics(
-            String baseUrl, String jobId, String vertexId, Map<String, Long> result)
-            throws InterruptedException {
-        String metricPath = "/jobs/" + jobId + "/vertices/" + vertexId + "/jm-operator-metrics";
-        JsonNode availableMetrics;
-        try {
-            availableMetrics = getJson(baseUrl + metricPath);
-        } catch (IOException ignored) {
-            // Vertices without a JobManager operator coordinator expose no coordinator metrics.
-            return;
-        }
-        if (!availableMetrics.isArray()) {
+    private void collectSubtaskMetrics(
+            JsonNode values,
+            String jobId,
+            String vertexId,
+            int subtask,
+            Map<String, Long> counters,
+            List<DataSyncSourceOffset> sourceOffsets) {
+        if (values == null || !values.isArray()) {
             return;
         }
 
-        List<String> metricIds = new ArrayList<>();
-        for (JsonNode metric : availableMetrics) {
-            String metricId = metric.path("id").asText();
-            if (isSupportedCoordinatorMetric(metricId)) {
-                metricIds.add(metricId);
-            }
-        }
-        if (metricIds.isEmpty()) {
-            return;
-        }
-
-        String requestedMetrics = metricIds.stream()
-                .map(value -> URLEncoder.encode(value, StandardCharsets.UTF_8))
-                .collect(Collectors.joining(","));
-        JsonNode values;
-        try {
-            values = getJson(baseUrl + metricPath + "?get=" + requestedMetrics);
-        } catch (IOException ignored) {
-            return;
-        }
-        if (!values.isArray()) {
-            return;
-        }
         for (JsonNode metric : values) {
             String metricId = metric.path("id").asText();
             String value = metric.path("value").asText();
+            if (SOURCE_OFFSET.equals(metricName(metricId))) {
+                try {
+                    DataSyncSourceOffset offset = parseSourceOffset(value, vertexId, subtask);
+                    if (offset != null) {
+                        sourceOffsets.add(offset);
+                    }
+                } catch (IllegalArgumentException exception) {
+                    log.debug("Ignoring malformed Flink source offset, jobId={}, vertexId={}, subtask={}",
+                            jobId, vertexId, subtask, exception);
+                }
+                continue;
+            }
+
             try {
-                result.put(vertexId + ".coordinator." + metricId, Long.parseLong(value));
-            } catch (NumberFormatException ignored) {
-                // Phase and split gauges are expected to be numeric.
+                counters.put(vertexId + ".subtask." + subtask + "." + metricId, Long.parseLong(value));
+            } catch (NumberFormatException exception) {
+                log.debug("Ignoring non-numeric Flink metric, jobId={}, vertexId={}, subtask={}, metricId={}",
+                        jobId, vertexId, subtask, metricId, exception);
             }
         }
     }
 
-    private JsonNode getJson(String url) throws IOException, InterruptedException {
-        return restClient.getJson(url, Duration.ofSeconds(10));
-    }
-
-    private static String truncateResponseBody(String body) {
-        String normalized = body == null ? "" : body.replaceAll("\\s+", " ").trim();
-        if (normalized.isEmpty()) {
-            return "<empty>";
+    private void collectCoordinatorMetrics(
+            String baseUrl, String jobId, String vertexId, Map<String, Long> counters)
+            throws IOException, InterruptedException {
+        String path = "/jobs/" + jobId + "/vertices/" + vertexId + "/jm-operator-metrics";
+        JsonNode values = getMetricValues(baseUrl, path, COORDINATOR_METRICS);
+        if (values == null || !values.isArray()) {
+            return;
         }
-        if (normalized.length() > MAX_ERROR_BODY_LENGTH) {
-            return normalized.substring(0, MAX_ERROR_BODY_LENGTH) + "...";
-        }
-        return normalized;
-    }
 
-    private static boolean isSupportedMetric(String metricId) {
-        for (String metricName : METRIC_NAMES) {
-            if (metricId.equals(metricName) || metricId.endsWith("." + metricName)) {
-                return true;
+        for (JsonNode metric : values) {
+            String metricId = metric.path("id").asText();
+            try {
+                counters.put(vertexId + ".coordinator." + metricId,
+                        Long.parseLong(metric.path("value").asText()));
+            } catch (NumberFormatException exception) {
+                log.debug("Ignoring non-numeric Flink coordinator metric, jobId={}, vertexId={}, metricId={}",
+                        jobId, vertexId, metricId, exception);
             }
         }
-        return false;
     }
 
-    private static boolean isSourceOffsetMetric(String metricId) {
-        return metricId.equals("yakOpsSourceOffset") || metricId.endsWith(".yakOpsSourceOffset");
-    }
-
-    private static DataSyncSourceOffset parseSourceOffset(
-            String value, String vertexId, int subtask) {
-        if (value == null || value.isEmpty()) {
+    private JsonNode getMetricValues(String baseUrl, String path, Set<String> supportedMetrics)
+            throws IOException, InterruptedException {
+        JsonNode available = restClient.getJson(baseUrl + path, REQUEST_TIMEOUT);
+        if (!available.isArray()) {
+            log.debug("Flink metrics endpoint did not return an array, endpoint={}", baseUrl + path);
             return null;
         }
+
+        String requested = available.findValuesAsText("id").stream()
+                .filter(StringUtils::isNotBlank)
+                .filter(id -> supportedMetrics.contains(metricName(id)))
+                .map(id -> URLEncoder.encode(id, StandardCharsets.UTF_8))
+                .collect(Collectors.joining(","));
+        return StringUtils.isBlank(requested)
+                ? null
+                : restClient.getJson(baseUrl + path + "?get=" + requested, REQUEST_TIMEOUT);
+    }
+
+    private static String metricName(String metricId) {
+        return metricId.substring(metricId.lastIndexOf('.') + 1);
+    }
+
+    private static DataSyncSourceOffset parseSourceOffset(String value, String vertexId, int subtask) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+
         String[] fields = value.split("\\|", -1);
         if (fields.length != 5) {
-            return null;
+            throw new IllegalArgumentException("Expected five encoded source offset fields");
         }
-        try {
-            String type = decodeMetricField(fields[0]);
-            String sourceKey = decodeMetricField(fields[1]);
-            String displayValue = decodeMetricField(fields[2]);
-            String positionValue = decodeMetricField(fields[3]);
-            String unit = decodeMetricField(fields[4]);
-            if (type.isEmpty() || displayValue.isEmpty() || positionValue.isEmpty()) {
-                return null;
-            }
-            new BigInteger(positionValue);
-            String readerKey = vertexId + ".subtask." + subtask;
-            String stableSourceKey = (sourceKey.isEmpty() ? "default" : sourceKey)
-                    + "@" + readerKey;
-            return DataSyncSourceOffset.builder()
-                    .sourceKey(stableSourceKey)
-                    .offsetType(type)
-                    .displayValue(displayValue)
-                    .positionValue(positionValue)
-                    .unit(unit)
-                    .build();
-        } catch (IllegalArgumentException exception) {
-            return null;
+
+        String type = decodeMetricField(fields[0]);
+        String sourceKey = decodeMetricField(fields[1]);
+        String displayValue = decodeMetricField(fields[2]);
+        String positionValue = decodeMetricField(fields[3]);
+        String unit = decodeMetricField(fields[4]);
+        if (StringUtils.isAnyBlank(type, displayValue, positionValue)) {
+            throw new IllegalArgumentException("Source offset type, display value and position are required");
         }
+        new BigInteger(positionValue);
+
+        String readerKey = vertexId + ".subtask." + subtask;
+        String stableSourceKey = (StringUtils.isBlank(sourceKey) ? "default" : sourceKey)
+                + "@" + readerKey;
+        return DataSyncSourceOffset.builder()
+                .sourceKey(stableSourceKey)
+                .offsetType(type)
+                .displayValue(displayValue)
+                .positionValue(positionValue)
+                .unit(unit)
+                .build();
     }
 
     private static String decodeMetricField(String value) {
-        return new String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
+        return new String(java.util.Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
     }
-
-    private static boolean isSupportedCoordinatorMetric(String metricId) {
-        for (String metricName : COORDINATOR_METRIC_NAMES) {
-            if (metricId.equals(metricName) || metricId.endsWith("." + metricName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
 }

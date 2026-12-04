@@ -38,20 +38,20 @@ class FlinkRestMetricsCollectorMiniClusterTest {
     void collectsSingleTableSourceAndSinkMetricsWhileRunningAndAfterFinished() throws Exception {
         MiniClusterExecutionService executionService =
                 new MiniClusterExecutionService();
-        FlinkRestMetricsCollector metricsService =
+        FlinkRestMetricsCollector metricsCollector =
                 new FlinkRestMetricsCollector();
         ExecutionHandle handle = executionService.submit(
                 createPipeline(), "execution-mini-cluster-metrics", 1);
 
         try {
             ExecutionSnapshot runningSnapshot =
-                    awaitAvailableSnapshot(metricsService, handle);
+                    awaitAvailableSnapshot(metricsCollector, handle);
             assertEquals(ExecutionState.RUNNING, executionService.queryState(handle));
             assertMetrics(runningSnapshot);
 
             awaitState(executionService, handle, ExecutionState.FINISHED);
 
-            ExecutionSnapshot finalSnapshot = metricsService.collect(handle);
+            ExecutionSnapshot finalSnapshot = metricsCollector.collect(handle);
             assertMetrics(finalSnapshot);
         } finally {
             executionService.release(handle);
@@ -73,14 +73,14 @@ class FlinkRestMetricsCollectorMiniClusterTest {
     }
 
     private static ExecutionSnapshot awaitAvailableSnapshot(
-                                                                    FlinkRestMetricsCollector metricsService,
+                                                                    FlinkRestMetricsCollector metricsCollector,
                                                                     ExecutionHandle handle) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
         Exception lastException = null;
         ExecutionSnapshot lastSnapshot = null;
         while (System.nanoTime() < deadline) {
             try {
-                lastSnapshot = metricsService.collect(handle);
+                lastSnapshot = metricsCollector.collect(handle);
                 if ("AVAILABLE".equals(lastSnapshot.getMetricsState())
                         && !lastSnapshot.getTables().isEmpty()) {
                     return lastSnapshot;

@@ -53,7 +53,7 @@ public class ExecutionCoordinator {
             ReportPublisher reportPublisher) {
         this.context = context;
         this.executionService = java.util.Objects.requireNonNull(executionService, "executionService");
-        this.metricsCollector = metricsCollector;
+        this.metricsCollector = java.util.Objects.requireNonNull(metricsCollector, "metricsCollector");
         this.executionReporter = new ExecutionReporter(reportPublisher);
     }
 
@@ -185,7 +185,8 @@ public class ExecutionCoordinator {
                 try {
                     currentExecutionService.release(current);
                 } catch (Exception exception) {
-                    log.warn("Failed to release CDC execution, executionId={}", current.getExecutionId(), exception);
+                    log.warn("Failed to release CDC execution, taskInstanceId={}, executionId={}, jobId={}",
+                            current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
                 } finally {
                     handle = null;
                     activeExecutionService = null;
@@ -291,37 +292,34 @@ public class ExecutionCoordinator {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception exception) {
-            log.warn("Failed to collect latest Flink checkpoint, executionId={}",
-                    current.getExecutionId(), exception);
+            log.warn("Failed to collect latest Flink checkpoint, taskInstanceId={}, executionId={}, jobId={}",
+                    current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
             return previous;
         }
     }
 
     private ExecutionSnapshot collectOrReuse(
-                                                     ExecutionHandle current,
-                                                     ExecutionSnapshot previous) {
+            ExecutionHandle current,
+            ExecutionSnapshot previous) throws InterruptedException {
         try {
             ExecutionSnapshot collected = metricsCollector.collect(current);
             if (collected == null) {
-                throw new IllegalStateException("Metrics collector returned an empty snapshot");
+                throw new IllegalStateException("Metrics collector returned a null snapshot");
             }
-            if (previous == null) {
-                return collected;
-            }
-            if ("UNAVAILABLE".equals(collected.getMetricsState())) {
-                // Keep the timestamp of the last successful sample; a failed poll must not
-                // make old counters look freshly collected.
+            if (previous != null && "UNAVAILABLE".equals(collected.getMetricsState())) {
+                // Keep the last successful sample timestamp when the current poll has no metrics.
                 return previous.toBuilder()
                         .metricsState("STALE")
                         .errorMessage(collected.getErrorMessage())
                         .build();
             }
-            // A partial response is still a point-in-time snapshot. Do not fill missing
-            // counters or tables with values from an older sample.
             return collected;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw exception;
         } catch (Exception exception) {
-            log.warn("Failed to collect Flink CDC metrics, executionId={}",
-                    current.getExecutionId(), exception);
+            log.warn("Failed to collect Flink CDC metrics, taskInstanceId={}, executionId={}, jobId={}",
+                    current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
             if (previous != null) {
                 return previous.toBuilder()
                         .metricsState("STALE")

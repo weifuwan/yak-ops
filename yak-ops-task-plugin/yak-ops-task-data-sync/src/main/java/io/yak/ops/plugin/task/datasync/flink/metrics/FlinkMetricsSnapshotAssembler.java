@@ -1,17 +1,19 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
+import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,24 +31,14 @@ final class FlinkMetricsSnapshotAssembler {
     private static final String SNAPSHOT_SPLITS_REMAINING = "numSnapshotSplitsRemaining";
     private static final String SNAPSHOT_SPLITS_FINISHED = "numSnapshotSplitsFinished";
 
-    ExecutionSnapshot assemble(
-            RawFlinkMetrics raw,
-            List<TableMapping> mappings,
-            long collectedAt) {
-        Map<String, Long> metrics = raw == null ? Collections.emptyMap() : raw.getCounters();
-        List<DataSyncSourceOffset> sourceOffsets =
-                raw == null || raw.getSourceOffsets() == null
-                        ? Collections.emptyList()
-                        : raw.getSourceOffsets();
-        return aggregate(metrics, collectedAt, mappings).toBuilder()
-                .sourceOffsets(sourceOffsets)
+    ExecutionSnapshot assemble(RawFlinkMetrics raw, List<TableMapping> mappings, long collectedAt) {
+        return aggregate(raw.counters(), collectedAt, mappings).toBuilder()
+                .sourceOffsets(raw.sourceOffsets())
                 .build();
     }
 
     private ExecutionSnapshot aggregate(
-                                                Map<String, Long> metrics, long collectedAt,
-                                                List<TableMapping> mappings) {
-        Map<String, Long> availableMetrics = metrics == null ? Collections.emptyMap() : metrics;
+            Map<String, Long> metrics, long collectedAt, List<TableMapping> mappings) {
         CounterSet summary = new CounterSet();
         Map<String, CounterSet> sourceCounters = new LinkedHashMap<>();
         Map<String, CounterSet> sinkCounters = new LinkedHashMap<>();
@@ -58,12 +50,9 @@ final class FlinkMetricsSnapshotAssembler {
         Long sourceTablesRemaining = null;
         Long schemaTablesPreparedMetric = null;
 
-        for (Map.Entry<String, Long> entry : availableMetrics.entrySet()) {
+        for (Map.Entry<String, Long> entry : metrics.entrySet()) {
             String metricId = entry.getKey();
             Long value = entry.getValue();
-            if (metricId == null || value == null) {
-                continue;
-            }
             String metricName = metricId.substring(metricId.lastIndexOf('.') + 1);
             String tableId = extractTableIdentifier(metricId);
             if (tableId != null && "schemaPrepared".equals(metricName)) {
@@ -95,7 +84,9 @@ final class FlinkMetricsSnapshotAssembler {
                         schemaTablesPreparedMetric = max(schemaTablesPreparedMetric, value);
                         continue;
                     default:
-                        summary.add(metricName, value);
+                        if (isSourceMetric(metricName) || COMMITTED.equals(metricName)) {
+                            summary.add(metricName, value);
+                        }
                         continue;
                 }
             }
@@ -136,7 +127,7 @@ final class FlinkMetricsSnapshotAssembler {
         String state = snapshotRecords == null || committedRecords == null
                 ? "PARTIAL"
                 : "AVAILABLE";
-        if (availableMetrics.isEmpty()) {
+        if (metrics.isEmpty()) {
             state = "UNAVAILABLE";
         }
 
@@ -167,11 +158,8 @@ final class FlinkMetricsSnapshotAssembler {
                                                                 Map<String, CounterSet> sinkCounters,
                                                                 List<TableMapping> mappings) {
         List<TableMetrics> tables = new ArrayList<>();
-        if (mappings != null && !mappings.isEmpty()) {
+        if (!mappings.isEmpty()) {
             for (TableMapping mapping : mappings) {
-                if (mapping == null) {
-                    continue;
-                }
                 if (!mapping.isDatabaseScope()) {
                     tables.add(toTableMetrics(
                             mapping.getSourceTable(),
@@ -263,14 +251,14 @@ final class FlinkMetricsSnapshotAssembler {
             return exact;
         }
 
-        String normalized = normalizeTable(table);
+        String normalized = StringUtils.trimToEmpty(table).toLowerCase(Locale.ROOT);
         CounterSet caseInsensitiveMatch = null;
         for (Map.Entry<String, CounterSet> entry : counters.entrySet()) {
             String candidate = entry.getKey();
             if (candidate.equals(table) || candidate.endsWith("." + table)) {
                 return entry.getValue();
             }
-            String normalizedCandidate = normalizeTable(candidate);
+            String normalizedCandidate = StringUtils.trimToEmpty(candidate).toLowerCase(Locale.ROOT);
             if (normalizedCandidate.equals(normalized)
                     || normalizedCandidate.endsWith("." + normalized)) {
                 if (caseInsensitiveMatch != null && caseInsensitiveMatch != entry.getValue()) {
@@ -281,10 +269,6 @@ final class FlinkMetricsSnapshotAssembler {
             }
         }
         return caseInsensitiveMatch;
-    }
-
-    private static String normalizeTable(String table) {
-        return table == null ? "" : table.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private static boolean isSourceMetric(String name) {
@@ -307,7 +291,7 @@ final class FlinkMetricsSnapshotAssembler {
             Long remaining = counters.value(SNAPSHOT_SPLITS_REMAINING);
             Long planned = processed == null && remaining == null
                     ? null
-                    : valueOrZero(processed) + valueOrZero(remaining);
+                    : (processed == null ? 0L : processed) + (remaining == null ? 0L : remaining);
             result.add(TableSplitMetrics.builder()
                     .tableIdentifier(entry.getKey())
                     .plannedSplits(planned)
@@ -323,10 +307,6 @@ final class FlinkMetricsSnapshotAssembler {
 
     private static Long max(Long left, Long right) {
         return left == null ? right : Math.max(left, right);
-    }
-
-    private static long valueOrZero(Long value) {
-        return value == null ? 0L : value;
     }
 
     private static Integer safeCount(long value) {
@@ -398,9 +378,7 @@ final class FlinkMetricsSnapshotAssembler {
         private final Map<String, Long> values = new HashMap<>();
 
         private void add(String name, Long value) {
-            if (isSnapshotSplitMetric(name) && value != null) {
-                values.put(name, value);
-            }
+            values.put(name, value);
         }
 
         private Long value(String name) {
@@ -413,9 +391,7 @@ final class FlinkMetricsSnapshotAssembler {
         private final Map<String, Long> values = new HashMap<>();
 
         private void add(String name, Long value) {
-            if (isSupported(name) && value != null) {
-                values.merge(name, value, Long::sum);
-            }
+            values.merge(name, value, Long::sum);
         }
 
         private Long value(String name) {
@@ -431,10 +407,5 @@ final class FlinkMetricsSnapshotAssembler {
             return false;
         }
 
-        private boolean isSupported(String name) {
-            return SNAPSHOT.equals(name) || INSERT.equals(name) || UPDATE.equals(name)
-                    || DELETE.equals(name) || DDL.equals(name) || COMMITTED.equals(name)
-                    || ERRORS.equals(name);
-        }
     }
 }
