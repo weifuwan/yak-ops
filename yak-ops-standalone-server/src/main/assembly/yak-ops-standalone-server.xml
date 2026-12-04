@@ -128,6 +128,9 @@
 
                 <!-- These implementations are bundled by their respective connector plugins. -->
                 <exclude>org.apache.flink:flink-connector-jdbc</exclude>
+                <!-- Flink JDBC 3.3 splits its runtime into this transitive core artifact.
+                     It is shaded into the isolated JDBC plugin and must not enter application libs. -->
+                <exclude>org.apache.flink:flink-connector-jdbc-core</exclude>
                 <exclude>org.apache.doris:flink-doris-connector-1.20</exclude>
                 <exclude>mysql:mysql-connector-java</exclude>
 
