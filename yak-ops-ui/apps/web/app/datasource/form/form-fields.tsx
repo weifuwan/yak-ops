@@ -20,7 +20,7 @@ import type { useDataSourceForm } from "./use-data-source-form";
 import { AdvancedProperties } from "./advanced-properties";
 
 export function DataSourceFormFields({ form }: { form: ReturnType<typeof useDataSourceForm> }) {
-  const { intl, values, errors, patch, isOracle, isSSH, isOceanBase, optionRules } = form;
+  const { intl, values, errors, patch, isOracle, isSSH, isOceanBase, isDoris, optionRules } = form;
 
   const nameField = (
     <Field
@@ -129,6 +129,36 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
         </Field>
       </div>
     </div>
+  );
+
+  const dorisHttpPortField = (
+    <Field
+      invalid={Boolean(errors.httpPort)}
+      className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3"
+    >
+      <FieldLabel required htmlFor="datasource-doris-http-port" className="pt-1.5 text-xs leading-4">
+        FE HTTP 端口（Sink）
+      </FieldLabel>
+      <div className="min-w-0">
+        <Input
+          id="datasource-doris-http-port"
+          required
+          size="small"
+          variant="outlined"
+          inputMode="numeric"
+          value={values.httpPort}
+          aria-invalid={Boolean(errors.httpPort) || undefined}
+          placeholder="8030"
+          onChange={(event) => patch("httpPort", event.target.value)}
+        />
+        <p className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
+          Doris Sink 写入使用的 FE HTTP 端口，默认 8030。
+        </p>
+        <FieldError match={Boolean(errors.httpPort)} className="mt-1">
+          {errors.httpPort}
+        </FieldError>
+      </div>
+    </Field>
   );
 
   const databaseField = (
@@ -348,6 +378,7 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
     <>
       {jdbcPreviewField}
       {connectionAddressField}
+      {isDoris ? dorisHttpPortField : null}
       {databaseField}
       {isOceanBase ? oceanBaseModeField : null}
       {accessIdentityField}
