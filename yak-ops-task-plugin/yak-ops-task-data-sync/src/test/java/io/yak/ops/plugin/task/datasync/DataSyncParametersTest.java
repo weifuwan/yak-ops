@@ -76,9 +76,9 @@ class DataSyncParametersTest {
         assertTrue(mapping.isDatabaseScope());
         assertTrue(mapping.isSchemaScope());
         assertTrue(mapping.matchesSourceTable("src_db.public.orders"));
-        assertEquals("dst_db.public__orders", mapping.resolveSinkTable("src_db.public.orders"));
-        assertTrue(mapping.matchesSinkTable("dst_db.public__orders"));
-        assertEquals("src_db.public.orders", mapping.resolveSourceTable("dst_db.public__orders"));
+        assertEquals("dst_db_public.orders", mapping.resolveSinkTable("src_db.public.orders"));
+        assertTrue(mapping.matchesSinkTable("dst_db_public.orders"));
+        assertEquals("src_db.public.orders", mapping.resolveSourceTable("dst_db_public.orders"));
     }
 
     @Test

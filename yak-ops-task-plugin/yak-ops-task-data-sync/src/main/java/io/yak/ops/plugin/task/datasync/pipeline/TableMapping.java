@@ -68,9 +68,9 @@ public class TableMapping {
 
     public boolean matchesSinkTable(String actualTable) {
         if (schemaScope) {
-            return actualTable != null
-                    && normalize(actualTable).startsWith(normalize(sinkDatabase(sinkTable)) + ".")
-                    && actualTable.substring(actualTable.indexOf('.') + 1).contains("__");
+            String[] parts = split(actualTable);
+            return parts.length == 2
+                    && normalize(parts[0]).startsWith(normalize(sinkDatabasePrefix(sinkTable)) + "_");
         }
         return databaseScope
                 ? matchesDatabasePattern(actualTable, sinkTable, ".<>")
@@ -83,7 +83,7 @@ public class TableMapping {
             if (parts.length != 3) {
                 return sinkTable;
             }
-            return sinkDatabase(sinkTable) + "." + parts[1] + "__" + parts[2];
+            return sinkDatabasePrefix(sinkTable) + "_" + parts[1] + "." + parts[2];
         }
         if (!databaseScope) {
             return sinkTable;
@@ -93,17 +93,16 @@ public class TableMapping {
 
     public String resolveSourceTable(String actualSinkTable) {
         if (schemaScope) {
-            if (!matchesSinkTable(actualSinkTable)) {
+            String[] parts = split(actualSinkTable);
+            String prefix = sinkDatabasePrefix(sinkTable);
+            if (parts.length != 2 || !normalize(parts[0]).startsWith(normalize(prefix) + "_")) {
                 return sourceTable;
             }
-            String suffix = actualSinkTable.substring(actualSinkTable.indexOf('.') + 1);
-            int separator = suffix.indexOf("__");
-            if (separator <= 0 || separator == suffix.length() - 2) {
+            String schema = parts[0].substring(prefix.length() + 1);
+            if (schema.isEmpty()) {
                 return sourceTable;
             }
-            return sourceDatabase(sourceTable) + "."
-                    + suffix.substring(0, separator) + "."
-                    + suffix.substring(separator + 2);
+            return sourceDatabase(sourceTable) + "." + schema + "." + parts[1];
         }
         if (!databaseScope) {
             return sourceTable;
@@ -116,7 +115,7 @@ public class TableMapping {
         return sourceParts.length == 3
                 && sourceParts[1].equals("(.*)")
                 && sourceParts[2].equals("(.*)")
-                && sink.matches("[A-Za-z0-9_$-]+\\.\\$1__\\$2");
+                && sink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2");
     }
 
     private static boolean matchesDatabasePattern(String actualTable, String pattern, String suffix) {
@@ -137,9 +136,13 @@ public class TableMapping {
         return separator < 0 ? pattern : pattern.substring(0, separator);
     }
 
-    private static String sinkDatabase(String pattern) {
+    private static String sinkDatabasePrefix(String pattern) {
         int separator = pattern.indexOf('.');
-        return separator < 0 ? pattern : pattern.substring(0, separator);
+        String databasePattern = separator < 0 ? pattern : pattern.substring(0, separator);
+        String capture = "_$1";
+        return databasePattern.endsWith(capture)
+                ? databasePattern.substring(0, databasePattern.length() - capture.length())
+                : databasePattern;
     }
 
     private static String tableName(String tablePath) {
