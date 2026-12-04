@@ -30,6 +30,7 @@ public class ExecutionCoordinator {
 
     private static final long STATE_POLL_INTERVAL_MILLIS = 1_000L;
     private static final long METRICS_POLL_INTERVAL_MILLIS = 5_000L;
+    private static final long SAVEPOINT_READINESS_TIMEOUT_MILLIS = 30_000L;
 
     private final TaskExecutionContext context;
     private final ExecutionService executionService;
@@ -225,6 +226,7 @@ public class ExecutionCoordinator {
             throw new IllegalStateException("CDC execution is not active");
         }
         try {
+            waitForSavepointReadiness(current);
             String restorePath = executionService.stopWithSavepoint(current);
             if (restorePath == null || restorePath.trim().isEmpty()) {
                 throw new IllegalStateException("Flink did not return a savepoint path");
@@ -245,6 +247,23 @@ public class ExecutionCoordinator {
 
     public boolean isCancellationConfirmed() {
         return cancellationConfirmed;
+    }
+
+    private void waitForSavepointReadiness(ExecutionHandle current) throws Exception {
+        long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(SAVEPOINT_READINESS_TIMEOUT_MILLIS);
+        while (!executionService.areAllTasksRunning(current)) {
+            ExecutionState state = executionService.queryState(current);
+            if (state == null || state.isTerminal()) {
+                throw new IllegalStateException(
+                        "Cannot create Savepoint because the Flink job is not running (state=" + state + ")");
+            }
+            if (System.nanoTime() >= deadline) {
+                throw new IllegalStateException(
+                        "Flink tasks did not all reach RUNNING within 30 seconds; no Savepoint was created");
+            }
+            Thread.sleep(STATE_POLL_INTERVAL_MILLIS);
+        }
     }
 
     private void dispatchCancellation() throws Exception {
