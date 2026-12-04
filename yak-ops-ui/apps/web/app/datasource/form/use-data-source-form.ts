@@ -62,6 +62,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
   const isOracle = normalizeDataSourceType(values.dbType) === "ORACLE";
   const isSSH = normalizeDataSourceType(values.dbType) === "SSH";
   const isOceanBase = normalizeDataSourceType(values.dbType) === "OCEANBASE";
+  const isDoris = normalizeDataSourceType(values.dbType) === "DORIS";
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +75,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
       jdbcUrl: original.jdbcUrl || "",
       host: original.host || DEFAULT_HOST,
       port: original.port || defaultPort(dbType),
+      httpPort: original.httpPort || (dbType === "DORIS" ? "8030" : ""),
       database: original.database || "",
       username: original.username || "",
       password: original.password || "",
@@ -188,6 +190,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
       "jdbcUrl",
       "host",
       "port",
+      "httpPort",
       "database",
       "username",
       "properties",
@@ -295,6 +298,14 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
         next.port = intl.formatMessage({ id: "pages.datasource.form.portInvalid" });
       if (!isSSH && !values.database.trim())
         next.database = intl.formatMessage({ id: "pages.datasource.form.databaseRequired" });
+      if (isDoris) {
+        const httpPort = Number(values.httpPort);
+        if (!values.httpPort.trim()) {
+          next.httpPort = "FE HTTP 端口不能为空";
+        } else if (!Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535) {
+          next.httpPort = "FE HTTP 端口必须是 1 到 65535 之间的整数";
+        }
+      }
 
       const propertyKeys = values.properties.map((property) => property.key.trim());
       const normalizedPropertyKeys = propertyKeys.map(normalizePropertyKey);
@@ -331,6 +342,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
     return {
       host: values.host.trim(),
       port: Number(values.port),
+      ...(isDoris ? { httpPort: Number(values.httpPort) } : {}),
       database: isSSH ? "" : values.database.trim(),
       username: values.username.trim(),
       password: values.password,
@@ -421,6 +433,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
             jdbcUrl: "",
             host: DEFAULT_HOST,
             port: defaultPort(normalizedType),
+            httpPort: normalizedType === "DORIS" ? "8030" : "",
             database: "",
             username: "",
             password: "",
@@ -442,6 +455,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
     isOracle,
     isSSH,
     isOceanBase,
+    isDoris,
     testing,
     submitting,
     createStep,
