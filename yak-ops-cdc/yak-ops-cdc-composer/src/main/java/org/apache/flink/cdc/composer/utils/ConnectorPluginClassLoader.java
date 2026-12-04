@@ -25,7 +25,8 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
     private static final List<String> PARENT_FIRST_PREFIXES =
             List.of(
                     "java.",
-                    "javax.",
+                    "javax.annotation.",
+                    "javax.xml.",
                     "jdk.",
                     "sun.",
                     "org.slf4j.",
