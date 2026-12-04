@@ -221,6 +221,18 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void usesConfiguredDorisFeHttpPort() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink"))
+                .put("type", "doris");
+
+        JsonNode pipeline = YAML.readTree(
+                new DataSyncPipelineBuilder().build(dorisContext(18030), parameters));
+        assertEquals("doris-fe:18030,doris-fe-2:18030",
+                pipeline.path("sink").path("fenodes").asText());
+    }
+
+    @Test
     void selectsDorisBatchSinkForOfflinePipelines() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         com.fasterxml.jackson.databind.node.ObjectNode source =
@@ -302,17 +314,24 @@ class DataSyncPipelineBuilderTest {
     }
 
     private static TaskExecutionContext dorisContext() {
+        return dorisContext(null);
+    }
+
+    private static TaskExecutionContext dorisContext(Integer httpPort) {
         TaskExecutionContext context = context();
         DataSourceParameters target = (DataSourceParameters) context.getResourceParametersHelper()
                 .getResourceParameters(ResourceType.DATASOURCE, 2);
         target.setType(DbType.DORIS);
-        target.setConnectionParams(JSONUtils.toJsonString(java.util.Map.of(
-                "address", "jdbc:mysql:loadbalance://doris-fe:9030,doris-fe-2:9030",
-                "jdbcUrl", "jdbc:mysql:loadbalance://doris-fe:9030,doris-fe-2:9030/dst_db",
-                "database", "dst_db",
-                "user", "writer",
-                "password", "secret_target",
-                "httpPort", 8030)));
+        java.util.Map<String, Object> connectionParams = new java.util.LinkedHashMap<>();
+        connectionParams.put("address", "jdbc:mysql:loadbalance://doris-fe:9030,doris-fe-2:9030");
+        connectionParams.put("jdbcUrl", "jdbc:mysql:loadbalance://doris-fe:9030,doris-fe-2:9030/dst_db");
+        connectionParams.put("database", "dst_db");
+        connectionParams.put("user", "writer");
+        connectionParams.put("password", "secret_target");
+        if (httpPort != null) {
+            connectionParams.put("httpPort", httpPort);
+        }
+        target.setConnectionParams(JSONUtils.toJsonString(connectionParams));
         return context;
     }
 
