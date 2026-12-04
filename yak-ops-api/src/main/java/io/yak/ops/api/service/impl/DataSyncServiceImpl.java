@@ -13,6 +13,7 @@ import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleContext;
 import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
+import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
@@ -115,6 +116,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     private final WorkflowInstanceDao workflowInstanceDao;
     private final WorkflowTaskRelationDao workflowTaskRelationDao;
     private final WorkflowDefinitionService workflowDefinitionService;
+    private final WorkflowInstanceService workflowInstanceService;
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
     private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
@@ -507,6 +509,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     }
 
     private void archiveTask(TaskDefinition definition, WorkflowDefinition workflow) {
+        workflowInstanceService.deleteWorkflowInstanceByWorkflowDefinitionCode(workflow.getCode());
         definition.setFlag(Flag.NO);
         workflow.setFlag(Flag.NO);
         if (!taskDefinitionDao.updateById(definition)) {
