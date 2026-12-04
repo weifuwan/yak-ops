@@ -42,7 +42,7 @@ JDBC_SOURCE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-p
 JDBC_PLUGIN_JARS=("${PLUGIN_ROOT}/jdbc"/*.jar)
 if (( ${#JDBC_PLUGIN_JARS[@]} != 2 )); then
     echo "Connector packaging verification failed: expected exactly 2 JDBC plugin component JARs in ${PLUGIN_ROOT}/jdbc, found ${#JDBC_PLUGIN_JARS[@]}." >&2
-    printf '  %s\\n' "${JDBC_PLUGIN_JARS[@]}" >&2
+    printf '  %s\n' "${JDBC_PLUGIN_JARS[@]}" >&2
     exit 1
 fi
 DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
