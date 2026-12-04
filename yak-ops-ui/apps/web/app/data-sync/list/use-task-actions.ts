@@ -25,6 +25,7 @@ export type TaskCommand =
       task: DataSyncTaskRecord;
       instanceId: string;
       action: DataSyncInstanceAction;
+      savepoint?: boolean;
     };
 
 export function useTaskListActions(scope: string) {
@@ -36,7 +37,7 @@ export function useTaskListActions(scope: string) {
         case "run":
           return runDataSyncTask(command.task.workflowCode, command.options);
         case "instance-action":
-          return operateDataSyncInstance(command.instanceId, command.action);
+          return operateDataSyncInstance(command.instanceId, command.action, command.savepoint);
         case "publish":
           await publishDataSyncTask(command.task.id, {
             version: command.task.definitionVersion,
@@ -62,7 +63,9 @@ export function useTaskListActions(scope: string) {
         const label = dataSyncInstanceActionLabel(command.task.syncType, command.action);
         const actionResult = result as DataSyncInstanceActionResult | undefined;
         if (command.action === "STOP" && command.task.syncType === "REALTIME") {
-          toast.success("实时任务已停止，恢复点已保存");
+          toast.success(command.savepoint === false
+            ? "实时任务已停止，未生成新的 Savepoint"
+            : "实时任务已停止，Savepoint 已保存");
         } else if (actionResult?.newWorkflowInstanceId) {
           toast.success(
             `${label}请求已提交，新工作流实例 #${actionResult.newWorkflowInstanceId}`,
