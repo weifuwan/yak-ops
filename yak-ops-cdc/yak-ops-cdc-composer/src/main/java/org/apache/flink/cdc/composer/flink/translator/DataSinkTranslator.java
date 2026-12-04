@@ -93,35 +93,37 @@ public class DataSinkTranslator {
             boolean isBatchMode,
             OperatorID schemaOperatorID,
             OperatorUidGenerator operatorUidGenerator) {
-        // Get sink provider
-        EventSinkProvider eventSinkProvider = dataSink.getEventSinkProvider();
-        String sinkName = generateSinkName(sinkDef);
-        if (eventSinkProvider instanceof FlinkSinkProvider) {
-            // Sink V2
-            FlinkSinkProvider sinkProvider = (FlinkSinkProvider) eventSinkProvider;
-            Sink<Event> sink = sinkProvider.getSink();
-            sinkTo(
-                    input,
-                    parallelism,
-                    sink,
-                    sinkName,
-                    isBatchMode,
-                    schemaOperatorID,
-                    operatorUidGenerator);
-        } else if (eventSinkProvider instanceof FlinkSinkFunctionProvider) {
-            // SinkFunction
-            FlinkSinkFunctionProvider sinkFunctionProvider =
-                    (FlinkSinkFunctionProvider) eventSinkProvider;
-            SinkFunction<Event> sinkFunction = sinkFunctionProvider.getSinkFunction();
-            sinkTo(
-                    input,
-                    parallelism,
-                    sinkFunction,
-                    sinkName,
-                    isBatchMode,
-                    schemaOperatorID,
-                    operatorUidGenerator);
-        }
+        FactoryDiscoveryUtils.withContextClassLoader(
+                dataSink.getClass().getClassLoader(),
+                () -> {
+                    EventSinkProvider eventSinkProvider = dataSink.getEventSinkProvider();
+                    String sinkName = generateSinkName(sinkDef);
+                    if (eventSinkProvider instanceof FlinkSinkProvider) {
+                        FlinkSinkProvider sinkProvider = (FlinkSinkProvider) eventSinkProvider;
+                        Sink<Event> sink = sinkProvider.getSink();
+                        sinkTo(
+                                input,
+                                parallelism,
+                                sink,
+                                sinkName,
+                                isBatchMode,
+                                schemaOperatorID,
+                                operatorUidGenerator);
+                    } else if (eventSinkProvider instanceof FlinkSinkFunctionProvider) {
+                        FlinkSinkFunctionProvider sinkFunctionProvider =
+                                (FlinkSinkFunctionProvider) eventSinkProvider;
+                        SinkFunction<Event> sinkFunction = sinkFunctionProvider.getSinkFunction();
+                        sinkTo(
+                                input,
+                                parallelism,
+                                sinkFunction,
+                                sinkName,
+                                isBatchMode,
+                                schemaOperatorID,
+                                operatorUidGenerator);
+                    }
+                    return null;
+                });
     }
 
     @VisibleForTesting
