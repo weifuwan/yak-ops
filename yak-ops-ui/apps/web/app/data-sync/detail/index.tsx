@@ -19,6 +19,7 @@ import { useTaskInformation, useDetailScope } from "./use-task-information";
 import { useExecutionHistory } from "./use-execution-history";
 import { useExecutionActions } from "./use-execution-actions";
 import { dataSyncInstanceStatusMeta } from "../execution/execution-detail";
+import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
 
 export function DataSyncTaskDetailPage() {
   const basePath = "/data-sync";
@@ -29,6 +30,7 @@ export function DataSyncTaskDetailPage() {
   const realtime = task?.syncType === "REALTIME";
   const supportsScheduling = task?.syncType === "OFFLINE" && !task?.archived;
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
   const [historyScheduleId, setHistoryScheduleId] = useState<string>();
   const schedules = useTaskSchedules(supportsScheduling && taskId ? [taskId] : []);
   const hasEnabledSchedule = Boolean(taskId && schedules.records.get(taskId)?.enabled);
@@ -152,7 +154,7 @@ export function DataSyncTaskDetailPage() {
                             : "启动中"}
                     </span>
                     {cancelWorkflowInstanceId && activeInstance?.id ? (
-                      <Button variant="secondary" size="sm" isPending={canceling} onClick={() => void cancel()}>
+                      <Button variant="secondary" size="sm" isPending={canceling} onClick={() => setStopConfirmOpen(true)}>
                         停止
                       </Button>
                     ) : null}
@@ -230,6 +232,20 @@ export function DataSyncTaskDetailPage() {
           }}
         />
       ) : null}
+      <InstanceActionConfirmDialog
+        open={stopConfirmOpen}
+        syncType={realtime ? "REALTIME" : "OFFLINE"}
+        action="STOP"
+        taskName={task.name}
+        instanceId={activeInstance?.id}
+        pending={canceling}
+        onCancel={() => setStopConfirmOpen(false)}
+        onConfirm={(savepoint) => {
+          void cancel(savepoint).then((stopped) => {
+            if (stopped) setStopConfirmOpen(false);
+          });
+        }}
+      />
     </div>
   );
 }
