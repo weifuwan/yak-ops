@@ -60,4 +60,51 @@ for jar_file in "${LIBS_DIR}"/*.jar; do
     fi
 done
 
-echo "CDC packaging verified: the MySQL pipeline main JAR contains the JDBC-properties-aware MySqlConnection implementation, with no duplicate copy in standalone libs."
+# The JDBC Source and Sink must not define the same catalog class in separate JARs.
+# The source catalog lives under .source.catalog; the only class with this FQN
+# in the runtime distribution must be the JDBC Sink API interface from jdbc-core.
+JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/JdbcCatalog.class'
+JDBC_CATALOG_CLASS_NAME='org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog'
+ABSTRACT_JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/AbstractJdbcCatalog.class'
+JDBC_CATALOG_JARS=()
+
+for jar_file in "${LIBS_DIR}"/*.jar; do
+    [[ -f "${jar_file}" ]] || continue
+
+    if ! jar tf "${jar_file}" > "${ENTRIES_FILE}"; then
+        echo "CDC packaging verification failed: cannot inspect ${jar_file}" >&2
+        exit 1
+    fi
+
+    if grep -Fxq "${JDBC_CATALOG_CLASS}" "${ENTRIES_FILE}"; then
+        JDBC_CATALOG_JARS+=("${jar_file}")
+    fi
+done
+
+if (( ${#JDBC_CATALOG_JARS[@]} != 1 )); then
+    echo "CDC packaging verification failed: expected exactly one ${JDBC_CATALOG_CLASS} definition in standalone libs, found ${#JDBC_CATALOG_JARS[@]}." >&2
+    printf '  %s\n' "${JDBC_CATALOG_JARS[@]}" >&2
+    exit 1
+fi
+
+JDBC_CATALOG_JAR="${JDBC_CATALOG_JARS[0]}"
+if ! jar tf "${JDBC_CATALOG_JAR}" | grep -Fxq "${ABSTRACT_JDBC_CATALOG_CLASS}"; then
+    echo "CDC packaging verification failed: ${JDBC_CATALOG_JAR} contains ${JDBC_CATALOG_CLASS}, but not its matching AbstractJdbcCatalog implementation." >&2
+    exit 1
+fi
+
+JDBC_CATALOG_API="$(javap -classpath "${JDBC_CATALOG_JAR}" "${JDBC_CATALOG_CLASS_NAME}")"
+if ! grep -Fq "interface ${JDBC_CATALOG_CLASS_NAME}" <<< "${JDBC_CATALOG_API}"; then
+    echo "CDC packaging verification failed: ${JDBC_CATALOG_CLASS_NAME} must be the JDBC Sink interface, not a JDBC Source implementation." >&2
+    printf '%s\n' "${JDBC_CATALOG_API}" >&2
+    exit 1
+fi
+
+ABSTRACT_JDBC_CATALOG_API="$(javap -classpath "${JDBC_CATALOG_JAR}" org.apache.flink.cdc.connectors.jdbc.catalog.AbstractJdbcCatalog)"
+if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATALOG_API}"; then
+    echo "CDC packaging verification failed: AbstractJdbcCatalog does not implement the packaged JDBC Sink catalog interface." >&2
+    printf '%s\n' "${ABSTRACT_JDBC_CATALOG_API}" >&2
+    exit 1
+fi
+
+echo "CDC packaging verified: the MySQL pipeline main JAR contains the JDBC-properties-aware MySqlConnection implementation, with no duplicate copy in standalone libs and an isolated JDBC Source/Sink catalog API."
