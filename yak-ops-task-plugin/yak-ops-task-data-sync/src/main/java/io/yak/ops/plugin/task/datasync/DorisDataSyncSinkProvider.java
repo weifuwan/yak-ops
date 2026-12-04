@@ -48,7 +48,9 @@ public final class DorisDataSyncSinkProvider implements DataSyncSinkProvider {
         }
 
         JsonNode rawParameters = JSONUtils.parseObject(sink.getConnectionParams(), JsonNode.class);
-        int feHttpPort = rawParameters.path("httpPort").asInt(DEFAULT_FE_HTTP_PORT);
+        int feHttpPort = rawParameters == null
+                ? DEFAULT_FE_HTTP_PORT
+                : rawParameters.path("httpPort").asInt(DEFAULT_FE_HTTP_PORT);
         if (feHttpPort < 1 || feHttpPort > 65535) {
             throw new IllegalArgumentException("Doris FE HTTP port must be between 1 and 65535");
         }
