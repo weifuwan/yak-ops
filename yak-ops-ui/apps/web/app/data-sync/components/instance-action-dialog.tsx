@@ -101,7 +101,9 @@ export function InstanceActionConfirmDialog({
     >
       {action ? (
         <div className="space-y-2 text-sm">
-          <p>{dataSyncInstanceActionDescription(syncType, action)}</p>
+          {!(syncType === "REALTIME" && action === "STOP") ? (
+            <p>{dataSyncInstanceActionDescription(syncType, action)}</p>
+          ) : null}
           {showSavepointOption ? (
             <div className="space-y-2 rounded-md border border-[var(--yak-components-panel-border)] px-3 py-3">
               <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -114,8 +116,8 @@ export function InstanceActionConfirmDialog({
               </label>
               <p className="pl-6 text-xs leading-5 text-[var(--yak-components-muted-text)]">
                 {savepoint
-                  ? "停止前等待 Flink 所有任务就绪并生成 Savepoint，成功后可从该恢复点继续同步。"
-                  : "直接取消当前 Flink 作业，不生成新的 Savepoint；已有有效 Checkpoint / Savepoint 会保留。"}
+                  ? "停止前生成 Savepoint，后续可从该恢复点继续同步。"
+                  : "不生成新的 Savepoint，已有恢复点保留。"}
               </p>
             </div>
           ) : null}
