@@ -39,6 +39,24 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void acceptsDorisSinkForRealtimeAndOfflinePipelines() {
+        DataSyncParameters realtime = valid();
+        ((ObjectNode) realtime.getDefinition().path("sink")).put("type", "doris");
+        assertTrue(realtime.checkParameters());
+
+        DataSyncParameters offline = valid();
+        ObjectNode source = (ObjectNode) offline.getDefinition().path("source");
+        source.put("type", "jdbc");
+        source.remove("scan.startup.mode");
+        source.put("scan.fetch-size", 1000);
+        source.put("scan.split-size", 100000);
+        ((ObjectNode) offline.getDefinition().path("sink")).put("type", "doris");
+        ((ObjectNode) offline.getDefinition().path("pipeline"))
+                .put("execution.runtime-mode", "BATCH");
+        assertTrue(offline.checkParameters());
+    }
+
+    @Test
     void acceptsBoundedJdbcSourceAndReusesPipelineTransforms() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
