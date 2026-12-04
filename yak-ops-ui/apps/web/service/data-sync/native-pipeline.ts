@@ -662,7 +662,7 @@ export function setPipelineSinkDatabase(
       const next = {
         ...route,
         "sink-table": database ? database + "_$1.$2" : "",
-      } as Record<string, string>;
+      } as PipelineDefinition["route"][number];
       delete next["replace-symbol"];
       return next;
     }
