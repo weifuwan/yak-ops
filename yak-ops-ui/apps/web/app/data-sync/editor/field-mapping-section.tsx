@@ -5,6 +5,7 @@ import { Alert, Button, Input } from "@yak-ops/yak-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
+  listDataSourceCatalogColumns,
   listDataSourceColumns,
   pageDataSourceTables,
 } from "@/service/datasource";
@@ -60,14 +61,21 @@ export function FieldMappingSection({
       currentWorkspace?.id,
       sourceDataSourceId,
       source.database,
+      source.schema,
       source.table,
     ],
-    queryFn: ({ signal }) =>
-      listDataSourceColumns(
-        sourceDataSourceId,
-        { database: source.database, table: source.table },
-        signal,
-      ),
+    queryFn: ({ signal }) => source.schema
+      ? listDataSourceCatalogColumns(sourceDataSourceId, {
+          database: source.database,
+          schema: source.schema,
+          objectName: source.table,
+          objectType: "TABLE",
+        }, signal)
+      : listDataSourceColumns(
+          sourceDataSourceId,
+          { database: source.database, table: source.table },
+          signal,
+        ),
     enabled: ready,
     retry: false,
   });

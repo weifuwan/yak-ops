@@ -8,6 +8,7 @@ import {
   setPipelineDatabaseScope,
   setPipelineDatabaseTables,
   setPipelineDatasource,
+  sourceConnectorForDataSourceType,
   sinkConnectorForDataSourceType,
   setPipelineSinkDatabase,
   sourceTables,
@@ -17,6 +18,7 @@ import { DataSourceSection } from "./data-source-section";
 import { TaskEditorFrame } from "./task-editor-frame";
 import { useTaskEditorController } from "./use-task-editor-controller";
 import type { TaskEditorProps } from "./editor-types";
+import { tablePathLabel } from "./table-catalog";
 
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
@@ -57,7 +59,8 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
       return;
     }
     const tables = tablesQuery.data.map((table) => ({
-      database: table.database || table.schema || editor.sourceDatasource!.database!,
+      database: table.database || editor.sourceDatasource!.database!,
+      schema: table.schema,
       table: table.name,
     }));
     const next = setPipelineDatabaseTables(
@@ -91,6 +94,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         next,
         source.database,
         editor.sinkDatasource?.database || "",
+        sourceConnectorForDataSourceType(source.dbType),
       );
     }
     editor.edit(next);
@@ -190,7 +194,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
               <div className="grid max-h-56 grid-cols-1 gap-x-6 gap-y-2 overflow-y-auto rounded-sm bg-[var(--yak-color-hover)] p-3 md:grid-cols-2">
                 {selectedTables.map((table) => (
                   <div key={table.database + "." + table.table} className="truncate text-xs text-[var(--yak-components-field-label)]">
-                    {table.database}.{table.table}
+                    {tablePathLabel(table)}
                   </div>
                 ))}
               </div>
@@ -204,13 +208,17 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
                 {editor.sourceDatasource?.database || "请选择来源数据源"}
               </div>
               <div className="mt-2 text-xs text-[var(--yak-components-muted-text)]">
-                自动匹配数据库下的全部表，不需要逐表选择。
+                自动匹配数据库下的全部 Schema 和数据表，不需要逐表选择。
               </div>
             </div>
             <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-4">
               <div className="text-xs text-[var(--yak-components-muted-text)]">Flink CDC 表匹配</div>
               <div className="mt-1 font-mono text-sm text-[var(--yak-components-field-label)]">
-                {editor.sourceDatasource?.database ? editor.sourceDatasource.database + ".\\.*" : "-"}
+                {editor.sourceDatasource?.database
+                  ? editor.sourceDatasource.database + (
+                      editor.definition.source.type === "postgres" ? ".\\.*.\\.*" : ".\\.*"
+                    )
+                  : "-"}
               </div>
               <div className="mt-2 text-xs text-[var(--yak-components-muted-text)]">
                 新增到来源库中的表也会由整库规则统一匹配。

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
+import { DataSyncSearchableSelect } from "../components/searchable-select";
 
 import {
   getDataSourceCatalogObject,
@@ -102,7 +103,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
 
   const sourceMetadata = new Map(
     [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-      (table) => [tableKey(table), table],
+      (table) => [tableKey(catalogPath(table)), table],
     ),
   );
   const catalogTables = sourceCatalog.tables.map(catalogPath);

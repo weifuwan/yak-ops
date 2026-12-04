@@ -11,7 +11,7 @@ import {
   type PipelineDefinition,
   type PipelineTable,
 } from "@/service/data-sync/native-pipeline";
-import type { DataSyncTablePath } from "./table-catalog";
+import { tablePathLabel, type DataSyncTablePath } from "./table-catalog";
 import { ContentSection } from "./content-layout";
 
 export function MultiTableMapping({
@@ -50,7 +50,7 @@ export function MultiTableMapping({
             </div>
 
             {sources.map((source) => {
-              const sourcePath = source.database + "." + source.table;
+              const sourcePath = tablePathLabel(source);
               const primaryKeysLoaded = source.primaryKeys !== undefined;
               const inheritedPrimaryKeys = source.primaryKeys?.join(",") || "";
               const primaryKeyOverride = transformValue(
