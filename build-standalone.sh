@@ -59,6 +59,13 @@ if ! compgen -G "${DISTRIBUTION_DIR}/libs/*.jar" >/dev/null; then
   echo "StandaloneServer distribution is missing runtime JARs." >&2
   exit 1
 fi
+if [[ ! -d "${DISTRIBUTION_DIR}/plugins" ]]; then
+  echo "StandaloneServer distribution is missing the connector plugins directory." >&2
+  exit 1
+fi
+
+echo "Verifying isolated connector plugin packaging..."
+bash "${ROOT_DIR}/deploy/standalone/verify-cdc-packaging.sh" "${DISTRIBUTION_DIR}/libs"
 
 VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
 ARCHIVE="${SERVER_TARGET}/standalone-server-${VERSION}.tar.gz"
