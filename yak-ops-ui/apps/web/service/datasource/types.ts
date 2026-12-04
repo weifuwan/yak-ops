@@ -30,6 +30,8 @@ export interface DataSourceConnectionParams {
   jdbcUrl?: string;
   host?: string;
   port?: number;
+  /** Doris FE HTTP port used by the Pipeline Sink; defaults to 8030. */
+  httpPort?: number;
   database?: string;
   username: string;
   password: string;
