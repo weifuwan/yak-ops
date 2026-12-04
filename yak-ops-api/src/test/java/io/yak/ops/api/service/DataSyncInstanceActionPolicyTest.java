@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.api.enums.DataSyncInstanceAction;
+import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.TaskInstance;
@@ -24,7 +25,7 @@ class DataSyncInstanceActionPolicyTest {
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.RUNNING_EXECUTION);
 
         assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, false));
+                actions(task, workflow, ReleaseState.ONLINE, false));
     }
 
     @Test
@@ -33,9 +34,9 @@ class DataSyncInstanceActionPolicyTest {
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.STOP);
 
         assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, false));
+                actions(task, workflow, ReleaseState.ONLINE, false));
         assertEquals(Arrays.asList(DataSyncInstanceAction.RESUME, DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, true));
+                actions(task, workflow, ReleaseState.ONLINE, true));
     }
 
     @Test
@@ -44,9 +45,9 @@ class DataSyncInstanceActionPolicyTest {
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.FAILURE);
 
         assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, false));
+                actions(task, workflow, ReleaseState.ONLINE, false));
         assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, true));
+                actions(task, workflow, ReleaseState.ONLINE, true));
     }
 
     @Test
@@ -55,7 +56,7 @@ class DataSyncInstanceActionPolicyTest {
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.FAILOVER);
 
         assertFalse(DataSyncInstanceActionPolicy.isActive(TaskExecutionStatus.NEED_FAULT_TOLERANCE));
-        assertTrue(DataSyncInstanceActionPolicy.availableActions(task, workflow, true).isEmpty());
+        assertTrue(actions(task, workflow, ReleaseState.ONLINE, true).isEmpty());
     }
 
     @Test
@@ -64,18 +65,50 @@ class DataSyncInstanceActionPolicyTest {
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.FAILURE);
 
         assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(task, workflow, true));
+                actions(task, workflow, ReleaseState.ONLINE, true));
     }
 
     @Test
-    void batchActionsContinueToFollowWorkflowState() {
+    void batchActionsContinueToFollowWorkflowStateWhenTaskIsOnline() {
         TaskInstance task = new TaskInstance();
         task.setTaskExecuteType(TaskExecuteType.BATCH);
         task.setState(TaskExecutionStatus.FAILURE);
 
         assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
-                DataSyncInstanceActionPolicy.availableActions(
-                        task, workflow(WorkflowExecutionStatus.FAILURE), false));
+                actions(task, workflow(WorkflowExecutionStatus.FAILURE), ReleaseState.ONLINE, false));
+    }
+
+    @Test
+    void offlineStoppedStreamInstanceCannotResumeOrRerunEvenWithRecoveryPoint() {
+        TaskInstance task = streamInstance(TaskExecutionStatus.KILL);
+        WorkflowInstance workflow = workflow(WorkflowExecutionStatus.STOP);
+
+        assertTrue(actions(task, workflow, ReleaseState.OFFLINE, true).isEmpty());
+        assertTrue(actions(task, workflow, null, true).isEmpty());
+    }
+
+    @Test
+    void offlineRunningStreamInstanceCanStillBeStopped() {
+        TaskInstance task = streamInstance(TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = workflow(WorkflowExecutionStatus.RUNNING_EXECUTION);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
+                actions(task, workflow, ReleaseState.OFFLINE, false));
+    }
+
+    @Test
+    void offlineBatchInstanceCannotResumeOrRecoverFailure() {
+        TaskInstance task = new TaskInstance();
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setState(TaskExecutionStatus.FAILURE);
+
+        assertTrue(actions(task, workflow(WorkflowExecutionStatus.FAILURE), ReleaseState.OFFLINE, false).isEmpty());
+    }
+
+    private static java.util.List<DataSyncInstanceAction> actions(
+            TaskInstance task, WorkflowInstance workflow, ReleaseState releaseState, boolean recoveryPointAvailable) {
+        return DataSyncInstanceActionPolicy.availableActions(
+                task, workflow, releaseState, recoveryPointAvailable);
     }
 
     private static TaskInstance streamInstance(TaskExecutionStatus status) {
