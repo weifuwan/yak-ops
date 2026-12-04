@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
-import { listDataSourceTableMetadata } from "@/service/datasource";
+import {
+  getDataSourceCatalogObject,
+  listDataSourceTableMetadata,
+} from "@/service/datasource";
+import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
   addPipelineSourceTables,
   chunkKeyColumn,
@@ -35,8 +39,12 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
   const [sourcePageNo, setSourcePageNo] = useState(1);
   const [sourcePageSize, setSourcePageSize] = useState(100);
   const [sourceChecked, setSourceChecked] = useState<string[]>([]);
+  const [sourceSchema, setSourceSchema] = useState(
+    () => sourceTables(editor.definition)[0]?.schema || "",
+  );
 
   const sources = sourceTables(editor.definition);
+  const postgresSource = normalizeDataSourceType(editor.sourceDatasource?.dbType) === "POSTGRE_SQL";
   const sourceCatalog = useCatalogOptions(
     editor.sourceId,
     editor.sourceDatasource?.database || "",
@@ -44,6 +52,8 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     sourcePageNo,
     sourcePageSize,
     Boolean(editor.sourceId),
+    editor.sourceDatasource?.dbType,
+    sourceSchema,
   );
 
   const selectedTableNames = useMemo(
@@ -56,31 +66,49 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       "data-sync-selected-table-metadata",
       editor.sourceId,
       editor.sourceDatasource?.database,
-      selectedTableNames,
+      sources.map((source) => [source.database, source.schema || "", source.table]).sort(),
     ],
-    queryFn: ({ signal }) =>
-      listDataSourceTableMetadata(
+    queryFn: async ({ signal }) => {
+      if (postgresSource) {
+        return Promise.all(sources.map(async (source) => {
+          const object = await getDataSourceCatalogObject(editor.sourceId, {
+            database: source.database,
+            schema: source.schema,
+            objectName: source.table,
+            objectType: "TABLE",
+          }, signal);
+          return {
+            database: source.database,
+            schema: source.schema,
+            name: source.table,
+            primaryKeys: object.primaryKeys || [],
+          };
+        }));
+      }
+      return listDataSourceTableMetadata(
         editor.sourceId,
         editor.sourceDatasource?.database || "",
         selectedTableNames,
         signal,
-      ),
+      );
+    },
     enabled: Boolean(
       editor.sourceId &&
         editor.sourceDatasource?.database &&
-        selectedTableNames.length,
+        sources.length &&
+        (!postgresSource || sources.every((source) => source.schema)),
     ),
   });
 
   const sourceMetadata = new Map(
     [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-      (table) => [table.name, table],
+      (table) => [tableKey(table), table],
     ),
   );
   const catalogTables = sourceCatalog.tables.map(catalogPath);
   const selectedTables = sources.map((source) => ({
     ...source,
-    primaryKeys: sourceMetadata.get(source.table)?.primaryKeys,
+    primaryKeys: sourceMetadata.get(tableKey(source))?.primaryKeys,
   }));
   const selectedTableKeys = new Set(selectedTables.map(tableKey));
 
@@ -102,6 +130,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     setSourceTableKeyword("");
     setSourcePageNo(1);
     setSourceChecked([]);
+    setSourceSchema("");
     edit(setPipelineDatasource(editor.definition, "source", value));
   };
 
@@ -126,11 +155,8 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
         .map((item) => {
           const location = catalogPath(item);
           return {
-            database:
-              location.database ||
-              location.schema ||
-              editor.sourceDatasource?.database ||
-              "",
+            database: location.database || editor.sourceDatasource?.database || "",
+            schema: location.schema,
             table: location.table,
           };
         });
@@ -193,6 +219,21 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       />
 
       <ContentSection id="source" title="来源表">
+        {postgresSource ? (
+          <div className="mb-3 max-w-sm">
+            <label className="mb-1 block text-xs text-[var(--yak-components-field-label)]">Schema</label>
+            <DataSyncSearchableSelect
+              value={sourceSchema || null}
+              options={sourceCatalog.schemas.map((schema) => ({ value: schema, label: schema }))}
+              placeholder={sourceCatalog.loading ? "正在加载 Schema" : "请选择 Schema"}
+              disabled={!editor.sourceId || !sourceCatalog.schemas.length}
+              onValueChange={(schema) => {
+                setSourceSchema(schema);
+                setSourceChecked([]);
+              }}
+            />
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <TableTransferPanel
             title="来源库表"
