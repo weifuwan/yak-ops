@@ -35,6 +35,7 @@ final class ConnectorPluginManager {
 
     private volatile List<PluginFactory> pluginFactories;
     private volatile List<ConnectorPluginClassLoader> pluginClassLoaders;
+    private volatile List<String> pluginLoadErrors;
 
     private ConnectorPluginManager() {
         this(resolvePluginDirectory(), Factory.class.getClassLoader());
@@ -66,11 +67,12 @@ final class ConnectorPluginManager {
                     String.format(
                             "Cannot find factory with identifier '%s' and type '%s'. "
                                     + "Searched plugin directory '%s' and the application classpath. "
-                                    + "Available factories: %s",
+                                    + "Available factories: %s. Plugin load errors: %s",
                             identifier,
                             factoryClass.getName(),
                             pluginDirectory,
-                            availableFactories()));
+                            availableFactories(),
+                            getPluginLoadErrors()));
         }
 
         if (matches.size() > 1) {
@@ -135,12 +137,14 @@ final class ConnectorPluginManager {
 
             List<PluginFactory> discovered = new ArrayList<>();
             List<ConnectorPluginClassLoader> classLoaders = new ArrayList<>();
+            List<String> loadErrors = new ArrayList<>();
             if (!Files.isDirectory(pluginDirectory)) {
                 LOG.debug(
                         "Connector plugin directory does not exist; classpath discovery remains available: {}",
                         pluginDirectory);
                 pluginClassLoaders = List.of();
                 pluginFactories = List.of();
+                pluginLoadErrors = List.of();
                 return pluginFactories;
             }
 
@@ -155,29 +159,37 @@ final class ConnectorPluginManager {
                             new ConnectorPluginClassLoader(pluginJars, parentClassLoader);
                     classLoaders.add(classLoader);
 
-                    ServiceLoader<Factory> serviceLoader =
-                            ServiceLoader.load(Factory.class, classLoader);
+                    int registrationStart = discovered.size();
                     int factoryCount = 0;
                     try {
+                        ServiceLoader<Factory> serviceLoader =
+                                ServiceLoader.load(Factory.class, classLoader);
                         for (Factory factory : serviceLoader) {
                             if (factory != null) {
+                                String identifier = factory.identifier();
                                 discovered.add(new PluginFactory(factory, directory.toString()));
                                 factoryCount++;
                                 LOG.info(
                                         "Loaded connector factory '{}' from plugin directory {}",
-                                        factory.identifier(),
+                                        identifier,
                                         directory);
                             }
                         }
-                    } catch (ServiceConfigurationError error) {
-                        throw new IllegalStateException(
-                                "Failed to load connector factories from plugin directory "
-                                        + directory,
-                                error);
+                    } catch (ServiceConfigurationError | LinkageError | RuntimeException error) {
+                        // A broken optional plugin must not prevent healthy sibling plugins from
+                        // being used. Do not keep a partially discovered plugin registered.
+                        discovered.subList(registrationStart, discovered.size()).clear();
+                        classLoaders.remove(classLoader);
+                        close(List.of(classLoader));
+                        loadErrors.add(directory + ": " + error.getMessage());
+                        LOG.error("Skipping connector plugin directory {}", directory, error);
+                        continue;
                     }
 
                     if (factoryCount == 0) {
-                        LOG.debug("No Factory service declarations found in plugin directory {}", directory);
+                        LOG.debug(
+                                "No Factory service declarations found in plugin directory {}",
+                                directory);
                     }
                 }
             } catch (IOException exception) {
@@ -192,6 +204,7 @@ final class ConnectorPluginManager {
 
             pluginClassLoaders = List.copyOf(classLoaders);
             pluginFactories = List.copyOf(discovered);
+            pluginLoadErrors = List.copyOf(loadErrors);
             LOG.info(
                     "Connector plugin discovery completed: {} plugin directories, {} factories",
                     pluginClassLoaders.size(),
@@ -228,6 +241,11 @@ final class ConnectorPluginManager {
                     })
                     .toList();
         }
+    }
+
+    private List<String> getPluginLoadErrors() {
+        List<String> errors = pluginLoadErrors;
+        return errors == null ? List.of() : errors;
     }
 
     private List<String> availableFactories() {
