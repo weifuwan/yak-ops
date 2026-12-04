@@ -85,6 +85,7 @@ export function DataSyncPage() {
 
   const canManage = (task: DataSyncTaskRecord) =>
     page.safeToAct &&
+    task.status === "OFFLINE" &&
     !isWorkflowActiveForTask(task.id) &&
     canManageTaskDefinition(
       isStateReadyForTask(task.id),
@@ -112,7 +113,8 @@ export function DataSyncPage() {
       if (
         !latest ||
         latest.id !== value.instanceId ||
-        !latest.availableActions?.includes(value.action)
+        !latest.availableActions?.includes(value.action) ||
+        (value.action !== "STOP" && value.task.status !== "ONLINE")
       ) {
         return;
       }
@@ -146,7 +148,8 @@ export function DataSyncPage() {
     if (
       !latest ||
       latest.id !== pendingInstanceAction.instanceId ||
-      !latest.availableActions?.includes(pendingInstanceAction.action)
+      !latest.availableActions?.includes(pendingInstanceAction.action) ||
+      (pendingInstanceAction.action !== "STOP" && pendingInstanceAction.task.status !== "ONLINE")
     ) {
       setPendingInstanceAction(undefined);
       instances.refresh();
