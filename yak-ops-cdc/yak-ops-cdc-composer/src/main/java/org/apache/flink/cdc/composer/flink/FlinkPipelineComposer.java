@@ -11,9 +11,11 @@ import org.apache.flink.cdc.common.pipeline.PipelineOptions;
 import org.apache.flink.cdc.common.pipeline.RuntimeExecutionMode;
 import org.apache.flink.cdc.common.pipeline.SchemaChangeBehavior;
 import org.apache.flink.cdc.common.sink.DataSink;
+import org.apache.flink.cdc.common.sink.MetadataApplier;
 import org.apache.flink.cdc.common.sink.DefaultDataChangeEventHashFunctionProvider;
 import org.apache.flink.cdc.common.sink.TableIdHashFunctionProvider;
 import org.apache.flink.cdc.common.source.DataSource;
+import org.apache.flink.cdc.common.source.SupportedMetadataColumn;
 import org.apache.flink.cdc.composer.PipelineComposer;
 import org.apache.flink.cdc.composer.PipelineExecution;
 import org.apache.flink.cdc.composer.definition.PipelineDef;
@@ -24,6 +26,7 @@ import org.apache.flink.cdc.composer.flink.translator.OperatorUidGenerator;
 import org.apache.flink.cdc.composer.flink.translator.PartitioningTranslator;
 import org.apache.flink.cdc.composer.flink.translator.SchemaOperatorTranslator;
 import org.apache.flink.cdc.composer.flink.translator.TransformTranslator;
+import org.apache.flink.cdc.composer.utils.FactoryDiscoveryUtils;
 import org.apache.flink.cdc.runtime.partitioning.PartitioningEvent;
 import org.apache.flink.cdc.runtime.serializer.event.EventSerializer;
 import org.apache.flink.core.fs.Path;
@@ -157,14 +160,26 @@ public class FlinkPipelineComposer implements PipelineComposer {
                 sourceTranslator.createDataSource(pipelineDef.getSource(), pipelineDefConfig, env);
         DataSink dataSink =
                 sinkTranslator.createDataSink(pipelineDef.getSink(), pipelineDefConfig, env);
+        ClassLoader sourceClassLoader = dataSource.getClass().getClassLoader();
+        ClassLoader sinkClassLoader = dataSink.getClass().getClassLoader();
         HashFunctionProvider<DataChangeEvent> sinkDefinedHashFunctionProvider =
-                dataSink.getDataChangeEventHashFunctionProvider(parallelism);
+                FactoryDiscoveryUtils.withContextClassLoader(
+                        sinkClassLoader,
+                        () -> dataSink.getDataChangeEventHashFunctionProvider(parallelism));
         validatePartitioningStrategyCompatibility(pipelineDef, sinkDefinedHashFunctionProvider);
 
         HashFunctionProvider<DataChangeEvent> hashFunctionProvider =
                 resolveHashFunctionProvider(pipelineDefConfig, sinkDefinedHashFunctionProvider);
 
-        boolean isParallelMetadataSource = dataSource.isParallelMetadataSource();
+        boolean isParallelMetadataSource =
+                FactoryDiscoveryUtils.withContextClassLoader(
+                        sourceClassLoader, dataSource::isParallelMetadataSource);
+        SupportedMetadataColumn[] supportedMetadataColumns =
+                FactoryDiscoveryUtils.withContextClassLoader(
+                        sourceClassLoader, dataSource::supportedMetadataColumns);
+        MetadataApplier metadataApplier =
+                FactoryDiscoveryUtils.withContextClassLoader(
+                        sinkClassLoader, dataSink::getMetadataApplier);
 
         // O ---> Source
         DataStream<Event> stream =
@@ -232,11 +247,12 @@ public class FlinkPipelineComposer implements PipelineComposer {
                     schemaOperatorTranslator.translateDistributed(
                             partitionedStream,
                             parallelism,
-                            dataSink.getMetadataApplier()
-                                    .setAcceptedSchemaEvolutionTypes(
+                            FactoryDiscoveryUtils.withContextClassLoader(
+                                    sinkClassLoader,
+                                    () -> metadataApplier.setAcceptedSchemaEvolutionTypes(
                                             pipelineDef
                                                     .getSink()
-                                                    .getIncludedSchemaEvolutionTypes()),
+                                                    .getIncludedSchemaEvolutionTypes())),
                             pipelineDef.getRoute(),
                             pipelineDef.getRouteMode());
 
@@ -248,11 +264,12 @@ public class FlinkPipelineComposer implements PipelineComposer {
                             stream,
                             parallelism,
                             isBatchMode,
-                            dataSink.getMetadataApplier()
-                                    .setAcceptedSchemaEvolutionTypes(
+                            FactoryDiscoveryUtils.withContextClassLoader(
+                                    sinkClassLoader,
+                                    () -> metadataApplier.setAcceptedSchemaEvolutionTypes(
                                             pipelineDef
                                                     .getSink()
-                                                    .getIncludedSchemaEvolutionTypes()),
+                                                    .getIncludedSchemaEvolutionTypes())),
                             pipelineDef.getRoute(),
                             pipelineDef.getRouteMode());
 
