@@ -31,7 +31,7 @@ public class DataSyncExecutionReportDaoImpl
     }
 
     @Override
-    public List<DataSyncExecutionReport> queryLatestByTaskInstanceIds(List<Integer> taskInstanceIds) {
-        return mybatisMapper.queryLatestByTaskInstanceIds(taskInstanceIds);
+    public List<DataSyncExecutionReport> queryByTaskInstanceIds(List<Integer> taskInstanceIds) {
+        return mybatisMapper.queryByTaskInstanceIds(taskInstanceIds);
     }
 }
