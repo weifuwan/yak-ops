@@ -126,7 +126,7 @@ function parsePostgresDatabaseRouteSource(value: unknown): string | undefined {
 
 function parsePostgresDatabaseSinkPattern(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const match = /^([A-Za-z0-9_$-]+)\\.\\$1__\\$2$/.exec(value);
+  const match = /^([A-Za-z0-9_$-]+)_\$1\.\$2$/.exec(value);
   return match?.[1];
 }
 
@@ -508,7 +508,7 @@ export function setPipelineDatabaseScope(
     delete next.source["scan.incremental.snapshot.chunk.key-column"];
     next.route = [{
       "source-table": sourceDatabase + ".(.*).(.*)",
-      "sink-table": targetDatabase ? targetDatabase + ".$1__$2" : "",
+      "sink-table": targetDatabase ? targetDatabase + "_$1.$2" : "",
     }];
   } else {
     const sourcePattern = databaseTablePattern(sourceDatabase);
@@ -539,12 +539,13 @@ export function setPipelineDatabaseTables(
     const source = parseTablePath(path)!;
     const existing = existingRoutes.get(path);
     const targetTable = existing
-      ? parseTablePath(existing["sink-table"])?.table || defaultTargetTable(source)
-      : defaultTargetTable(source);
+      ? parseTablePath(existing["sink-table"])?.table || source.table
+      : source.table;
+    const targetDatabaseName = source.schema ? targetDatabase + "_" + source.schema : targetDatabase;
     return {
       "source-table": path,
-      "sink-table": targetDatabase && targetTable
-        ? targetDatabase + "." + targetTable
+      "sink-table": targetDatabaseName && targetTable
+        ? targetDatabaseName + "." + targetTable
         : "",
     };
   });
@@ -610,7 +611,9 @@ export function addPipelineSourceTables(
     const source = parseTablePath(path)!;
     return {
       "source-table": path,
-      "sink-table": targetDatabase ? targetDatabase + "." + defaultTargetTable(source) : "",
+      "sink-table": targetDatabase
+        ? (source.schema ? targetDatabase + "_" + source.schema : targetDatabase) + "." + source.table
+        : "",
     };
   });
   return next;
@@ -658,16 +661,17 @@ export function setPipelineSinkDatabase(
       };
     }
     if (parsePostgresDatabaseRouteSource(route["source-table"])) {
-      const next = { ...route, "sink-table": database ? database + ".$1__$2" : "" };
+      const next = { ...route, "sink-table": database ? database + "_$1.$2" : "" };
       delete next["replace-symbol"];
       return next;
     }
     const source = parseTablePath(route["source-table"]);
     const currentTarget = parseTablePath(route["sink-table"]);
-    const table = currentTarget?.table || (source ? defaultTargetTable(source) : "");
+    const table = currentTarget?.table || source?.table || "";
+    const targetDatabase = source?.schema ? database + "_" + source.schema : database;
     return {
       ...route,
-      "sink-table": database && table ? database + "." + table : "",
+      "sink-table": targetDatabase && table ? targetDatabase + "." + table : "",
     };
   });
   return next;
@@ -684,8 +688,9 @@ export function setPipelineTargetTableName(
   const route = next.route.find((item) => item["source-table"] === sourcePath);
   if (!route) throw new Error("来源表映射不存在");
   const targetTable = table.trim();
-  route["sink-table"] = database && targetTable
-    ? database + "." + targetTable
+  const targetDatabase = source.schema ? database + "_" + source.schema : database;
+  route["sink-table"] = targetDatabase && targetTable
+    ? targetDatabase + "." + targetTable
     : "";
   return next;
 }
@@ -815,12 +820,14 @@ export function validatePipelineDefinition(
   }
   const tables = source.tables.split(",").map((item) => item.trim()).filter(Boolean);
   const sourceSet = new Set(tables);
-  const databasePattern = tables.length === 1
-    ? parseDatabasePattern(tables[0]) || parsePostgresDatabasePattern(tables[0])
-    : undefined;
   const postgresDatabasePattern = Boolean(
-    tables.length === 1 && parsePostgresDatabasePattern(tables[0]),
+    postgresSource && tables.length === 1 && parsePostgresDatabasePattern(tables[0]),
   );
+  const databasePattern = tables.length === 1
+    ? (postgresSource
+        ? parsePostgresDatabasePattern(tables[0])
+        : parseDatabasePattern(tables[0]))
+    : undefined;
   if (explicitScope) {
     const scopeMatches = explicitScope === "DATABASE"
       ? (jdbcSource ? !databasePattern && tables.length > 0 : Boolean(databasePattern))
