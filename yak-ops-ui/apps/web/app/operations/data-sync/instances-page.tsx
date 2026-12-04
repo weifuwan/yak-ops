@@ -78,7 +78,7 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
       setConfirmAction(undefined);
       if (variables.action === "STOP" && syncType === "REALTIME") {
         toast.success(variables.savepoint === false
-          ? "实时任务已停止，未生成新的 Savepoint"
+          ? "停止请求已提交，未生成新的 Savepoint"
           : "实时任务已停止，Savepoint 已保存");
       } else if (variables.action === "STOP") {
         toast.success("停止请求已提交");
