@@ -64,6 +64,13 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     sourceSchema,
   );
 
+  useEffect(() => {
+    if (!postgresSource || sourceSchema || !sourceCatalog.schemas.length) return;
+    setSourceSchema(
+      sourceCatalog.schemas.includes("public") ? "public" : sourceCatalog.schemas[0],
+    );
+  }, [postgresSource, sourceSchema, sourceCatalog.schemas]);
+
   const selectedMetadataQuery = useQuery({
     queryKey: [
       "data-sync-selected-table-metadata",

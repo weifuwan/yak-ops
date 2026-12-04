@@ -58,6 +58,13 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     sourceSchema,
   );
 
+  useEffect(() => {
+    if (!postgresSource || sourceSchema || !sourceCatalog.schemas.length) return;
+    setSourceSchema(
+      sourceCatalog.schemas.includes("public") ? "public" : sourceCatalog.schemas[0],
+    );
+  }, [postgresSource, sourceSchema, sourceCatalog.schemas]);
+
   const selectedTableNames = useMemo(
     () => sources.map((source) => source.table).sort(),
     [editor.definition.source.tables],
