@@ -24,16 +24,6 @@
 
     <artifactId>yak-ops-cdc-pipeline-connector-jdbc-parent</artifactId>
 
-    <dependencies>
-        <dependency>
-            <groupId>org.apache.flink</groupId>
-            <artifactId>flink-connector-jdbc</artifactId>
-            <version>${flink.jdbc.connector.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>${cdc.hikari.version}</version>
-        </dependency>
-    </dependencies>
+    <!-- Runtime dependencies are declared by the modules that actually use them.
+         In particular, the Source module must not inherit the JDBC Sink connector. -->
 </project>
