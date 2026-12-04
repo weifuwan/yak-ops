@@ -235,6 +235,14 @@ export async function listAllDataSourceTables(
   pageSize = 200,
 ): Promise<DataSourceCatalogTable[]> {
   if (!database) return [];
+  try {
+    const capabilities = await getDataSourceCatalogCapabilities(id, signal);
+    if (capabilities.namespaceLevels.includes("SCHEMA")) {
+      return listAllDataSourceCatalogTables(id, database, signal, pageSize);
+    }
+  } catch {
+    // Older datasource plugins may expose only the legacy database/table endpoint.
+  }
   const tables: DataSourceCatalogTable[] = [];
   let offset = 0;
   while (true) {
@@ -312,6 +320,51 @@ export const listDataSourceCatalogChildren = (
     }),
     { signal },
   );
+
+export async function listAllDataSourceCatalogTables(
+  id: DataSourceId,
+  database: string,
+  signal?: AbortSignal,
+  pageSize = 200,
+): Promise<DataSourceCatalogTable[]> {
+  const schemaPage = await listDataSourceCatalogChildren(id, {
+    nodeType: "DATABASE",
+    database,
+    pageNo: 1,
+    pageSize: 500,
+  }, signal);
+  const schemas = schemaPage.items
+    .filter((item) => item.nodeType === "SCHEMA")
+    .map((item) => item.path.schema || item.name);
+  const tables: DataSourceCatalogTable[] = [];
+  for (const schema of schemas) {
+    let pageNo = 1;
+    while (true) {
+      const page = await listDataSourceCatalogChildren(id, {
+        nodeType: "TABLE_GROUP",
+        database,
+        schema,
+        pageNo,
+        pageSize,
+      }, signal);
+      tables.push(...page.items
+        .filter((item) => item.nodeType === "TABLE")
+        .map((item) => ({
+          database: item.path.database || database,
+          schema: item.path.schema || schema,
+          name: item.name,
+          type: item.objectType || "TABLE",
+          remarks: typeof item.metadata?.comment === "string" ? item.metadata.comment : undefined,
+          primaryKeys: Array.isArray(item.metadata?.primaryKeys)
+            ? item.metadata.primaryKeys.filter((value): value is string => typeof value === "string")
+            : [],
+        })));
+      if (!page.hasMore) break;
+      pageNo += 1;
+    }
+  }
+  return tables;
+}
 
 export const searchDataSourceCatalog = (
   id: DataSourceId,
