@@ -91,7 +91,11 @@ export function useExecutionActions({
         toast.error("当前实例信息尚未加载，请稍后重试");
         return false;
       }
-      await operateDataSyncInstance(activeInstance.id, "STOP", savepoint);
+      await operateDataSyncInstance(
+        activeInstance.id,
+        "STOP",
+        task?.syncType === "REALTIME" ? savepoint : undefined,
+      );
       setPendingWorkflowInstanceId(undefined);
       toast.success(task?.syncType === "REALTIME"
         ? savepoint
