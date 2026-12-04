@@ -1,6 +1,7 @@
 package io.yak.ops.api.service;
 
 import io.yak.ops.api.enums.DataSyncInstanceAction;
+import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.TaskInstance;
@@ -20,7 +21,10 @@ public final class DataSyncInstanceActionPolicy {
     }
 
     public static List<DataSyncInstanceAction> availableActions(
-            TaskInstance instance, WorkflowInstance workflow, boolean recoveryPointAvailable) {
+            TaskInstance instance,
+            WorkflowInstance workflow,
+            ReleaseState taskReleaseState,
+            boolean recoveryPointAvailable) {
         if (instance == null || instance.getState() == null
                 || workflow == null || workflow.getState() == null
                 || workflow.getState() == WorkflowExecutionStatus.FAILOVER) {
@@ -31,10 +35,7 @@ public final class DataSyncInstanceActionPolicy {
         WorkflowExecutionStatus workflowState = workflow.getState();
         if (instance.getTaskExecuteType() == TaskExecuteType.STREAM) {
             appendStreamActions(instance, workflowState, recoveryPointAvailable, actions);
-            return actions;
-        }
-
-        if (workflowState.isCanStop()) {
+        } else if (workflowState.isCanStop()) {
             actions.add(DataSyncInstanceAction.STOP);
         } else if (workflowState.isPaused() || workflowState.isStopped()) {
             actions.add(DataSyncInstanceAction.RESUME);
@@ -44,6 +45,12 @@ public final class DataSyncInstanceActionPolicy {
             actions.add(DataSyncInstanceAction.RERUN);
         } else if (workflowState.isFinalState()) {
             actions.add(DataSyncInstanceAction.RERUN);
+        }
+
+        // Stopping an already active execution remains available for safety.
+        // An offline (or unknown) task must never create another execution.
+        if (taskReleaseState != ReleaseState.ONLINE) {
+            actions.removeIf(action -> action != DataSyncInstanceAction.STOP);
         }
         return actions;
     }
