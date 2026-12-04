@@ -67,10 +67,58 @@ public class FlinkPipelineComposer implements PipelineComposer {
                     "Only local Flink execution is supported; unsupported target: " + target);
         }
         flinkConfig.set(org.apache.flink.configuration.DeploymentOptions.TARGET, "local");
+        configurePluginClassLoading(flinkConfig);
         StreamExecutionEnvironment env =
                 StreamExecutionEnvironment.getExecutionEnvironment(flinkConfig);
         addAdditionalJars(env, additionalJars);
         return new FlinkPipelineComposer(env, true);
+    }
+
+    /**
+     * Keeps Flink/CDC APIs shared with the parent while loading connector implementations and
+     * connector-private dependencies from the current job's pipeline.jars.
+     *
+     * <p>Flink's default parent-first patterns include all org.apache.flink.* packages. That would
+     * prevent connector implementations under org.apache.flink.cdc.connectors.* and
+     * org.apache.flink.connector.jdbc.* from being loaded from the job's plugin JARs.
+     */
+    private static void configurePluginClassLoading(
+            org.apache.flink.configuration.Configuration flinkConfig) {
+        flinkConfig.setString("classloader.resolve-order", "child-first");
+        flinkConfig.setString(
+                "classloader.parent-first-patterns.default",
+                String.join(
+                        ";",
+                        "java.",
+                        "scala.",
+                        "org.apache.flink.api.",
+                        "org.apache.flink.annotation.",
+                        "org.apache.flink.configuration.",
+                        "org.apache.flink.connector.base.",
+                        "org.apache.flink.core.",
+                        "org.apache.flink.metrics.",
+                        "org.apache.flink.runtime.",
+                        "org.apache.flink.shaded.",
+                        "org.apache.flink.streaming.",
+                        "org.apache.flink.table.",
+                        "org.apache.flink.types.",
+                        "org.apache.flink.util.",
+                        "org.apache.flink.cdc.common.",
+                        "org.apache.flink.cdc.composer.",
+                        "org.apache.flink.cdc.runtime.",
+                        "com.esotericsoftware.kryo",
+                        "org.apache.hadoop.",
+                        "javax.annotation.",
+                        "org.xml",
+                        "javax.xml",
+                        "org.apache.xerces",
+                        "org.w3c",
+                        "org.rocksdb.",
+                        "org.slf4j",
+                        "org.apache.log4j",
+                        "org.apache.logging",
+                        "org.apache.commons.logging",
+                        "ch.qos.logback"));
     }
 
     private static void addAdditionalJars(
