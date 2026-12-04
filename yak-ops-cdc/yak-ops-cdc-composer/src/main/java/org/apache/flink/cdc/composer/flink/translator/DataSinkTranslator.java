@@ -35,6 +35,9 @@ import org.apache.flink.streaming.api.transformations.LegacySinkTransformation;
 import org.apache.flink.streaming.api.transformations.PhysicalTransformation;
 import org.apache.flink.streaming.runtime.operators.sink.CommitterOperatorFactory;
 
+import java.net.URL;
+import java.util.List;
+
 /** Translator used to build {@link DataSink} for given {@link DataStream}. */
 @Internal
 public class DataSinkTranslator {
@@ -44,22 +47,25 @@ public class DataSinkTranslator {
 
     public DataSink createDataSink(
             SinkDef sinkDef, Configuration pipelineConfig, StreamExecutionEnvironment env) {
-        // Search the data sink factory
         DataSinkFactory sinkFactory =
                 FactoryDiscoveryUtils.getFactoryByIdentifier(
                         sinkDef.getType(), DataSinkFactory.class);
 
-        // Include sink connector JAR
-        FactoryDiscoveryUtils.getJarPathByIdentifier(sinkFactory)
-                .ifPresent(jar -> FlinkEnvironmentUtils.addJar(env, jar));
+        ClassLoader factoryClassLoader = sinkFactory.getClass().getClassLoader();
+        List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(sinkFactory);
+        if (!pluginJars.isEmpty()) {
+            FlinkEnvironmentUtils.addJar(env, pluginJars);
+        }
 
-        // Create data sink
-        return sinkFactory.createDataSink(
+        FactoryHelper.DefaultContext context =
                 new FactoryHelper.DefaultContext(
                         sinkDef.getConfig(),
                         pipelineConfig,
-                        Thread.currentThread().getContextClassLoader(),
-                        env.getConfiguration()));
+                        factoryClassLoader,
+                        env.getConfiguration());
+
+        return FactoryDiscoveryUtils.withContextClassLoader(
+                factoryClassLoader, () -> sinkFactory.createDataSink(context));
     }
 
     public void translate(
