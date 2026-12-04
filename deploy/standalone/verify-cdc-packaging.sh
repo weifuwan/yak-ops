@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-LIBS_DIR="\${1:?Usage: verify-cdc-packaging.sh <standalone-libs-directory>}"
+LIBS_DIR="${1:?Usage: verify-cdc-packaging.sh <standalone-libs-directory>}"
 
-if [[ ! -d "\${LIBS_DIR}" ]]; then
-    echo "Connector packaging verification failed: libs directory does not exist: \${LIBS_DIR}" >&2
+if [[ ! -d "${LIBS_DIR}" ]]; then
+    echo "Connector packaging verification failed: libs directory does not exist: ${LIBS_DIR}" >&2
     exit 1
 fi
 
-LIBS_DIR="$(cd -- "\${LIBS_DIR}" && pwd)"
-DISTRIBUTION_DIR="$(cd -- "$(dirname -- "\${LIBS_DIR}")" && pwd)"
-PLUGIN_ROOT="\${DISTRIBUTION_DIR}/plugins/cdc"
+LIBS_DIR="$(cd -- "${LIBS_DIR}" && pwd)"
+DISTRIBUTION_DIR="$(cd -- "$(dirname -- "${LIBS_DIR}")" && pwd)"
+PLUGIN_ROOT="${DISTRIBUTION_DIR}/plugins/cdc"
 
-if [[ ! -d "\${PLUGIN_ROOT}" ]]; then
-    echo "Connector packaging verification failed: plugin directory does not exist: \${PLUGIN_ROOT}" >&2
+if [[ ! -d "${PLUGIN_ROOT}" ]]; then
+    echo "Connector packaging verification failed: plugin directory does not exist: ${PLUGIN_ROOT}" >&2
     exit 1
 fi
 
@@ -23,47 +23,47 @@ single_plugin_jar() {
     local directory="$1"
     local pattern="$2"
     local label="$3"
-    local matches=("\${directory}"/\${pattern})
+    local matches=("${directory}"/${pattern})
 
-    if (( \${#matches[@]} != 1 )); then
-        echo "Connector packaging verification failed: expected exactly one \${label} JAR in \${directory}, found \${#matches[@]}." >&2
+    if (( ${#matches[@]} != 1 )); then
+        echo "Connector packaging verification failed: expected exactly one ${label} JAR in ${directory}, found ${#matches[@]}." >&2
         exit 1
     fi
 
-    printf '%s' "\${matches[0]}"
+    printf '%s' "${matches[0]}"
 }
 
-MYSQL_PLUGIN_JAR="$(single_plugin_jar "\${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
-POSTGRES_PLUGIN_JAR="$(single_plugin_jar "\${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
-JDBC_PLUGIN_JAR="$(single_plugin_jar "\${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'JDBC plugin')"
-DORIS_PLUGIN_JAR="$(single_plugin_jar "\${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
+MYSQL_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
+POSTGRES_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
+JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'JDBC plugin')"
+DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
 
-for plugin_jar in "\${MYSQL_PLUGIN_JAR}" "\${POSTGRES_PLUGIN_JAR}" "\${JDBC_PLUGIN_JAR}" "\${DORIS_PLUGIN_JAR}"; do
-    if [[ "\${plugin_jar}" == *-shade.jar ]]; then
-        echo "Connector packaging verification failed: expected the shaded main artifact, not an attached -shade JAR: \${plugin_jar}" >&2
+for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
+    if [[ "${plugin_jar}" == *-shade.jar ]]; then
+        echo "Connector packaging verification failed: expected the shaded main artifact, not an attached -shade JAR: ${plugin_jar}" >&2
         exit 1
     fi
 done
 
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "\${TMP_DIR}"' EXIT
-ENTRIES_FILE="\${TMP_DIR}/entries.txt"
+trap 'rm -rf "${TMP_DIR}"' EXIT
+ENTRIES_FILE="${TMP_DIR}/entries.txt"
 SERVICE_FILE='META-INF/services/org.apache.flink.cdc.common.factories.Factory'
 
 check_service_provider() {
     local jar_file="$1"
     local provider="$2"
-    local extract_dir="\${TMP_DIR}/$(basename -- "\${jar_file}")"
-    mkdir -p "\${extract_dir}"
+    local extract_dir="${TMP_DIR}/$(basename -- "${jar_file}")"
+    mkdir -p "${extract_dir}"
 
-    if ! (cd "\${extract_dir}" && jar xf "\${jar_file}" "\${SERVICE_FILE}"); then
-        echo "Connector packaging verification failed: cannot extract Factory service descriptor from \${jar_file}." >&2
+    if ! (cd "${extract_dir}" && jar xf "${jar_file}" "${SERVICE_FILE}"); then
+        echo "Connector packaging verification failed: cannot extract Factory service descriptor from ${jar_file}." >&2
         exit 1
     fi
 
-    local service_file="\${extract_dir}/\${SERVICE_FILE}"
-    if [[ ! -f "\${service_file}" ]] || ! grep -Fxq "\${provider}" "\${service_file}"; then
-        echo "Connector packaging verification failed: \${jar_file} does not register \${provider}." >&2
+    local service_file="${extract_dir}/${SERVICE_FILE}"
+    if [[ ! -f "${service_file}" ]] || ! grep -Fxq "${provider}" "${service_file}"; then
+        echo "Connector packaging verification failed: ${jar_file} does not register ${provider}." >&2
         exit 1
     fi
 }
@@ -72,30 +72,30 @@ check_required_class() {
     local jar_file="$1"
     local class_name="$2"
 
-    if ! jar tf "\${jar_file}" > "\${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: cannot inspect \${jar_file}." >&2
+    if ! jar tf "${jar_file}" > "${ENTRIES_FILE}"; then
+        echo "Connector packaging verification failed: cannot inspect ${jar_file}." >&2
         exit 1
     fi
-    if ! grep -Fxq "\${class_name}" "\${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: \${jar_file} is missing \${class_name}." >&2
+    if ! grep -Fxq "${class_name}" "${ENTRIES_FILE}"; then
+        echo "Connector packaging verification failed: ${jar_file} is missing ${class_name}." >&2
         exit 1
     fi
 }
 
 # Verify the four plugin entry points and their service registrations.
-check_required_class "\${MYSQL_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/mysql/factory/MySqlDataSourceFactory.class'
-check_service_provider "\${MYSQL_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.mysql.factory.MySqlDataSourceFactory'
+check_required_class "${MYSQL_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/mysql/factory/MySqlDataSourceFactory.class'
+check_service_provider "${MYSQL_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.mysql.factory.MySqlDataSourceFactory'
 
-check_required_class "\${POSTGRES_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/postgres/factory/PostgresDataSourceFactory.class'
-check_service_provider "\${POSTGRES_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.postgres.factory.PostgresDataSourceFactory'
+check_required_class "${POSTGRES_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/postgres/factory/PostgresDataSourceFactory.class'
+check_service_provider "${POSTGRES_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.postgres.factory.PostgresDataSourceFactory'
 
-check_required_class "\${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSourceFactory.class'
-check_required_class "\${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSinkFactory.class'
-check_service_provider "\${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
-check_service_provider "\${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSourceFactory.class'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSinkFactory.class'
+check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
+check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
 
-check_required_class "\${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
-check_service_provider "\${DORIS_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.doris.factory.DorisDataSinkFactory'
+check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
+check_service_provider "${DORIS_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.doris.factory.DorisDataSinkFactory'
 
 # The MySQL plugin must contain its parser and relocated ANTLR runtime.
 MYSQL_LEXER_CLASS='io/debezium/ddl/parser/mysql/generated/MySqlLexer.class'
@@ -104,36 +104,36 @@ MYSQL_CONNECTION_CLASS='io/debezium/connector/mysql/MySqlConnection.class'
 SHADED_ANTLR_LEXER_CLASS='org/apache/flink/cdc/connectors/shaded/org/antlr/v4/runtime/Lexer.class'
 RAW_ANTLR_LEXER_CLASS='org/antlr/v4/runtime/Lexer.class'
 
-for required_class in "\${MYSQL_LEXER_CLASS}" "\${MYSQL_DDL_PARSER_CLASS}" "\${MYSQL_CONNECTION_CLASS}" "\${SHADED_ANTLR_LEXER_CLASS}"; do
-    check_required_class "\${MYSQL_PLUGIN_JAR}" "\${required_class}"
+for required_class in "${MYSQL_LEXER_CLASS}" "${MYSQL_DDL_PARSER_CLASS}" "${MYSQL_CONNECTION_CLASS}" "${SHADED_ANTLR_LEXER_CLASS}"; do
+    check_required_class "${MYSQL_PLUGIN_JAR}" "${required_class}"
 done
 
-if ! jar tf "\${MYSQL_PLUGIN_JAR}" > "\${ENTRIES_FILE}"; then
-    echo "Connector packaging verification failed: cannot inspect \${MYSQL_PLUGIN_JAR}." >&2
+if ! jar tf "${MYSQL_PLUGIN_JAR}" > "${ENTRIES_FILE}"; then
+    echo "Connector packaging verification failed: cannot inspect ${MYSQL_PLUGIN_JAR}." >&2
     exit 1
 fi
-if grep -Fxq "\${RAW_ANTLR_LEXER_CLASS}" "\${ENTRIES_FILE}"; then
-    echo "Connector packaging verification failed: unrelocated ANTLR runtime found in \${MYSQL_PLUGIN_JAR}." >&2
+if grep -Fxq "${RAW_ANTLR_LEXER_CLASS}" "${ENTRIES_FILE}"; then
+    echo "Connector packaging verification failed: unrelocated ANTLR runtime found in ${MYSQL_PLUGIN_JAR}." >&2
     exit 1
 fi
 
-MYSQL_LEXER_API="$(javap -classpath "\${MYSQL_PLUGIN_JAR}" io.debezium.ddl.parser.mysql.generated.MySqlLexer)"
-if ! grep -Fq 'extends org.apache.flink.cdc.connectors.shaded.org.antlr.v4.runtime.Lexer' <<< "\${MYSQL_LEXER_API}"; then
+MYSQL_LEXER_API="$(javap -classpath "${MYSQL_PLUGIN_JAR}" io.debezium.ddl.parser.mysql.generated.MySqlLexer)"
+if ! grep -Fq 'extends org.apache.flink.cdc.connectors.shaded.org.antlr.v4.runtime.Lexer' <<< "${MYSQL_LEXER_API}"; then
     echo "Connector packaging verification failed: MySqlLexer does not extend the relocated Flink CDC ANTLR Lexer." >&2
-    printf '%s\n' "\${MYSQL_LEXER_API}" >&2
+    printf '%s\n' "${MYSQL_LEXER_API}" >&2
     exit 1
 fi
 
 CONFIGURATION_CLASS='io.debezium.connector.mysql.MySqlConnection$MySqlConnectionConfiguration'
-JAVAP_OUTPUT="$(javap -classpath "\${MYSQL_PLUGIN_JAR}" "\${CONFIGURATION_CLASS}")"
-if ! grep -Fq 'io.debezium.config.Configuration, java.util.Properties' <<< "\${JAVAP_OUTPUT}"; then
+JAVAP_OUTPUT="$(javap -classpath "${MYSQL_PLUGIN_JAR}" "${CONFIGURATION_CLASS}")"
+if ! grep -Fq 'io.debezium.config.Configuration, java.util.Properties' <<< "${JAVAP_OUTPUT}"; then
     echo "Connector packaging verification failed: MySqlConnectionConfiguration is missing the (Configuration, Properties) constructor." >&2
-    printf '%s\n' "\${JAVAP_OUTPUT}" >&2
+    printf '%s\n' "${JAVAP_OUTPUT}" >&2
     exit 1
 fi
 
 # The PostgreSQL implementation must remain inside its own plugin artifact.
-check_required_class "\${POSTGRES_PLUGIN_JAR}" 'io/debezium/connector/postgresql/PostgresConnector.class'
+check_required_class "${POSTGRES_PLUGIN_JAR}" 'io/debezium/connector/postgresql/PostgresConnector.class'
 
 # Connector implementations and their plugin-private runtime artifacts must not leak into libs.
 FORBIDDEN_RUNTIME_PATTERNS=(
@@ -161,27 +161,27 @@ FORBIDDEN_RUNTIME_PATTERNS=(
     'flink-doris-connector-1.20-*.jar'
     'mysql-connector-java-*.jar'
 )
-for artifact_pattern in "\${FORBIDDEN_RUNTIME_PATTERNS[@]}"; do
-    matches=("\${LIBS_DIR}"/\${artifact_pattern})
-    if (( \${#matches[@]} > 0 )); then
-        echo "Connector packaging verification failed: plugin-owned artifact leaked into standalone libs: \${matches[0]}" >&2
+for artifact_pattern in "${FORBIDDEN_RUNTIME_PATTERNS[@]}"; do
+    matches=("${LIBS_DIR}"/${artifact_pattern})
+    if (( ${#matches[@]} > 0 )); then
+        echo "Connector packaging verification failed: plugin-owned artifact leaked into standalone libs: ${matches[0]}" >&2
         exit 1
     fi
 done
 
 # Check that plugin implementation classes are not duplicated on the application classpath.
-for jar_file in "\${LIBS_DIR}"/*.jar; do
-    [[ -f "\${jar_file}" ]] || continue
-    if ! jar tf "\${jar_file}" > "\${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: cannot inspect \${jar_file}." >&2
+for jar_file in "${LIBS_DIR}"/*.jar; do
+    [[ -f "${jar_file}" ]] || continue
+    if ! jar tf "${jar_file}" > "${ENTRIES_FILE}"; then
+        echo "Connector packaging verification failed: cannot inspect ${jar_file}." >&2
         exit 1
     fi
-    if grep -Eq '^io/debezium/connector/mysql/MySqlConnection(\$[^/]+)?\.class$' "\${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: MySqlConnection leaked into \${jar_file}." >&2
+    if grep -Eq '^io/debezium/connector/mysql/MySqlConnection(\$[^/]+)?\.class$' "${ENTRIES_FILE}"; then
+        echo "Connector packaging verification failed: MySqlConnection leaked into ${jar_file}." >&2
         exit 1
     fi
-    if grep -Fxq 'io/debezium/connector/postgresql/PostgresConnector.class' "\${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: PostgresConnector leaked into \${jar_file}." >&2
+    if grep -Fxq 'io/debezium/connector/postgresql/PostgresConnector.class' "${ENTRIES_FILE}"; then
+        echo "Connector packaging verification failed: PostgresConnector leaked into ${jar_file}." >&2
         exit 1
     fi
 done
@@ -190,20 +190,20 @@ done
 JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/JdbcCatalog.class'
 ABSTRACT_JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/AbstractJdbcCatalog.class'
 JDBC_CATALOG_CLASS_NAME='org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog'
-check_required_class "\${JDBC_PLUGIN_JAR}" "\${JDBC_CATALOG_CLASS}"
-check_required_class "\${JDBC_PLUGIN_JAR}" "\${ABSTRACT_JDBC_CATALOG_CLASS}"
+check_required_class "${JDBC_PLUGIN_JAR}" "${JDBC_CATALOG_CLASS}"
+check_required_class "${JDBC_PLUGIN_JAR}" "${ABSTRACT_JDBC_CATALOG_CLASS}"
 
-JDBC_CATALOG_API="$(javap -classpath "\${JDBC_PLUGIN_JAR}" "\${JDBC_CATALOG_CLASS_NAME}")"
-if ! grep -Fq "interface \${JDBC_CATALOG_CLASS_NAME}" <<< "\${JDBC_CATALOG_API}"; then
-    echo "Connector packaging verification failed: \${JDBC_CATALOG_CLASS_NAME} must be the JDBC Sink API interface." >&2
-    printf '%s\n' "\${JDBC_CATALOG_API}" >&2
+JDBC_CATALOG_API="$(javap -classpath "${JDBC_PLUGIN_JAR}" "${JDBC_CATALOG_CLASS_NAME}")"
+if ! grep -Fq "interface ${JDBC_CATALOG_CLASS_NAME}" <<< "${JDBC_CATALOG_API}"; then
+    echo "Connector packaging verification failed: ${JDBC_CATALOG_CLASS_NAME} must be the JDBC Sink API interface." >&2
+    printf '%s\n' "${JDBC_CATALOG_API}" >&2
     exit 1
 fi
 
-ABSTRACT_JDBC_CATALOG_API="$(javap -classpath "\${JDBC_PLUGIN_JAR}" org.apache.flink.cdc.connectors.jdbc.catalog.AbstractJdbcCatalog)"
-if ! grep -Fq "implements \${JDBC_CATALOG_CLASS_NAME}" <<< "\${ABSTRACT_JDBC_CATALOG_API}"; then
+ABSTRACT_JDBC_CATALOG_API="$(javap -classpath "${JDBC_PLUGIN_JAR}" org.apache.flink.cdc.connectors.jdbc.catalog.AbstractJdbcCatalog)"
+if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATALOG_API}"; then
     echo "Connector packaging verification failed: AbstractJdbcCatalog does not implement the JDBC Sink catalog API." >&2
-    printf '%s\n' "\${ABSTRACT_JDBC_CATALOG_API}" >&2
+    printf '%s\n' "${ABSTRACT_JDBC_CATALOG_API}" >&2
     exit 1
 fi
 
