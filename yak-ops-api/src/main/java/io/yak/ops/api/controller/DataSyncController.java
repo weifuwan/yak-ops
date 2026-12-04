@@ -2,6 +2,7 @@ package io.yak.ops.api.controller;
 
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
+import io.yak.ops.api.dto.datasync.DataSyncBatchDeleteRequest;
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
 import io.yak.ops.api.dto.datasync.DataSyncInstanceActionRequest;
@@ -142,6 +143,16 @@ public class DataSyncController extends BaseController {
     public Result<Void> deleteTask(@RequestAttribute(Constants.SESSION_USER) User user,
                                    @PathVariable long projectCode, @PathVariable long taskCode) {
         dataSyncService.deleteTask(user, projectCode, taskCode);
+        return Result.success();
+    }
+
+    @PostMapping("/tasks/batch-delete")
+    @Operation(summary = "batchDeleteDataSyncTasks", description = "Batch delete data synchronization tasks")
+    @OperatorLog(auditType = AuditType.DATA_SYNC_BATCH_DELETE)
+    public Result<Void> batchDeleteTasks(@RequestAttribute(Constants.SESSION_USER) User user,
+                                         @PathVariable long projectCode,
+                                         @RequestBody DataSyncBatchDeleteRequest request) {
+        dataSyncService.deleteTasks(user, projectCode, request == null ? null : request.getTaskCodes());
         return Result.success();
     }
 
