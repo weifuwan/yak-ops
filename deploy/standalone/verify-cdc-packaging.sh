@@ -39,7 +39,7 @@ JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline
 JDBC_SOURCE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar' 'JDBC source plugin component')"
 DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
 
-for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
+for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${JDBC_SOURCE_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
     if [[ "${plugin_jar}" == *-shade.jar ]]; then
         echo "Connector packaging verification failed: expected the shaded main artifact, not an attached -shade JAR: ${plugin_jar}" >&2
         exit 1
@@ -94,10 +94,12 @@ check_service_provider "${POSTGRES_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors
 # loaded by one ConnectorPluginClassLoader for plugins/cdc/jdbc.
 check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSourceFactory.class'
 check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcDataSource.class'
+check_required_class "${JDBC_SOURCE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcSourceOptions.class'
 check_service_provider "${JDBC_SOURCE_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSourceFactory'
 
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/factory/JdbcDataSinkFactory.class'
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcSource.class'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/config/JdbcSourceConfig.class'
 check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
 
 check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
@@ -192,7 +194,8 @@ for jar_file in "${LIBS_DIR}"/*.jar; do
     fi
 done
 
-# JDBC Source and Sink intentionally share one plugin artifact and one catalog API definition.
+# JDBC Source and Sink share one isolated plugin class loader: the source SPI is a
+# companion JAR, while the shaded JDBC artifact carries the Sink and source runtime.
 JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/JdbcCatalog.class'
 ABSTRACT_JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/AbstractJdbcCatalog.class'
 JDBC_CATALOG_CLASS_NAME='org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog'
