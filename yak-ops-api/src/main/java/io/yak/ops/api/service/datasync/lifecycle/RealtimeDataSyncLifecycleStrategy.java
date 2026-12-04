@@ -48,7 +48,11 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
     public Integer execute(DataSyncLifecycleContext context, DataSyncInstanceAction action) {
         switch (action) {
             case STOP:
-                stopWithSavepoint(context);
+                if (context.isSavepointEnabled()) {
+                    stopWithSavepoint(context);
+                } else {
+                    stopWithoutSavepoint(context);
+                }
                 return null;
             case RESUME:
             case RECOVER_FAILURE:
@@ -58,6 +62,19 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
             default:
                 throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "action");
         }
+    }
+
+    private void stopWithoutSavepoint(DataSyncLifecycleContext context) {
+        DataSyncRecoveryPoint existing = context.getRecoveryPoint();
+        if (existing != null && "CREATING".equals(existing.getState())) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "该实例的恢复点正在生成，请稍后刷新");
+        }
+
+        taskInstanceService.cancelStreamingDataSyncTask(
+                context.getUser(), context.getProjectCode(), context.getTaskInstance().getId());
+        log.info("Stopped realtime DATA_SYNC instance without creating a Savepoint, taskInstanceId={}",
+                context.getTaskInstance().getId());
     }
 
     private void stopWithSavepoint(DataSyncLifecycleContext context) {
