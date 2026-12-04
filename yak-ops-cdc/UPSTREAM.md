@@ -6,7 +6,15 @@ Production source is copied from Apache Flink CDC 3.7.0 and keeps its original J
 
 The MySQL and PostgreSQL CDC source connectors, MySQL and PostgreSQL Pipeline sources, and Doris Pipeline sink connector are included with their required shared CDC modules. Other database connectors, Flink 2 compatibility, distribution, optional AI model client implementations, Python bindings and the E2E harness are not copied. The example-only Dummy Model and UDF modules and the Flink SQL MySQL CDC connector packaging module were removed; the MySQL and PostgreSQL Pipeline sources and JDBC sink remain.
 
-Baseline: Flink 1.20.3, Debezium 1.9.8.Final. Yak Ops application/task integration intentionally deferred.
+Baseline: Flink 1.20.3, Debezium 1.9.8.Final.
+
+The Doris Pipeline Sink is integrated into Yak Ops Data Sync through
+`DorisDataSyncSinkProvider`. The task plugin and CDC CLI both include the Doris
+connector at runtime. MySQL CDC and JDBC BATCH sources can target Doris; the
+runtime selects the streaming or batch Doris sink according to Pipeline runtime
+mode. Doris FE HTTP port is supplied by the Doris datasource configuration
+(default `8030`), with FE auto-redirect enabled so BE nodes do not need to be
+configured separately.
 
 The CLI runs with a local Flink MiniCluster only. Remote, YARN, and Kubernetes deployment code is removed. Flink home is optional; `--flink-home` or `FLINK_HOME` can supply a Flink configuration directory. Any non-local `--target` or `execution.target` is rejected.
 
