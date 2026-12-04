@@ -4,7 +4,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
 import io.yak.ops.api.service.TaskGroupQueueService;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.repository.TaskInstanceContextDao;
