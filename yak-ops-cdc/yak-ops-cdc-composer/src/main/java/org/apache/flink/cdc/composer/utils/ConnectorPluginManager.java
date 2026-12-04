@@ -162,19 +162,25 @@ final class ConnectorPluginManager {
                     int registrationStart = discovered.size();
                     int factoryCount = 0;
                     try {
-                        ServiceLoader<Factory> serviceLoader =
-                                ServiceLoader.load(Factory.class, classLoader);
-                        for (Factory factory : serviceLoader) {
-                            if (factory != null) {
-                                String identifier = factory.identifier();
-                                discovered.add(new PluginFactory(factory, directory.toString()));
-                                factoryCount++;
-                                LOG.info(
-                                        "Loaded connector factory '{}' from plugin directory {}",
-                                        identifier,
-                                        directory);
-                            }
-                        }
+                        FactoryDiscoveryUtils.withContextClassLoader(
+                                classLoader,
+                                () -> {
+                                    ServiceLoader<Factory> serviceLoader =
+                                            ServiceLoader.load(Factory.class, classLoader);
+                                    for (Factory factory : serviceLoader) {
+                                        if (factory != null) {
+                                            String identifier = factory.identifier();
+                                            discovered.add(
+                                                    new PluginFactory(factory, directory.toString()));
+                                            factoryCount++;
+                                            LOG.info(
+                                                    "Loaded connector factory '{}' from plugin directory {}",
+                                                    identifier,
+                                                    directory);
+                                        }
+                                    }
+                                    return null;
+                                });
                     } catch (ServiceConfigurationError | LinkageError | RuntimeException error) {
                         // A broken optional plugin must not prevent healthy sibling plugins from
                         // being used. Do not keep a partially discovered plugin registered.
