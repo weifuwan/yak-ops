@@ -12,7 +12,7 @@ export const DATA_SYNC_INSTANCE_ACTION_LABELS: Record<DataSyncInstanceAction, st
 };
 
 export function dataSyncInstanceActionLabel(
-  syncType: string,
+  _syncType: string,
   action: DataSyncInstanceAction,
 ): string {
   return DATA_SYNC_INSTANCE_ACTION_LABELS[action];
