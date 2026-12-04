@@ -5,6 +5,15 @@ import {
   readNativeDraft,
   writeNativeDraft,
 } from "../apps/web/service/data-sync/native-draft.ts";
+import {
+  createPipelineDefinition,
+  pipelineDatabaseRoute,
+  pipelineScope,
+  setPipelineDatabaseScope,
+  setPipelineSinkDatabase,
+  setPipelineSourceTable,
+  sourceConnectorForDataSourceType,
+} from "../apps/web/service/data-sync/native-pipeline.ts";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
@@ -84,4 +93,46 @@ test("rejects a draft when the selected target type and Pipeline sink disagree",
   writeNativeDraft("draft", createRealtimeDraft("DORIS", "jdbc"));
 
   assert.equal(readNativeDraft("draft"), undefined);
+});
+
+
+test("builds a PostgreSQL database-wide route with schema-specific target databases", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const databaseDefinition = setPipelineDatabaseScope(
+    definition,
+    "src_db",
+    "dst_db",
+    "postgres",
+  );
+
+  assert.equal(databaseDefinition.source.tables, "src_db.\\\\.*.\\\\.*");
+  assert.equal(databaseDefinition.route[0]["source-table"], "src_db.(.*).(.*)");
+  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db_$1.$2");
+  assert.equal(pipelineScope(databaseDefinition), "DATABASE");
+  assert.deepEqual(pipelineDatabaseRoute(databaseDefinition), {
+    sourceDatabase: "src_db",
+    targetDatabase: "dst_db",
+    schemaAware: true,
+  });
+  assert.equal(sourceConnectorForDataSourceType("POSTGRE_SQL"), "postgres");
+});
+
+test("routes an explicitly selected PostgreSQL table to its schema-specific target database", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const sourceDefinition = setPipelineSourceTable(definition, {
+    database: "src_db",
+    schema: "public",
+    table: "orders",
+  });
+  const mappedDefinition = setPipelineSinkDatabase(sourceDefinition, "dst_db");
+
+  assert.equal(mappedDefinition.source.tables, "src_db.public.orders");
+  assert.equal(mappedDefinition.route[0]["source-table"], "src_db.public.orders");
+  assert.equal(mappedDefinition.route[0]["sink-table"], "dst_db_public.orders");
 });
