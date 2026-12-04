@@ -364,7 +364,7 @@ export function DataSyncPage() {
             个同步任务吗？
           </p>
           <div className="rounded-md bg-[#f7f8fa] px-3 py-2 text-xs text-[var(--yak-components-muted-text)]">
-            仅允许删除已下线且没有运行中实例的任务。任务定义将被软删除，历史执行记录会保留。
+            仅允许删除已下线且没有运行中实例的任务。删除后将同时清理执行实例、工作流实例、执行日志、指标报告、Offset 和恢复点记录，且无法恢复。
           </div>
         </div>
       </Modal>
@@ -403,7 +403,7 @@ export function DataSyncPage() {
         }
       >
         <div className="text-sm leading-6 text-[var(--yak-components-collapse-section-icon)]">
-          确定删除任务“{pendingDelete?.name}”吗？历史任务实例不会在这里删除。
+          确定删除任务“{pendingDelete?.name}”吗？该任务关联的执行实例、执行日志、指标报告、Offset 和恢复点记录也将一并清理，且无法恢复。
         </div>
       </Modal>
     </>
