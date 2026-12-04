@@ -32,7 +32,11 @@ public class TaskAuditOperatorImpl extends BaseAuditOperator {
     protected void setObjectByParam(String[] paramNameArr, Map<String, Object> paramsMap,
                                     List<AuditLog> auditLogList) {
 
-        super.setObjectByParam(paramNameArr, paramsMap, auditLogList);
+        if (paramNameArr.length > 0 && AuditLogConstants.TASK_CODES.equals(paramNameArr[0])) {
+            super.setObjectByParamArr(paramNameArr, paramsMap, auditLogList);
+        } else {
+            super.setObjectByParam(paramNameArr, paramsMap, auditLogList);
+        }
         if (paramsMap.containsKey(AuditLogConstants.VERSION)) {
             auditLogList.get(0).setDetail(paramsMap.get(AuditLogConstants.VERSION).toString());
         }
