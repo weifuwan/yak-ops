@@ -131,12 +131,29 @@ public final class ConnectorRegistry {
                     throw new IllegalArgumentException(
                             endpointName + "." + fieldName + " requires a property name after " + prefix);
                 }
+                if (containsSensitiveCustomKey(fieldName)) {
+                    throw new IllegalArgumentException(
+                            endpointName + "." + fieldName
+                                    + " contains credential material; configure credentials in the datasource");
+                }
                 if (!field.getValue().isValueNode()) {
                     throw new IllegalArgumentException(endpointName + "." + fieldName + " must be a scalar value");
                 }
                 break;
             }
         });
+    }
+
+    private static boolean containsSensitiveCustomKey(String key) {
+        String normalized = key.replace("_", "").replace("-", "").toLowerCase(java.util.Locale.ROOT);
+        return normalized.contains("password")
+                || normalized.contains("passwd")
+                || normalized.contains("token")
+                || normalized.contains("secret")
+                || normalized.contains("accesskey")
+                || normalized.contains("apikey")
+                || normalized.contains("privatekey")
+                || normalized.contains("credentials");
     }
 
     private static void validateOptionValue(String endpointName, ConnectorOption option, JsonNode value) {

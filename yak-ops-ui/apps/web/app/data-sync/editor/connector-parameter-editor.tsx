@@ -84,6 +84,12 @@ export function ConnectorParameterEditor({
       setCustomError("参数名称不能包含空格或以点开头");
       return;
     }
+    const normalizedKey = suffix.replace(/[_-]/g, "").toLowerCase();
+    if (["password", "passwd", "token", "secret", "accesskey", "apikey", "privatekey", "credentials"]
+      .some((part) => normalizedKey.includes(part))) {
+      setCustomError("敏感凭据请配置在数据源中");
+      return;
+    }
     const key = customPrefix + suffix;
     if (optionKeys.has(key) || Object.prototype.hasOwnProperty.call(values, key)) {
       setCustomError("该参数已经存在");
@@ -162,7 +168,7 @@ export function ConnectorParameterEditor({
                   </SelectContent>
                 </Select>
                 <Input size="small" variant="outlined" value={customKey}
-                  placeholder="参数名称，例如 replication_num"
+                  placeholder="参数名称（不含前缀）"
                   onChange={(event) => setCustomKey(event.target.value)} />
               </div>
               <div className="flex items-center gap-2">

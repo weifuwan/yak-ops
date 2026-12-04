@@ -55,6 +55,17 @@ class ConnectorRegistryTest {
                 definition, datasource(DbType.MYSQL), datasource(DbType.DORIS)));
     }
 
+    @Test
+    void rejectsCredentialsInsideCustomConnectorProperties() {
+        ObjectNode definition = mapper.createObjectNode();
+        definition.putObject("source").put("type", "mysql");
+        definition.putObject("sink").put("type", "jdbc")
+                .put("jdbc.properties.trustStorePassword", "do-not-store-here");
+
+        assertThrows(IllegalArgumentException.class, () -> registry.validateConnectorOptions(
+                definition, datasource(DbType.MYSQL), datasource(DbType.MYSQL)));
+    }
+
     private ObjectNode definition() {
         ObjectNode definition = mapper.createObjectNode();
         definition.putObject("source").put("type", "mysql");
