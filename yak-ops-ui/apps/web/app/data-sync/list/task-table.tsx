@@ -384,17 +384,19 @@ export function TaskTable({
                         ? "RERUN"
                         : undefined;
               const activeWorkflow = workflowActive(record);
-              const fallbackLabel = activeWorkflow
-                ? awaitingSubmission(record)
-                  ? "启动中"
-                  : workflowFor(record)
-                    ? workflowStatusText(workflowFor(record)!.state)
-                    : "状态同步中"
-                : latest
-                  ? "暂无可用操作"
-                  : record.syncType === "REALTIME"
-                    ? "启动"
-                    : "运行";
+              const fallbackLabel = record.status !== "ONLINE"
+                ? "已下线"
+                : activeWorkflow
+                  ? awaitingSubmission(record)
+                    ? "启动中"
+                    : workflowFor(record)
+                      ? workflowStatusText(workflowFor(record)!.state)
+                      : "状态同步中"
+                  : latest
+                    ? "暂无可用操作"
+                    : record.syncType === "REALTIME"
+                      ? "启动"
+                      : "运行";
 
               return {
                 label: primaryAction
