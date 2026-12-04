@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
-import { listDataSourceTableMetadata } from "@/service/datasource";
+import {
+  getDataSourceCatalogObject,
+  listDataSourceTableMetadata,
+} from "@/service/datasource";
+import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
   chunkKeyColumn,
   setPipelineChunkKeyColumn,
@@ -17,6 +21,7 @@ import {
   transformValue,
 } from "@/service/data-sync/native-pipeline";
 import { DataSyncSearchableSelect } from "../components/searchable-select";
+import { catalogPath, tableKey } from "./table-catalog";
 import { ContentField, ContentSection } from "./content-layout";
 import { DataSourceSection } from "./data-source-section";
 import type { TaskEditorProps } from "./editor-types";
@@ -36,8 +41,12 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const editor = useTaskEditorController(props, "SINGLE_TABLE");
   const [sourceTableSearch, setSourceTableSearch] = useState("");
   const [sourceTableKeyword, setSourceTableKeyword] = useState("");
+  const [sourceSchema, setSourceSchema] = useState(
+    () => sourceTables(editor.definition)[0]?.schema || "",
+  );
 
   const sources = sourceTables(editor.definition);
+  const postgresSource = normalizeDataSourceType(editor.sourceDatasource?.dbType) === "POSTGRE_SQL";
   const selectedTableNames = useMemo(
     () => sources.map((source) => source.table),
     [editor.definition.source.tables],
@@ -50,6 +59,8 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     1,
     100,
     Boolean(editor.sourceId),
+    editor.sourceDatasource?.dbType,
+    sourceSchema,
   );
 
   const selectedMetadataQuery = useQuery({
@@ -57,25 +68,43 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       "data-sync-selected-table-metadata",
       editor.sourceId,
       editor.sourceDatasource?.database,
-      selectedTableNames,
+      sources.map((source) => [source.database, source.schema || "", source.table]),
     ],
-    queryFn: ({ signal }) =>
-      listDataSourceTableMetadata(
+    queryFn: async ({ signal }) => {
+      if (postgresSource) {
+        return Promise.all(sources.map(async (source) => {
+          const object = await getDataSourceCatalogObject(editor.sourceId, {
+            database: source.database,
+            schema: source.schema,
+            objectName: source.table,
+            objectType: "TABLE",
+          }, signal);
+          return {
+            database: source.database,
+            schema: source.schema,
+            name: source.table,
+            primaryKeys: object.primaryKeys || [],
+          };
+        }));
+      }
+      return listDataSourceTableMetadata(
         editor.sourceId,
         editor.sourceDatasource?.database || "",
         selectedTableNames,
         signal,
-      ),
+      );
+    },
     enabled: Boolean(
       editor.sourceId &&
         editor.sourceDatasource?.database &&
-        selectedTableNames.length,
+        sources.length &&
+        (!postgresSource || sources.every((source) => source.schema)),
     ),
   });
 
   const sourceMetadata = new Map(
     [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-      (table) => [table.name, table],
+      (table) => [postgresSource ? tableKey(catalogPath(table)) : table.name, table],
     ),
   );
 
@@ -83,7 +112,9 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const selectedSource = selectedSourceBase
     ? {
         ...selectedSourceBase,
-        primaryKeys: sourceMetadata.get(selectedSourceBase.table)?.primaryKeys,
+        primaryKeys: sourceMetadata.get(
+          postgresSource ? tableKey(selectedSourceBase) : selectedSourceBase.table,
+        )?.primaryKeys,
       }
     : undefined;
 
@@ -94,11 +125,11 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       ),
     );
     return Array.from(tables.values()).map((table) => ({
-      value: table.name,
+      value: postgresSource ? tableKey(catalogPath(table)) : table.name,
       label: table.name,
-      searchText: [table.name, table.remarks].filter(Boolean).join(" "),
+      searchText: [table.name, table.schema, table.remarks].filter(Boolean).join(" "),
     }));
-  }, [sourceCatalog.tables, selectedMetadataQuery.data]);
+  }, [sourceCatalog.tables, selectedMetadataQuery.data, postgresSource]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -114,6 +145,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const changeSource = (value: string) => {
     setSourceTableSearch("");
     setSourceTableKeyword("");
+    setSourceSchema("");
     edit(setPipelineDatasource(editor.definition, "source", value));
   };
 
@@ -131,13 +163,20 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     edit(next);
   };
 
-  const changeSourceTable = (tableName: string) => {
+  const changeSourceTable = (tableValue: string) => {
     const database = editor.sourceDatasource?.database || "";
     if (!database) return;
+    const selected = sourceCatalog.tables.find((table) =>
+      postgresSource
+        ? tableKey(catalogPath(table)) === tableValue
+        : table.name === tableValue,
+    );
+    if (!selected) return;
 
     let next = setPipelineSourceTable(editor.definition, {
-      database,
-      table: tableName,
+      database: selected.database || database,
+      schema: selected.schema,
+      table: selected.name,
     });
     next = setPipelineSinkDatabase(
       next,
@@ -185,14 +224,31 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       />
 
       <ContentSection id="source" title="来源表">
+        {postgresSource ? (
+          <ContentField label="Schema" required>
+            <DataSyncSearchableSelect
+              value={sourceSchema || null}
+              options={sourceCatalog.schemas.map((schema) => ({ value: schema, label: schema }))}
+              placeholder={sourceCatalog.loading ? "正在加载 Schema" : "请选择 Schema"}
+              disabled={!editor.sourceId || !sourceCatalog.schemas.length}
+              onValueChange={(schema) => {
+                setSourceSchema(schema);
+                edit(setPipelineDatasource(editor.definition, "source", editor.sourceId));
+              }}
+            />
+          </ContentField>
+        ) : null}
         <ContentField label="表" required>
           <DataSyncSearchableSelect
-            value={selectedSource?.table || null}
+            value={selectedSource
+              ? postgresSource ? tableKey(selectedSource) : selectedSource.table
+              : null}
             options={sourceTableOptions}
             placeholder={editor.sourceId ? "请选择来源表" : "请先选择来源数据源"}
             searchPlaceholder="搜索表名"
             emptyText={sourceCatalog.loading ? "正在加载表..." : "没有匹配的表"}
-            disabled={!editor.sourceId || !editor.sourceDatasource?.database}
+            disabled={!editor.sourceId || !editor.sourceDatasource?.database ||
+              (postgresSource && !sourceSchema)}
             refreshing={sourceCatalog.loading}
             onRefresh={sourceCatalog.refresh}
             onSearchChange={setSourceTableSearch}
