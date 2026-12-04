@@ -37,6 +37,7 @@ interface Props {
   refreshDisabled: boolean;
   selectedCount: number;
   batchDeletePending: boolean;
+  batchDeleteDisabled: boolean;
   onBatchDelete: () => void;
 }
 
@@ -51,6 +52,7 @@ export function TaskFilters({
   refreshDisabled,
   selectedCount,
   batchDeletePending,
+  batchDeleteDisabled,
   onBatchDelete,
 }: Props) {
   return (
@@ -157,7 +159,7 @@ export function TaskFilters({
           size="sm"
           variant="danger"
           isPending={batchDeletePending}
-          isDisabled={batchDeletePending}
+          isDisabled={batchDeletePending || batchDeleteDisabled}
           onClick={onBatchDelete}
         >
           <Trash2 size={14} />
