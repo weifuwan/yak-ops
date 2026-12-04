@@ -72,8 +72,30 @@
                                 <filter>
                                     <artifact>io.debezium:debezium-connector-mysql</artifact>
                                     <excludes>
-                                        <!-- Use the JDBC-properties-aware implementation supplied by Yak Ops. -->
+                                        <!-- These classes are overridden by the Yak Ops MySQL CDC source. -->
+                                        <exclude>io/debezium/connector/mysql/GtidUtils*.class</exclude>
                                         <exclude>io/debezium/connector/mysql/MySqlConnection*.class</exclude>
+                                        <exclude>io/debezium/connector/mysql/MySqlDefaultValueConverter*.class</exclude>
+                                        <exclude>io/debezium/connector/mysql/MySqlSnapshotChangeEventSource*.class</exclude>
+                                        <exclude>io/debezium/connector/mysql/MySqlStreamingChangeEventSource*.class</exclude>
+                                        <exclude>io/debezium/connector/mysql/MySqlValueConverters*.class</exclude>
+                                        <exclude>io/debezium/connector/mysql/antlr/listener/DefaultValueParserListener*.class</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>io.debezium:debezium-core</artifact>
+                                    <excludes>
+                                        <!-- These shared classes are overridden by yak-ops-connector-debezium. -->
+                                        <exclude>io/debezium/relational/HistorizedRelationalDatabaseConnectorConfig*.class</exclude>
+                                        <exclude>io/debezium/relational/RelationalChangeRecordEmitter*.class</exclude>
+                                        <exclude>io/debezium/relational/RelationalTableFilters*.class</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>io.debezium:debezium-embedded</artifact>
+                                    <excludes>
+                                        <!-- Use the Yak Ops implementation of the embedded engine event. -->
+                                        <exclude>io/debezium/embedded/EmbeddedEngineChangeEvent*.class</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
