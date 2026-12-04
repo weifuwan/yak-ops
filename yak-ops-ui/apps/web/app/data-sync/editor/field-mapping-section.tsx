@@ -219,6 +219,11 @@ export function FieldMappingSection({
         </div>
       ) : (
         <>
+          {source.schema ? (
+            <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
+              目标位置：{targetCatalogDatabase}.{targetTable || "表名"}
+            </div>
+          ) : null}
           <ContentField label="目标同步主键">
             <Input
               size="small"

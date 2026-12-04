@@ -37,7 +37,13 @@ export function MultiTableMapping({
           请先添加来源表
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
+        <>
+          {sources.some((source) => source.schema) ? (
+            <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
+              来源 Schema 会映射为独立目标库（{targetDatabase}_来源 Schema），目标表名保持不变。
+            </div>
+          ) : null}
+          <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
           <div className="min-w-[1160px]">
             <div className={`grid ${gridColumns} bg-[var(--yak-color-hover)] text-xs font-medium`}>
               <div className="px-3 py-2">来源表</div>
@@ -201,7 +207,8 @@ export function MultiTableMapping({
               );
             })}
           </div>
-        </div>
+          </div>
+        </>
       )}
     </ContentSection>
   );

@@ -87,7 +87,7 @@ public final class PipelineValidator {
             }
             if (!source.path("scan.startup.mode").isMissingNode()) {
                 throw new IllegalArgumentException(
-                        "source.scan.startup.mode is only supported by MySQL CDC");
+                        "source.scan.startup.mode is only supported by CDC sources");
             }
             validatePositiveInteger(source, "scan.fetch-size");
             validatePositiveInteger(source, "scan.split-size");
