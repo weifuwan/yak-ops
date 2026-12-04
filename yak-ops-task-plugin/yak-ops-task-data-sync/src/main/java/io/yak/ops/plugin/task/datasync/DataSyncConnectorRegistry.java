@@ -65,6 +65,14 @@ public final class DataSyncConnectorRegistry {
                 .collect(Collectors.toList());
     }
 
+    public List<String> supportedSinkTypes() {
+        return sinks.values().stream()
+                .map(provider -> provider.getDbType().name())
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
     public List<String> supportedSinkTypes(String connector) {
         return Arrays.stream(DbType.values())
                 .filter(type -> sinks.values().stream().anyMatch(provider -> provider.getDbType() == type
