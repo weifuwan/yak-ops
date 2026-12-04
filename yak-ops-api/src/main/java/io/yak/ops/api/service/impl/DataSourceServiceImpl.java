@@ -254,6 +254,7 @@ public class DataSourceServiceImpl extends BaseServiceImpl implements DataSource
         baseDataSourceParamDTO.setId(dataSource.getId());
         baseDataSourceParamDTO.setName(dataSource.getName());
         baseDataSourceParamDTO.setNote(dataSource.getNote());
+        baseDataSourceParamDTO.setPasswordConfigured(StringUtils.isNotBlank(baseDataSourceParamDTO.getPassword()));
         baseDataSourceParamDTO.setPassword(getHiddenPassword());
         if (baseDataSourceParamDTO instanceof SSHDataSourceParamDTO) {
             ((SSHDataSourceParamDTO) baseDataSourceParamDTO).setPrivateKey(getHiddenPassword());

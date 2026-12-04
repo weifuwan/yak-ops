@@ -472,6 +472,13 @@ public class DataSourceServiceTest {
                 new Object[]{dataSource.getId()}, loginUser.getId(), baseServiceLogger)).thenReturn(true);
         BaseDataSourceParamDTO paramDTO = dataSourceService.queryDataSource(dataSource.getId(), loginUser);
         Assertions.assertNotNull(paramDTO);
+        Assertions.assertTrue(paramDTO.isPasswordConfigured());
+        Assertions.assertEquals(Constants.XXXXXX, paramDTO.getPassword());
+
+        dataSource.setConnectionParams(dataSource.getConnectionParams().replace("\"password\":\"oracle\"", "\"password\":\"\""));
+        BaseDataSourceParamDTO emptyPasswordParamDTO = dataSourceService.queryDataSource(dataSource.getId(), loginUser);
+        Assertions.assertFalse(emptyPasswordParamDTO.isPasswordConfigured());
+        Assertions.assertEquals(Constants.XXXXXX, emptyPasswordParamDTO.getPassword());
     }
 
     private List<DataSource> getDataSourceList() {

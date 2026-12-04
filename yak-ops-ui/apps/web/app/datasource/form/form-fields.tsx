@@ -20,7 +20,7 @@ import type { useDataSourceForm } from "./use-data-source-form";
 import { AdvancedProperties } from "./advanced-properties";
 
 export function DataSourceFormFields({ form }: { form: ReturnType<typeof useDataSourceForm> }) {
-  const { intl, values, errors, patch, isOracle, isSSH, isOceanBase, isDoris, optionRules } = form;
+  const { intl, values, errors, patch, isOracle, isSSH, isOceanBase, isDoris, optionRules, passwordConfigured } = form;
 
   const nameField = (
     <Field
@@ -253,7 +253,9 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
         variant="outlined"
         value={values.password}
         placeholder={intl.formatMessage({
-          id: "pages.datasource.form.passwordPlaceholder",
+          id: passwordConfigured
+            ? "pages.datasource.form.passwordConfiguredPlaceholder"
+            : "pages.datasource.form.passwordPlaceholder",
         })}
         onChange={(event) => patch("password", event.target.value)}
       />
