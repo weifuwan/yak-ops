@@ -14,6 +14,8 @@ export interface DataSourceRecord {
   remark?: string;
   /** Detail only. Sensitive values are returned as ******. */
   originalJson?: string;
+  /** Whether the datasource already has a password configured. */
+  passwordConfigured?: boolean;
   createTime?: string;
   updateTime?: string;
 }
