@@ -69,12 +69,17 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
   });
 
   const actionMutation = useMutation({
-    mutationFn: ({ instanceId, action }: { instanceId: string; action: DataSyncInstanceAction }) =>
-      operateDataSyncInstance(instanceId, action),
+    mutationFn: ({ instanceId, action, savepoint }: {
+      instanceId: string;
+      action: DataSyncInstanceAction;
+      savepoint?: boolean;
+    }) => operateDataSyncInstance(instanceId, action, savepoint),
     onSuccess: async (result, variables) => {
       setConfirmAction(undefined);
       if (variables.action === "STOP" && syncType === "REALTIME") {
-        toast.success("实时任务已停止，恢复点已保存");
+        toast.success(variables.savepoint === false
+          ? "实时任务已停止，未生成新的 Savepoint"
+          : "实时任务已停止，Savepoint 已保存");
       } else if (variables.action === "STOP") {
         toast.success("停止请求已提交");
       } else if (result.newWorkflowInstanceId) {
@@ -264,11 +269,12 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
         instanceId={confirmAction?.instance.id}
         pending={actionMutation.isPending}
         onCancel={() => setConfirmAction(undefined)}
-        onConfirm={() => {
+        onConfirm={(savepoint) => {
           if (!confirmAction) return;
           actionMutation.mutate({
             instanceId: confirmAction.instance.id,
             action: confirmAction.action,
+            savepoint,
           });
         }}
       />
