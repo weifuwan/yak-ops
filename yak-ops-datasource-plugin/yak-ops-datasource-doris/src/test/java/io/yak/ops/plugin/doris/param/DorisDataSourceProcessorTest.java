@@ -61,6 +61,29 @@ public class DorisDataSourceProcessorTest {
     }
 
     @Test
+    public void restoresDorisFeHttpPortFromStoredConnectionParameters() {
+        String connectionJson = "{\"user\":\"root\",\"password\":\"encoded\","
+                + "\"address\":\"jdbc:mysql:loadbalance://localhost:9030\","
+                + "\"database\":\"default\","
+                + "\"jdbcUrl\":\"jdbc:mysql:loadbalance://localhost:9030/default\","
+                + "\"httpPort\":18030}";
+        DorisDataSourceParamDTO datasourceParam =
+                (DorisDataSourceParamDTO) dorisDatasourceProcessor.createDatasourceParamDTO(connectionJson);
+        Assertions.assertEquals(18030, datasourceParam.getHttpPort());
+    }
+
+    @Test
+    public void defaultsDorisFeHttpPortForLegacyConnectionParameters() {
+        String connectionJson = "{\"user\":\"root\",\"password\":\"encoded\","
+                + "\"address\":\"jdbc:mysql:loadbalance://localhost:9030\","
+                + "\"database\":\"default\","
+                + "\"jdbcUrl\":\"jdbc:mysql:loadbalance://localhost:9030/default\"}";
+        DorisDataSourceParamDTO datasourceParam =
+                (DorisDataSourceParamDTO) dorisDatasourceProcessor.createDatasourceParamDTO(connectionJson);
+        Assertions.assertEquals(8030, datasourceParam.getHttpPort());
+    }
+
+    @Test
     public void testCreateConnectionParams2() {
         String connectionJson = "{\"user\":\"root\",\"password\":\"123456\",\"address\":\"jdbc:mysql://localhost:3306\""
                 + ",\"database\":\"default\",\"jdbcUrl\":\"jdbc:mysql://localhost:3306/default\"}";
