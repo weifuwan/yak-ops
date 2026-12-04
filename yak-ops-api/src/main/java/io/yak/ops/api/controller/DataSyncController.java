@@ -210,7 +210,9 @@ public class DataSyncController extends BaseController {
         if (request == null || request.getAction() == null) {
             throw new IllegalArgumentException("action is required");
         }
-        return Result.success(dataSyncService.performInstanceAction(user, projectCode, id, request.getAction()));
+        boolean savepoint = request.getSavepoint() == null || request.getSavepoint();
+        return Result.success(dataSyncService.performInstanceAction(
+                user, projectCode, id, request.getAction(), savepoint));
     }
 
     @GetMapping("/instances/{id}/report")
