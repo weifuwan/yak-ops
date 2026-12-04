@@ -228,6 +228,8 @@ class DataSyncServiceImplTest {
         when(workflowInstanceDao.queryLatestByWorkflowDefinitionCodes(eq(PROJECT_CODE),
                 eq(Arrays.asList(501L, 502L))))
                 .thenReturn(Collections.singletonList(workflow));
+        when(workflowInstanceDao.queryByIds(eq(Collections.singleton(200))))
+                .thenReturn(Collections.singletonList(workflow));
         String executionReport = "{\\"version\\":3}";
         when(dataSyncExecutionReportService.getLatestExecutionReports(eq(Collections.singletonList(42))))
                 .thenReturn(Collections.singletonMap(42, executionReport));
@@ -242,6 +244,8 @@ class DataSyncServiceImplTest {
         assertEquals(200, result.get(0).getWorkflow().getId());
         assertEquals(501L, result.get(0).getWorkflow().getWorkflowDefinitionCode());
         assertEquals("42", result.get(0).getTaskInstance().getId());
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
+                result.get(0).getTaskInstance().getAvailableActions());
         assertEquals(executionReport, result.get(0).getTaskInstance().getExecutionReport());
         assertEquals("100", result.get(1).getTaskCode());
         assertNull(result.get(1).getWorkflow());
