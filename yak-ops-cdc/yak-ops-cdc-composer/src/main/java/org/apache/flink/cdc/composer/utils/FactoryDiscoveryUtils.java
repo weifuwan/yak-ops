@@ -11,12 +11,11 @@ import javax.annotation.Nonnull;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
+import java.security.CodeSource;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.ServiceLoader;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
+import java.util.function.Supplier;
 
 /** Discovery utilities for {@link Factory}. */
 @Internal
@@ -28,77 +27,83 @@ public class FactoryDiscoveryUtils {
 
     /** Returns the {@link Factory} for the given identifier. */
     @Nonnull
-    @SuppressWarnings("unchecked")
     public static <T extends Factory> T getFactoryByIdentifier(
             String identifier, Class<T> factoryClass) {
-
-        final ServiceLoader<Factory> loader = ServiceLoader.load(Factory.class);
-        final List<Factory> factoryList = new ArrayList<>();
-
-        for (Factory factory : loader) {
-            if (factory != null
-                    && factory.identifier().equals(identifier)
-                    && factoryClass.isAssignableFrom(factory.getClass())) {
-                factoryList.add(factory);
-            }
-        }
-
-        if (factoryList.isEmpty()) {
-            throw new RuntimeException(
-                    String.format(
-                            "Cannot find factory with identifier \"%s\" in the classpath.\n\n"
-                                    + "Available factory classes are:\n\n"
-                                    + "%s",
-                            identifier,
-                            StreamSupport.stream(loader.spliterator(), false)
-                                    .map(f -> f.getClass().getName())
-                                    .sorted()
-                                    .collect(Collectors.joining("\n"))));
-        }
-
-        if (factoryList.size() > 1) {
-            throw new RuntimeException(
-                    String.format(
-                            "Multiple factories found in the classpath.\n\n"
-                                    + "Ambiguous factory classes are:\n\n"
-                                    + "%s",
-                            factoryList.stream()
-                                    .map(f -> f.getClass().getName())
-                                    .sorted()
-                                    .collect(Collectors.joining("\n"))));
-        }
-
-        return (T) factoryList.get(0);
+        return ConnectorPluginManager.getInstance()
+                .getFactoryByIdentifier(identifier, factoryClass);
     }
 
     /**
-     * Return the path of the jar file that contains the {@link Factory} for the given identifier.
+     * Returns every JAR belonging to the plugin that provides the given factory.
+     *
+     * <p>For application-classpath factories, the containing JAR is returned when available. A
+     * factory loaded from compiled classes has no distributable JAR and therefore returns an empty
+     * list.
+     */
+    public static List<URL> getJarPathsByIdentifier(Factory factory) {
+        List<URL> pluginJars =
+                ConnectorPluginManager.getInstance()
+                        .getPluginJars(factory.getClass().getClassLoader());
+        if (!pluginJars.isEmpty()) {
+            return pluginJars;
+        }
+        return getContainingJar(factory)
+                .map(Collections::singletonList)
+                .orElseGet(Collections::emptyList);
+    }
+
+    /**
+     * Returns the first JAR belonging to the factory. Kept for callers that need a single artifact.
      */
     public static <T extends Factory> Optional<URL> getJarPathByIdentifier(T factory) {
+        return getJarPathsByIdentifier(factory).stream().findFirst();
+    }
+
+    /**
+     * Executes factory code with its defining class loader as the thread context class loader.
+     * The previous context loader is always restored, including when factory creation fails.
+     */
+    public static <T> T withContextClassLoader(ClassLoader classLoader, Supplier<T> action) {
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        if (classLoader == null || classLoader == previous) {
+            return action.get();
+        }
+
         try {
-            URL url = factory.getClass().getProtectionDomain().getCodeSource().getLocation();
+            thread.setContextClassLoader(classLoader);
+            return action.get();
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+    }
+
+    private static Optional<URL> getContainingJar(Factory factory) {
+        try {
+            CodeSource codeSource =
+                    factory.getClass().getProtectionDomain().getCodeSource();
+            if (codeSource == null || codeSource.getLocation() == null) {
+                return Optional.empty();
+            }
+
+            URL url = codeSource.getLocation();
             String urlString = url.toString();
-            // if already in usr lib of k8s, the jar has been added into classpath.Thus, no need to
-            // upload jar anymore.
+            // The JAR is already available in Flink's user library directory.
             if (urlString.startsWith("local:///opt/flink/usrlib/")) {
                 return Optional.empty();
             }
-            url = new URL(urlString);
             if (Files.isDirectory(Paths.get(url.toURI()))) {
-                LOG.warn(
-                        "The factory class \"{}\" is contained by directory \"{}\" instead of JAR. "
-                                + "This might happen in integration test. Will ignore the directory.",
-                        factory.getClass().getCanonicalName(),
+                LOG.debug(
+                        "Factory class '{}' is loaded from a classes directory '{}'; no JAR will be added to the Flink job.",
+                        factory.getClass().getName(),
                         url);
                 return Optional.empty();
             }
             return Optional.of(url);
-        } catch (Exception e) {
-            throw new RuntimeException(
-                    String.format(
-                            "Failed to search JAR by factory identifier \"%s\"",
-                            factory.identifier()),
-                    e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Failed to locate JAR for factory '" + factory.identifier() + "'",
+                    exception);
         }
     }
 }
