@@ -191,25 +191,25 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
           </span>
         ) : (
           <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex w-fit items-center rounded bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#475467]">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#667085]">
                 {syncScopeText(record)}
               </span>
               <span
                 className={
                   record.syncType === "REALTIME"
-                    ? "inline-flex w-fit items-center rounded bg-[#eef4ff] px-2 py-0.5 text-[11px] font-medium text-[#3538cd]"
-                    : "inline-flex w-fit items-center rounded bg-[#fff4e5] px-2 py-0.5 text-[11px] font-medium text-[#b54708]"
+                    ? "inline-flex items-center rounded bg-[#eef4ff] px-1.5 py-0.5 text-[11px] font-medium leading-4 text-[#3538cd]"
+                    : "inline-flex items-center rounded bg-[#fff4e5] px-1.5 py-0.5 text-[11px] font-medium leading-4 text-[#b54708]"
                 }
               >
                 {record.syncType === "REALTIME" ? "实时" : "离线"}
               </span>
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="text-xs font-medium text-[var(--yak-components-tab-text-hover)]">
+              <span className="text-xs font-semibold text-[var(--yak-components-tab-text-hover)]">
                 {syncStrategyText(record)}
               </span>
-              <span className="rounded bg-[#f8f9fb] px-1.5 py-0.5 text-[11px] text-[var(--yak-components-muted-text)]">
+              <span className="text-[11px] text-[var(--yak-components-muted-text)]">
                 {record.scope === "DATABASE" ? "整库" : record.tableMappings.length + " 张表"}
               </span>
             </div>
