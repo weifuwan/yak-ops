@@ -18,4 +18,5 @@ public class DataSyncLifecycleContext {
     private TaskInstance taskInstance;
     private WorkflowInstance workflowInstance;
     private DataSyncRecoveryPoint recoveryPoint;
+    private boolean savepointEnabled;
 }
