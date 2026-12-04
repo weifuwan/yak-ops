@@ -1075,6 +1075,24 @@ class DataSyncServiceImplTest {
     }
 
     @Test
+    void offlineFailedTaskCannotRecoverOrRerun() {
+        User user = testUser();
+        TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.FAILURE);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
+        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableCheckpoint(57L));
+
+        assertThrows(ServiceException.class,
+                () -> service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE));
+        assertThrows(ServiceException.class,
+                () -> service.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RERUN));
+
+        verifyNoInteractions(executorService, taskInstanceService);
+    }
+
+    @Test
     void offlineRunningTaskCanStillBeStopped() {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
