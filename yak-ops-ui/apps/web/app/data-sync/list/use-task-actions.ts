@@ -4,6 +4,7 @@ import { toast } from "@yak-ops/yak-ui";
 
 import {
   deleteDataSyncTask,
+  deleteDataSyncTasks,
   operateDataSyncInstance,
   publishDataSyncTask,
   runDataSyncTask,
@@ -96,9 +97,31 @@ export function useTaskListActions(scope: string) {
       toast.error(error instanceof Error ? error.message : "实例操作失败，请刷新状态后重试");
     },
   });
-  const actionKey =
-    mutation.isPending && mutation.variables
+  const batchDeleteMutation = useMutation({
+    mutationFn: deleteDataSyncTasks,
+    onSuccess: async (_result, taskCodes) => {
+      toast.success(`${taskCodes.length} 个同步任务已删除`);
+      await queryClient.refetchQueries(
+        { queryKey: listQueryKeys.tasks(scope), type: "active" },
+        { cancelRefetch: false },
+      );
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "批量删除同步任务失败，请刷新状态后重试");
+    },
+  });
+
+  const actionKey = batchDeleteMutation.isPending
+    ? "batch-delete"
+    : mutation.isPending && mutation.variables
       ? mutation.variables.task.id + ":" + mutation.variables.kind
       : undefined;
-  return { actionKey, pending: mutation.isPending, submittedByTask, execute: mutation.mutate };
+  return {
+    actionKey,
+    pending: mutation.isPending || batchDeleteMutation.isPending,
+    batchDeletePending: batchDeleteMutation.isPending,
+    batchDelete: batchDeleteMutation.mutate,
+    submittedByTask,
+    execute: mutation.mutate,
+  };
 }
