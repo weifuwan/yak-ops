@@ -177,13 +177,27 @@ FORBIDDEN_RUNTIME_PATTERNS=(
     'flink-doris-connector-1.20-*.jar'
     'mysql-connector-java-*.jar'
 )
+# Report every leaked artifact in one run. Several patterns intentionally overlap
+# (for example, the JDBC family and its individual Yak Ops modules), so de-duplicate
+# paths before printing the diagnostic.
+LEAKED_ARTIFACTS=()
+declare -A SEEN_LEAKED_ARTIFACTS=()
 for artifact_pattern in "${FORBIDDEN_RUNTIME_PATTERNS[@]}"; do
     matches=("${LIBS_DIR}"/${artifact_pattern})
-    if (( ${#matches[@]} > 0 )); then
-        echo "Connector packaging verification failed: plugin-owned artifact leaked into standalone libs: ${matches[0]}" >&2
-        exit 1
-    fi
+    for artifact_path in "${matches[@]}"; do
+        [[ -f "${artifact_path}" ]] || continue
+        if [[ -z "${SEEN_LEAKED_ARTIFACTS[${artifact_path}]+present}" ]]; then
+            SEEN_LEAKED_ARTIFACTS["${artifact_path}"]=1
+            LEAKED_ARTIFACTS+=("${artifact_path}")
+        fi
+    done
 done
+
+if (( ${#LEAKED_ARTIFACTS[@]} > 0 )); then
+    echo "Connector packaging verification failed: plugin-owned artifacts leaked into standalone libs:" >&2
+    printf '  - %s\\n' "${LEAKED_ARTIFACTS[@]}" >&2
+    exit 1
+fi
 
 # Check that plugin implementation classes are not duplicated on the application classpath.
 for jar_file in "${LIBS_DIR}"/*.jar; do
