@@ -333,7 +333,7 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
     {
       key: "actions",
       title: "操作",
-      width: 210,
+      width: 240,
       fixed: "right",
       align: "center",
       render: (_value, record) =>
