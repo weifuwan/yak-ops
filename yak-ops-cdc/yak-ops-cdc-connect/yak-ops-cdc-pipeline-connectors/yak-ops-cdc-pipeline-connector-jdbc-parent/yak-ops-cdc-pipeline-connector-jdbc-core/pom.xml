@@ -12,6 +12,19 @@
     <artifactId>yak-ops-cdc-pipeline-connector-jdbc-core</artifactId>
 
     <dependencies>
+        <!-- The JDBC Sink uses Flink's shared JDBC core APIs, not the all-dialect
+             flink-connector-jdbc aggregate artifact. Keep this dependency local
+             to the Sink core so Source modules do not inherit its dialect graph. -->
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-jdbc-core</artifactId>
+            <version>${flink.jdbc.connector.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>${cdc.hikari.version}</version>
+        </dependency>
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-cdc-base</artifactId>
