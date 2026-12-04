@@ -257,6 +257,13 @@ final class ConnectorPluginManager {
         return Paths.get(configured);
     }
 
+    private void closePluginClassLoaders() {
+        List<ConnectorPluginClassLoader> classLoaders = pluginClassLoaders;
+        if (classLoaders != null) {
+            close(classLoaders);
+        }
+    }
+
     private static void close(List<ConnectorPluginClassLoader> classLoaders) {
         for (ConnectorPluginClassLoader classLoader : classLoaders) {
             try {
@@ -276,9 +283,7 @@ final class ConnectorPluginManager {
             Runtime.getRuntime()
                     .addShutdownHook(
                             new Thread(
-                                    () -> close(INSTANCE.pluginClassLoaders == null
-                                            ? List.of()
-                                            : INSTANCE.pluginClassLoaders),
+                                    INSTANCE::closePluginClassLoaders,
                                     "yak-ops-plugin-classloader-shutdown"));
         }
     }
