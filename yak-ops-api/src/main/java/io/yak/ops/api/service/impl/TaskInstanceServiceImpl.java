@@ -9,8 +9,10 @@ import io.yak.ops.api.service.TaskGroupQueueService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
 import io.yak.ops.api.service.UsersService;
+import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
+import io.yak.ops.common.enums.ContextType;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.utils.DateUtils;
@@ -20,6 +22,7 @@ import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowInstance;
 import io.yak.ops.dao.repository.ProjectDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
+import io.yak.ops.dao.repository.TaskInstanceContextDao;
 import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.extract.base.client.Clients;
 import io.yak.ops.extract.common.ILogService;
@@ -63,6 +66,12 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
 
     @Autowired
     TaskInstanceDao taskInstanceDao;
+
+    @Autowired
+    TaskInstanceContextDao taskInstanceContextDao;
+
+    @Autowired
+    DataSyncExecutionReportService dataSyncExecutionReportService;
 
     @Autowired
     UsersService usersService;
@@ -333,27 +342,38 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
 
     @Override
     public void deleteByWorkflowInstanceId(Integer workflowInstanceId) {
-        List<TaskInstance> needToDeleteTaskInstances =
-                taskInstanceDao.queryByWorkflowInstanceId(workflowInstanceId);
-        if (org.apache.commons.collections4.CollectionUtils.isEmpty(needToDeleteTaskInstances)) {
+        List<TaskInstance> taskInstances = taskInstanceDao.queryByWorkflowInstanceId(workflowInstanceId);
+        if (org.apache.commons.collections4.CollectionUtils.isEmpty(taskInstances)) {
             return;
         }
-        for (TaskInstance taskInstance : needToDeleteTaskInstances) {
+
+        List<Integer> dataSyncTaskInstanceIds = taskInstances.stream()
+                .filter(taskInstance -> "DATA_SYNC".equals(taskInstance.getTaskType()))
+                .map(TaskInstance::getId)
+                .collect(Collectors.toList());
+
+        for (TaskInstance taskInstance : taskInstances) {
             if (StringUtils.isNotBlank(taskInstance.getLogPath())) {
                 try {
-                    // Remove task instance log failed will not affect the deletion of task instance
+                    // Log cleanup is best-effort and must not block history deletion.
                     Clients
                             .withService(ILogService.class)
                             .withHost(taskInstance.getHost())
                             .removeTaskInstanceLog(taskInstance.getLogPath());
                 } catch (Exception ex) {
-                    log.error("Remove task instance log error", ex);
+                    log.error("Remove task instance log error, taskInstanceId: {}", taskInstance.getId(), ex);
                 }
             }
+            taskInstanceContextDao.deleteByTaskInstanceIdAndContextType(
+                    taskInstance.getId(), ContextType.DEPENDENT_RESULT_CONTEXT);
         }
 
         taskGroupQueueService.deleteByWorkflowInstanceId(workflowInstanceId);
+        // Delete task instances first so late metric reports cannot recreate their execution history.
         taskInstanceDao.deleteByWorkflowInstanceId(workflowInstanceId);
+        if (!dataSyncTaskInstanceIds.isEmpty()) {
+            dataSyncExecutionReportService.deleteByTaskInstanceIds(dataSyncTaskInstanceIds);
+        }
     }
 
 }
