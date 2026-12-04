@@ -19,7 +19,6 @@ import {
   type DataSyncWorkflowInstance,
 } from "@/service/data-sync";
 import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
-import { getDataSourceTypeLabel } from "@/app/datasource/constants";
 import type { DataSourceRecord } from "@/service/datasource";
 import type { UserRecord } from "@/service/user";
 import type {
@@ -44,23 +43,19 @@ function taskVersionText(
   return `最新 V${definitionVersion} · 已发布 V${publishedVersion}`;
 }
 
-function syncPlanText(record: DataSyncTaskRecord, sourceDbType?: string): string {
-  const scope =
-    record.scope === "DATABASE"
-      ? "整库同步"
-      : record.scope === "MULTI_TABLE"
-        ? "多表同步"
-        : "单表同步";
-  const source = sourceDbType
-    ? getDataSourceTypeLabel(sourceDbType)
-    : record.sourceConnector === "mysql" ? "MySQL" : "JDBC";
+function syncScopeText(record: DataSyncTaskRecord): string {
+  return record.scope === "DATABASE"
+    ? "整库同步"
+    : record.scope === "MULTI_TABLE"
+      ? "多表同步"
+      : "单表同步";
+}
+
+function syncStrategyText(record: DataSyncTaskRecord): string {
+  if (record.syncType === "OFFLINE") return "一次性全量";
   const full = record.steps.includes("FULL");
   const incremental = record.steps.includes("INCREMENTAL");
-  const mode = record.syncType === "OFFLINE" ? "离线" : "实时";
-  const strategy = record.syncType === "OFFLINE"
-    ? "一次性全量"
-    : full && incremental ? "全量 + 增量" : full ? "全量" : "增量";
-  return `${source} · ${scope} · ${mode} · ${strategy}`;
+  return full && incremental ? "全量 + 增量" : full ? "全量" : "增量";
 }
 
 interface Data {
@@ -195,10 +190,28 @@ export function TaskTable({ records, pageNo, total, loading, failed, data, actio
             配置异常：{record.configurationError}
           </span>
         ) : (
-          <div className="text-xs text-[var(--yak-components-tab-text-hover)]">
-            <div>{syncPlanText(record, dataSourceMap.get(record.sourceDataSourceId)?.dbType)}</div>
-            <div className="mt-0.5 text-[var(--yak-components-muted-text)]">
-              {record.scope === "DATABASE" ? "整库" : record.tableMappings.length + " 张表"}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex w-fit items-center rounded bg-[#f2f4f7] px-2 py-0.5 text-[11px] font-medium text-[#475467]">
+                {syncScopeText(record)}
+              </span>
+              <span
+                className={
+                  record.syncType === "REALTIME"
+                    ? "inline-flex w-fit items-center rounded bg-[#eef4ff] px-2 py-0.5 text-[11px] font-medium text-[#3538cd]"
+                    : "inline-flex w-fit items-center rounded bg-[#fff4e5] px-2 py-0.5 text-[11px] font-medium text-[#b54708]"
+                }
+              >
+                {record.syncType === "REALTIME" ? "实时" : "离线"}
+              </span>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-xs font-medium text-[var(--yak-components-tab-text-hover)]">
+                {syncStrategyText(record)}
+              </span>
+              <span className="rounded bg-[#f8f9fb] px-1.5 py-0.5 text-[11px] text-[var(--yak-components-muted-text)]">
+                {record.scope === "DATABASE" ? "整库" : record.tableMappings.length + " 张表"}
+              </span>
             </div>
           </div>
         ),
