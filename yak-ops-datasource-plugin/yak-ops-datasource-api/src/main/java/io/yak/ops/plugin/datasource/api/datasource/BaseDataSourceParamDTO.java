@@ -31,6 +31,9 @@ public abstract class BaseDataSourceParamDTO implements Serializable {
 
     protected String password;
 
+    /** Whether a password is configured; the password itself remains masked. */
+    protected boolean passwordConfigured;
+
     protected Map<String, String> other;
 
     /**
