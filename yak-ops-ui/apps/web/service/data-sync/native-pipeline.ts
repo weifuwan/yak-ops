@@ -12,7 +12,17 @@ export type PipelineDefinition = DataSyncPipelineDefinition;
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 
+export type PipelineSourceConnector = "mysql" | "postgres" | "jdbc";
 export type PipelineSinkConnector = "jdbc" | "doris";
+
+export function sourceConnectorForDataSourceType(dbType?: string): PipelineSourceConnector {
+  const normalized = String(dbType || "").trim().toUpperCase();
+  if (normalized === "POSTGRE_SQL" || normalized === "POSTGRESQL" || normalized === "POSTGRES") {
+    return "postgres";
+  }
+  if (normalized === "MYSQL") return "mysql";
+  return "jdbc";
+}
 
 export function sinkConnectorForDataSourceType(dbType?: string): PipelineSinkConnector {
   return String(dbType || "").trim().toUpperCase() === "DORIS" ? "doris" : "jdbc";
@@ -29,6 +39,7 @@ export function setPipelineSinkConnector(
 
 export interface PipelineTable {
   database: string;
+  schema?: string;
   table: string;
 }
 
@@ -40,7 +51,8 @@ export interface PipelineTableMapping {
 export type PipelineTransformKey = "projection" | "filter" | "primary-keys";
 
 
-const TABLE_PATH = /^[A-Za-z0-9_$-]+\.[A-Za-z0-9_$-]+$/;
+const TABLE_PATH = /^[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+){1,2}$/;
+const SINK_TABLE_PATH = /^[A-Za-z0-9_$-]+\.[A-Za-z0-9_$-]+$/;
 const DATABASE_NAME = /^[A-Za-z0-9_$-]+$/;
 const DATABASE_PATTERN = /^([A-Za-z0-9_$-]+)\.\\\.\*$/;
 const DATABASE_SINK_PATTERN = /^([A-Za-z0-9_$-]+)\.<>$/;
@@ -81,15 +93,52 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 function tablePath(value: PipelineTable): string {
-  const path = value.database + "." + value.table;
-  if (!TABLE_PATH.test(path)) throw new Error("表名必须是 database.table");
+  const path = [value.database, value.schema, value.table].filter(Boolean).join(".");
+  if (!TABLE_PATH.test(path)) {
+    throw new Error("表名必须是 database.table 或 database.schema.table");
+  }
   return path;
 }
 
 function parseTablePath(value: unknown): PipelineTable | undefined {
   if (typeof value !== "string" || !TABLE_PATH.test(value)) return undefined;
-  const [database, table] = value.split(".");
-  return { database, table };
+  const parts = value.split(".");
+  return parts.length === 3
+    ? { database: parts[0], schema: parts[1], table: parts[2] }
+    : { database: parts[0], table: parts[1] };
+}
+
+function parsePostgresDatabasePattern(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const separator = value.indexOf(".");
+  if (separator <= 0 || value.slice(separator + 1) !== "\\.*.\\.*") return undefined;
+  const database = value.slice(0, separator);
+  return DATABASE_NAME.test(database) ? database : undefined;
+}
+
+function parsePostgresDatabaseRouteSource(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const separator = value.indexOf(".");
+  if (separator <= 0 || value.slice(separator + 1) !== "(.*).(.*)") return undefined;
+  const database = value.slice(0, separator);
+  return DATABASE_NAME.test(database) ? database : undefined;
+}
+
+function parsePostgresDatabaseSinkPattern(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const match = /^([A-Za-z0-9_$-]+)\\.\\$1__\\$2$/.exec(value);
+  return match?.[1];
+}
+
+function sourceTablePathForConnector(value: string, connector: string): boolean {
+  const parts = value.split(".");
+  if (connector === "postgres") return parts.length === 3 && TABLE_PATH.test(value);
+  if (connector === "mysql") return parts.length === 2 && TABLE_PATH.test(value);
+  return (parts.length === 2 || parts.length === 3) && TABLE_PATH.test(value);
+}
+
+function defaultTargetTable(source: PipelineTable): string {
+  return source.schema ? source.schema + "__" + source.table : source.table;
 }
 
 function databaseTablePattern(database: string): string {
@@ -109,19 +158,37 @@ function parseDatabaseSinkPattern(value: unknown): string | undefined {
 
 export function pipelineDatabaseRoute(
   definition: PipelineDefinition,
-): { sourceDatabase: string; targetDatabase: string } | undefined {
+): { sourceDatabase: string; targetDatabase: string; schemaAware?: boolean } | undefined {
   if (sourcePaths(definition).length !== 1 || definition.route.length !== 1) return undefined;
   const sourcePattern = sourcePaths(definition)[0];
   const route = definition.route[0];
-  const sourceDatabase = parseDatabasePattern(sourcePattern);
-  const targetDatabase = parseDatabaseSinkPattern(route["sink-table"]);
+  const mysqlSourceDatabase = parseDatabasePattern(sourcePattern);
+  const mysqlTargetDatabase = parseDatabaseSinkPattern(route["sink-table"]);
   if (
-    !sourceDatabase ||
-    route["source-table"] !== sourcePattern ||
-    route["replace-symbol"] !== "<>" ||
-    !targetDatabase
-  ) return undefined;
-  return { sourceDatabase, targetDatabase };
+    mysqlSourceDatabase &&
+    route["source-table"] === sourcePattern &&
+    route["replace-symbol"] === "<>" &&
+    mysqlTargetDatabase
+  ) {
+    return { sourceDatabase: mysqlSourceDatabase, targetDatabase: mysqlTargetDatabase };
+  }
+
+  const postgresSourceDatabase = parsePostgresDatabasePattern(sourcePattern);
+  const postgresRouteDatabase = parsePostgresDatabaseRouteSource(route["source-table"]);
+  const postgresTargetDatabase = parsePostgresDatabaseSinkPattern(route["sink-table"]);
+  if (
+    postgresSourceDatabase &&
+    postgresRouteDatabase === postgresSourceDatabase &&
+    postgresTargetDatabase &&
+    route["replace-symbol"] === undefined
+  ) {
+    return {
+      sourceDatabase: postgresSourceDatabase,
+      targetDatabase: postgresTargetDatabase,
+      schemaAware: true,
+    };
+  }
+  return undefined;
 }
 
 function sourcePaths(definition: PipelineDefinition): string[] {
@@ -146,7 +213,7 @@ export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
   if (mode === "snapshot") return ["SCHEMA", "FULL"];
   if (mode === "latest-offset") return ["SCHEMA", "INCREMENTAL"];
   if (mode === "initial") return ["SCHEMA", "FULL", "INCREMENTAL"];
-  throw new Error("不支持的 MySQL 启动模式");
+  throw new Error("不支持的 CDC 启动模式");
 }
 
 export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
@@ -158,14 +225,15 @@ export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
 export function pipelineScope(definition: PipelineDefinition, explicitScope?: DataSyncScope): DataSyncScope {
   if (explicitScope) return explicitScope;
   const paths = sourcePaths(definition);
-  if (paths.length === 1 && parseDatabasePattern(paths[0])) return "DATABASE";
+  if (paths.length === 1 &&
+      (parseDatabasePattern(paths[0]) || parsePostgresDatabasePattern(paths[0]))) return "DATABASE";
   return paths.length <= 1 ? "SINGLE_TABLE" : "MULTI_TABLE";
 }
 
 export function setPipelineSteps(
   definition: PipelineDefinition,
   steps: readonly DataSyncStep[],
-  sourceConnector?: "mysql" | "jdbc",
+  sourceConnector?: PipelineSourceConnector,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   const connector = sourceConnector || next.source.type;
@@ -179,7 +247,10 @@ export function setPipelineSteps(
     return withDefaultCheckpointConfig(next);
   }
   const startupMode = startupModeFromSteps(steps);
-  next.source.type = "mysql";
+  if (connector !== "mysql" && connector !== "postgres") {
+    throw new Error("不支持的实时 Source Connector");
+  }
+  next.source.type = connector;
   next.source["scan.startup.mode"] = startupMode;
   next.pipeline["execution.runtime-mode"] =
     startupMode === "snapshot" ? "BATCH" : "STREAMING";
@@ -350,7 +421,7 @@ function withDefaultCheckpointConfig(definition: PipelineDefinition): PipelineDe
 
 export function createPipelineDefinition(
   steps: readonly DataSyncStep[] = ["SCHEMA", "FULL", "INCREMENTAL"],
-  sourceConnector?: "mysql" | "jdbc",
+  sourceConnector?: PipelineSourceConnector,
 ): PipelineDefinition {
   const connector = sourceConnector || (steps.includes("INCREMENTAL") ? "mysql" : "jdbc");
   if (connector === "jdbc") {
@@ -381,7 +452,7 @@ export function createPipelineDefinition(
   const startupMode = startupModeFromSteps(steps);
   return {
     source: {
-      type: "mysql",
+      type: connector,
       "datasource-id": "",
       tables: "",
       "scan.startup.mode": startupMode,
@@ -429,16 +500,26 @@ export function setPipelineDatabaseScope(
   definition: PipelineDefinition,
   sourceDatabase: string,
   targetDatabase = "",
+  sourceConnector: PipelineSourceConnector = "mysql",
 ): PipelineDefinition {
   const next = structuredClone(definition);
-  const sourcePattern = databaseTablePattern(sourceDatabase);
-  next.source.tables = sourcePattern;
-  delete next.source["scan.incremental.snapshot.chunk.key-column"];
-  next.route = [{
-    "source-table": sourcePattern,
-    "sink-table": targetDatabase ? targetDatabase + ".<>" : "",
-    "replace-symbol": "<>",
-  }];
+  if (sourceConnector === "postgres") {
+    next.source.tables = sourceDatabase + ".\\.*.\\.*";
+    delete next.source["scan.incremental.snapshot.chunk.key-column"];
+    next.route = [{
+      "source-table": sourceDatabase + ".(.*).(.*)",
+      "sink-table": targetDatabase ? targetDatabase + ".$1__$2" : "",
+    }];
+  } else {
+    const sourcePattern = databaseTablePattern(sourceDatabase);
+    next.source.tables = sourcePattern;
+    delete next.source["scan.incremental.snapshot.chunk.key-column"];
+    next.route = [{
+      "source-table": sourcePattern,
+      "sink-table": targetDatabase ? targetDatabase + ".<>" : "",
+      "replace-symbol": "<>",
+    }];
+  }
   delete next.transform;
   return next;
 }
@@ -458,8 +539,8 @@ export function setPipelineDatabaseTables(
     const source = parseTablePath(path)!;
     const existing = existingRoutes.get(path);
     const targetTable = existing
-      ? parseTablePath(existing["sink-table"])?.table || source.table
-      : source.table;
+      ? parseTablePath(existing["sink-table"])?.table || defaultTargetTable(source)
+      : defaultTargetTable(source);
     return {
       "source-table": path,
       "sink-table": targetDatabase && targetTable
@@ -529,7 +610,7 @@ export function addPipelineSourceTables(
     const source = parseTablePath(path)!;
     return {
       "source-table": path,
-      "sink-table": targetDatabase ? targetDatabase + "." + source.table : "",
+      "sink-table": targetDatabase ? targetDatabase + "." + defaultTargetTable(source) : "",
     };
   });
   return next;
@@ -576,9 +657,14 @@ export function setPipelineSinkDatabase(
         "replace-symbol": "<>",
       };
     }
+    if (parsePostgresDatabaseRouteSource(route["source-table"])) {
+      const next = { ...route, "sink-table": database ? database + ".$1__$2" : "" };
+      delete next["replace-symbol"];
+      return next;
+    }
     const source = parseTablePath(route["source-table"]);
     const currentTarget = parseTablePath(route["sink-table"]);
-    const table = currentTarget?.table || source?.table || "";
+    const table = currentTarget?.table || (source ? defaultTargetTable(source) : "");
     return {
       ...route,
       "sink-table": database && table ? database + "." + table : "",
@@ -628,7 +714,7 @@ function rejectCredentials(value: unknown): void {
   }
 }
 
-/** Validates the enabled MySQL CDC / JDBC Source -> JDBC / Doris Sink Pipeline profiles. */
+/** Validates the enabled MySQL / PostgreSQL CDC and bounded JDBC Source profiles. */
 export function validatePipelineDefinition(
   definition: unknown,
   explicitScope?: DataSyncScope,
@@ -692,6 +778,8 @@ export function validatePipelineDefinition(
   const startupMode = source["scan.startup.mode"];
   const runtimeMode = pipeline["execution.runtime-mode"];
   const jdbcSource = source.type === "jdbc";
+  const postgresSource = source.type === "postgres";
+  const cdcSource = source.type === "mysql" || postgresSource;
   const supportedStartupMode =
     startupMode === "initial" || startupMode === "snapshot" || startupMode === "latest-offset";
   const supportedRuntimeMode = jdbcSource
@@ -700,9 +788,9 @@ export function validatePipelineDefinition(
       ((startupMode === "initial" || startupMode === "latest-offset") &&
         runtimeMode === "STREAMING");
   const supportedSink = sink.type === "jdbc" || sink.type === "doris";
-  if ((source.type !== "mysql" && !jdbcSource) || !supportedSink ||
+  if ((!cdcSource && !jdbcSource) || !supportedSink ||
       !supportedRuntimeMode || (!jdbcSource && !supportedStartupMode)) {
-    throw new Error("MySQL CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
+    throw new Error("MySQL / PostgreSQL CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
   }
   if (jdbcSource) {
     for (const key of ["scan.fetch-size", "scan.split-size"] as const) {
@@ -727,8 +815,12 @@ export function validatePipelineDefinition(
   }
   const tables = source.tables.split(",").map((item) => item.trim()).filter(Boolean);
   const sourceSet = new Set(tables);
-  const databasePattern =
-    tables.length === 1 ? parseDatabasePattern(tables[0]) : undefined;
+  const databasePattern = tables.length === 1
+    ? parseDatabasePattern(tables[0]) || parsePostgresDatabasePattern(tables[0])
+    : undefined;
+  const postgresDatabasePattern = Boolean(
+    tables.length === 1 && parsePostgresDatabasePattern(tables[0]),
+  );
   if (explicitScope) {
     const scopeMatches = explicitScope === "DATABASE"
       ? (jdbcSource ? !databasePattern && tables.length > 0 : Boolean(databasePattern))
@@ -747,13 +839,17 @@ export function validatePipelineDefinition(
       throw new Error("整库同步必须配置一条整库路由");
     }
     const route = definition.route[0];
-    if (
-      !object(route) ||
-      route["source-table"] !== tables[0] ||
-      route["replace-symbol"] !== "<>" ||
-      !parseDatabaseSinkPattern(route["sink-table"])
-    ) {
-      throw new Error("整库同步路由必须保持源表名称映射");
+    const validDatabaseRoute = postgresDatabasePattern
+      ? object(route) &&
+        parsePostgresDatabaseRouteSource(route["source-table"]) === databasePattern &&
+        Boolean(parsePostgresDatabaseSinkPattern(route["sink-table"])) &&
+        route["replace-symbol"] === undefined
+      : object(route) &&
+        route["source-table"] === tables[0] &&
+        route["replace-symbol"] === "<>" &&
+        Boolean(parseDatabaseSinkPattern(route["sink-table"]));
+    if (!validDatabaseRoute) {
+      throw new Error("整库同步路由必须保持源表及 Schema 映射关系");
     }
     if (
       definition.transform !== undefined &&
@@ -765,7 +861,8 @@ export function validatePipelineDefinition(
       throw new Error("整库同步暂不支持表级快照切分列");
     }
   } else {
-    if (!tables.length || tables.some((item) => !TABLE_PATH.test(item)) ||
+    if (!tables.length || tables.some((item) =>
+          !sourceTablePathForConnector(item, String(source.type))) ||
         new Set(tables).size !== tables.length) {
       throw new Error("请选择有效且不重复的来源表");
     }
@@ -781,11 +878,12 @@ export function validatePipelineDefinition(
 
       const routeSource = route["source-table"];
       const routeTarget = route["sink-table"];
-      if (typeof routeSource !== "string" || !TABLE_PATH.test(routeSource) ||
+      if (typeof routeSource !== "string" ||
+          !sourceTablePathForConnector(routeSource, String(source.type)) ||
           !sourceSet.has(routeSource) || routedSources.has(routeSource)) {
         throw new Error("来源表映射必须与已选来源表一一对应");
       }
-      if (typeof routeTarget !== "string" || !TABLE_PATH.test(routeTarget)) {
+      if (typeof routeTarget !== "string" || !SINK_TABLE_PATH.test(routeTarget)) {
         throw new Error("请配置有效的目标表映射");
       }
       if (routedTargets.has(routeTarget)) {
