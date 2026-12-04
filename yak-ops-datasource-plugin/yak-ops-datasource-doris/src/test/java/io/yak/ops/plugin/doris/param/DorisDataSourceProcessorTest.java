@@ -38,18 +38,21 @@ public class DorisDataSourceProcessorTest {
                     .createConnectionParams(dorisDatasourceParamDTO);
             Assertions.assertEquals("jdbc:mysql:loadbalance://localhost:3306", connectionParams.getAddress());
             Assertions.assertEquals("jdbc:mysql:loadbalance://localhost:3306/default", connectionParams.getJdbcUrl());
+            Assertions.assertEquals(8030, connectionParams.getHttpPort());
         }
 
         dorisDatasourceParamDTO.setUserName("root");
         dorisDatasourceParamDTO.setPassword("123456");
         dorisDatasourceParamDTO.setHost("localhost,localhost1");
         dorisDatasourceParamDTO.setPort(3306);
+        dorisDatasourceParamDTO.setHttpPort(18030);
         dorisDatasourceParamDTO.setDatabase("default");
         dorisDatasourceParamDTO.setOther(props);
         try (MockedStatic<PasswordUtils> mockedPasswordUtils = Mockito.mockStatic(PasswordUtils.class)) {
             Mockito.when(PasswordUtils.encodePassword(Mockito.anyString())).thenReturn("test");
             DorisConnectionParam connectionParams = (DorisConnectionParam) dorisDatasourceProcessor
                     .createConnectionParams(dorisDatasourceParamDTO);
+            Assertions.assertEquals(18030, connectionParams.getHttpPort());
             Assertions.assertEquals("jdbc:mysql:loadbalance://localhost:3306,localhost1:3306",
                     connectionParams.getAddress());
             Assertions.assertEquals("jdbc:mysql:loadbalance://localhost:3306,localhost1:3306/default",
