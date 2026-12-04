@@ -59,6 +59,9 @@ final class ConnectorPluginManager {
 
         if (matches.isEmpty()) {
             ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+            if (contextClassLoader instanceof ConnectorPluginClassLoader) {
+                contextClassLoader = parentClassLoader;
+            }
             matches = discoverFromClassPath(identifier, factoryClass, contextClassLoader);
         }
 
