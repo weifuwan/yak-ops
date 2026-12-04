@@ -321,6 +321,33 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
         return response.getSavepointPath();
     }
 
+    @Override
+    public void cancelStreamingDataSyncTask(User loginUser, long projectCode, Integer taskInstanceId) {
+        TaskInstance taskInstance = requireWritableTaskInstance(loginUser, projectCode, taskInstanceId);
+        ensureWorkflowNotFailingOver(taskInstance);
+        if (taskInstance.getTaskExecuteType() != TaskExecuteType.STREAM
+                || !DATA_SYNC_TASK_TYPE.equals(taskInstance.getTaskType())) {
+            throw new ServiceException("Direct cancellation is only supported for DATA_SYNC streaming tasks");
+        }
+        if (!DataSyncInstanceActionPolicy.isActive(taskInstance.getState())) {
+            throw new ServiceException("Only an active streaming task can be stopped");
+        }
+
+        String host = taskInstance.getHost();
+        if (StringUtils.isBlank(host)) {
+            throw new ServiceException("Task instance has not been dispatched to a worker");
+        }
+        TaskExecutorKillResponse response = Clients
+                .withService(IPhysicalTaskExecutorOperator.class)
+                .withHost(host)
+                .killTask(TaskExecutorKillRequest.of(taskInstanceId));
+        if (response == null || !response.isSuccess()) {
+            throw new ServiceException(response == null
+                    ? "Worker returned an empty kill response"
+                    : "Stop task failed: " + response.getMessage());
+        }
+    }
+
     private void ensureWorkflowNotFailingOver(TaskInstance taskInstance) {
         if (taskInstance.getWorkflowInstanceId() <= 0) {
             return;
