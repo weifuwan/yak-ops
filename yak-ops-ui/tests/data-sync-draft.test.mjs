@@ -108,7 +108,7 @@ test("builds a PostgreSQL database-wide route with schema-specific target databa
     "postgres",
   );
 
-  assert.equal(databaseDefinition.source.tables, "src_db.\\\\.*.\\\\.*");
+  assert.equal(databaseDefinition.source.tables, "src_db.\\.*.\\.*");
   assert.equal(databaseDefinition.route[0]["source-table"], "src_db.(.*).(.*)");
   assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db_$1.$2");
   assert.equal(pipelineScope(databaseDefinition), "DATABASE");
