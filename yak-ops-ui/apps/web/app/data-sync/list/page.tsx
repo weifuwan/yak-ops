@@ -152,7 +152,13 @@ export function DataSyncPage() {
       instances.refresh();
       return;
     }
-    commands.execute({ ...pendingInstanceAction, savepoint }, {
+    commands.execute({
+      ...pendingInstanceAction,
+      savepoint: pendingInstanceAction.action === "STOP"
+        && pendingInstanceAction.task.syncType === "REALTIME"
+        ? savepoint
+        : undefined,
+    }, {
       onSuccess: () => setPendingInstanceAction(undefined),
     });
   };
