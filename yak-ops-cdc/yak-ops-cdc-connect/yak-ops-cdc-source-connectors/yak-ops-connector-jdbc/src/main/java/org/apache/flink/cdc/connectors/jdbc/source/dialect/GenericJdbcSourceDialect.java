@@ -10,13 +10,25 @@ public final class GenericJdbcSourceDialect extends AbstractJdbcSourceDialect {
 
     private static final long serialVersionUID = 1L;
 
-    public GenericJdbcSourceDialect(DatabaseMetaData metadata) throws SQLException {
-        super(
-                "generic",
-                metadata.getIdentifierQuoteString(),
-                metadata.supportsCatalogsInTableDefinitions()
-                        && !metadata.supportsSchemasInTableDefinitions(),
-                false);
+    public GenericJdbcSourceDialect(DatabaseMetaData metadata) {
+        super("generic", identifierQuote(metadata), catalogBased(metadata), false);
+    }
+
+    private static String identifierQuote(DatabaseMetaData metadata) {
+        try {
+            return metadata.getIdentifierQuoteString();
+        } catch (SQLException ignored) {
+            return "";
+        }
+    }
+
+    private static boolean catalogBased(DatabaseMetaData metadata) {
+        try {
+            return metadata.supportsCatalogsInTableDefinitions()
+                    && !metadata.supportsSchemasInTableDefinitions();
+        } catch (SQLException ignored) {
+            return false;
+        }
     }
 
     @Override
