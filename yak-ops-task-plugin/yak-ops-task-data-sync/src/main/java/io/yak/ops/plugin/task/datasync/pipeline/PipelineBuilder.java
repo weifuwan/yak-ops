@@ -78,6 +78,10 @@ public final class PipelineBuilder {
         long logicalTaskId = context.getWorkflowDefinitionCode() == null
                 ? 0L
                 : context.getWorkflowDefinitionCode();
+        if ("postgres".equalsIgnoreCase(source.path("type").asText()) && logicalTaskId <= 0) {
+            throw new IllegalArgumentException(
+                    "PostgreSQL CDC requires a stable workflow definition code for its replication slot");
+        }
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(

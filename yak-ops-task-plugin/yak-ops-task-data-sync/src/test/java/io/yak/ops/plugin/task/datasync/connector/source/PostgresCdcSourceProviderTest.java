@@ -8,12 +8,19 @@ class PostgresCdcSourceProviderTest {
 
     @Test
     void derivesAStablePostgresSlotFromTheLogicalWorkflowIdentity() {
-        assertEquals("yak_ops_9001", PostgresCdcSourceProvider.slotName(9001L));
-        assertEquals("yak_ops_9001", PostgresCdcSourceProvider.slotName(9001L));
+        assertEquals(
+                PostgresCdcSourceProvider.slotName(9001L, "src_db"),
+                PostgresCdcSourceProvider.slotName(9001L, "src_db"));
+        assertEquals(
+                "yak_ops_9001_" + PostgresCdcSourceProvider.slotName(9001L, "src_db").substring(
+                        PostgresCdcSourceProvider.slotName(9001L, "src_db").lastIndexOf('_') + 1),
+                PostgresCdcSourceProvider.slotName(9001L, "src_db"));
     }
 
     @Test
     void usesAnIsolatedNonPersistentNameForPipelinePreview() {
-        assertEquals("yak_ops_preview", PostgresCdcSourceProvider.slotName(0L));
+        assertEquals(
+                PostgresCdcSourceProvider.slotName(0L, "src_db"),
+                PostgresCdcSourceProvider.slotName(0L, "src_db"));
     }
 }

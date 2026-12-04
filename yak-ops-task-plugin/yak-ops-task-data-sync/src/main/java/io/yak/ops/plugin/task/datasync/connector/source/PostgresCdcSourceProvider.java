@@ -12,8 +12,11 @@ import java.net.URI;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.zip.CRC32;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -72,8 +75,9 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         options.put("port", String.valueOf(uri.getPort() < 0 ? 5432 : uri.getPort()));
         options.put("username", params.getUser() == null ? "" : params.getUser());
         options.put("password", PasswordUtils.decodePassword(params.getPassword()));
+        String database = databaseName(uri);
         options.put("decoding.plugin.name", "pgoutput");
-        options.put("slot.name", slotName(logicalTaskId));
+        options.put("slot.name", slotName(logicalTaskId, database));
         // PostgreSQL Table IDs must retain database.schema.table so same-named
         // tables in different schemas remain distinct throughout routing and metrics.
         options.put("table-id.include-database", "true");
@@ -85,9 +89,11 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         if (logicalTaskId <= 0) {
             return;
         }
-        String slotName = slotName(logicalTaskId);
         DataSourceProcessor processor = processor(source);
         ConnectionParam connectionParam = processor.createConnectionParams(source.getConnectionParams());
+        String jdbcUrl = processor.getJdbcUrl(connectionParam);
+        URI uri = URI.create(jdbcUrl.substring("jdbc:".length()));
+        String slotName = slotName(logicalTaskId, databaseName(uri));
         try (Connection connection = processor.getConnection(connectionParam)) {
             boolean active;
             try (PreparedStatement statement = connection.prepareStatement(
@@ -117,8 +123,25 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
         }
     }
 
-    static String slotName(long logicalTaskId) {
-        return logicalTaskId <= 0 ? "yak_ops_preview" : SLOT_PREFIX + logicalTaskId;
+    static String slotName(long logicalTaskId, String database) {
+        CRC32 checksum = new CRC32();
+        checksum.update(
+                (database == null ? "" : database.toLowerCase(Locale.ROOT))
+                        .getBytes(StandardCharsets.UTF_8));
+        String databaseKey = Long.toString(checksum.getValue(), 36);
+        return logicalTaskId <= 0
+                ? "yak_ops_preview_" + databaseKey
+                : SLOT_PREFIX + logicalTaskId + "_" + databaseKey;
+    }
+
+    private static String databaseName(URI uri) {
+        String path = uri == null ? null : uri.getPath();
+        if (path == null || path.length() <= 1) {
+            throw new IllegalArgumentException("PostgreSQL JDBC URL must include a database name");
+        }
+        String database = path.substring(1);
+        int separator = database.indexOf('/');
+        return separator < 0 ? database : database.substring(0, separator);
     }
 
     private static DataSourceProcessor processor(DataSourceParameters source) {
