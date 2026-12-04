@@ -118,6 +118,15 @@ public class MiniClusterExecutionService implements ExecutionService {
     }
 
     @Override
+    public boolean areAllTasksRunning(ExecutionHandle handle) throws Exception {
+        RuntimeExecution runtime = requireRuntime(handle);
+        synchronized (runtime) {
+            runtime.ensureOpen();
+            return recoveryPointService.areAllTasksRunning(handle);
+        }
+    }
+
+    @Override
     public String triggerSavepoint(ExecutionHandle handle) throws Exception {
         RuntimeExecution runtime = requireRuntime(handle);
         synchronized (runtime) {
