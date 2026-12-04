@@ -782,10 +782,11 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 : null;
         WorkflowDefinition taskWorkflow = workflow == null ? null
                 : workflowDefinitionDao.queryByCode(workflow.getWorkflowDefinitionCode()).orElse(null);
-        ReleaseState taskReleaseState = lockedDefinition.getFlag() == Flag.NO
+        ReleaseState taskReleaseState = lockedDefinition.getFlag() != Flag.YES
                 || taskWorkflow == null
-                || taskWorkflow.getFlag() == Flag.NO
+                || taskWorkflow.getFlag() != Flag.YES
                 || taskWorkflow.getProjectCode() != projectCode
+                || !("data_sync_" + lockedDefinition.getCode()).equals(taskWorkflow.getName())
                 ? null
                 : taskWorkflow.getReleaseState();
         DataSyncRecoveryPoint recoveryPoint = instance.getTaskExecuteType() == TaskExecuteType.STREAM
@@ -1079,7 +1080,7 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                             ? null : workflowDefinitions.get(workflow.getWorkflowDefinitionCode());
                     if (taskWorkflow != null
                             && (taskWorkflow.getProjectCode() != instance.getProjectCode()
-                                    || taskWorkflow.getFlag() == Flag.NO
+                                    || taskWorkflow.getFlag() != Flag.YES
                                     || !("data_sync_" + instance.getTaskCode()).equals(taskWorkflow.getName()))) {
                         taskWorkflow = null;
                     }
