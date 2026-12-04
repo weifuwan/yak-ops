@@ -140,7 +140,7 @@ export function DataSyncPage() {
     });
   };
 
-  const confirmInstanceAction = () => {
+  const confirmInstanceAction = (savepoint: boolean) => {
     if (!pendingInstanceAction || commands.pending) return;
     const latest = instances.latestByTask.get(pendingInstanceAction.task.id);
     if (
@@ -152,7 +152,7 @@ export function DataSyncPage() {
       instances.refresh();
       return;
     }
-    commands.execute(pendingInstanceAction, {
+    commands.execute({ ...pendingInstanceAction, savepoint }, {
       onSuccess: () => setPendingInstanceAction(undefined),
     });
   };
