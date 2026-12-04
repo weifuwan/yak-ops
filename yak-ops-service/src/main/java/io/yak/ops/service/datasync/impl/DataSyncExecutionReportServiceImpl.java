@@ -206,7 +206,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
 
         Map<Integer, String> reports = new LinkedHashMap<>();
         Set<Integer> seenTaskInstances = new HashSet<>();
-        for (DataSyncExecutionReport report : executionReportDao.queryLatestByTaskInstanceIds(requestedIds)) {
+        for (DataSyncExecutionReport report : executionReportDao.queryByTaskInstanceIds(requestedIds)) {
             if (report == null || report.getTaskInstanceId() == null
                     || !seenTaskInstances.add(report.getTaskInstanceId())) {
                 continue;
