@@ -37,6 +37,8 @@ import java.util.Objects;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -232,6 +234,49 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             }
         }
         return reports;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByTaskInstanceIds(List<Integer> taskInstanceIds) {
+        if (taskInstanceIds == null || taskInstanceIds.isEmpty()) {
+            return;
+        }
+
+        List<Integer> instanceIds = taskInstanceIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+        if (instanceIds.isEmpty()) {
+            return;
+        }
+
+        List<DataSyncExecutionReport> reports = executionReportDao.queryByTaskInstanceIds(instanceIds);
+        List<String> executionIds = reports.stream()
+                .map(DataSyncExecutionReport::getExecutionId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+
+        int deletedTableReports = 0;
+        int deletedOffsetPoints = 0;
+        if (!executionIds.isEmpty()) {
+            deletedTableReports = tableReportDao.deleteByWrapper(
+                    new QueryWrapper<DataSyncTableReport>().in("execution_id", executionIds));
+            deletedOffsetPoints = offsetPointDao.deleteByWrapper(
+                    new QueryWrapper<DataSyncOffsetPoint>().in("execution_id", executionIds));
+        }
+
+        int deletedRecoveryPoints = recoveryPointDao.deleteByWrapper(
+                new QueryWrapper<DataSyncRecoveryPoint>().in("task_instance_id", instanceIds));
+        int deletedExecutionReports = executionReportDao.deleteByWrapper(
+                new QueryWrapper<DataSyncExecutionReport>().in("task_instance_id", instanceIds));
+
+        log.info(
+                "Deleted data sync execution history, taskInstanceCount={}, executionCount={}, "
+                        + "executionReports={}, tableReports={}, offsetPoints={}, recoveryPoints={}",
+                instanceIds.size(), executionIds.size(), deletedExecutionReports,
+                deletedTableReports, deletedOffsetPoints, deletedRecoveryPoints);
     }
 
     private void persistOffsetPoints(
