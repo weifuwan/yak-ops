@@ -55,6 +55,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInstanceService {
 
+    private static final String DATA_SYNC_TASK_TYPE = "DATA_SYNC";
+
     @Autowired
     ProjectDao projectDao;
 
@@ -348,7 +350,7 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
         }
 
         List<Integer> dataSyncTaskInstanceIds = taskInstances.stream()
-                .filter(taskInstance -> "DATA_SYNC".equals(taskInstance.getTaskType()))
+                .filter(taskInstance -> DATA_SYNC_TASK_TYPE.equals(taskInstance.getTaskType()))
                 .map(TaskInstance::getId)
                 .collect(Collectors.toList());
 
