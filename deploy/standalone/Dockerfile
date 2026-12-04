@@ -33,7 +33,9 @@ COPY --from=ui-builder /workspace/yak-ops-ui/dist /workspace/yak-ops-ui/dist
 # Persist Maven's local repository across image builds.
 RUN --mount=type=cache,id=yak-ops-maven-cache,target=/root/.m2/repository,sharing=locked \
     MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -s /root/.m2/settings.xml -Pstaging -Dmaven.test.skip=true \
-      -pl yak-ops-standalone-server -am clean package
+      -pl yak-ops-standalone-server -am clean package \
+    && bash deploy/standalone/verify-cdc-packaging.sh \
+      /workspace/yak-ops-standalone-server/target/standalone-server/libs
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.
 FROM eclipse-temurin:17-jdk-jammy AS runtime
