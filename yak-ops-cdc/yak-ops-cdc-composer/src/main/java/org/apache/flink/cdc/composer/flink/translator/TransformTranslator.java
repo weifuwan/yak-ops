@@ -25,6 +25,7 @@ import org.apache.flink.cdc.runtime.typeutils.EventTypeInfo;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
+import java.net.URL;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -216,23 +217,33 @@ public class TransformTranslator {
             return Collections.emptyMap();
         }
 
-        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         Map<String, AiModelClient> clients = new LinkedHashMap<>();
         for (ModelDef model : clientModels) {
             AiModelClientFactory factory =
                     FactoryDiscoveryUtils.getFactoryByIdentifier(
                             model.getType(), AiModelClientFactory.class);
-            FactoryDiscoveryUtils.getJarPathByIdentifier(factory)
-                    .ifPresent(jar -> FlinkEnvironmentUtils.addJar(env, jar));
-            FactoryHelper.createFactoryHelper(
-                            factory,
-                            new FactoryHelper.DefaultContext(
-                                    Configuration.fromMap(model.getOptions()),
-                                    new Configuration(),
-                                    classLoader))
-                    .validate();
-            ModelContext context = new DefaultModelContext(model, classLoader);
-            clients.put(model.getName(), factory.createClient(context));
+
+            ClassLoader factoryClassLoader = factory.getClass().getClassLoader();
+            List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(factory);
+            if (!pluginJars.isEmpty()) {
+                FlinkEnvironmentUtils.addJar(env, pluginJars);
+            }
+
+            FactoryHelper.DefaultContext factoryContext =
+                    new FactoryHelper.DefaultContext(
+                            Configuration.fromMap(model.getOptions()),
+                            new Configuration(),
+                            factoryClassLoader);
+            ModelContext modelContext = new DefaultModelContext(model, factoryClassLoader);
+            AiModelClient client =
+                    FactoryDiscoveryUtils.withContextClassLoader(
+                            factoryClassLoader,
+                            () -> {
+                                FactoryHelper.createFactoryHelper(factory, factoryContext)
+                                        .validate();
+                                return factory.createClient(modelContext);
+                            });
+            clients.put(model.getName(), client);
         }
         return clients;
     }
