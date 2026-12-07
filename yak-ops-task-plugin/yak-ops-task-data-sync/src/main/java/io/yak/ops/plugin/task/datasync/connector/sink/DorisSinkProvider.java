@@ -33,6 +33,11 @@ public final class DorisSinkProvider implements SinkProvider {
     }
 
     private static final List<ConnectorOption> OPTIONS = List.of(
+            ConnectorOption.builder("auto-redirect", "FE 自动重定向")
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
+                    .group("connection", "连接设置")
+                    .description("开启后由 FE 自动重定向 Stream Load 请求；关闭后使用 Connector 获取 BE 节点列表的方式。")
+                    .build(),
             ConnectorOption.builder("sink.check-interval", "写入检查间隔")
                     .type(ConnectorOptionType.INTEGER).defaultValue(10000).min(1).suffix("ms")
                     .group("write", "写入策略").description("检查写入异常的时间间隔。").build(),
@@ -75,7 +80,12 @@ public final class DorisSinkProvider implements SinkProvider {
             ConnectorOption.builder("table.create.properties.replication_num", "副本数")
                     .type(ConnectorOptionType.INTEGER).defaultValue(null).min(1)
                     .group("table-create", "目标表创建")
-                    .description("自动建表时设置的副本数量。留空时使用 Doris 集群默认值。").build()
+                    .description("自动建表时设置的副本数量。留空时使用 Doris 集群默认值。").build(),
+            ConnectorOption.builder("charset-encoding", "字符编码")
+                    .type(ConnectorOptionType.STRING).defaultValue("UTF-8")
+                    .group("table-create", "目标表创建")
+                    .description("执行 Doris Schema 变更时使用的字符编码。")
+                    .build()
     );
 
     @Override
@@ -115,8 +125,6 @@ public final class DorisSinkProvider implements SinkProvider {
         if (password != null && !password.isEmpty()) {
             options.put("password", password);
         }
-        // Let FE redirect Stream Load requests to the actual BE nodes.
-        options.put("auto-redirect", "true");
 
         String jdbcUrl = processor.getJdbcUrl(decoded);
         if (jdbcUrl != null && !jdbcUrl.trim().isEmpty()) {
