@@ -5,6 +5,7 @@ x-app-environment: &app-environment
   DB_URL: ${DB_URL:?Set DB_URL in the production .env file}
   DB_USERNAME: ${DB_USERNAME:-yak_ops}
   DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the production .env file}
+  API_BASE_URL: ${API_BASE_URL:-http://api:12345/yak-ops}
   REGISTRY_ZOOKEEPER_CONNECT_STRING: ${REGISTRY_ZOOKEEPER_CONNECT_STRING:?Set REGISTRY_ZOOKEEPER_CONNECT_STRING in the production .env file}
   SPRING_JACKSON_TIME_ZONE: ${SPRING_JACKSON_TIME_ZONE:-UTC}
   DOCKER: "true"
@@ -25,7 +26,6 @@ services:
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: api
-      API_BASE_URL: ${API_BASE_URL:-http://api:12345/yak-ops}
       API_JAVA_OPTS: ${API_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "12345"
     ports:
