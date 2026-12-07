@@ -111,7 +111,7 @@ class JdbcWriterTypeBindingTest {
 
         RecordingStatement recording = new RecordingStatement();
         new DefaultJdbcRowConverter().createStatementBuilder(
-                        schema.primaryKeys(), key.getSchema().getColumnNames())
+                        key.getSchema(), schema.primaryKeys(), key.getSchema().getColumnNames())
                 .accept(recording.statement, key);
 
         assertEquals(2, recording.calls.size());
@@ -160,7 +160,7 @@ class JdbcWriterTypeBindingTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new DefaultJdbcRowConverter().createStatementBuilder(
-                        List.of("non_existent"), List.of("id")));
+                        null, List.of("non_existent"), List.of("id")));
 
         JdbcStatementBuilder<JdbcRowData> builder =
                 new DefaultJdbcRowConverter().createStatementBuilder(null, List.of("id"), List.of("id", "name"));
