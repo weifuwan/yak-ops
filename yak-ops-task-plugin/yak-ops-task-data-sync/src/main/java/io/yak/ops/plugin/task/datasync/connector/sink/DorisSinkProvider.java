@@ -80,7 +80,7 @@ public final class DorisSinkProvider implements SinkProvider {
             ConnectorOption.builder("table.create.properties.replication_num", "副本数")
                     .type(ConnectorOptionType.INTEGER).defaultValue(1).min(1)
                     .group("table-create", "目标表创建")
-                    .description("自动建表时设置的副本数量。默认值：1。").build(),
+                    .description("自动建表时设置的副本数量。").build(),
             ConnectorOption.builder("charset-encoding", "字符编码")
                     .type(ConnectorOptionType.STRING).defaultValue("UTF-8")
                     .group("table-create", "目标表创建")
