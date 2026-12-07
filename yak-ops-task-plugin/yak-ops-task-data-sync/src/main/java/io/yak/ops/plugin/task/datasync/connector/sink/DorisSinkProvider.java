@@ -34,7 +34,7 @@ public final class DorisSinkProvider implements SinkProvider {
 
     private static final List<ConnectorOption> OPTIONS = List.of(
             ConnectorOption.builder("auto-redirect", "FE 自动重定向")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
+                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
                     .group("connection", "连接设置")
                     .description("开启后由 FE 自动重定向 Stream Load 请求；关闭后使用 Connector 获取 BE 节点列表的方式。")
                     .build(),
