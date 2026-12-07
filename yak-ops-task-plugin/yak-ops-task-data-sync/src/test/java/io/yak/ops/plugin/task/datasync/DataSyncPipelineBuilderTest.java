@@ -54,6 +54,12 @@ class DataSyncPipelineBuilderTest {
                 .path("execution.checkpointing.externalized-checkpoint-retention").asText());
         assertEquals("filesystem", pipeline.path("pipeline").path("flink-conf")
                 .path("execution.checkpointing.storage").asText());
+        assertEquals("fixed-delay", pipeline.path("pipeline").path("flink-conf")
+                .path("restart-strategy.type").asText());
+        assertEquals(3, pipeline.path("pipeline").path("flink-conf")
+                .path("restart-strategy.fixed-delay.attempts").asInt());
+        assertEquals("10s", pipeline.path("pipeline").path("flink-conf")
+                .path("restart-strategy.fixed-delay.delay").asText());
         assertTrue(pipeline.path("pipeline").path("flink-conf")
                 .path("execution.checkpointing.dir").asText().startsWith("file:"));
         assertEquals("drop.column", pipeline.path("sink").path("exclude.schema.changes").get(0).asText());
@@ -160,6 +166,39 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void preservesConfiguredRestartAttemptsAndDelay() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        checkpointConfig(parameters)
+                .put("restart-strategy.fixed-delay.attempts", 5)
+                .put("restart-strategy.fixed-delay.delay", "20s");
+
+        JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(context(), parameters));
+        JsonNode flinkConf = pipeline.path("pipeline").path("flink-conf");
+
+        assertEquals("fixed-delay", flinkConf.path("restart-strategy.type").asText());
+        assertEquals(5, flinkConf.path("restart-strategy.fixed-delay.attempts").asInt());
+        assertEquals("20s", flinkConf.path("restart-strategy.fixed-delay.delay").asText());
+    }
+
+    @Test
+    void rejectsRestartAttemptsOutsideSupportedRange() {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        checkpointConfig(parameters).put("restart-strategy.fixed-delay.attempts", 101);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new PipelineBuilder().build(context(), parameters));
+    }
+
+    @Test
+    void rejectsInvalidRestartDelay() {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        checkpointConfig(parameters).put("restart-strategy.fixed-delay.delay", "0s");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new PipelineBuilder().build(context(), parameters));
+    }
+
+    @Test
     void preservesTransformAndChunkKeyInRuntimeYaml() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         com.fasterxml.jackson.databind.node.ObjectNode definition =
@@ -249,6 +288,7 @@ class DataSyncPipelineBuilderTest {
                 sink.path("jdbc-url").asText());
         assertFalse(sink.path("auto-redirect").asBoolean());
         assertEquals("UTF-8", sink.path("charset-encoding").asText());
+        assertEquals(1, sink.path("table.create.properties.replication_num").asInt());
         assertFalse(sink.path("sink.enable.batch-mode").asBoolean());
         assertFalse(pipeline.toString().contains("datasource-id"));
     }
