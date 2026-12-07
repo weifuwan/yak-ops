@@ -122,9 +122,7 @@ public final class DorisSinkProvider implements SinkProvider {
         options.put("fenodes", toFeNodes(params.getAddress(), feHttpPort));
         options.put("username", username);
         String password = PasswordUtils.decodePassword(params.getPassword());
-        if (password != null && !password.isEmpty()) {
-            options.put("password", password);
-        }
+        options.put("password", password == null ? "" : password);
 
         String jdbcUrl = processor.getJdbcUrl(decoded);
         if (jdbcUrl != null && !jdbcUrl.trim().isEmpty()) {
