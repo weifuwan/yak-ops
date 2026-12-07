@@ -29,6 +29,12 @@ class ConnectorRegistryTest {
                 .anyMatch(option -> "treat-tinyint1-as-boolean.enabled".equals(option.getKey())));
         assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()
                 .anyMatch(option -> "table.create.properties.replication_num".equals(option.getKey())));
+        assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()
+                .anyMatch(option -> "auto-redirect".equals(option.getKey())
+                        && Boolean.TRUE.equals(option.getDefaultValue())));
+        assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()
+                .anyMatch(option -> "charset-encoding".equals(option.getKey())
+                        && "UTF-8".equals(option.getDefaultValue())));
         assertTrue(registry.sink(DbType.DORIS, "doris").getCustomOptionPrefixes()
                 .contains("table.create.properties."));
         assertTrue(registry.sink(DbType.MYSQL, "jdbc").getCustomOptionPrefixes()
