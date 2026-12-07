@@ -5,6 +5,8 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.sink.SinkProvider;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 
@@ -41,9 +43,9 @@ public final class PipelineBuilder {
         Map<String, String> sourceOptions = connectors
                 .source(sourceResource.getType(), source.path("type").asText())
                 .connectionOptions(sourceResource, 0L, parallelism);
-        Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
-                .sink(sinkResource.getType(), sink.path("type").asText())
-                .connectionOptions(sinkResource));
+        SinkProvider sinkProvider = connectors.sink(sinkResource.getType(), sink.path("type").asText());
+        Map<String, String> sinkOptions = new LinkedHashMap<>(sinkProvider.connectionOptions(sinkResource));
+        applySinkOptionDefaults(sink, sinkProvider.getOptions(), sinkOptions);
         configureSinkMode(sink, sinkOptions, executionMode);
 
         sourceOptions.remove("server-id");
@@ -99,9 +101,9 @@ public final class PipelineBuilder {
                 .connectionOptions(
                         sourceResource, context.getTaskInstanceId(), parallelism,
                         logicalTaskId, sourceDatabase);
-        Map<String, String> sinkOptions = new LinkedHashMap<>(connectors
-                .sink(sinkResource.getType(), sink.path("type").asText())
-                .connectionOptions(sinkResource));
+        SinkProvider sinkProvider = connectors.sink(sinkResource.getType(), sink.path("type").asText());
+        Map<String, String> sinkOptions = new LinkedHashMap<>(sinkProvider.connectionOptions(sinkResource));
+        applySinkOptionDefaults(sink, sinkProvider.getOptions(), sinkOptions);
         configureSinkMode(sink, sinkOptions, executionMode);
 
         source.remove("datasource-id");
@@ -126,6 +128,26 @@ public final class PipelineBuilder {
 
     private static ExecutionMode executionMode(ObjectNode pipeline) {
         return ExecutionMode.fromRuntimeMode(pipeline.path("execution.runtime-mode").asText());
+    }
+
+    /**
+     * Keeps user-configured schema options authoritative and materializes schema defaults
+     * when the connector itself does not provide a value.
+     */
+    private static void applySinkOptionDefaults(
+            ObjectNode sink, List<ConnectorOption> options, Map<String, String> sinkOptions) {
+        for (ConnectorOption option : options) {
+            String key = option.getKey();
+            JsonNode configured = sink.get(key);
+            if (configured != null && !configured.isNull()) {
+                sinkOptions.remove(key);
+                continue;
+            }
+            Object defaultValue = option.getDefaultValue();
+            if (defaultValue != null && !sinkOptions.containsKey(key)) {
+                sinkOptions.put(key, String.valueOf(defaultValue));
+            }
+        }
     }
 
     private static void configureSinkMode(
