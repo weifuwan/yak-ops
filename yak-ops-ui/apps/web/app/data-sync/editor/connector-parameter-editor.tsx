@@ -177,9 +177,6 @@ export function ConnectorParameterEditor({
                 <Button size="sm" variant="secondary" onClick={addCustomOption}>添加参数</Button>
               </div>
               {customError ? <div className="text-xs text-[var(--yak-color-danger)]">{customError}</div> : null}
-              <div className="text-[11px] leading-5 text-[var(--yak-components-muted-text)]">
-                仅支持当前连接器声明的参数前缀。账号、密码和 Token 请配置在数据源中，不要填写在这里。
-              </div>
             </div>
           </div>
         </section>
