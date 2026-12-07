@@ -7,10 +7,13 @@ import {
 } from "../apps/web/service/data-sync/native-draft.ts";
 import {
   createPipelineDefinition,
+  databaseExcludedTablePaths,
   pipelineDatabaseRoute,
   pipelineScope,
+  setPipelineDatabaseExcludedTables,
   setPipelineDatabaseScope,
   setPipelineSinkDatabase,
+  validatePipelineDefinition,
   setPipelineSourceTable,
   sourceConnectorForDataSourceType,
 } from "../apps/web/service/data-sync/native-pipeline.ts";
@@ -118,6 +121,60 @@ test("builds a PostgreSQL database-wide route with schema-specific target databa
     schemaAware: true,
   });
   assert.equal(sourceConnectorForDataSourceType("POSTGRE_SQL"), "postgres");
+});
+
+test("persists and validates excluded MySQL tables for database sync", () => {
+  const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "mysql");
+  const databaseDefinition = setPipelineDatabaseScope(
+    definition,
+    "src_db",
+    "dst_db",
+    "mysql",
+  );
+  const excluded = setPipelineDatabaseExcludedTables(databaseDefinition, [
+    "src_db.sys_log",
+    "src_db.temp_data",
+  ]);
+
+  assert.equal(excluded.source["tables.exclude"], "src_db.sys_log,src_db.temp_data");
+  assert.deepEqual(databaseExcludedTablePaths(excluded), [
+    "src_db.sys_log",
+    "src_db.temp_data",
+  ]);
+  validatePipelineDefinition(excluded, "DATABASE");
+
+  const cleared = setPipelineDatabaseExcludedTables(excluded, []);
+  assert.equal(cleared.source["tables.exclude"], undefined);
+});
+
+test("persists PostgreSQL exclusions with database, schema and table paths", () => {
+  const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
+  const databaseDefinition = setPipelineDatabaseScope(
+    definition,
+    "src_db",
+    "dst_db",
+    "postgres",
+  );
+  const excluded = setPipelineDatabaseExcludedTables(databaseDefinition, [
+    "src_db.public.sys_log",
+  ]);
+
+  assert.equal(excluded.source["tables.exclude"], "src_db.public.sys_log");
+  validatePipelineDefinition(excluded, "DATABASE");
+});
+
+test("rejects excluded tables outside the selected source database", () => {
+  const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "mysql");
+  const databaseDefinition = setPipelineDatabaseScope(
+    definition,
+    "src_db",
+    "dst_db",
+    "mysql",
+  );
+
+  assert.throws(() =>
+    setPipelineDatabaseExcludedTables(databaseDefinition, ["other_db.sys_log"]),
+  );
 });
 
 test("routes an explicitly selected PostgreSQL table to its schema-specific target database", () => {

@@ -113,6 +113,31 @@ public final class PipelineValidator {
                         ? isPostgresDatabasePattern(sourceTables.get(0))
                         : isDatabasePattern(sourceTables.get(0)));
         validateScope(scope, jdbcSource, databaseScope, sourceTables);
+
+        JsonNode excludedTablesNode = source.path("tables.exclude");
+        if (!excludedTablesNode.isMissingNode()) {
+            if (jdbcSource || !databaseScope) {
+                throw new IllegalArgumentException(
+                        "source.tables.exclude is only supported for MySQL / PostgreSQL database sync");
+            }
+            if (!excludedTablesNode.isTextual() || excludedTablesNode.asText().trim().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "source.tables.exclude: non-empty comma-separated table paths required");
+            }
+            List<String> excludedTables = Arrays.stream(excludedTablesNode.asText().split(",", -1))
+                    .map(String::trim)
+                    .collect(Collectors.toList());
+            String database = sourceDatabase(sourceTables.get(0));
+            if (excludedTables.stream().anyMatch(value ->
+                            value.isEmpty()
+                                    || !isSourceTablePath(value, sourceType)
+                                    || !database.equals(sourceDatabase(value)))
+                    || new LinkedHashSet<>(excludedTables).size() != excludedTables.size()) {
+                throw new IllegalArgumentException(
+                        "source.tables.exclude: tables must be unique and belong to the source database");
+            }
+        }
+
         if (jdbcSource && databaseScope) {
             throw new IllegalArgumentException(
                     "JDBC source V1 requires explicit tables and does not support database-wide patterns");

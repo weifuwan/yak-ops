@@ -190,6 +190,7 @@ export interface DataSyncPipelineDefinition {
     type: string;
     "datasource-id": string;
     tables: string;
+    "tables.exclude"?: string;
   };
   sink: Record<string, unknown> & {
     type: string;
