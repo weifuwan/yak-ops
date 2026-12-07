@@ -11,10 +11,17 @@ import type {
 
 export type PipelineDefinition = DataSyncPipelineDefinition;
 
+export function isJdbcSourceDefinition(
+  definition: PipelineDefinition,
+): boolean {
+  return definition.source.type === "jdbc";
+}
+
 export function isOfflinePipelineDefinition(
   definition: PipelineDefinition,
 ): definition is DataSyncOfflinePipelineDefinition {
-  return definition.source.type === "jdbc";
+  return isJdbcSourceDefinition(definition)
+    && definition.pipeline["execution.runtime-mode"] === "BATCH";
 }
 
 /** Removes CDC-only settings from legacy JDBC task definitions. */
@@ -22,12 +29,13 @@ export function normalizePipelineDefinition(
   definition: PipelineDefinition,
 ): PipelineDefinition {
   const next = structuredClone(definition);
-  if (isOfflinePipelineDefinition(next)) {
+  if (isJdbcSourceDefinition(next)) {
     delete next.pipeline["schema.change.behavior"];
     delete next.sink["exclude.schema.changes"];
   }
   return next;
 }
+
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 

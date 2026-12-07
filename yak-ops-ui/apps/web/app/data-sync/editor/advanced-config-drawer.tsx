@@ -25,7 +25,7 @@ import { CircleHelp } from "lucide-react";
 import {
   SCHEMA_CHANGE_BEHAVIORS,
   SCHEMA_CHANGE_EVENTS,
-  isOfflinePipelineDefinition,
+  isJdbcSourceDefinition,
   type PipelineDefinition,
 } from "@/service/data-sync/native-pipeline";
 import type {
@@ -142,7 +142,7 @@ export function AdvancedConfigDrawer({
     onDirtyChange(false);
   }, [open]);
 
-  const offline = isOfflinePipelineDefinition(form);
+  const offline = isJdbcSourceDefinition(form);
 
   useEffect(() => {
     if (offline && mainTab === "ddl") {
@@ -285,7 +285,7 @@ export function AdvancedConfigDrawer({
               高级参数
             </TabsTab>
 
-{!offline ? (
+            {!offline ? (
               <TabsTab
                 value="ddl"
                 className={MAIN_TAB_CLASS}
@@ -320,7 +320,7 @@ export function AdvancedConfigDrawer({
             />
           </TabsPanel>
 
-{!offline ? (
+          {!offline ? (
             <TabsPanel value="ddl">
               <SchemaChangeConfig
                 behavior={behavior}
