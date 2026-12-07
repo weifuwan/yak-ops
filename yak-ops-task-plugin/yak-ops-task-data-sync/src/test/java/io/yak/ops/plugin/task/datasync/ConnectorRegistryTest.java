@@ -31,7 +31,7 @@ class ConnectorRegistryTest {
                 .anyMatch(option -> "table.create.properties.replication_num".equals(option.getKey())));
         assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()
                 .anyMatch(option -> "auto-redirect".equals(option.getKey())
-                        && Boolean.TRUE.equals(option.getDefaultValue())));
+                        && Boolean.FALSE.equals(option.getDefaultValue())));
         assertTrue(registry.sink(DbType.DORIS, "doris").getOptions().stream()
                 .anyMatch(option -> "charset-encoding".equals(option.getKey())
                         && "UTF-8".equals(option.getDefaultValue())));
