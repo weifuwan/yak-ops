@@ -613,7 +613,7 @@ function EngineConfig({
 
                     <EngineParameterRow
                       label="最大重启次数"
-                      description="作业发生异常后，Flink 自动重启的最大次数，不包含首次运行。达到上限后任务失败。"
+                      description="作业发生异常后，Flink 自动重启的最大次数，不包含首次运行；设为 0 时不自动重启。达到上限后任务失败。"
                       defaultValue="3"
                     >
                       <Input
