@@ -39,8 +39,6 @@ public class RealtimeDataSyncLifecycleStrategy implements DataSyncLifecycleStrat
     private final WorkflowInstanceDao workflowInstanceDao;
     private final ExecutorService executorService;
 
-
-
     @Override
     public Integer execute(DataSyncLifecycleContext context, DataSyncInstanceAction action) {
         switch (action) {
@@ -221,6 +219,4 @@ public class RealtimeDataSyncLifecycleStrategy implements DataSyncLifecycleStrat
         return executorService.triggerDataSyncWorkflowInstance(
                 context.getUser(), context.getProjectCode(), sourceWorkflow, definition, startParams);
     }
-
-
 }

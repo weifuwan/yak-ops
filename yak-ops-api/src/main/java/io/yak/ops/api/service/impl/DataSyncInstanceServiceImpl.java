@@ -50,6 +50,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -289,8 +290,8 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         }
 
         TaskInstance instance = taskInstanceDao.queryByIdForUpdate(instanceId);
-        if (instance == null || instance.getProjectCode() != projectCode || !TASK_TYPE.equals(instance.getTaskType())
-                ) {
+        if (instance == null || instance.getProjectCode() != projectCode
+                || !TASK_TYPE.equals(instance.getTaskType())) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
         TaskDefinition lockedDefinition = taskDefinitionDao.queryByCodeForUpdate(instance.getTaskCode());
@@ -313,7 +314,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         DataSyncRecoveryPoint recoveryPoint = instance.getTaskExecuteType() == TaskExecuteType.STREAM
                 ? dataSyncRecoveryPointDao.queryByTaskInstanceId(instanceId)
                 : null;
-        boolean recoveryPointAvailable = (recoveryPoint != null && recoveryPoint.isUsable());
+        boolean recoveryPointAvailable = recoveryPoint != null && recoveryPoint.isUsable();
 
         List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
                 instance, workflow, taskReleaseState, recoveryPointAvailable);
@@ -483,7 +484,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 .map(TaskInstance::getId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-        Map<Integer, DataSyncRecoveryPoint> recoveryPoints = new java.util.HashMap<>();
+        Map<Integer, DataSyncRecoveryPoint> recoveryPoints = new HashMap<>();
         if (!instanceIds.isEmpty()) {
             dataSyncRecoveryPointDao.queryByTaskInstanceIds(instanceIds).forEach(point -> {
                 DataSyncRecoveryPoint existing = recoveryPoints.get(point.getTaskInstanceId());
@@ -534,7 +535,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
         List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
-                instance, workflow, taskReleaseState, (recoveryPoint != null && recoveryPoint.isUsable()));
+                instance, workflow, taskReleaseState, recoveryPoint != null && recoveryPoint.isUsable());
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
                 .definitionId(String.valueOf(instance.getTaskCode()))
@@ -548,7 +549,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 .status(instance.getState())
                 .workflowStatus(workflow == null ? null : workflow.getState())
                 .availableActions(availableActions)
-                .recoveryPointAvailable((recoveryPoint != null && recoveryPoint.isUsable()))
+                .recoveryPointAvailable(recoveryPoint != null && recoveryPoint.isUsable())
                 .recoveryPointTime(recoveryPoint == null
                         ? null
                         : (recoveryPoint.getCompletedAt() == null

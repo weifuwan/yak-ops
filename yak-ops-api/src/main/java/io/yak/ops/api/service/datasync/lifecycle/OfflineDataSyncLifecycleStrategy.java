@@ -18,8 +18,6 @@ public class OfflineDataSyncLifecycleStrategy implements DataSyncLifecycleStrate
 
     private final ExecutorService executorService;
 
-
-
     private static void requireWorkflowInstance(WorkflowInstance workflow, int instanceId) {
         if (workflow == null) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION,
