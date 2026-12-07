@@ -7,7 +7,6 @@ import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
-import io.yak.ops.api.service.DataSyncService;
 import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
 import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleContext;
 import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
@@ -75,7 +74,6 @@ import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -95,25 +93,23 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.JsonNode;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncService {
+public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService {
 
     private static final String TASK_TYPE = "DATA_SYNC";
-    private static final int MAX_EXECUTION_STATE_TASK_CODES = 100;
     private static final int MAX_BATCH_DELETE_TASK_CODES = 100;
+
+
     private final ProjectService projectService;
     private final DataSourceDao dataSourceDao;
     private final TaskDefinitionDao taskDefinitionDao;
@@ -123,9 +119,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     private final WorkflowTaskRelationDao workflowTaskRelationDao;
     private final WorkflowDefinitionService workflowDefinitionService;
     private final WorkflowInstanceService workflowInstanceService;
-    private final DataSyncExecutionReportService dataSyncExecutionReportService;
-    private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
-    private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
     private final ConnectorRegistry connectorRegistry = new ConnectorRegistry();
     private final PipelineBuilder pipelineBuilder = new PipelineBuilder(connectorRegistry);
 
@@ -362,68 +355,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         } catch (RuntimeException error) {
             return null;
         }
-    }
-
-    @Override
-    public DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
-                                                      LocalDate startDate, LocalDate endDate) {
-        authorizeRead(user, projectCode);
-        if (startDate == null || endDate == null || startDate.isAfter(endDate)
-                || endDate.isAfter(LocalDate.now()) || ChronoUnit.DAYS.between(startDate, endDate) > 89) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dateRange");
-        }
-
-        ZoneId zone = ZoneId.systemDefault();
-        Date startTime = Date.from(startDate.atStartOfDay(zone).toInstant());
-        Date endTime = Date.from(endDate.plusDays(1).atStartOfDay(zone).toInstant());
-        Map<String, DataSyncExecutionStatsVO.Daily> days = new LinkedHashMap<>();
-        for (DataSyncExecutionDailyRow row : taskInstanceDao.queryDataSyncDailyExecution(
-                projectCode, startTime, endTime)) {
-            if (row.getBucketDate() == null || row.getExecuteType() == null || row.getState() == null) {
-                continue;
-            }
-            String type = row.getExecuteType() == TaskExecuteType.BATCH.getCode() ? "OFFLINE"
-                    : row.getExecuteType() == TaskExecuteType.STREAM.getCode() ? "REALTIME" : "UNKNOWN";
-            String key = row.getBucketDate() + ":" + type;
-            DataSyncExecutionStatsVO.Daily daily = days.computeIfAbsent(key,
-                    ignored -> DataSyncExecutionStatsVO.Daily.builder()
-                            .date(row.getBucketDate())
-                            .syncType(type)
-                            .build());
-            long count = row.getInstanceCount();
-            daily.setExecutionCount(daily.getExecutionCount() + count);
-            TaskExecutionStatus state = TaskExecutionStatus.of(row.getState());
-            switch (state) {
-                case SUCCESS:
-                case FORCED_SUCCESS:
-                    daily.setSucceededCount(daily.getSucceededCount() + count);
-                    break;
-                case FAILURE:
-                case NEED_FAULT_TOLERANCE:
-                    daily.setFailedCount(daily.getFailedCount() + count);
-                    break;
-                case KILL:
-                    daily.setStoppedCount(daily.getStoppedCount() + count);
-                    break;
-                case RUNNING_EXECUTION:
-                    daily.setRunningCount(daily.getRunningCount() + count);
-                    break;
-                case PAUSE:
-                    daily.setPausedCount(daily.getPausedCount() + count);
-                    break;
-                default:
-                    daily.setQueuedCount(daily.getQueuedCount() + count);
-                    break;
-            }
-        }
-        List<DataSyncExecutionStatsVO.Daily> rows = new ArrayList<>(days.values());
-        rows.sort(Comparator.comparing(DataSyncExecutionStatsVO.Daily::getDate)
-                .thenComparing(DataSyncExecutionStatsVO.Daily::getSyncType));
-        return DataSyncExecutionStatsVO.builder()
-                .startDate(startDate.toString())
-                .endDate(endDate.toString())
-                .days(rows)
-                .build();
     }
 
     @Override
@@ -686,321 +617,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         return result;
     }
 
-    @Override
-    public PageInfo<DataSyncInstanceVO> listInstances(
-                                                      User user, long projectCode, int pageNo, int pageSize,
-                                                      Long taskCode, TaskExecutionStatus status,
-                                                      DataSyncType syncType) {
-        authorizeRead(user, projectCode);
-        if (taskCode != null) {
-            requireTask(projectCode, taskCode, true);
-        }
-        IPage<TaskInstance> instances = taskInstanceDao.queryByProjectAndTaskType(
-                new Page<>(pageNo, pageSize), projectCode, TASK_TYPE, taskCode,
-                status == null ? null : new int[]{status.getCode()},
-                syncType == null ? null : syncType.toTaskExecuteType());
-        List<DataSyncInstanceVO> rows = toInstanceVOs(instances.getRecords());
-        PageInfo<DataSyncInstanceVO> result = PageInfo.of(pageNo, pageSize);
-        result.setTotalList(rows);
-        result.setTotal((int) instances.getTotal());
-        return result;
-    }
-
-    @Override
-    public List<DataSyncInstanceVO> latestInstances(User user, long projectCode,
-                                                    List<Long> taskCodes, boolean activeOnly) {
-        authorizeRead(user, projectCode);
-        if (taskCodes == null || taskCodes.isEmpty()) {
-            return Collections.emptyList();
-        }
-        Set<Long> requested = new HashSet<>(taskCodes);
-        if (requested.contains(null)) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
-        }
-        List<TaskDefinition> definitions = taskDefinitionDao.queryByCodes(requested);
-        if (definitions.size() != requested.size() || definitions.stream()
-                .anyMatch(definition -> definition.getProjectCode() != projectCode
-                        || !TASK_TYPE.equals(definition.getTaskType()))) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        int[] states = activeOnly ? new int[]{
-                TaskExecutionStatus.SUBMITTED_SUCCESS.getCode(),
-                TaskExecutionStatus.DISPATCH.getCode(),
-                TaskExecutionStatus.RUNNING_EXECUTION.getCode(),
-                TaskExecutionStatus.DELAY_EXECUTION.getCode()} : null;
-        return toInstanceVOs(taskInstanceDao.queryLatestByTaskCodes(
-                projectCode, TASK_TYPE, new ArrayList<>(requested), states));
-    }
-
-    @Override
-    public List<DataSyncTaskExecutionStateVO> latestExecutionStates(User user, long projectCode,
-                                                                    List<Long> taskCodes) {
-        authorizeRead(user, projectCode);
-        if (taskCodes == null || taskCodes.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        Set<Long> requested = new LinkedHashSet<>(taskCodes);
-        if (requested.contains(null) || requested.size() > MAX_EXECUTION_STATE_TASK_CODES) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "taskCodes");
-        }
-        List<Long> requestedCodes = new ArrayList<>(requested);
-
-        // Resolve and validate the task-to-workflow relationship in one project-scoped query.
-        List<DataSyncTaskWorkflowRow> mappings =
-                taskDefinitionDao.queryDataSyncWorkflowCodes(projectCode, TASK_TYPE, requestedCodes);
-        Map<Long, Long> workflowCodeByTask = new LinkedHashMap<>();
-        for (DataSyncTaskWorkflowRow mapping : mappings) {
-            if (mapping == null || mapping.getTaskCode() == null || mapping.getWorkflowCode() == null
-                    || !requested.contains(mapping.getTaskCode())
-                    || workflowCodeByTask.putIfAbsent(mapping.getTaskCode(), mapping.getWorkflowCode()) != null) {
-                throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-            }
-        }
-        if (workflowCodeByTask.size() != requested.size()) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-
-        List<Long> workflowCodes = new ArrayList<>(new LinkedHashSet<>(workflowCodeByTask.values()));
-        List<TaskInstance> latestTaskInstances = taskInstanceDao.queryLatestByTaskCodes(
-                projectCode, TASK_TYPE, requestedCodes, null);
-
-        // Reuse the batch projection so every instance receives its actual Workflow and
-        // RecoveryPoint metadata. This keeps the list endpoint aligned with instance detail
-        // without introducing per-row queries.
-        Map<Long, DataSyncInstanceVO> taskInstancesByCode = toInstanceVOs(latestTaskInstances).stream()
-                .collect(Collectors.toMap(
-                        instance -> Long.valueOf(instance.getDefinitionId()),
-                        Function.identity()));
-
-        List<WorkflowInstance> latestWorkflows =
-                workflowInstanceDao.queryLatestByWorkflowDefinitionCodes(projectCode, workflowCodes);
-        Map<Long, WorkflowInstance> latestWorkflowByCode = latestWorkflows.stream()
-                .collect(Collectors.toMap(
-                        WorkflowInstance::getWorkflowDefinitionCode,
-                        Function.identity()));
-        Map<Long, DataSyncTaskExecutionStateVO.WorkflowState> workflowsByCode = latestWorkflows.stream()
-                .collect(Collectors.toMap(
-                        WorkflowInstance::getWorkflowDefinitionCode,
-                        workflow -> DataSyncTaskExecutionStateVO.WorkflowState.builder()
-                                .id(workflow.getId())
-                                .workflowDefinitionCode(workflow.getWorkflowDefinitionCode())
-                                .state(workflow.getState())
-                                .startTime(workflow.getStartTime())
-                                .endTime(workflow.getEndTime())
-                                .build()));
-
-        List<DataSyncTaskExecutionStateVO> result = new ArrayList<>(requestedCodes.size());
-        for (Long taskCode : requestedCodes) {
-            Long workflowCode = workflowCodeByTask.get(taskCode);
-            DataSyncInstanceVO taskInstance = taskInstancesByCode.get(taskCode);
-            WorkflowInstance latestWorkflow = latestWorkflowByCode.get(workflowCode);
-
-            // A newer workflow may have been submitted before its TaskInstance exists.
-            // Never expose operations from the previous execution in that transition window.
-            if (taskInstance != null
-                    && (latestWorkflow == null
-                            || !Objects.equals(taskInstance.getWorkflowInstanceId(), latestWorkflow.getId()))) {
-                taskInstance.setAvailableActions(Collections.emptyList());
-            }
-
-            result.add(DataSyncTaskExecutionStateVO.builder()
-                    .taskCode(String.valueOf(taskCode))
-                    .workflow(workflowsByCode.get(workflowCode))
-                    .taskInstance(taskInstance)
-                    .build());
-        }
-        return result;
-    }
-
-    @Override
-    public DataSyncInstanceVO getInstance(User user, long projectCode, int instanceId) {
-        TaskInstance instance = requireInstance(user, projectCode, instanceId);
-        return toInstanceVOs(Collections.singletonList(instance)).get(0);
-    }
-
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action) {
-        return performInstanceAction(user, projectCode, instanceId, action, true);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action, boolean savepoint) {
-        authorizeWrite(user, projectCode);
-        if (action == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "action");
-        }
-
-        TaskInstance instance = taskInstanceDao.queryByIdForUpdate(instanceId);
-        if (instance == null || instance.getProjectCode() != projectCode || !TASK_TYPE.equals(instance.getTaskType())
-                ) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        TaskDefinition lockedDefinition = taskDefinitionDao.queryByCodeForUpdate(instance.getTaskCode());
-        if (lockedDefinition == null || lockedDefinition.getProjectCode() != projectCode
-                || !TASK_TYPE.equals(lockedDefinition.getTaskType())) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        WorkflowInstance workflow = instance.getWorkflowInstanceId() > 0
-                ? workflowInstanceDao.queryById(instance.getWorkflowInstanceId())
-                : null;
-        WorkflowDefinition taskWorkflow = workflow == null ? null
-                : workflowDefinitionDao.queryByCode(workflow.getWorkflowDefinitionCode()).orElse(null);
-        ReleaseState taskReleaseState = lockedDefinition.getFlag() != Flag.YES
-                || taskWorkflow == null
-                || taskWorkflow.getFlag() != Flag.YES
-                || taskWorkflow.getProjectCode() != projectCode
-                || !("data_sync_" + lockedDefinition.getCode()).equals(taskWorkflow.getName())
-                ? null
-                : taskWorkflow.getReleaseState();
-        DataSyncRecoveryPoint recoveryPoint = instance.getTaskExecuteType() == TaskExecuteType.STREAM
-                ? dataSyncRecoveryPointDao.queryByTaskInstanceId(instanceId)
-                : null;
-        boolean recoveryPointAvailable = hasUsableRecoveryPoint(recoveryPoint);
-
-        List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
-                instance, workflow, taskReleaseState, recoveryPointAvailable);
-        if (!availableActions.contains(action)) {
-            String message = action != DataSyncInstanceAction.STOP && taskReleaseState != ReleaseState.ONLINE
-                    ? "任务已下线，不能执行恢复或重新运行操作，请先上线"
-                    : "当前实例状态不允许执行操作：" + action;
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, message);
-        }
-
-        Integer newWorkflowInstanceId = lifecycleStrategyResolver
-                .resolve(instance.getTaskExecuteType())
-                .execute(
-                        DataSyncLifecycleContext.builder()
-                                .user(user)
-                                .projectCode(projectCode)
-                                .taskInstance(instance)
-                                .workflowInstance(workflow)
-                                .recoveryPoint(recoveryPoint)
-                                .savepointEnabled(savepoint)
-                                .build(),
-                        action);
-
-        return DataSyncInstanceActionResultVO.builder()
-                .action(action)
-                .sourceInstanceId(instanceId)
-                .newWorkflowInstanceId(newWorkflowInstanceId)
-                .build();
-    }
-
-
-    @Override
-    public DataSyncExecutionReportVO getInstanceReport(User user, long projectCode, int instanceId) {
-        requireInstance(user, projectCode, instanceId);
-        DataSyncExecutionReportDetail report = dataSyncExecutionReportService.getLatestReport(instanceId);
-        return toExecutionReportVO(report);
-    }
-
-    private static DataSyncExecutionReportVO toExecutionReportVO(DataSyncExecutionReportDetail report) {
-        if (report == null) {
-            return null;
-        }
-        List<DataSyncTableReportVO> tables = report.getTables() == null
-                ? Collections.emptyList()
-                : report.getTables().stream().map(DataSyncServiceImpl::toTableReportVO)
-                        .collect(Collectors.toList());
-        return DataSyncExecutionReportVO.builder()
-                .executionId(report.getExecutionId())
-                .jobId(report.getJobId())
-                .deploymentMode(report.getDeploymentMode())
-                .clusterId(report.getClusterId())
-                .executionState(report.getExecutionState())
-                .metricsState(report.getMetricsState())
-                .latestSequence(report.getLatestSequence())
-                .finalSequence(report.getFinalSequence())
-                .latestCollectedAt(report.getLatestCollectedAt())
-                .finalCollectedAt(report.getFinalCollectedAt())
-                .finalized(report.isFinalized())
-                .metricsError(report.getMetricsError())
-                .latestSnapshot(toMetricsSnapshotVO(report.getLatestSnapshot()))
-                .finalSnapshot(toMetricsSnapshotVO(report.getFinalSnapshot()))
-                .tables(tables)
-                .offsetPoints(toOffsetPointVO(report.getOffsetPoints()))
-                .build();
-    }
-
-    private static List<DataSyncOffsetPointVO> toOffsetPointVO(List<DataSyncOffsetPoint> points) {
-        if (points == null || points.isEmpty()) {
-            return Collections.emptyList();
-        }
-        Map<String, BigDecimal> initialPositions = new LinkedHashMap<>();
-        List<DataSyncOffsetPointVO> result = new ArrayList<>(points.size());
-        for (DataSyncOffsetPoint point : points) {
-            if (point == null || point.getPositionValue() == null) {
-                continue;
-            }
-            String sourceKey = point.getSourceKey() == null ? "default" : point.getSourceKey();
-            BigDecimal initial = initialPositions.computeIfAbsent(sourceKey, key -> point.getPositionValue());
-            BigDecimal position = point.getPositionValue();
-            result.add(DataSyncOffsetPointVO.builder()
-                    .sourceKey(sourceKey)
-                    .offsetType(point.getOffsetType())
-                    .displayValue(point.getDisplayValue())
-                    .positionValue(position.toPlainString())
-                    .positionDelta(position.subtract(initial).toPlainString())
-                    .unit(point.getPositionUnit())
-                    .sequence(point.getSequence())
-                    .collectedAt(point.getCollectedAt())
-                    .build());
-        }
-        return result;
-    }
-
-    private static DataSyncMetricsSnapshotVO toMetricsSnapshotVO(DataSyncExecutionMetrics metrics) {
-        if (metrics == null) {
-            return null;
-        }
-        return DataSyncMetricsSnapshotVO.builder()
-                .readRecords(metrics.getReadRecords())
-                .snapshotRecords(metrics.getSnapshotRecords())
-                .incrementalRecords(metrics.getIncrementalRecords())
-                .insertRecords(metrics.getInsertRecords())
-                .updateRecords(metrics.getUpdateRecords())
-                .deleteRecords(metrics.getDeleteRecords())
-                .committedRecords(metrics.getCommittedRecords())
-                .ddlEvents(metrics.getDdlEvents())
-                .errorRecords(metrics.getErrorRecords())
-                .build();
-    }
-
-    private static DataSyncTableReportVO toTableReportVO(DataSyncTableMetrics metrics) {
-        return DataSyncTableReportVO.builder()
-                .sourceTable(metrics.getSourceTable())
-                .sinkTable(metrics.getSinkTable())
-                .metricsState(metrics.getMetricsState())
-                .readRecords(metrics.getReadRecords())
-                .snapshotRecords(metrics.getSnapshotRecords())
-                .incrementalRecords(metrics.getIncrementalRecords())
-                .insertRecords(metrics.getInsertRecords())
-                .updateRecords(metrics.getUpdateRecords())
-                .deleteRecords(metrics.getDeleteRecords())
-                .committedRecords(metrics.getCommittedRecords())
-                .ddlEvents(metrics.getDdlEvents())
-                .build();
-    }
-
-    @Override
-    public DataSyncDefinitionVO getInstanceDefinition(User user, long projectCode, int instanceId) {
-        TaskInstance instance = requireInstance(user, projectCode, instanceId);
-        TaskDefinition definition = taskDefinitionDao.findTaskDefinition(
-                instance.getTaskCode(), instance.getTaskDefinitionVersion());
-        if (definition == null) {
-            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, instance.getTaskCode());
-        }
-        return new DataSyncDefinitionVO(String.valueOf(definition.getCode()), definition.getVersion(),
-                definition.getName(), definition.getTaskType(),
-                JSONUtils.parseObject(definition.getTaskParams()));
-    }
-
     private void authorizeRead(User user, long projectCode) {
         projectService.checkProjectAndAuthThrowException(user, projectCode, null);
     }
@@ -1068,16 +684,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         }
     }
 
-    private TaskInstance requireInstance(User user, long projectCode, int instanceId) {
-        authorizeRead(user, projectCode);
-        TaskInstance instance = taskInstanceDao.queryById(instanceId);
-        if (instance == null || !Objects.equals(instance.getProjectCode(), projectCode)
-                || !TASK_TYPE.equals(instance.getTaskType())) {
-            throw new ServiceException(Status.TASK_INSTANCE_NOT_EXISTS, instanceId);
-        }
-        return instance;
-    }
-
     private static DataSyncTaskVO toTaskVO(TaskDefinition task, WorkflowDefinition workflow) {
         return toTaskVO(task, workflow.getReleaseState(), workflow.getCode(),
                 task.getFlag() == Flag.NO || workflow.getFlag() == Flag.NO);
@@ -1102,151 +708,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
                 .updateTime(task.getUpdateTime())
                 .updateBy(String.valueOf(task.getUserId()))
                 .build();
-    }
-
-    private List<DataSyncInstanceVO> toInstanceVOs(List<TaskInstance> instances) {
-        Set<Integer> workflowIds = instances.stream()
-                .map(TaskInstance::getWorkflowInstanceId)
-                .filter(id -> id > 0)
-                .collect(Collectors.toSet());
-        Map<Integer, WorkflowInstance> workflows = workflowIds.isEmpty() ? Collections.emptyMap()
-                : workflowInstanceDao.queryByIds(workflowIds).stream()
-                        .collect(Collectors.toMap(WorkflowInstance::getId, Function.identity()));
-        Set<Long> workflowDefinitionCodes = workflows.values().stream()
-                .map(WorkflowInstance::getWorkflowDefinitionCode)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        Map<Long, WorkflowDefinition> workflowDefinitions = workflowDefinitionCodes.isEmpty()
-                ? Collections.emptyMap()
-                : workflowDefinitionDao.queryByCodes(workflowDefinitionCodes).stream()
-                        .collect(Collectors.toMap(WorkflowDefinition::getCode, Function.identity()));
-
-        List<Integer> instanceIds = instances.stream()
-                .map(TaskInstance::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-        Map<Integer, DataSyncRecoveryPoint> recoveryPoints = new java.util.HashMap<>();
-        if (!instanceIds.isEmpty()) {
-            dataSyncRecoveryPointDao.queryByTaskInstanceIds(instanceIds).forEach(point -> {
-                DataSyncRecoveryPoint existing = recoveryPoints.get(point.getTaskInstanceId());
-                if (existing == null
-                        || (hasUsableRecoveryPoint(point) && !hasUsableRecoveryPoint(existing))) {
-                    recoveryPoints.put(point.getTaskInstanceId(), point);
-                }
-            });
-        }
-        Map<Integer, String> executionReports = dataSyncExecutionReportService
-                .getLatestExecutionReports(instanceIds);
-        if (executionReports == null) {
-            executionReports = Collections.emptyMap();
-        }
-        final Map<Integer, String> executionReportByInstance = executionReports;
-
-        return instances.stream()
-                .map(instance -> {
-                    WorkflowInstance workflow = workflows.get(instance.getWorkflowInstanceId());
-                    WorkflowDefinition taskWorkflow = workflow == null
-                            ? null : workflowDefinitions.get(workflow.getWorkflowDefinitionCode());
-                    if (taskWorkflow != null
-                            && (taskWorkflow.getProjectCode() != instance.getProjectCode()
-                                    || taskWorkflow.getFlag() != Flag.YES
-                                    || !("data_sync_" + instance.getTaskCode()).equals(taskWorkflow.getName()))) {
-                        taskWorkflow = null;
-                    }
-                    return toInstanceVO(
-                            instance,
-                            workflow,
-                            taskWorkflow,
-                            recoveryPoints.get(instance.getId()),
-                            executionReportByInstance.get(instance.getId()));
-                })
-                .collect(Collectors.toList());
-    }
-
-    private DataSyncInstanceVO toInstanceVO(
-            TaskInstance instance,
-            WorkflowInstance workflow,
-            WorkflowDefinition taskWorkflow,
-            DataSyncRecoveryPoint recoveryPoint,
-            String executionReport) {
-        boolean stream = instance.getTaskExecuteType() == TaskExecuteType.STREAM;
-        boolean recoveryRequired = stream && (instance.getState() == TaskExecutionStatus.KILL
-                || instance.getState() == TaskExecutionStatus.PAUSE
-                || instance.getState() == TaskExecutionStatus.FAILURE
-                || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
-        ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
-        List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
-                instance, workflow, taskReleaseState, hasUsableRecoveryPoint(recoveryPoint));
-        return DataSyncInstanceVO.builder()
-                .id(String.valueOf(instance.getId()))
-                .definitionId(String.valueOf(instance.getTaskCode()))
-                .taskName(instance.getName())
-                .definitionVersion(instance.getTaskDefinitionVersion())
-                .taskType(TASK_TYPE)
-                .executeType(instance.getTaskExecuteType())
-                .triggerType(workflow == null
-                        ? (stream ? "MANUAL" : null)
-                        : (workflow.getCommandType() == null ? null : workflow.getCommandType().name()))
-                .status(instance.getState())
-                .workflowStatus(workflow == null ? null : workflow.getState())
-                .availableActions(availableActions)
-                .recoveryPointAvailable(hasUsableRecoveryPoint(recoveryPoint))
-                .recoveryPointTime(recoveryPoint == null
-                        ? null
-                        : (recoveryPoint.getCompletedAt() == null
-                                ? recoveryPoint.getCreatedAt() : recoveryPoint.getCompletedAt()))
-                .recoveryPointUsedByWorkflowInstanceId(recoveryPoint == null
-                        ? null : recoveryPoint.getUsedByWorkflowInstanceId())
-                .recoveryPointUsedByInstanceId(recoveryPoint == null
-                        ? null : recoveryPoint.getUsedByInstanceId())
-                .recoveryUnavailableReason(recoveryUnavailableReason(recoveryRequired, recoveryPoint))
-                .executionReport(executionReport)
-                .createTime(instance.getFirstSubmitTime())
-                .startTime(instance.getStartTime())
-                .endTime(instance.getEndTime())
-                .runtimeEngine("FLINK")
-                .runtimeId(instance.getAppLink())
-                .host(instance.getHost())
-                .workflowInstanceId(instance.getWorkflowInstanceId() > 0
-                        ? instance.getWorkflowInstanceId()
-                        : null)
-                .build();
-    }
-
-    private static boolean hasUsableRecoveryPoint(DataSyncRecoveryPoint recoveryPoint) {
-        return recoveryPoint != null
-                && "AVAILABLE".equals(recoveryPoint.getState())
-                && recoveryPoint.getRestorePath() != null
-                && !recoveryPoint.getRestorePath().trim().isEmpty();
-    }
-
-    private static String recoveryUnavailableReason(
-            boolean recoveryRequired, DataSyncRecoveryPoint recoveryPoint) {
-        if (!recoveryRequired) {
-            return null;
-        }
-        if (recoveryPoint == null) {
-            return "当前实例没有可用恢复点";
-        }
-        if ("CREATING".equals(recoveryPoint.getState())) {
-            return "恢复点正在生成";
-        }
-        if ("FAILED".equals(recoveryPoint.getState())) {
-            return "恢复点生成失败";
-        }
-        if ("USED".equals(recoveryPoint.getState())) {
-            return "恢复点已使用";
-        }
-        if ("SUPERSEDED".equals(recoveryPoint.getState())) {
-            return "恢复点已被新实例替代";
-        }
-        if ("EXPIRED".equals(recoveryPoint.getState())) {
-            return "恢复点已过期";
-        }
-        if ("AVAILABLE".equals(recoveryPoint.getState()) && !hasUsableRecoveryPoint(recoveryPoint)) {
-            return "恢复点路径不可用";
-        }
-        return "当前实例没有可用恢复点";
     }
 
     private DataSource[] validate(String name, JsonNode parameters, long projectCode) {

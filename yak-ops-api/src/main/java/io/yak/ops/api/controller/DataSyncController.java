@@ -7,7 +7,8 @@ import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
 import io.yak.ops.api.dto.datasync.DataSyncInstanceActionRequest;
 import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
-import io.yak.ops.api.service.DataSyncService;
+import io.yak.ops.api.service.DataSyncDefinitionService;
+import io.yak.ops.api.service.DataSyncInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
@@ -49,19 +50,20 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/projects/{projectCode}/data-sync")
 public class DataSyncController extends BaseController {
 
-    private final DataSyncService dataSyncService;
+    private final DataSyncDefinitionService definitionService;
+    private final DataSyncInstanceService instanceService;
 
     @GetMapping("/overview")
     public Result<DataSyncOverviewVO> overview(@RequestAttribute(Constants.SESSION_USER) User user,
                                                @PathVariable long projectCode) {
-        return Result.success(dataSyncService.getOverview(user, projectCode));
+        return Result.success(definitionService.getOverview(user, projectCode));
     }
 
     @GetMapping("/capabilities")
     public Result<DataSyncCapabilitiesVO> capabilities(
             @RequestAttribute(Constants.SESSION_USER) User user,
             @PathVariable long projectCode) {
-        return Result.success(dataSyncService.getCapabilities(user, projectCode));
+        return Result.success(definitionService.getCapabilities(user, projectCode));
     }
 
     @GetMapping("/connectors/options")
@@ -71,7 +73,7 @@ public class DataSyncController extends BaseController {
             @RequestParam String direction,
             @RequestParam String dbType,
             @RequestParam String connectorType) {
-        return Result.success(dataSyncService.getConnectorOptions(
+        return Result.success(definitionService.getConnectorOptions(
                 user, projectCode, direction, dbType, connectorType));
     }
 
@@ -81,7 +83,7 @@ public class DataSyncController extends BaseController {
                                                            @PathVariable long projectCode,
                                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
                                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return Result.success(dataSyncService.getExecutionStats(user, projectCode, startDate, endDate));
+        return Result.success(instanceService.getExecutionStats(user, projectCode, startDate, endDate));
     }
 
     @GetMapping("/tasks")
@@ -96,13 +98,13 @@ public class DataSyncController extends BaseController {
                                                       @RequestParam(required = false) DataSyncType syncType) {
         checkPageParams(pageNo, pageSize);
         return Result.success(
-                dataSyncService.listTasks(user, projectCode, pageNo, pageSize, keyword, status, scope, syncType));
+                definitionService.listTasks(user, projectCode, pageNo, pageSize, keyword, status, scope, syncType));
     }
 
     @GetMapping("/tasks/{taskCode}")
     public Result<DataSyncTaskVO> getTask(@RequestAttribute(Constants.SESSION_USER) User user,
                                           @PathVariable long projectCode, @PathVariable long taskCode) {
-        return Result.success(dataSyncService.getTask(user, projectCode, taskCode));
+        return Result.success(definitionService.getTask(user, projectCode, taskCode));
     }
 
     @PostMapping("/tasks/preview")
@@ -110,7 +112,7 @@ public class DataSyncController extends BaseController {
     public Result<String> preview(@RequestAttribute(Constants.SESSION_USER) User user,
                                   @PathVariable long projectCode,
                                   @RequestBody DataSyncTaskRequest request) {
-        return Result.success(dataSyncService.preview(user, projectCode, request));
+        return Result.success(definitionService.preview(user, projectCode, request));
     }
 
     @PostMapping("/tasks")
@@ -119,7 +121,7 @@ public class DataSyncController extends BaseController {
     public Result<DataSyncTaskVO> createTask(@RequestAttribute(Constants.SESSION_USER) User user,
                                              @PathVariable long projectCode,
                                              @RequestBody DataSyncTaskRequest request) {
-        return Result.success(dataSyncService.createTask(user, projectCode, request));
+        return Result.success(definitionService.createTask(user, projectCode, request));
     }
 
     @PutMapping("/tasks/{taskCode}")
@@ -128,7 +130,7 @@ public class DataSyncController extends BaseController {
     public Result<DataSyncTaskVO> updateTask(@RequestAttribute(Constants.SESSION_USER) User user,
                                              @PathVariable long projectCode, @PathVariable long taskCode,
                                              @RequestBody DataSyncTaskRequest request) {
-        return Result.success(dataSyncService.updateTask(user, projectCode, taskCode, request));
+        return Result.success(definitionService.updateTask(user, projectCode, taskCode, request));
     }
 
     @PostMapping("/tasks/{taskCode}/publish")
@@ -137,7 +139,7 @@ public class DataSyncController extends BaseController {
     public Result<DataSyncTaskVO> publish(@RequestAttribute(Constants.SESSION_USER) User user,
                                           @PathVariable long projectCode, @PathVariable long taskCode,
                                           @RequestBody DataSyncPublishRequest request) {
-        return Result.success(dataSyncService.publish(user, projectCode, taskCode, request));
+        return Result.success(definitionService.publish(user, projectCode, taskCode, request));
     }
 
     @PostMapping("/tasks/{taskCode}/unpublish")
@@ -145,7 +147,7 @@ public class DataSyncController extends BaseController {
     @OperatorLog(auditType = AuditType.DATA_SYNC_UNPUBLISH)
     public Result<DataSyncTaskVO> unpublish(@RequestAttribute(Constants.SESSION_USER) User user,
                                             @PathVariable long projectCode, @PathVariable long taskCode) {
-        return Result.success(dataSyncService.unpublish(user, projectCode, taskCode));
+        return Result.success(definitionService.unpublish(user, projectCode, taskCode));
     }
 
     @DeleteMapping("/tasks/{taskCode}")
@@ -153,7 +155,7 @@ public class DataSyncController extends BaseController {
     @OperatorLog(auditType = AuditType.DATA_SYNC_DELETE)
     public Result<Void> deleteTask(@RequestAttribute(Constants.SESSION_USER) User user,
                                    @PathVariable long projectCode, @PathVariable long taskCode) {
-        dataSyncService.deleteTask(user, projectCode, taskCode);
+        definitionService.deleteTask(user, projectCode, taskCode);
         return Result.success();
     }
 
@@ -163,7 +165,7 @@ public class DataSyncController extends BaseController {
     public Result<Void> batchDeleteTasks(@RequestAttribute(Constants.SESSION_USER) User user,
                                          @PathVariable long projectCode,
                                          @RequestParam("taskCodes") String taskCodes) {
-        dataSyncService.deleteTasks(user, projectCode, taskCodes);
+        definitionService.deleteTasks(user, projectCode, taskCodes);
         return Result.success();
     }
 
@@ -172,7 +174,7 @@ public class DataSyncController extends BaseController {
                                                  @RequestAttribute(Constants.SESSION_USER) User user,
                                                  @PathVariable long projectCode,
                                                  @PathVariable long taskCode, @PathVariable int version) {
-        return Result.success(dataSyncService.getVersion(user, projectCode, taskCode, version));
+        return Result.success(definitionService.getVersion(user, projectCode, taskCode, version));
     }
 
     @GetMapping("/instances")
@@ -186,7 +188,7 @@ public class DataSyncController extends BaseController {
                                                           @RequestParam(required = false) DataSyncType syncType) {
         checkPageParams(pageNo, pageSize);
         return Result.success(
-                dataSyncService.listInstances(user, projectCode, pageNo, pageSize, taskCode, status, syncType));
+                instanceService.listInstances(user, projectCode, pageNo, pageSize, taskCode, status, syncType));
     }
 
     @GetMapping("/instances/latest")
@@ -195,7 +197,7 @@ public class DataSyncController extends BaseController {
                                                    @PathVariable long projectCode,
                                                    @RequestParam List<Long> taskCodes,
                                                    @RequestParam(defaultValue = "false") boolean activeOnly) {
-        return Result.success(dataSyncService.latestInstances(user, projectCode, taskCodes, activeOnly));
+        return Result.success(instanceService.latestInstances(user, projectCode, taskCodes, activeOnly));
     }
 
     @GetMapping("/execution-states/latest")
@@ -203,13 +205,13 @@ public class DataSyncController extends BaseController {
                                                                             @RequestAttribute(Constants.SESSION_USER) User user,
                                                                             @PathVariable long projectCode,
                                                                             @RequestParam List<Long> taskCodes) {
-        return Result.success(dataSyncService.latestExecutionStates(user, projectCode, taskCodes));
+        return Result.success(instanceService.latestExecutionStates(user, projectCode, taskCodes));
     }
 
     @GetMapping("/instances/{id}")
     public Result<DataSyncInstanceVO> getInstance(@RequestAttribute(Constants.SESSION_USER) User user,
                                                   @PathVariable long projectCode, @PathVariable int id) {
-        return Result.success(dataSyncService.getInstance(user, projectCode, id));
+        return Result.success(instanceService.getInstance(user, projectCode, id));
     }
 
     @PostMapping("/instances/{id}/actions")
@@ -223,7 +225,7 @@ public class DataSyncController extends BaseController {
             throw new IllegalArgumentException("action is required");
         }
         boolean savepoint = request.getSavepoint() == null || request.getSavepoint();
-        return Result.success(dataSyncService.performInstanceAction(
+        return Result.success(instanceService.performInstanceAction(
                 user, projectCode, id, request.getAction(), savepoint));
     }
 
@@ -232,13 +234,13 @@ public class DataSyncController extends BaseController {
                                                                @RequestAttribute(Constants.SESSION_USER) User user,
                                                                @PathVariable long projectCode,
                                                                @PathVariable int id) {
-        return Result.success(dataSyncService.getInstanceReport(user, projectCode, id));
+        return Result.success(instanceService.getInstanceReport(user, projectCode, id));
     }
 
     @GetMapping("/instances/{id}/definition")
     public Result<DataSyncDefinitionVO> getInstanceDefinition(@RequestAttribute(Constants.SESSION_USER) User user,
                                                               @PathVariable long projectCode, @PathVariable int id) {
-        return Result.success(dataSyncService.getInstanceDefinition(user, projectCode, id));
+        return Result.success(instanceService.getInstanceDefinition(user, projectCode, id));
     }
 
 }

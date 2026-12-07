@@ -20,11 +20,10 @@ import io.yak.ops.api.vo.DataSyncTaskVersionVO;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
-
 import java.time.LocalDate;
 import java.util.List;
 
-public interface DataSyncService {
+public interface DataSyncDefinitionService {
 
     PageInfo<DataSyncTaskVO> listTasks(User user, long projectCode,
                                        int pageNo, int pageSize, String keyword, ReleaseState status,
@@ -36,9 +35,6 @@ public interface DataSyncService {
 
     DataSyncConnectorOptionsVO getConnectorOptions(
             User user, long projectCode, String direction, String dbType, String connectorType);
-
-    DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
-                                               LocalDate startDate, LocalDate endDate);
 
     DataSyncTaskVO getTask(User user, long projectCode, long taskCode);
 
@@ -57,27 +53,4 @@ public interface DataSyncService {
     void deleteTasks(User user, long projectCode, String taskCodes);
 
     DataSyncTaskVersionVO getVersion(User user, long projectCode, long taskCode, int version);
-
-    PageInfo<DataSyncInstanceVO> listInstances(
-                                               User user, long projectCode, int pageNo, int pageSize,
-                                               Long taskCode, TaskExecutionStatus status, DataSyncType syncType);
-
-    List<DataSyncInstanceVO> latestInstances(User user, long projectCode,
-                                             List<Long> taskCodes, boolean activeOnly);
-
-    List<DataSyncTaskExecutionStateVO> latestExecutionStates(User user, long projectCode,
-                                                             List<Long> taskCodes);
-
-    DataSyncInstanceVO getInstance(User user, long projectCode, int instanceId);
-
-    DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action);
-
-    DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action, boolean savepoint);
-
-    DataSyncExecutionReportVO getInstanceReport(User user, long projectCode, int instanceId);
-
-    DataSyncDefinitionVO getInstanceDefinition(User user, long projectCode, int instanceId);
-
 }
