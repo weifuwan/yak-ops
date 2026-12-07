@@ -3,7 +3,6 @@ package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.DefaultJdbcRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
@@ -56,13 +55,13 @@ class JdbcWriterTypeBindingTest {
                 List.of("order_date", "amount", "binary_col", "emitted_at", "zoned_at",
                         "order_time", "created_at", "name", "nullable_col");
         JdbcRowData row =
-                new JdbcRowData.Builder()
-                        .setTableId(TABLE_ID)
-                        .setRowKind(RowKind.INSERT)
-                        .setRows(new Object[] {
+                new JdbcRowData(
+                        RowKind.INSERT,
+                        TABLE_ID,
+                        null,
+                        new Object[] {
                             "Alice", date, time, amount, bytes, instant, zoned, localTimestamp, null
-                        })
-                        .build();
+                        });
 
         RecordingStatement recording = new RecordingStatement();
         JdbcStatementBuilder<JdbcRowData> builder =
@@ -100,12 +99,8 @@ class JdbcWriterTypeBindingTest {
                         .primaryKey("primary_id", "secondary_id")
                         .build();
         JdbcRowData row =
-                new JdbcRowData.Builder()
-                        .setRowKind(RowKind.DELETE)
-                        .setTableId(TABLE_ID)
-                        .setSchema(schema)
-                        .setRows(new Object[] {42L, "not-a-key", "primary-key"})
-                        .build();
+                new JdbcRowData(
+                        RowKind.DELETE, TABLE_ID, schema, new Object[] {42L, "not-a-key", "primary-key"});
 
         Function<JdbcRowData, JdbcRowData> keyExtractor =
                 JdbcOutputFormatBuilder.createRowKeyExtractor(TABLE_ID, schema);
@@ -134,19 +129,10 @@ class JdbcWriterTypeBindingTest {
         byte[] originalKey = new byte[] {3, 2, 1};
         Object[] input = new Object[] {originalKey};
         JdbcRowData first =
-                new JdbcRowData.Builder()
-                        .setRowKind(RowKind.PK_ROW)
-                        .setTableId(TABLE_ID)
-                        .setSchema(schema)
-                        .setRows(input)
-                        .build();
+                new JdbcRowData(RowKind.PK_ROW, TABLE_ID, schema, input);
         JdbcRowData second =
-                new JdbcRowData.Builder()
-                        .setRowKind(RowKind.PK_ROW)
-                        .setTableId(TABLE_ID)
-                        .setSchema(schema)
-                        .setRows(new Object[] {new byte[] {3, 2, 1}})
-                        .build();
+                new JdbcRowData(
+                        RowKind.PK_ROW, TABLE_ID, schema, new Object[] {new byte[] {3, 2, 1}});
 
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
@@ -162,11 +148,8 @@ class JdbcWriterTypeBindingTest {
     @Test
     void rowStringDoesNotExposePayload() {
         JdbcRowData row =
-                new JdbcRowData.Builder()
-                        .setRowKind(RowKind.INSERT)
-                        .setTableId(TABLE_ID)
-                        .setRows(new Object[] {"private-customer-data"})
-                        .build();
+                new JdbcRowData(
+                        RowKind.INSERT, TABLE_ID, null, new Object[] {"private-customer-data"});
 
         assertFalse(row.toString().contains("private-customer-data"));
         assertTrue(row.toString().contains("columnCount=1"));
@@ -182,11 +165,7 @@ class JdbcWriterTypeBindingTest {
         JdbcStatementBuilder<JdbcRowData> builder =
                 new DefaultJdbcRowConverter().createStatementBuilder(List.of("id"), List.of("id", "name"));
         JdbcRowData row =
-                new JdbcRowData.Builder()
-                        .setRowKind(RowKind.INSERT)
-                        .setTableId(TABLE_ID)
-                        .setRows(new Object[] {1L})
-                        .build();
+                new JdbcRowData(RowKind.INSERT, TABLE_ID, null, new Object[] {1L});
         RecordingStatement recording = new RecordingStatement();
 
         assertThrows(IllegalArgumentException.class, () -> builder.accept(recording.statement, row));

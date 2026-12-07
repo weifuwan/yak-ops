@@ -100,12 +100,7 @@ class BatchedStatementExecutorTest {
     }
 
     private static JdbcRowData row(Schema schema, RowKind rowKind, Object... values) {
-        return new JdbcRowData.Builder()
-                .setRowKind(rowKind)
-                .setTableId(TABLE_ID)
-                .setSchema(schema)
-                .setRows(values)
-                .build();
+        return new JdbcRowData(rowKind, TABLE_ID, schema, values);
     }
 
     private static final class RecordingExecutor

@@ -99,12 +99,7 @@ public class JdbcOutputFormatBuilder {
         List<String> primaryKeys = schema.primaryKeys();
         if (primaryKeys.isEmpty()) {
             return row ->
-                    new JdbcRowData.Builder()
-                            .setRowKind(PK_ROW)
-                            .setTableId(row.getTableId())
-                            .setSchema(row.getSchema())
-                            .setRows(row.getRows())
-                            .build();
+                    new JdbcRowData(PK_ROW, row.getTableId(), row.getSchema(), row.getRows());
         }
 
         Schema pkOnlySchema =
@@ -126,12 +121,7 @@ public class JdbcOutputFormatBuilder {
             for (int i = 0; i < keyIndexes.length; i++) {
                 keyValues[i] = values[keyIndexes[i]];
             }
-            return new JdbcRowData.Builder()
-                    .setRowKind(PK_ROW)
-                    .setTableId(tableId)
-                    .setSchema(pkOnlySchema)
-                    .setRows(keyValues)
-                    .build();
+            return new JdbcRowData(PK_ROW, tableId, pkOnlySchema, keyValues);
         };
     }
 }

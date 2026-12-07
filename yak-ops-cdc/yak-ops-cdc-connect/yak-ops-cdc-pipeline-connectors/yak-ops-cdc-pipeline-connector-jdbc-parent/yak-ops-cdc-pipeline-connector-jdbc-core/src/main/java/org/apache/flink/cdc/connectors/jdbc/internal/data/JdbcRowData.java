@@ -8,7 +8,7 @@ import java.io.Serializable;
 import java.util.Arrays;
 import java.util.Objects;
 
-/** Immutable JDBC row with the target table schema and change kind. */
+/** Immutable JDBC row with its target table, schema and change kind. */
 public final class JdbcRowData implements Serializable {
     private final TableId tableId;
     private final RowKind rowKind;
@@ -16,45 +16,12 @@ public final class JdbcRowData implements Serializable {
     private final Schema schema;
     private final boolean hasPrimaryKey;
 
-    private JdbcRowData(
-            RowKind rowKind, TableId tableId, Schema schema, Object[] rows) {
+    public JdbcRowData(RowKind rowKind, TableId tableId, Schema schema, Object[] rows) {
         this.tableId = Preconditions.checkNotNull(tableId, "No Table Id provided for JdbcRowData.");
         this.rowKind = Preconditions.checkNotNull(rowKind, "No Row Kind provided for JdbcRowData.");
         this.schema = schema;
         this.rows = copyRows(rows);
         this.hasPrimaryKey = schema != null && !schema.primaryKeys().isEmpty();
-    }
-
-    /** Builder for rows whose schema may be absent for schema-change markers. */
-    public static class Builder {
-        private TableId tableId;
-        private Schema schema;
-        private RowKind rowKind;
-        private Object[] rows;
-
-        public Builder setTableId(TableId tableId) {
-            this.tableId = tableId;
-            return this;
-        }
-
-        public Builder setSchema(Schema schema) {
-            this.schema = schema;
-            return this;
-        }
-
-        public Builder setRowKind(RowKind rowKind) {
-            this.rowKind = rowKind;
-            return this;
-        }
-
-        public Builder setRows(Object[] rows) {
-            this.rows = rows;
-            return this;
-        }
-
-        public JdbcRowData build() {
-            return new JdbcRowData(rowKind, tableId, schema, rows);
-        }
     }
 
     public TableId getTableId() {
@@ -69,7 +36,6 @@ public final class JdbcRowData implements Serializable {
         return rowKind;
     }
 
-    /** Returns a defensive copy of schema-ordered JDBC values. */
     public Object[] getRows() {
         return copyRows(rows);
     }

@@ -153,12 +153,7 @@ class RichJdbcOutputFormatLifecycleTest {
     }
 
     private static JdbcRowData row(TableId tableId, long id) {
-        return new JdbcRowData.Builder()
-                .setTableId(tableId)
-                .setSchema(SCHEMA)
-                .setRowKind(RowKind.INSERT)
-                .setRows(new Object[] {id})
-                .build();
+        return new JdbcRowData(RowKind.INSERT, tableId, SCHEMA, new Object[] {id});
     }
 
     private static final class TrackingConnectionProvider implements JdbcConnectionProvider {

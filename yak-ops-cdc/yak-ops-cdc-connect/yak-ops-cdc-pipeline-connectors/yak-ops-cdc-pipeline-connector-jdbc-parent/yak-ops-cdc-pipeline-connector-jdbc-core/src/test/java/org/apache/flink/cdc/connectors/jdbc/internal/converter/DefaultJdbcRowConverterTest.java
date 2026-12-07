@@ -97,12 +97,7 @@ class DefaultJdbcRowConverterTest {
     }
 
     private static JdbcRowData row(Schema schema, Object... values) {
-        return new JdbcRowData.Builder()
-                .setTableId(TABLE_ID)
-                .setSchema(schema)
-                .setRowKind(RowKind.INSERT)
-                .setRows(values)
-                .build();
+        return new JdbcRowData(RowKind.INSERT, TABLE_ID, schema, values);
     }
 
     private static final class RecordingStatement {

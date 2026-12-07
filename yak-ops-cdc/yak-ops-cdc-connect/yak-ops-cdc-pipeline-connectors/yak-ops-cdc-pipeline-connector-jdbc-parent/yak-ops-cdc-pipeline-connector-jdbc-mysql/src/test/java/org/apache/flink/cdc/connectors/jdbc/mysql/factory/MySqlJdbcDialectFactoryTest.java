@@ -58,12 +58,8 @@ class MySqlJdbcDialectFactoryTest {
                         .physicalColumn("recorded_at", DataTypes.TIMESTAMP_LTZ(3))
                         .build();
         JdbcRowData row =
-                new JdbcRowData.Builder()
-                        .setTableId(TableId.tableId("db", "events"))
-                        .setSchema(schema)
-                        .setRowKind(RowKind.INSERT)
-                        .setRows(new Object[] {null})
-                        .build();
+                new JdbcRowData(
+                        RowKind.INSERT, TableId.tableId("db", "events"), schema, new Object[] {null});
 
         int[] type = {-1};
         PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(
