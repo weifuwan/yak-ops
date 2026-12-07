@@ -65,7 +65,7 @@ class JdbcWriterTypeBindingTest {
 
         RecordingStatement recording = new RecordingStatement();
         JdbcStatementBuilder<JdbcRowData> builder =
-                new DefaultJdbcRowConverter().createStatementBuilder(sqlColumns, rowColumns);
+                new DefaultJdbcRowConverter().createStatementBuilder(null, sqlColumns, rowColumns);
         builder.accept(recording.statement, row);
 
         assertEquals(9, recording.calls.size());
@@ -163,7 +163,7 @@ class JdbcWriterTypeBindingTest {
                         List.of("non_existent"), List.of("id")));
 
         JdbcStatementBuilder<JdbcRowData> builder =
-                new DefaultJdbcRowConverter().createStatementBuilder(List.of("id"), List.of("id", "name"));
+                new DefaultJdbcRowConverter().createStatementBuilder(null, List.of("id"), List.of("id", "name"));
         JdbcRowData row =
                 new JdbcRowData(RowKind.INSERT, TABLE_ID, null, new Object[] {1L});
         RecordingStatement recording = new RecordingStatement();

@@ -37,7 +37,8 @@ public final class JdbcConnectionPoolFactory {
         config.addDataSourceProperty("prepStmtCacheSize", "250");
         config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
         if (sinkConfig.getJdbcProperties() != null) {
-            sinkConfig.getJdbcProperties().forEach(config::addDataSourceProperty);
+            sinkConfig.getJdbcProperties().forEach(
+                    (key, value) -> config.addDataSourceProperty(key.toString(), value));
         }
         return new HikariDataSource(config);
     }

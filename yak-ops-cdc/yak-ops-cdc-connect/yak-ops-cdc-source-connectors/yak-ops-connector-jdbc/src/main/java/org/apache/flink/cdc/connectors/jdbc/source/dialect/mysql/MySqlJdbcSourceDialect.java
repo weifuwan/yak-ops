@@ -1,6 +1,5 @@
 package org.apache.flink.cdc.connectors.jdbc.source.dialect.mysql;
 
-import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypes;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.AbstractJdbcSourceDialect;
