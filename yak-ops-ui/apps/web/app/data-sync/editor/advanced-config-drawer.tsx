@@ -625,7 +625,9 @@ function EngineConfig({
                         step={1}
                         value={restartAttempts}
                         onChange={(event) => {
-                          const next = Number(event.target.value);
+                          const raw = event.target.value.trim();
+                          if (!raw) return;
+                          const next = Number(raw);
                           if (Number.isInteger(next) && next >= 0 && next <= 100) {
                             updateFlinkConfig(
                               "restart-strategy.fixed-delay.attempts",
@@ -649,7 +651,7 @@ function EngineConfig({
                         onChange={(event) =>
                           updateFlinkConfig(
                             "restart-strategy.fixed-delay.delay",
-                            event.target.value,
+                            event.target.value.trim() ? event.target.value : undefined,
                           )
                         }
                       />
