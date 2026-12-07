@@ -122,7 +122,8 @@ public class DataSyncInstanceLifecycle {
                 instance.getId());
     }
 
-    private void stopWithSavepoint(User user, TaskInstance instance, DataSyncRecoveryPoint recoveryPoint) {
+    private void stopWithSavepoint(
+            User user, TaskInstance instance, DataSyncRecoveryPoint recoveryPoint) {
         int instanceId = instance.getId();
         if (recoveryPointDao.queryCreatingByTaskInstanceId(instanceId) != null) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
@@ -252,7 +253,10 @@ public class DataSyncInstanceLifecycle {
     }
 
     private Integer startStreamDataSyncInstance(
-            User user, TaskInstance instance, WorkflowInstance sourceWorkflow, DataSyncRecoveryPoint recoveryPoint) {
+            User user,
+            TaskInstance instance,
+            WorkflowInstance sourceWorkflow,
+            DataSyncRecoveryPoint recoveryPoint) {
         WorkflowDefinition definition = workflowDefinitionService.queryWorkflowDefinitionThrowExceptionIfNotFound(
                 sourceWorkflow.getWorkflowDefinitionCode(), sourceWorkflow.getWorkflowDefinitionVersion());
         Map<String, String> startParams;
