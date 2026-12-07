@@ -13,10 +13,14 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
 
 import java.io.File;
+import java.time.Duration;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -24,6 +28,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /** Compiles a connector-independent Pipeline definition into executable Flink CDC YAML. */
 public final class PipelineBuilder {
+
+    private static final Pattern RESTART_DELAY_PATTERN =
+            Pattern.compile("^(\\d+)(ms|s|min|m|h|d)$", Pattern.CASE_INSENSITIVE);
 
     private final ConnectorRegistry connectors = new ConnectorRegistry();
 
@@ -169,7 +176,9 @@ public final class PipelineBuilder {
         ObjectNode flinkConf = (ObjectNode) configured;
         List<String> checkpointKeys = new ArrayList<>();
         flinkConf.fieldNames().forEachRemaining(key -> {
-            if (key.startsWith("execution.checkpointing.") || "state.checkpoints.dir".equals(key)) {
+            if (key.startsWith("execution.checkpointing.")
+                    || key.startsWith("restart-strategy.")
+                    || "state.checkpoints.dir".equals(key)) {
                 checkpointKeys.add(key);
             }
         });
@@ -240,6 +249,61 @@ public final class PipelineBuilder {
             }
         }
         flinkConf.remove("state.checkpoints.dir");
+        configureRestartStrategy(flinkConf);
+    }
+
+    private static void configureRestartStrategy(ObjectNode flinkConf) {
+        // DataSync streaming jobs must never inherit Flink's unbounded default restart strategy.
+        flinkConf.put("restart-strategy.type", "fixed-delay");
+
+        String attemptsKey = "restart-strategy.fixed-delay.attempts";
+        JsonNode configuredAttempts = flinkConf.get(attemptsKey);
+        int attempts = 3;
+        if (configuredAttempts != null && !configuredAttempts.isNull()) {
+            try {
+                if (configuredAttempts.isIntegralNumber()) {
+                    attempts = configuredAttempts.intValue();
+                } else if (configuredAttempts.isTextual()) {
+                    attempts = Integer.parseInt(configuredAttempts.asText().trim());
+                } else {
+                    throw new NumberFormatException("unsupported value");
+                }
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException(
+                        attemptsKey + " must be an integer between 0 and 100", exception);
+            }
+        }
+        if (attempts < 0 || attempts > 100) {
+            throw new IllegalArgumentException(attemptsKey + " must be an integer between 0 and 100");
+        }
+        flinkConf.put(attemptsKey, attempts);
+
+        String delayKey = "restart-strategy.fixed-delay.delay";
+        JsonNode configuredDelay = flinkConf.get(delayKey);
+        String delay = configuredDelay == null || configuredDelay.isNull()
+                ? "10s"
+                : configuredDelay.asText().trim();
+        if (!isPositiveDuration(delay)) {
+            throw new IllegalArgumentException(delayKey + " must be a positive duration, for example 10s");
+        }
+        flinkConf.put(delayKey, delay);
+    }
+
+    private static boolean isPositiveDuration(String value) {
+        String normalized = value.replaceAll("\\s+", "");
+        Matcher matcher = RESTART_DELAY_PATTERN.matcher(normalized);
+        if (matcher.matches()) {
+            try {
+                return Long.parseLong(matcher.group(1)) > 0;
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+        }
+        try {
+            return Duration.parse(normalized).compareTo(Duration.ZERO) > 0;
+        } catch (DateTimeParseException ignored) {
+            return false;
+        }
     }
 
     private static String checkpointDirectory() {
