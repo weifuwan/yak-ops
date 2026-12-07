@@ -31,14 +31,6 @@ public final class JobRunner {
         this.coordinator = coordinator;
     }
 
-    public void execute(DataSyncParameters parameters) throws Exception {
-        execute(parameters, null, null);
-    }
-
-    public void execute(DataSyncParameters parameters, String restorePath) throws Exception {
-        execute(parameters, restorePath, null);
-    }
-
     public void execute(
             DataSyncParameters parameters,
             String restorePath,

@@ -11,6 +11,7 @@ import io.yak.ops.plugin.task.api.parameters.AbstractParameters;
 import io.yak.ops.plugin.task.api.stream.StreamTask;
 import io.yak.ops.plugin.task.datasync.execution.JobRunner;
 
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -37,13 +38,14 @@ public class DataSyncTask extends AbstractTask implements StreamTask {
     @Override
     public void handle(TaskCallBack callback) throws TaskException {
         try {
-            Property restorePathParameter = taskRequest.getPrepareParamsMap() == null
+            Map<String, Property> prepareParams = taskRequest.getPrepareParamsMap();
+            Property restorePathParameter = prepareParams == null
                     ? null
-                    : taskRequest.getPrepareParamsMap().get(DataSyncRuntimeOptions.RESTORE_PATH);
+                    : prepareParams.get(DataSyncRuntimeOptions.RESTORE_PATH);
             String restorePath = restorePathParameter == null ? null : restorePathParameter.getValue();
-            Property recoveryPointIdParameter = taskRequest.getPrepareParamsMap() == null
+            Property recoveryPointIdParameter = prepareParams == null
                     ? null
-                    : taskRequest.getPrepareParamsMap().get(DataSyncRuntimeOptions.RECOVERY_POINT_ID);
+                    : prepareParams.get(DataSyncRuntimeOptions.RECOVERY_POINT_ID);
             String recoveryPointId = recoveryPointIdParameter == null ? null : recoveryPointIdParameter.getValue();
             jobRunner.execute(parameters, restorePath, recoveryPointId);
             setExitStatusCode(jobRunner.isCancellationConfirmed()

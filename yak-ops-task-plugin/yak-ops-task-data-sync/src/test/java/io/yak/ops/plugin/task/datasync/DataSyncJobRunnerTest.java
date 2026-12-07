@@ -29,7 +29,7 @@ class DataSyncJobRunnerTest {
         when(coordinator.isCancelRequested()).thenReturn(true);
         JobRunner runner = new JobRunner(new TaskExecutionContext(), coordinator);
 
-        runner.execute(null);
+        runner.execute(null, null, null);
 
         verify(coordinator).isCancelRequested();
     }

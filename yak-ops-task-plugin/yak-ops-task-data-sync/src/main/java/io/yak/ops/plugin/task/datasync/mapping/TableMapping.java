@@ -2,16 +2,12 @@ package io.yak.ops.plugin.task.datasync.mapping;
 
 import java.util.Locale;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.Value;
 
 /** A configured source and sink table route, including database-wide CDC patterns. */
-@Data
+@Value
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class TableMapping {
 
     private String sourceTable;

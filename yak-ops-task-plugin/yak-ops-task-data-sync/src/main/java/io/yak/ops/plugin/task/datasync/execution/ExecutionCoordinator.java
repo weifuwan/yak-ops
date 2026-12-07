@@ -11,7 +11,6 @@ import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -101,9 +100,7 @@ public class ExecutionCoordinator {
             if (handle == null) {
                 throw new IllegalStateException("DATA_SYNC execution service returned an empty execution handle");
             }
-            handle.setTableMappings(tableMappings == null
-                    ? Collections.emptyList()
-                    : tableMappings);
+            handle.setTableMappings(tableMappings);
 
             boolean realtime = executionMode.isStreaming();
             ExecutionSummaryTracker summaryTracker = realtime

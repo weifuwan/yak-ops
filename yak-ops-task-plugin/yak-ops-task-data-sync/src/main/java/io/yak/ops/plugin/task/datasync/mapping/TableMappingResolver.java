@@ -1,27 +1,38 @@
 package io.yak.ops.plugin.task.datasync.mapping;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Resolves table route definitions into reusable source-to-sink mappings. */
+/** Resolves validated table routes into immutable source-to-sink mappings. */
 public final class TableMappingResolver {
 
     public List<TableMapping> resolve(JsonNode definition) {
-        JsonNode routes = definition == null ? null : definition.path("route");
-        if (routes == null || !routes.isArray()) {
-            return Collections.emptyList();
+        if (definition == null || !definition.isObject()) {
+            throw new IllegalArgumentException("definition: object required");
+        }
+        JsonNode routes = definition.path("route");
+        if (!routes.isArray()) {
+            throw new IllegalArgumentException("route: array required");
         }
 
-        List<TableMapping> mappings = new ArrayList<>();
-        for (JsonNode route : routes) {
-            String source = route.path("source-table").asText();
-            String sink = route.path("sink-table").asText();
-            if (source.trim().isEmpty() || sink.trim().isEmpty()) {
-                continue;
+        List<TableMapping> mappings = new ArrayList<>(routes.size());
+        for (int index = 0; index < routes.size(); index++) {
+            JsonNode route = routes.get(index);
+            if (route == null || !route.isObject()) {
+                throw new IllegalArgumentException("route[" + index + "]: object required");
             }
+            JsonNode sourceNode = route.get("source-table");
+            JsonNode sinkNode = route.get("sink-table");
+            if (sourceNode == null || !sourceNode.isTextual() || sourceNode.asText().trim().isEmpty()
+                    || sinkNode == null || !sinkNode.isTextual() || sinkNode.asText().trim().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "route[" + index + "]: non-empty source-table and sink-table are required");
+            }
+
+            String source = sourceNode.asText();
+            String sink = sinkNode.asText();
             boolean schemaScope = isPostgresDatabaseRoute(source, sink);
             boolean databaseScope = schemaScope
                     || (source.endsWith(".\\.*") && sink.endsWith(".<>"));

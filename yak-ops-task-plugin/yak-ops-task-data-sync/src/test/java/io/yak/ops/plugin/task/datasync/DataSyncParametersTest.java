@@ -367,6 +367,14 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void rejectsIncompleteRoutesWhenResolvingMappings() {
+        DataSyncParameters parameters = valid();
+        ((ObjectNode) parameters.getDefinition().path("route").get(0)).remove("source-table");
+
+        assertThrows(IllegalArgumentException.class, parameters::getTableMappings);
+    }
+
+    @Test
     void exposesValidatedSourceAndSinkTableMappings() {
         DataSyncParameters parameters = valid();
 

@@ -20,17 +20,20 @@ import lombok.Data;
 @Data
 public class DataSyncParameters extends AbstractParameters {
 
+    private static final PipelineValidator VALIDATOR = new PipelineValidator();
+    private static final TableMappingResolver TABLE_MAPPING_RESOLVER = new TableMappingResolver();
+
     private String scope;
 
     private JsonNode definition;
 
     public void validate() {
-        new PipelineValidator().validate(definition, scope);
+        VALIDATOR.validate(definition, scope);
     }
 
     /** Extracts source-to-sink routes after the task configuration has passed validation. */
     public List<TableMapping> getTableMappings() {
-        return new TableMappingResolver().resolve(definition);
+        return TABLE_MAPPING_RESOLVER.resolve(definition);
     }
 
     @Override
