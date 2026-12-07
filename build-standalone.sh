@@ -41,10 +41,16 @@ else
   exit 1
 fi
 
+MAVEN_SETTINGS="${ROOT_DIR}/.mvn/settings.xml"
+if [[ ! -f "${MAVEN_SETTINGS}" ]]; then
+  echo "Maven settings file not found: ${MAVEN_SETTINGS}" >&2
+  exit 1
+fi
+
 echo "[2/3] Building StandaloneServer and all runtime modules..."
 (
   cd "${ROOT_DIR}"
-  "${MVN}" -Pstaging -Dmaven.test.skip=true -pl yak-ops-standalone-server -am clean package
+  "${MVN}" -s "${MAVEN_SETTINGS}" -Pstaging -Dmaven.test.skip=true -pl yak-ops-standalone-server -am clean package
 )
 
 if [[ ! -f "${DISTRIBUTION_DIR}/conf/application.yaml" ]]; then
