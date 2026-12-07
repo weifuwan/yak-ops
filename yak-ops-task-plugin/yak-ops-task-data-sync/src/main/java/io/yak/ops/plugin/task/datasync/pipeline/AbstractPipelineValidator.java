@@ -462,7 +462,7 @@ abstract class AbstractPipelineValidator {
 
     private static void rejectCredentials(JsonNode value) {
         if (value.isArray()) {
-            value.forEach(PipelineValidator::rejectCredentials);
+            value.forEach(AbstractPipelineValidator::rejectCredentials);
             return;
         }
         if (!value.isObject()) {
