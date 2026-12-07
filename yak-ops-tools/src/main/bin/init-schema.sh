@@ -5,6 +5,9 @@ BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_HOME="$(cd -- "${BIN_DIR}/.." && pwd)"
 
 ENV_FILE="${TOOLS_HOME}/conf/yak-ops_env.sh"
+if [[ ! -f "${ENV_FILE}" ]]; then
+  ENV_FILE="${TOOLS_HOME}/../conf/yak-ops_env.sh"
+fi
 if [[ -f "${ENV_FILE}" ]]; then
   set -a
   # shellcheck source=/dev/null

@@ -1,0 +1,106 @@
+name: yak-ops
+
+x-app-environment: &app-environment
+  DATABASE: ${DATABASE:-mysql}
+  DB_URL: ${DB_URL:?Set DB_URL in the production .env file}
+  DB_USERNAME: ${DB_USERNAME:-yak_ops}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the production .env file}
+  REGISTRY_ZOOKEEPER_CONNECT_STRING: ${REGISTRY_ZOOKEEPER_CONNECT_STRING:?Set REGISTRY_ZOOKEEPER_CONNECT_STRING in the production .env file}
+  SPRING_JACKSON_TIME_ZONE: ${SPRING_JACKSON_TIME_ZONE:-UTC}
+  DOCKER: "true"
+  LOG_BASE: /var/log/yak-ops
+
+x-host-gateway: &host-gateway
+  - "host.docker.internal:host-gateway"
+
+services:
+  api:
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-api:${IMAGE_TAG:-2.0.0}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args: { SERVICE: api }
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      <<: *app-environment
+      YAK_OPS_SERVICE: api
+      API_BASE_URL: ${API_BASE_URL:-http://api:12345/yak-ops}
+      API_JAVA_OPTS: ${API_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      SERVER_PORT: "12345"
+    ports:
+      - "${API_PORT:-12345}:12345"
+    extra_hosts: *host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:12345/yak-ops/actuator/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  master:
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-master:${IMAGE_TAG:-2.0.0}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args: { SERVICE: master }
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      <<: *app-environment
+      YAK_OPS_SERVICE: master
+      MASTER_JAVA_OPTS: ${MASTER_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      SERVER_PORT: "5679"
+    expose: ["5678", "5679"]
+    extra_hosts: *host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:5679/actuator/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  worker:
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-worker:${IMAGE_TAG:-2.0.0}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args: { SERVICE: worker }
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      <<: *app-environment
+      YAK_OPS_SERVICE: worker
+      YAK_OPS_PLUGIN_DIR: /opt/yak-ops/plugins/cdc
+      WORKER_JAVA_OPTS: ${WORKER_JAVA_OPTS:--Xms1g -Xmx4g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      SERVER_PORT: "1235"
+    expose: ["1234", "1235"]
+    extra_hosts: *host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:1235/actuator/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  alert:
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-alert:${IMAGE_TAG:-2.0.0}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args: { SERVICE: alert }
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      <<: *app-environment
+      YAK_OPS_SERVICE: alert
+      ALERT_JAVA_OPTS: ${ALERT_JAVA_OPTS:--Xms256m -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      SERVER_PORT: "50053"
+    expose: ["50052", "50053"]
+    extra_hosts: *host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:50053/actuator/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s

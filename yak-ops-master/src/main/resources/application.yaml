@@ -2,7 +2,7 @@ spring:
   application:
     name: master-server
   profiles:
-    active: postgresql
+    active: ${DATABASE:mysql}
   banner:
     charset: UTF-8
   jackson:
@@ -10,9 +10,9 @@ spring:
     date-format: "yyyy-MM-dd HH:mm:ss"
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://127.0.0.1:5432/yak_ops
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/yak_ops}
+    username: ${DB_USERNAME:yak_ops}
+    password: ${DB_PASSWORD:}
     hikari:
       connection-test-query: select 1
       pool-name: YakOps
@@ -159,9 +159,9 @@ spring:
       on-profile: mysql
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/yak_ops
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:yak_ops}
+    password: ${DB_PASSWORD:}
   quartz:
     properties:
       org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.StdJDBCDelegate

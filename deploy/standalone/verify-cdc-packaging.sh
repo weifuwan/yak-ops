@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-LIBS_DIR="${1:?Usage: verify-cdc-packaging.sh <standalone-libs-directory>}"
+LIBS_DIR="${1:?Usage: verify-cdc-packaging.sh <server-libs-directory>}"
 
 if [[ ! -d "${LIBS_DIR}" ]]; then
     echo "Connector packaging verification failed: libs directory does not exist: ${LIBS_DIR}" >&2
@@ -198,7 +198,7 @@ for artifact_pattern in "${FORBIDDEN_RUNTIME_PATTERNS[@]}"; do
 done
 
 if (( ${#LEAKED_ARTIFACTS[@]} > 0 )); then
-    echo "Connector packaging verification failed: plugin-owned artifacts leaked into standalone libs:" >&2
+    echo "Connector packaging verification failed: plugin-owned artifacts leaked into application libs:" >&2
     printf '  - %s\n' "${LEAKED_ARTIFACTS[@]}" >&2
     exit 1
 fi
@@ -242,4 +242,4 @@ if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATAL
     exit 1
 fi
 
-echo "Connector packaging verified: MySQL, PostgreSQL, JDBC and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from standalone libs."
+echo "Connector packaging verified: MySQL, PostgreSQL, JDBC and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.yak.ops</groupId><artifactId>yak-ops</artifactId><version>2.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>yak-ops-dist</artifactId>
+    <packaging>pom</packaging>
+    <name>Yak Ops Production Distribution</name>
+    <description>Assembles the API, Master, Worker and Alert production distribution.</description>
+    <dependencies>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-master</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-worker</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-alert-server</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-tools</artifactId><scope>runtime</scope></dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-assembly-plugin</artifactId>
+                <executions><execution>
+                    <id>yak-ops-production-distribution</id><phase>package</phase>
+                    <goals><goal>single</goal></goals>
+                    <configuration>
+                        <skipAssembly>${production.distribution.skip}</skipAssembly>
+                        <finalName>yak-ops-${project.version}-bin</finalName>
+                        <appendAssemblyId>false</appendAssemblyId>
+                        <descriptors><descriptor>src/main/assembly/yak-ops-dist.xml</descriptor></descriptors>
+                    </configuration>
+                </execution></executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

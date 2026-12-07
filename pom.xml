@@ -40,6 +40,7 @@
         <module>yak-ops-cdc</module>
         <module>yak-ops-ui</module>
         <module>yak-ops-openapi</module>
+        <module>yak-ops-dist</module>
     </modules>
 
     <properties>
@@ -79,6 +80,7 @@
         <build.ui.skip>true</build.ui.skip>
         <build.plugins.skip>false</build.plugins.skip>
         <build.assembly.skip>true</build.assembly.skip>
+        <production.distribution.skip>true</production.distribution.skip>
         <spotless.skip>false</spotless.skip>
         <maven.deploy.skip>true</maven.deploy.skip>
         <analyze.skip>false</analyze.skip>
@@ -828,6 +830,10 @@
                 <build.plugins.skip>false</build.plugins.skip>
                 <build.assembly.skip>false</build.assembly.skip>
             </properties>
+        </profile>
+        <profile>
+            <id>production</id>
+            <properties><production.distribution.skip>false</production.distribution.skip></properties>
         </profile>
         <profile>
             <id>docker</id>

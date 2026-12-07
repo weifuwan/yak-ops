@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.1.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.1.0 http://maven.apache.org/xsd/assembly-2.1.0.xsd">
+    <id>yak-ops-server</id>
+    <formats><format>dir</format></formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+    <baseDirectory>distribution</baseDirectory>
+    <fileSets>
+        <fileSet>
+            <directory>${project.basedir}/src/main/resources</directory>
+            <includes><include>*.yaml</include><include>*.xml</include><include>*.txt</include><include>*.properties</include></includes>
+            <outputDirectory>conf</outputDirectory><fileMode>0644</fileMode>
+        </fileSet>
+    </fileSets>
+    <dependencySets>
+        <dependencySet>
+            <useProjectArtifact>true</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>libs</outputDirectory>
+            <excludes>
+                <!-- CDC connector implementations are isolated under worker-server/plugins/cdc. -->
+                <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-postgres-cdc</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-base</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc*</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-jdbc</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</exclude>
+                <exclude>io.debezium:debezium-*</exclude>
+                <exclude>org.antlr:antlr4-runtime</exclude>
+                <exclude>com.zendesk:mysql-binlog-connector-java</exclude>
+                <exclude>org.apache.flink:flink-connector-jdbc</exclude>
+                <exclude>org.apache.flink:flink-connector-jdbc-*</exclude>
+                <exclude>org.apache.doris:flink-doris-connector-1.20</exclude>
+                <exclude>mysql:mysql-connector-java</exclude>
+            </excludes>
+        </dependencySet>
+        <!-- Connector artifacts are transitive through yak-ops-task-all; select them into isolated plugin folders. -->
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/mysql</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/postgresql</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/jdbc</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/jdbc</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-source</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/doris</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</include></includes>
+        </dependencySet>
+    </dependencySets>
+</assembly>

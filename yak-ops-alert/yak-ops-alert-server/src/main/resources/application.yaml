@@ -2,7 +2,7 @@ spring:
   application:
     name: alert-server
   profiles:
-    active: postgresql
+    active: ${DATABASE:mysql}
   jackson:
     time-zone: UTC
     date-format: "yyyy-MM-dd HH:mm:ss"
@@ -10,9 +10,9 @@ spring:
     charset: UTF-8
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://127.0.0.1:5432/yak-ops
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/yak_ops}
+    username: ${DB_USERNAME:yak_ops}
+    password: ${DB_PASSWORD:}
     hikari:
       connection-test-query: select 1
       pool-name: YakOps
@@ -89,6 +89,6 @@ spring:
       on-profile: mysql
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/yak-ops
-    username: root
-    password: root
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:yak_ops}
+    password: ${DB_PASSWORD:}

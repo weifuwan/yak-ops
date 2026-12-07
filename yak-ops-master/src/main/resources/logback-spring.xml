@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration scan="true" scanPeriod="120 seconds">
-    <property name="log.base" value="logs"/>
+    <property name="log.base" value="${LOG_BASE:-logs}"/>
     <property scope="context" name="log.base.ctx" value="${log.base}" />
 
     <conversionRule conversionWord="message"
