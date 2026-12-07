@@ -7,6 +7,12 @@ UI_DIST="${UI_DIR}/dist"
 SERVER_TARGET="${ROOT_DIR}/yak-ops-standalone-server/target"
 DISTRIBUTION_DIR="${SERVER_TARGET}/standalone-server"
 
+# Keep downloaded dependencies between builds. Defaults intentionally reuse the
+# standard root caches already populated on Linux build hosts.
+NPM_CACHE_DIR="${YAK_OPS_NPM_CACHE:-${HOME}/.npm}"
+MAVEN_REPO_DIR="${YAK_OPS_MAVEN_REPO:-${HOME}/.m2/repository}"
+mkdir -p "${NPM_CACHE_DIR}" "${MAVEN_REPO_DIR}"
+
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
   echo "Node.js 22.13+ and npm are required to build the Yak Ops UI." >&2
   exit 1
@@ -21,9 +27,10 @@ if (major < 22 || (major === 22 && minor < 13)) {
 '
 
 echo "[1/3] Installing UI dependencies and building the frontend..."
+echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
 (
   cd "${UI_DIR}"
-  npm ci
+  npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}"
   npm run build
 )
 
@@ -46,20 +53,6 @@ if [[ ! -f "${MAVEN_SETTINGS}" ]]; then
   echo "Maven settings file not found: ${MAVEN_SETTINGS}" >&2
   exit 1
 fi
-
-# Keep downloaded dependencies between builds. Defaults intentionally reuse the
-# standard root caches already populated on Linux build hosts.
-NPM_CACHE_DIR="${YAK_OPS_NPM_CACHE:-${HOME}/.npm}"
-MAVEN_REPO_DIR="${YAK_OPS_MAVEN_REPO:-${HOME}/.m2/repository}"
-mkdir -p "${NPM_CACHE_DIR}" "${MAVEN_REPO_DIR}"
-
-echo "[1/3] Installing UI dependencies and building the frontend..."
-echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
-(
-  cd "${UI_DIR}"
-  npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}"
-  npm run build
-)
 
 echo "[2/3] Building StandaloneServer and all runtime modules..."
 echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
@@ -89,7 +82,7 @@ fi
 echo "Verifying isolated connector plugin packaging..."
 bash "${ROOT_DIR}/deploy/standalone/verify-cdc-packaging.sh" "${DISTRIBUTION_DIR}/libs"
 
-VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
+VERSION="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>.*/\\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
 ARCHIVE="${SERVER_TARGET}/standalone-server-${VERSION}.tar.gz"
 
 echo "[3/3] Creating distribution archive..."
