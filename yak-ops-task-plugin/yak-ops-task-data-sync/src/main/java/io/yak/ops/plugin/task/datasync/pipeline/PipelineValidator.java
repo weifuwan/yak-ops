@@ -65,7 +65,7 @@ public final class PipelineValidator {
         }
     }
 
-    public final void validateDefinition(JsonNode definition, String scope, SourceType profile) {
+    private void validateDefinition(JsonNode definition, String scope, SourceType profile) {
         object(definition, "definition");
         rejectCredentials(definition);
         JsonNode source = definition.path("source");
@@ -160,7 +160,7 @@ public final class PipelineValidator {
                             + "or one database-wide pattern");
         }
         if (postgresSource && sourceTables.stream()
-                .map(CommonPipelineValidator::sourceDatabase)
+                .map(PipelineValidator::sourceDatabase)
                 .distinct()
                 .count() > 1) {
             throw new IllegalArgumentException(
@@ -322,7 +322,7 @@ public final class PipelineValidator {
                 }
             }
         }
-        flinkPipelineParser.validate(definition, profile);
+        flinkPipelineParser.validate(definition);
     }
 
     private static void validateScope(

@@ -26,7 +26,7 @@ public final class FlinkPipelineParser {
         return definition;
     }
 
-    public void validate(JsonNode definition, SourceType sourceType) {
+    public void validate(JsonNode definition) {
         try {
             if (definition == null || !definition.isObject()) {
                 throw new IllegalArgumentException("definition: object required");
