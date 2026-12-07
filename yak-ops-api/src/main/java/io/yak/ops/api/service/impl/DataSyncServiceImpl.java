@@ -126,8 +126,8 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
     private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
-    private final PipelineBuilder pipelineBuilder = new PipelineBuilder();
     private final ConnectorRegistry connectorRegistry = new ConnectorRegistry();
+    private final PipelineBuilder pipelineBuilder = new PipelineBuilder(connectorRegistry);
 
     @Override
     public PageInfo<DataSyncTaskVO> listTasks(User user, long projectCode,
@@ -1280,7 +1280,6 @@ public class DataSyncServiceImpl extends BaseServiceImpl implements DataSyncServ
         try {
             DataSourceParameters sourceParameters = toDataSourceParameters(source);
             DataSourceParameters sinkParameters = toDataSourceParameters(sink);
-            connectorRegistry.validateConnectors(definition, sourceParameters, sinkParameters);
             connectorRegistry.validateConnectorOptions(definition, sourceParameters, sinkParameters);
         } catch (RuntimeException error) {
             String reason = error.getMessage();

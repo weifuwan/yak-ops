@@ -6,6 +6,7 @@ import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkRuntimeConfigConfigurer;
@@ -23,11 +24,22 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /** Builds, previews, and parses native Flink CDC Pipeline definitions. */
 public final class PipelineBuilder {
 
-    private final ConnectorConfigurationBuilder connectorConfigurationBuilder =
-            new ConnectorConfigurationBuilder();
+    private final ConnectorConfigurationBuilder connectorConfigurationBuilder;
     private final FlinkPipelineParser parser = new FlinkPipelineParser();
     private final FlinkRuntimeConfigConfigurer runtimeConfigConfigurer =
             new FlinkRuntimeConfigConfigurer();
+
+    public PipelineBuilder() {
+        this(new ConnectorConfigurationBuilder());
+    }
+
+    public PipelineBuilder(ConnectorRegistry registry) {
+        this(new ConnectorConfigurationBuilder(registry));
+    }
+
+    private PipelineBuilder(ConnectorConfigurationBuilder connectorConfigurationBuilder) {
+        this.connectorConfigurationBuilder = connectorConfigurationBuilder;
+    }
 
     public String preview(
             JsonNode rawDefinition,

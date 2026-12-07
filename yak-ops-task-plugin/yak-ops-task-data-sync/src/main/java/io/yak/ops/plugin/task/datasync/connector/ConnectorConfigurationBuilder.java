@@ -19,7 +19,7 @@ public final class ConnectorConfigurationBuilder {
         this(new ConnectorRegistry());
     }
 
-    ConnectorConfigurationBuilder(ConnectorRegistry registry) {
+    public ConnectorConfigurationBuilder(ConnectorRegistry registry) {
         this.registry = registry;
     }
 
@@ -27,7 +27,6 @@ public final class ConnectorConfigurationBuilder {
             JsonNode definition,
             DataSourceParameters sourceResource,
             DataSourceParameters sinkResource) {
-        registry.validateConnectors(definition, sourceResource, sinkResource);
         registry.validateConnectorOptions(definition, sourceResource, sinkResource);
     }
 

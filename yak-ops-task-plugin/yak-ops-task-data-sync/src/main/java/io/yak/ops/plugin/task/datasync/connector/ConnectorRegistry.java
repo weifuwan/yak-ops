@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 public final class ConnectorRegistry {
     private final Map<String, SourceProvider> sources = new HashMap<>();
     private final Map<String, SinkProvider> sinks = new HashMap<>();
+    private final Set<String> knownCustomPrefixes;
 
     public ConnectorRegistry() {
         ServiceLoader.load(SourceProvider.class).forEach(provider -> {
@@ -35,14 +36,10 @@ public final class ConnectorRegistry {
                 throw new IllegalStateException("Duplicate DATA_SYNC sink provider: " + key);
             }
         });
-    }
-
-    public void validateConnectors(
-            JsonNode definition, DataSourceParameters sourceResource, DataSourceParameters sinkResource) {
-        JsonNode source = definition.path("source");
-        JsonNode sink = definition.path("sink");
-        source(sourceResource.getType(), source.path("type").asText());
-        sink(sinkResource.getType(), sink.path("type").asText());
+        Set<String> prefixes = new HashSet<>();
+        sources.values().forEach(provider -> prefixes.addAll(provider.getCustomOptionPrefixes()));
+        sinks.values().forEach(provider -> prefixes.addAll(provider.getCustomOptionPrefixes()));
+        knownCustomPrefixes = Set.copyOf(prefixes);
     }
 
     /** Validates declared option types/ranges and connector-owned custom property namespaces. */
@@ -92,7 +89,7 @@ public final class ConnectorRegistry {
         return Arrays.stream(DbType.values())
                 .filter(type -> sinks.values().stream().anyMatch(provider ->
                         provider.supports(type, provider.getConnectorType())))
-                .map(Enum::name).distinct().sorted().collect(Collectors.toList());
+                .map(Enum::name).sorted().collect(Collectors.toList());
     }
 
     public List<String> supportedSinkTypes(String connector) {
@@ -115,12 +112,9 @@ public final class ConnectorRegistry {
             validateOptionValue(endpointName, option, value);
         }
 
-        Set<String> knownPrefixes = new HashSet<>();
-        sources.values().forEach(provider -> knownPrefixes.addAll(provider.getCustomOptionPrefixes()));
-        sinks.values().forEach(provider -> knownPrefixes.addAll(provider.getCustomOptionPrefixes()));
         endpoint.fields().forEachRemaining(field -> {
             String fieldName = field.getKey();
-            for (String prefix : knownPrefixes) {
+            for (String prefix : knownCustomPrefixes) {
                 if (!fieldName.startsWith(prefix)) continue;
                 boolean allowed = allowedCustomPrefixes.stream().anyMatch(fieldName::startsWith);
                 if (!allowed) {
