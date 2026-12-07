@@ -23,13 +23,21 @@ if [[ ! -f "${MAVEN_SETTINGS}" ]]; then
   exit 1
 fi
 
+# Keep downloaded dependencies between builds. Defaults intentionally reuse the
+# standard root caches already populated on Linux build hosts.
+NPM_CACHE_DIR="${YAK_OPS_NPM_CACHE:-${HOME}/.npm}"
+MAVEN_REPO_DIR="${YAK_OPS_MAVEN_REPO:-${HOME}/.m2/repository}"
+mkdir -p "${NPM_CACHE_DIR}" "${MAVEN_REPO_DIR}"
+
 echo "[1/4] Installing UI dependencies and building the frontend..."
-(cd "${UI_DIR}" && npm ci && npm run build)
+echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
+(cd "${UI_DIR}" && npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}" && npm run build)
 [[ -f "${UI_DIST}/index.html" ]] || { echo "Frontend build did not produce ${UI_DIST}/index.html." >&2; exit 1; }
 
 echo "[2/4] Building API, Master, Worker, Alert and distribution tools..."
 echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
-(cd "${ROOT_DIR}" && "${MVN}" -s "${MAVEN_SETTINGS}" -B -Pstaging,production -Dmaven.test.skip=true -pl yak-ops-dist -am clean package)
+echo "Using persistent Maven repository: ${MAVEN_REPO_DIR}"
+(cd "${ROOT_DIR}" && "${MVN}" -s "${MAVEN_SETTINGS}" -Dmaven.repo.local="${MAVEN_REPO_DIR}" -B -Pstaging,production -Dmaven.test.skip=true -pl yak-ops-dist -am clean package)
 
 DIST_DIR="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin"
 ARCHIVE="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin.tar.gz"

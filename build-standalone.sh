@@ -47,10 +47,26 @@ if [[ ! -f "${MAVEN_SETTINGS}" ]]; then
   exit 1
 fi
 
+# Keep downloaded dependencies between builds. Defaults intentionally reuse the
+# standard root caches already populated on Linux build hosts.
+NPM_CACHE_DIR="${YAK_OPS_NPM_CACHE:-${HOME}/.npm}"
+MAVEN_REPO_DIR="${YAK_OPS_MAVEN_REPO:-${HOME}/.m2/repository}"
+mkdir -p "${NPM_CACHE_DIR}" "${MAVEN_REPO_DIR}"
+
+echo "[1/3] Installing UI dependencies and building the frontend..."
+echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
+(
+  cd "${UI_DIR}"
+  npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}"
+  npm run build
+)
+
 echo "[2/3] Building StandaloneServer and all runtime modules..."
+echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
+echo "Using persistent Maven repository: ${MAVEN_REPO_DIR}"
 (
   cd "${ROOT_DIR}"
-  "${MVN}" -s "${MAVEN_SETTINGS}" -Pstaging -Dmaven.test.skip=true -pl yak-ops-standalone-server -am clean package
+  "${MVN}" -s "${MAVEN_SETTINGS}" -Dmaven.repo.local="${MAVEN_REPO_DIR}" -Pstaging -Dmaven.test.skip=true -pl yak-ops-standalone-server -am clean package
 )
 
 if [[ ! -f "${DISTRIBUTION_DIR}/conf/application.yaml" ]]; then
