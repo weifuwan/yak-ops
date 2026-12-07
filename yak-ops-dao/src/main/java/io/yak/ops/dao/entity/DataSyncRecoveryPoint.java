@@ -56,6 +56,7 @@ public class DataSyncRecoveryPoint {
     private Integer usedByInstanceId;
 
     private Date usedAt;
+
     public boolean isUsable() {
         return "AVAILABLE".equals(state)
                 && restorePath != null

@@ -2,7 +2,6 @@ package io.yak.ops.api.service.datasync.lifecycle;
 
 import io.yak.ops.common.enums.TaskExecuteType;
 
-
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;

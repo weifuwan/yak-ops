@@ -2,30 +2,17 @@ package io.yak.ops.api.service.impl;
 
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
-import io.yak.ops.api.enums.DataSyncInstanceAction;
 import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
-import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleContext;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncConnectorOptionsVO;
-import io.yak.ops.api.vo.DataSyncDefinitionVO;
-import io.yak.ops.api.vo.DataSyncExecutionReportVO;
-import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
-import io.yak.ops.api.vo.DataSyncInstanceVO;
-import io.yak.ops.api.vo.DataSyncInstanceActionResultVO;
-import io.yak.ops.api.vo.DataSyncMetricsSnapshotVO;
-import io.yak.ops.api.vo.DataSyncOffsetPointVO;
 import io.yak.ops.api.vo.DataSyncOverviewVO;
-import io.yak.ops.api.vo.DataSyncTableReportVO;
-import io.yak.ops.api.vo.DataSyncTaskExecutionStateVO;
 import io.yak.ops.api.vo.DataSyncTaskVO;
 import io.yak.ops.api.vo.DataSyncTaskVersionVO;
 import io.yak.ops.common.constants.Constants;
@@ -39,65 +26,49 @@ import io.yak.ops.common.enums.WorkflowExecutionTypeEnum;
 import io.yak.ops.common.utils.CodeGenerateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSource;
-import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
-import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskDefinitionLog;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
-import io.yak.ops.dao.entity.WorkflowInstance;
 import io.yak.ops.dao.entity.WorkflowTaskRelation;
 import io.yak.ops.dao.entity.WorkflowTaskRelationLog;
-import io.yak.ops.dao.model.DataSyncExecutionDailyRow;
 import io.yak.ops.dao.model.DataSyncOverviewTaskRow;
 import io.yak.ops.dao.model.DataSyncTaskPageRow;
-import io.yak.ops.dao.model.DataSyncTaskWorkflowRow;
 import io.yak.ops.dao.repository.DataSourceDao;
-import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 import io.yak.ops.dao.repository.TaskDefinitionDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
 import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.dao.repository.WorkflowTaskRelationDao;
-import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
-import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
 import io.yak.ops.plugin.task.api.TaskPluginManager;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
-import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.connector.sink.SinkProvider;
 import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
+import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
 import io.yak.ops.spi.enums.DbType;
-import io.yak.ops.service.datasync.DataSyncExecutionReportService;
-import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.JsonNode;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -108,7 +79,6 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
 
     private static final String TASK_TYPE = "DATA_SYNC";
     private static final int MAX_BATCH_DELETE_TASK_CODES = 100;
-
 
     private final ProjectService projectService;
     private final DataSourceDao dataSourceDao;
@@ -611,8 +581,6 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         }
         return toTaskVersionVO(historical);
     }
-
-
 
     private static DataSyncTaskVersionVO toTaskVersionVO(TaskDefinition definition) {
         return DataSyncTaskVersionVO.builder()
