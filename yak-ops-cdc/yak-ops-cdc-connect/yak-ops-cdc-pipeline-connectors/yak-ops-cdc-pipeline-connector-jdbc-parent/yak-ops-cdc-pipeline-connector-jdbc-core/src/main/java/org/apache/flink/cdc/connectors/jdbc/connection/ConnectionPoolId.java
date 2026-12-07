@@ -5,13 +5,14 @@ import javax.annotation.Nullable;
 import java.io.Serializable;
 import java.util.Objects;
 
-/** A unique identifier of connection pool. */
-public class ConnectionPoolId implements Serializable {
+/** Identifies a JDBC pool by endpoint, database, user and provider. */
+public final class ConnectionPoolId implements Serializable {
     private static final long serialVersionUID = 1L;
+
     private final String host;
     private final int port;
     private final String username;
-
+    @Nullable private final String database;
     private final String dataSourcePoolFactoryIdentifier;
 
     public ConnectionPoolId(
@@ -23,28 +24,30 @@ public class ConnectionPoolId implements Serializable {
         this.host = host;
         this.port = port;
         this.username = username;
+        this.database = database;
         this.dataSourcePoolFactoryIdentifier = dataSourcePoolFactoryIdentifier;
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (this == o) {
+    public boolean equals(Object other) {
+        if (this == other) {
             return true;
         }
-        if (!(o instanceof ConnectionPoolId)) {
+        if (!(other instanceof ConnectionPoolId)) {
             return false;
         }
-        ConnectionPoolId that = (ConnectionPoolId) o;
-        return Objects.equals(host, that.host)
-                && Objects.equals(port, that.port)
+        ConnectionPoolId that = (ConnectionPoolId) other;
+        return port == that.port
+                && Objects.equals(host, that.host)
                 && Objects.equals(username, that.username)
+                && Objects.equals(database, that.database)
                 && Objects.equals(
                         dataSourcePoolFactoryIdentifier, that.dataSourcePoolFactoryIdentifier);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(host, port, username, dataSourcePoolFactoryIdentifier);
+        return Objects.hash(host, port, username, database, dataSourcePoolFactoryIdentifier);
     }
 
     @Override
@@ -54,8 +57,14 @@ public class ConnectionPoolId implements Serializable {
                 + host
                 + ':'
                 + port
+                + (database == null ? "" : "/" + database)
                 + ", dataSourcePoolFactoryIdentifier="
                 + dataSourcePoolFactoryIdentifier;
+    }
+
+    @Nullable
+    public String getDatabase() {
+        return database;
     }
 
     public String getDataSourcePoolFactoryIdentifier() {

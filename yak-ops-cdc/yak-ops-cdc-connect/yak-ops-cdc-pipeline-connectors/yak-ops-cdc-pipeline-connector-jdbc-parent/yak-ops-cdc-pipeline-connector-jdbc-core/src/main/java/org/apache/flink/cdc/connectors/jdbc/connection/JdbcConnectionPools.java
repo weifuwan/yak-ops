@@ -9,8 +9,8 @@ import org.slf4j.LoggerFactory;
 import java.util.HashMap;
 import java.util.Map;
 
-/** A Jdbc Connection pools implementation. */
-public class JdbcConnectionPools implements ConnectionPools<HikariDataSource, JdbcSinkConfig> {
+/** Owns shared Hikari pools for JDBC catalog connections. */
+public final class JdbcConnectionPools implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(JdbcConnectionPools.class);
 
@@ -26,20 +26,28 @@ public class JdbcConnectionPools implements ConnectionPools<HikariDataSource, Jd
         return instance;
     }
 
-    @Override
     public HikariDataSource getOrCreateConnectionPool(
-            ConnectionPoolId poolId, JdbcSinkConfig sourceConfig) {
+            ConnectionPoolId poolId, JdbcSinkConfig sinkConfig) {
         synchronized (pools) {
-            if (!pools.containsKey(poolId)) {
-                LOG.info("Create and register connection pool {}", poolId);
-                pools.put(poolId, JdbcConnectionPoolFactory.createPooledDataSource(sourceConfig));
+            HikariDataSource existing = pools.get(poolId);
+            if (existing != null && !existing.isClosed()) {
+                return existing;
             }
-            return pools.get(poolId);
+            if (existing != null) {
+                pools.remove(poolId);
+            }
+            LOG.info("Create JDBC connection pool {}", poolId);
+            HikariDataSource created = JdbcConnectionPoolFactory.createPooledDataSource(sinkConfig);
+            pools.put(poolId, created);
+            return created;
         }
     }
 
     @Override
     public void close() {
-        pools.values().forEach(HikariDataSource::close);
+        synchronized (pools) {
+            pools.values().forEach(HikariDataSource::close);
+            pools.clear();
+        }
     }
 }

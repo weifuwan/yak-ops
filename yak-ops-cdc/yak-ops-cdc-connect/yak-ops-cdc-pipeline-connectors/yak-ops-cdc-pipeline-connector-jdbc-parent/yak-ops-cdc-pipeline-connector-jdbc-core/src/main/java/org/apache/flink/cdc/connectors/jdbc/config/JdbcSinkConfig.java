@@ -13,7 +13,7 @@ public class JdbcSinkConfig implements Serializable {
     private final String connUrl;
     private final String username;
     private final String password;
-        private final String driverClassName;
+    private final String driverClassName;
     private final String serverTimeZone;
     private final Duration connectTimeout;
     private final int connectMaxRetries;

@@ -18,7 +18,6 @@ public class JdbcTableWriter implements AutoCloseable {
     private static final String COMMITTED_RECORDS = "numCommittedRecords";
 
     private final TableId tableId;
-    private final Schema schema;
     private final RichJdbcOutputFormat outputFormat;
     private final Counter executionCommittedRecords;
     private final Counter tableCommittedRecords;
@@ -32,7 +31,7 @@ public class JdbcTableWriter implements AutoCloseable {
             Counter executionCommittedRecords)
             throws IOException {
         this.tableId = checkNotNull(tableId);
-        this.schema = checkNotNull(schema);
+        checkNotNull(schema);
         this.outputFormat = checkNotNull(outputFormatBuilder).build(tableId, schema);
         this.executionCommittedRecords = executionCommittedRecords;
         this.tableCommittedRecords = parentMetricGroup == null
