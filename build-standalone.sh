@@ -82,7 +82,7 @@ fi
 echo "Verifying isolated connector plugin packaging..."
 bash "${ROOT_DIR}/deploy/standalone/verify-cdc-packaging.sh" "${DISTRIBUTION_DIR}/libs"
 
-VERSION="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>.*/\\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
+VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
 ARCHIVE="${SERVER_TARGET}/standalone-server-${VERSION}.tar.gz"
 
 echo "[3/3] Creating distribution archive..."
