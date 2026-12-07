@@ -1,7 +1,7 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
 import io.yak.ops.plugin.task.datasync.flink.metrics.FlinkRestMetricsCollector;

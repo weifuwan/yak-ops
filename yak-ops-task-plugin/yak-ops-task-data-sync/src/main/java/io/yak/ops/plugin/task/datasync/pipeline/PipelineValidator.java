@@ -1,15 +1,19 @@
 package io.yak.ops.plugin.task.datasync.pipeline;
 
+import io.yak.ops.plugin.task.datasync.pipeline.common.CommonPipelineValidator;
+import io.yak.ops.plugin.task.datasync.pipeline.offline.JdbcPipelineValidator;
+import io.yak.ops.plugin.task.datasync.pipeline.realtime.CdcPipelineValidator;
+
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Routes validation to the offline JDBC or realtime CDC execution profile. */
+/** Routes validation to the JDBC or CDC source profile. */
 public final class PipelineValidator {
 
-    private final OfflinePipelineValidator offlineValidator = new OfflinePipelineValidator();
-    private final RealtimePipelineValidator realtimeValidator = new RealtimePipelineValidator();
+    private final JdbcPipelineValidator jdbcValidator = new JdbcPipelineValidator();
+    private final CdcPipelineValidator cdcValidator = new CdcPipelineValidator();
 
     public static int datasourceId(JsonNode endpoint) {
-        return AbstractPipelineValidator.datasourceId(endpoint);
+        return CommonPipelineValidator.datasourceId(endpoint);
     }
 
     public void validate(JsonNode definition) {
@@ -17,11 +21,13 @@ public final class PipelineValidator {
     }
 
     public void validate(JsonNode definition, String scope) {
-        String sourceType = definition == null ? "" : definition.path("source").path("type").asText();
+        String sourceType = definition == null
+                ? ""
+                : definition.path("source").path("type").asText();
         if ("jdbc".equalsIgnoreCase(sourceType)) {
-            offlineValidator.validate(definition, scope);
-        } else {
-            realtimeValidator.validate(definition, scope);
+            jdbcValidator.validate(definition, scope);
+            return;
         }
+        cdcValidator.validate(definition, scope);
     }
 }

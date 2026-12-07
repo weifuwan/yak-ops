@@ -10,6 +10,7 @@ import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +96,12 @@ public final class DorisSinkProvider implements SinkProvider {
     public List<String> getCustomOptionPrefixes() {
         return List.of("table.create.properties.", "sink.properties.",
                 "table.create.auto-partition.properties.");
+    }
+
+    @Override
+    public Map<String, String> executionOptions(ExecutionMode executionMode) {
+        return java.util.Collections.singletonMap(
+                "sink.enable.batch-mode", Boolean.toString(!executionMode.isStreaming()));
     }
 
     @Override

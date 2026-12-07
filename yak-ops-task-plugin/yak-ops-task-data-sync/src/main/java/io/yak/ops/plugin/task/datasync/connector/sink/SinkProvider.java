@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync.connector.sink;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.spi.enums.DbType;
 
@@ -17,6 +18,11 @@ public interface SinkProvider {
     }
 
     Map<String, String> connectionOptions(DataSourceParameters sink);
+
+    /** Options derived from the selected execution mode. */
+    default Map<String, String> executionOptions(ExecutionMode executionMode) {
+        return Collections.emptyMap();
+    }
 
     /** User-configurable options exposed by this sink connector. */
     default List<ConnectorOption> getOptions() { return Collections.emptyList(); }

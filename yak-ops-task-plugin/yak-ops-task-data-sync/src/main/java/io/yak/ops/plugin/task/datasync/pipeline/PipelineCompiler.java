@@ -4,14 +4,10 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 
-import org.apache.flink.cdc.composer.definition.PipelineDef;
-
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Compiles one Data Sync execution profile into a Flink CDC pipeline. */
+/** Compiles one Data Sync execution profile into a Flink CDC pipeline definition. */
 public interface PipelineCompiler {
-
-    boolean supports(JsonNode definition);
 
     String preview(
             JsonNode definition,
@@ -19,6 +15,4 @@ public interface PipelineCompiler {
             DataSourceParameters sinkResource);
 
     String build(TaskExecutionContext context, DataSyncParameters parameters);
-
-    PipelineDef parse(String pipelineDefinition) throws Exception;
 }

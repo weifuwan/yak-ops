@@ -1,9 +1,4 @@
-package io.yak.ops.plugin.task.datasync.pipeline;
-
-import io.yak.ops.common.utils.JSONUtils;
-
-import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
-import org.apache.flink.cdc.common.configuration.Configuration;
+package io.yak.ops.plugin.task.datasync.pipeline.common;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -15,14 +10,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * Validates the currently enabled Yak Ops execution profile. Flink CDC owns
  * the YAML grammar, while these rules describe which connectors and settings
  * can safely be executed by the installed runtime.
  */
-abstract class AbstractPipelineValidator {
+public final class CommonPipelineValidator {
+
+    private final FlinkPipelineParser flinkPipelineParser = new FlinkPipelineParser();
 
     private static final Set<String> SCHEMA_CHANGE_BEHAVIORS =
             Set.of("ignore", "lenient", "try_evolve", "evolve", "exception");
@@ -53,7 +49,7 @@ abstract class AbstractPipelineValidator {
         }
     }
 
-    protected final void validateDefinition(JsonNode definition, String scope, boolean realtime) {
+    public final void validateDefinition(JsonNode definition, String scope, SourceType profile) {
         object(definition, "definition");
         rejectCredentials(definition);
         JsonNode source = definition.path("source");
@@ -66,12 +62,12 @@ abstract class AbstractPipelineValidator {
         datasourceId(source);
         datasourceId(sink);
         String sourceType = text(source, "type").toLowerCase(Locale.ROOT);
-        boolean jdbcSource = "jdbc".equals(sourceType);
-        boolean postgresSource = "postgres".equals(sourceType);
-        boolean mysqlSource = "mysql".equals(sourceType);
-        if (!jdbcSource && !mysqlSource && !postgresSource) {
+        if (!profile.connectorType().equals(sourceType)) {
             throw new IllegalArgumentException("source.type: unsupported value");
         }
+        boolean jdbcSource = profile.isJdbc();
+        boolean postgresSource = profile == SourceType.POSTGRES_CDC;
+        boolean mysqlSource = profile == SourceType.MYSQL_CDC;
         String sinkType = text(sink, "type").toLowerCase(Locale.ROOT);
         if (!Set.of("jdbc", "doris").contains(sinkType)) {
             throw new IllegalArgumentException("sink.type: unsupported value");
@@ -148,7 +144,7 @@ abstract class AbstractPipelineValidator {
                             + "or one database-wide pattern");
         }
         if (postgresSource && sourceTables.stream()
-                .map(AbstractPipelineValidator::sourceDatabase)
+                .map(CommonPipelineValidator::sourceDatabase)
                 .distinct()
                 .count() > 1) {
             throw new IllegalArgumentException(
@@ -291,7 +287,7 @@ abstract class AbstractPipelineValidator {
                 throw new IllegalArgumentException("pipeline.parallelism must be an integer", e);
             }
         }
-        if (realtime) {
+        if (profile.isRealtime()) {
             String evolution = pipeline.path("schema.change.behavior").asText("lenient")
                     .toLowerCase(Locale.ROOT);
             if (!SCHEMA_CHANGE_BEHAVIORS.contains(evolution)) {
@@ -310,23 +306,7 @@ abstract class AbstractPipelineValidator {
                 }
             }
         }
-        try {
-            // The Flink parser removes some schema-change fields while parsing, so validate a copy.
-            JsonNode flinkDefinition = definition.deepCopy();
-            if (!realtime) {
-                ObjectNode offlineDefinition = (ObjectNode) flinkDefinition;
-                ((ObjectNode) offlineDefinition.path("pipeline")).put("schema.change.behavior", "ignore");
-                ((ObjectNode) offlineDefinition.path("sink")).remove("exclude.schema.changes");
-            }
-            new YamlPipelineDefinitionParser().parse(
-                    JSONUtils.toJsonString(flinkDefinition), new Configuration());
-        } catch (Exception e) {
-            String reason = e.getMessage();
-            if (reason == null || reason.trim().isEmpty()) {
-                throw new IllegalArgumentException("Invalid Flink CDC Pipeline YAML", e);
-            }
-            throw new IllegalArgumentException("Invalid Flink CDC Pipeline YAML: " + reason, e);
-        }
+        flinkPipelineParser.validate(definition, profile);
     }
 
     private static void validateScope(
@@ -448,12 +428,6 @@ abstract class AbstractPipelineValidator {
         return value.asText();
     }
 
-    private static void require(JsonNode object, String key, String expected, String label) {
-        if (!expected.equalsIgnoreCase(text(object, key))) {
-            throw new IllegalArgumentException(label + ": unsupported value");
-        }
-    }
-
     private static void object(JsonNode value, String label) {
         if (value == null || !value.isObject()) {
             throw new IllegalArgumentException(label + ": object required");
@@ -462,7 +436,7 @@ abstract class AbstractPipelineValidator {
 
     private static void rejectCredentials(JsonNode value) {
         if (value.isArray()) {
-            value.forEach(AbstractPipelineValidator::rejectCredentials);
+            value.forEach(CommonPipelineValidator::rejectCredentials);
             return;
         }
         if (!value.isObject()) {

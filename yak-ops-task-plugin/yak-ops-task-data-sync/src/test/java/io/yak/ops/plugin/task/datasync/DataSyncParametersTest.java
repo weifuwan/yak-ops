@@ -1,7 +1,7 @@
 package io.yak.ops.plugin.task.datasync;
 
 import io.yak.ops.plugin.task.datasync.pipeline.PipelineValidator;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

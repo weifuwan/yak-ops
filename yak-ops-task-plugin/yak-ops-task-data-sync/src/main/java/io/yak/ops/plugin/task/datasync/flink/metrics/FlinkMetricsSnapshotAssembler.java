@@ -4,7 +4,7 @@ import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 
 import org.apache.commons.lang3.StringUtils;
 

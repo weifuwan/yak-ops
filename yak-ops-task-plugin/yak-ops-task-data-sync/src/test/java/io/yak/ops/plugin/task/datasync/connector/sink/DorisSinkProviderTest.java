@@ -4,6 +4,7 @@ import io.yak.ops.plugin.datasource.api.datasource.DataSourceProcessor;
 import io.yak.ops.plugin.datasource.api.utils.DataSourceUtils;
 import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 
@@ -29,6 +30,16 @@ class DorisSinkProviderTest {
     @Test
     void shouldNormalizeNullPasswordToEmptyString() {
         assertPasswordOption(null, null);
+    }
+
+    @Test
+    void shouldConfigureBatchModeFromExecutionMode() {
+        DorisSinkProvider provider = new DorisSinkProvider();
+
+        Assertions.assertEquals(
+                "true", provider.executionOptions(ExecutionMode.BATCH).get("sink.enable.batch-mode"));
+        Assertions.assertEquals(
+                "false", provider.executionOptions(ExecutionMode.STREAMING).get("sink.enable.batch-mode"));
     }
 
     private void assertPasswordOption(String storedPassword, String decodedPassword) {

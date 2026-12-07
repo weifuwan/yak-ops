@@ -1,6 +1,6 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 
 import java.util.Collections;
 import java.util.List;

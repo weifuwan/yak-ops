@@ -5,7 +5,7 @@ import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 
 import org.apache.commons.lang3.StringUtils;
 

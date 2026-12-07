@@ -1,7 +1,7 @@
 package io.yak.ops.plugin.task.datasync.report;
 
 import io.yak.ops.extract.master.transportor.DataSyncBatchReport;
-import io.yak.ops.plugin.task.datasync.pipeline.TableMapping;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
