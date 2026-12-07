@@ -13,6 +13,7 @@ import {
   setPipelineDatabaseExcludedTables,
   setPipelineDatabaseScope,
   setPipelineSinkDatabase,
+  setPipelineSteps,
   validatePipelineDefinition,
   setPipelineSourceTable,
   sourceConnectorForDataSourceType,
@@ -86,7 +87,11 @@ test("does not keep streaming restart settings when switching to batch mode", ()
     ["SCHEMA", "FULL", "INCREMENTAL"],
     "mysql",
   );
-  const batchDefinition = createPipelineDefinition(["SCHEMA", "FULL"], "mysql");
+  const batchDefinition = setPipelineSteps(
+    definition,
+    ["SCHEMA", "FULL"],
+    "mysql",
+  );
 
   assert.equal(definition.pipeline["flink-conf"]["restart-strategy.type"], "fixed-delay");
   assert.equal(batchDefinition.pipeline["flink-conf"], undefined);
