@@ -298,7 +298,7 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
                 || !"DATA_SYNC".equals(taskInstance.getTaskType())) {
             throw new ServiceException("Graceful savepoint stop is only supported for DATA_SYNC streaming tasks");
         }
-        if (!taskInstance.getState().shouldFailover()) {
+        if (taskInstance.getState() == null || !taskInstance.getState().shouldFailover()) {
             throw new ServiceException("Only an active streaming task can be stopped");
         }
         String host = taskInstance.getHost();
@@ -328,7 +328,7 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
                 || !DATA_SYNC_TASK_TYPE.equals(taskInstance.getTaskType())) {
             throw new ServiceException("Direct cancellation is only supported for DATA_SYNC streaming tasks");
         }
-        if (!taskInstance.getState().shouldFailover()) {
+        if (taskInstance.getState() == null || !taskInstance.getState().shouldFailover()) {
             throw new ServiceException("Only an active streaming task can be stopped");
         }
 
