@@ -236,6 +236,20 @@ public class DimensionModelingController extends BaseController {
                 dimensionDorisService.publish(id, dto, datasource, loginUser.getUserName()));
     }
 
+    @PostMapping("/{id}/publish-history/{publishId}/verify")
+    @OperatorLog(auditType = AuditType.MODELING_UPDATE)
+    public Result<DimensionDorisPublishVO> reverifyDorisPublish(
+            @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+            @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
+            @PathVariable("id") String id,
+            @PathVariable("publishId") String publishId,
+            @RequestParam("datasourceId") Integer datasourceId) {
+        DataSource datasource = dataSourceService.getDataSourceForPublish(
+                loginUser, projectCode, datasourceId);
+        return Result.success(dimensionDorisService.reverify(
+                id, publishId, datasource, loginUser.getUserName()));
+    }
+
     @GetMapping("/{id}/publish-history")
     public Result<List<DimensionDorisPublishVO>> publishHistory(@PathVariable("id") String id) {
         return Result.success(dimensionDorisService.history(id));

@@ -16,5 +16,7 @@ public interface DimensionDorisService {
     DimensionDorisPublishVO publish(
             String tableId, DimensionDorisPublishDTO dto, DataSource datasource, String operator);
 
+    DimensionDorisPublishVO reverify(String tableId, String publishId, DataSource datasource, String operator);
+
     List<DimensionDorisPublishVO> history(String tableId);
 }

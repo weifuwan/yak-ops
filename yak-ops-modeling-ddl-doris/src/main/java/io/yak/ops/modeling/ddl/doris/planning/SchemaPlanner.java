@@ -21,16 +21,14 @@ import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** Creates a safe publish plan from the logical model and live Doris physical schema. */
+/** Plans the minimum safe Doris schema change from the live physical table. */
 @Component
 public class SchemaPlanner {
-
     private final SchemaInspector inspector;
     private final DdlGenerator generator;
     private final ReplicationPolicy replicationPolicy;
 
-    public SchemaPlanner(
-            SchemaInspector inspector, DdlGenerator generator, ReplicationPolicy replicationPolicy) {
+    public SchemaPlanner(SchemaInspector inspector, DdlGenerator generator, ReplicationPolicy replicationPolicy) {
         this.inspector = inspector;
         this.generator = generator;
         this.replicationPolicy = replicationPolicy;
@@ -44,103 +42,96 @@ public class SchemaPlanner {
         String tableName = request.getTable().getTableName();
         String qualifiedTable = "`" + database.replace("`", "``") + "`.`"
                 + tableName.replace("`", "``") + "`";
-        List<String> statements = new ArrayList<>();
-
-        if (request.getPublishMode() == DdlPublishMode.DROP_RECREATE) {
-            boolean exists = inspector.tableExists(connection, catalog, database, tableName);
-            ReplicationPlan replication = replicationPolicy.resolve(connection, options.getReplicationNum());
-            statements.add("DROP TABLE IF EXISTS " + qualifiedTable);
-            statements.add(generator.generateCreateTableDdl(
-                    request.getTable(), tableModel, replication.getReplicationNum()));
-            return createPlan(statements, keyFields, replication, exists);
-        }
 
         DorisPhysicalTable physical = inspector.inspect(connection, catalog, database, tableName);
         if (physical == null) {
             ReplicationPlan replication = replicationPolicy.resolve(connection, options.getReplicationNum());
-            statements.add(generator.generateCreateTableDdl(
+            List<String> statements = Collections.singletonList(generator.generateCreateTableDdl(
                     request.getTable(), tableModel, replication.getReplicationNum()));
-            return createPlan(statements, keyFields, replication, false);
+            return new DdlPlan(
+                    String.join(";\n\n", statements) + ";", statements, false, keyFields,
+                    false, Collections.<String>emptyList(), Collections.<String>emptyList(),
+                    false, false, null, replication, DdlPublishMode.INCREMENTAL);
         }
 
-        validatePhysicalTableModel(physical, tableModel, keyFields);
         boolean schemaDrift = hasSchemaDrift(options, physical);
+        if (physical.getTableModel() != tableModel
+                || !sameIdentifiers(physical.getKeyFields(), keyFields)) {
+            return recreate(connection, request, keyFields, qualifiedTable, physical, schemaDrift,
+                    Collections.<String>emptyList(), Collections.<String>emptyList());
+        }
 
         Map<String, DdlColumnDefinition> expectedColumns = new LinkedHashMap<>();
         for (DdlColumnDefinition column : request.getTable().getColumns()) {
             expectedColumns.put(column.getName().toLowerCase(Locale.ROOT), column);
         }
 
+        List<String> statements = new ArrayList<>();
         List<String> addedColumns = new ArrayList<>();
         List<String> droppedColumns = new ArrayList<>();
+        boolean requiresRecreate = false;
 
-        for (Map.Entry<String, DdlColumnMetadata> actualEntry : physical.getColumns().entrySet()) {
-            if (expectedColumns.containsKey(actualEntry.getKey())) {
+        for (Map.Entry<String, DdlColumnMetadata> entry : physical.getColumns().entrySet()) {
+            if (expectedColumns.containsKey(entry.getKey())) {
                 continue;
             }
-            DdlColumnMetadata actualColumn = actualEntry.getValue();
-            if (actualColumn.isPrimaryKey() || physical.getProtectedColumns().contains(actualEntry.getKey())) {
-                throw new IllegalArgumentException(
-                        "目标表存在模型中已删除的 Key、分区或分桶字段: " + actualColumn.getName()
-                                + "。此类字段不能通过增量发布删除，请使用“删除重建”。");
+            DdlColumnMetadata actual = entry.getValue();
+            droppedColumns.add(actual.getName());
+            if (actual.isPrimaryKey() || physical.getProtectedColumns().contains(entry.getKey())) {
+                requiresRecreate = true;
+            } else {
+                statements.add(generator.generateDropColumnDdl(database, tableName, actual.getName()));
             }
-            droppedColumns.add(actualColumn.getName());
-            statements.add(generator.generateDropColumnDdl(database, tableName, actualColumn.getName()));
         }
 
-        for (Map.Entry<String, DdlColumnDefinition> expected : expectedColumns.entrySet()) {
-            DdlColumnMetadata actual = physical.getColumns().get(expected.getKey());
-            DdlColumnDefinition column = expected.getValue();
+        for (Map.Entry<String, DdlColumnDefinition> entry : expectedColumns.entrySet()) {
+            DdlColumnMetadata actual = physical.getColumns().get(entry.getKey());
+            DdlColumnDefinition expected = entry.getValue();
             if (actual == null) {
-                if (column.isPrimaryKey() || containsIdentifier(keyFields, column.getName())) {
-                    throw new IllegalArgumentException(
-                            "增量发布不支持新增 Doris Key 字段: " + column.getName()
-                                    + "，请使用“删除重建”。");
+                addedColumns.add(expected.getName());
+                if (expected.isPrimaryKey() || containsIdentifier(keyFields, expected.getName())
+                        || Boolean.FALSE.equals(expected.getNullable())) {
+                    requiresRecreate = true;
+                } else {
+                    statements.add(generator.generateAddColumnDdl(database, tableName, expected));
                 }
-                if (Boolean.FALSE.equals(column.getNullable())) {
-                    throw new IllegalArgumentException(
-                            "增量发布暂不支持新增 NOT NULL 字段，请先设置为可空或使用“删除重建”: "
-                                    + column.getName());
-                }
-                statements.add(generator.generateAddColumnDdl(database, tableName, column));
-                addedColumns.add(column.getName());
-            } else if (!generator.matches(actual, column)) {
-                throw new IllegalArgumentException(
-                        "字段结构发生不兼容变化: " + column.getName()
-                                + "。增量发布暂不自动修改字段类型、长度、精度或 NULL 属性，请使用“删除重建”。");
+            } else if (!generator.matches(actual, expected)) {
+                requiresRecreate = true;
             }
+        }
+
+        if (requiresRecreate) {
+            return recreate(connection, request, keyFields, qualifiedTable, physical, schemaDrift,
+                    addedColumns, droppedColumns);
         }
 
         boolean noChanges = statements.isEmpty();
-        String ddl = noChanges
-                ? "-- 当前 Doris 物理表结构与模型一致，无需执行变更。"
-                : String.join(";\n\n", statements) + ";";
+        String ddl = noChanges ? "-- 无需变更" : String.join(";\n\n", statements) + ";";
         return new DdlPlan(
-                ddl,
-                statements,
-                noChanges,
-                keyFields,
-                true,
-                addedColumns,
-                droppedColumns,
-                !droppedColumns.isEmpty(),
-                schemaDrift,
-                physical.getCreateDdl(),
-                null);
+                ddl, statements, noChanges, keyFields,
+                true, addedColumns, droppedColumns, !droppedColumns.isEmpty(),
+                schemaDrift, physical.getCreateDdl(), null, DdlPublishMode.INCREMENTAL);
     }
 
-    private void validatePhysicalTableModel(
-            DorisPhysicalTable physical, DorisTableModel expectedModel, List<String> expectedKeyFields) {
-        if (physical.getTableModel() != expectedModel) {
-            throw new IllegalArgumentException(
-                    "Doris 物理表使用 " + physical.getTableModel()
-                            + " KEY，与当前选择的 " + expectedModel
-                            + " 不一致。增量发布不能切换表模型，请使用“删除重建”。");
-        }
-        if (!sameIdentifiers(physical.getKeyFields(), expectedKeyFields)) {
-            throw new IllegalArgumentException(
-                    "Doris 物理表 Key 字段与当前模型不一致。增量发布不能修改 Key 定义，请使用“删除重建”。");
-        }
+    private DdlPlan recreate(
+            Connection connection,
+            DdlRequest request,
+            List<String> keyFields,
+            String qualifiedTable,
+            DorisPhysicalTable physical,
+            boolean schemaDrift,
+            List<String> addedColumns,
+            List<String> droppedColumns) {
+        DorisOptions options = request.getOptions(DorisOptions.class);
+        ReplicationPlan replication = replicationPolicy.resolve(connection, options.getReplicationNum());
+        List<String> statements = new ArrayList<>();
+        statements.add("DROP TABLE IF EXISTS " + qualifiedTable);
+        statements.add(generator.generateCreateTableDdl(
+                request.getTable(), options.getTableModel(), replication.getReplicationNum()));
+        return new DdlPlan(
+                String.join(";\n\n", statements) + ";", statements, false, keyFields,
+                true, addedColumns, droppedColumns, true, schemaDrift,
+                physical.getCreateDdl(), replication, DdlPublishMode.DROP_RECREATE);
     }
 
     private boolean hasSchemaDrift(DorisOptions options, DorisPhysicalTable physical) {
@@ -152,20 +143,17 @@ public class SchemaPlanner {
                 && !sameIdentifiers(options.getPreviousKeyFields(), physical.getKeyFields())) {
             return true;
         }
-        String previousSchema = normalizeSchema(options.getPreviousPhysicalSchema());
-        return previousSchema != null
-                && !previousSchema.equals(normalizeSchema(physical.getCreateDdl()));
+        String previous = options.getPreviousPhysicalSchema();
+        return previous != null && !previous.trim().isEmpty()
+                && !normalize(previous).equals(normalize(physical.getCreateDdl()));
     }
 
-    private String normalizeSchema(String schema) {
-        if (schema == null || schema.trim().isEmpty()) {
-            return null;
-        }
-        return schema.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+    private String normalize(String value) {
+        return value.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
 
-    private boolean containsIdentifier(List<String> identifiers, String target) {
-        return identifiers != null && identifiers.stream().anyMatch(value -> value.equalsIgnoreCase(target));
+    private boolean containsIdentifier(List<String> values, String target) {
+        return values != null && values.stream().anyMatch(value -> value.equalsIgnoreCase(target));
     }
 
     private boolean sameIdentifiers(List<String> left, List<String> right) {
@@ -178,22 +166,5 @@ public class SchemaPlanner {
             }
         }
         return true;
-    }
-
-    private DdlPlan createPlan(
-            List<String> statements, List<String> keyFields, ReplicationPlan replication,
-            boolean targetTableExists) {
-        return new DdlPlan(
-                String.join(";\n\n", statements) + ";",
-                statements,
-                false,
-                keyFields,
-                targetTableExists,
-                Collections.<String>emptyList(),
-                Collections.<String>emptyList(),
-                false,
-                false,
-                null,
-                replication);
     }
 }

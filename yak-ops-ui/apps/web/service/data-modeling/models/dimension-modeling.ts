@@ -94,11 +94,8 @@ export type DorisFieldTypeOption = {
 export type DorisPublishRequest = {
   datasourceId: number;
   tableModel: DorisTableModel;
-  publishMode: DorisPublishMode;
-  publishRemark: string;
   replicationNum?: number | null;
-  confirmDrop?: boolean;
-  confirmDropColumns?: boolean;
+  confirmDestructive?: boolean;
   confirmedDdlHash?: string;
 };
 export type DorisPublishRecord = {
@@ -233,6 +230,14 @@ export const dimensionModelingApi = {
 
   dorisPublishHistory(projectCode: string, id: string) {
     return HttpUtils.getData<DorisPublishRecord[]>(resourcePath(projectCode) + "/" + encodeURIComponent(id) + "/publish-history");
+  },
+
+  reverifyDorisPublish(projectCode: string, tableId: string, publishId: string, datasourceId: number) {
+    return HttpUtils.postData<DorisPublishRecord>(
+      resourcePath(projectCode) + "/" + encodeURIComponent(tableId) + "/publish-history/"
+        + encodeURIComponent(publishId) + "/verify?datasourceId=" + encodeURIComponent(String(datasourceId)),
+      {},
+    );
   },
 
   rollback(projectCode: string, id: string, targetVersion: number) {

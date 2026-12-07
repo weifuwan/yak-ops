@@ -11,6 +11,8 @@ import lombok.Data;
 public class DimensionDorisPublishDTO {
     private Integer datasourceId;
     private DorisDataModelEnum tableModel;
+    /** Legacy input retained for older clients; the backend now selects the strategy. */
+    @Deprecated
     private DorisPublishModeEnum publishMode;
     /** Null means automatically adapt to the available Doris backends. */
     private Integer replicationNum;
@@ -24,4 +26,7 @@ public class DimensionDorisPublishDTO {
 
     /** Required by the backend for destructive DROP_RECREATE execution. */
     private Boolean confirmDrop;
+
+    /** Confirms the destructive plan returned by the latest preview. */
+    private Boolean confirmDestructive;
 }

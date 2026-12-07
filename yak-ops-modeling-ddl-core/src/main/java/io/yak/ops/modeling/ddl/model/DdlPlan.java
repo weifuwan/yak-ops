@@ -18,6 +18,7 @@ public class DdlPlan {
     private final boolean schemaDrift;
     private final String physicalSchema;
     private final DdlPlanDetails details;
+    private final DdlPublishMode publishMode;
 
     public DdlPlan(
             String ddlContent,
@@ -31,6 +32,23 @@ public class DdlPlan {
             boolean schemaDrift,
             String physicalSchema,
             DdlPlanDetails details) {
+        this(ddlContent, statements, noChanges, keyFields, targetTableExists, addedColumns,
+                droppedColumns, requiresConfirmation, schemaDrift, physicalSchema, details, null);
+    }
+
+    public DdlPlan(
+            String ddlContent,
+            List<String> statements,
+            boolean noChanges,
+            List<String> keyFields,
+            boolean targetTableExists,
+            List<String> addedColumns,
+            List<String> droppedColumns,
+            boolean requiresConfirmation,
+            boolean schemaDrift,
+            String physicalSchema,
+            DdlPlanDetails details,
+            DdlPublishMode publishMode) {
         this.ddlContent = ddlContent;
         this.statements = immutableCopy(statements);
         this.noChanges = noChanges;
@@ -42,6 +60,7 @@ public class DdlPlan {
         this.schemaDrift = schemaDrift;
         this.physicalSchema = physicalSchema;
         this.details = details;
+        this.publishMode = publishMode;
     }
 
     public DdlPlan(String ddlContent, List<String> statements, boolean noChanges, List<String> keyFields) {
@@ -67,6 +86,7 @@ public class DdlPlan {
     public boolean isSchemaDrift() { return schemaDrift; }
     public String getPhysicalSchema() { return physicalSchema; }
     public DdlPlanDetails getDetails() { return details; }
+    public DdlPublishMode getPublishMode() { return publishMode; }
 
     public <T extends DdlPlanDetails> T getDetails(Class<T> detailsType) {
         if (details == null || !detailsType.isInstance(details)) {

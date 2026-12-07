@@ -34,9 +34,6 @@ public class ModelValidator {
         if (options == null || options.getTableModel() == null) {
             throw new IllegalArgumentException("请选择 Doris 表类型");
         }
-        if (request.getPublishMode() == null) {
-            throw new IllegalArgumentException("请选择发布模式");
-        }
         validateTable(request.getTable(), options.getTableModel());
     }
 

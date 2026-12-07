@@ -125,7 +125,11 @@ public class DdlGenerator {
     public boolean matchesType(DdlColumnMetadata actual, DdlColumnDefinition expected) {
         String expectedType = toDorisType(expected);
         String expectedBase = normalizeTypeName(expectedType);
-        if (!expectedBase.equals(normalizeTypeName(actual.getTypeName()))) {
+        String actualBase = normalizeTypeName(actual.getTypeName());
+        if ("STRING".equals(expectedBase) && isStringAlias(actual, actualBase)) {
+            actualBase = "STRING";
+        }
+        if (!expectedBase.equals(actualBase)) {
             return false;
         }
 
@@ -185,6 +189,20 @@ public class DdlGenerator {
             default:
                 return "'" + escapeSqlLiteral(value) + "'";
         }
+    }
+
+    private boolean isStringAlias(DdlColumnMetadata actual, String actualBase) {
+        if (!"VARCHAR".equals(actualBase)) {
+            return false;
+        }
+        Integer length = actual.getSize();
+        if (length == null && actual.getTypeName() != null) {
+            Matcher matcher = TYPE_PARAMETERS.matcher(actual.getTypeName());
+            if (matcher.find()) {
+                length = Integer.valueOf(matcher.group(1));
+            }
+        }
+        return Integer.valueOf(65533).equals(length);
     }
 
     private String normalizeTypeName(String typeName) {

@@ -94,7 +94,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
     @Override
     public DimensionDorisPublishVO preview(
             String tableId, DimensionDorisPublishDTO dto, DataSource datasource) {
-        validatePublishRequest(dto, false);
+        validatePublishRequest(dto);
         validateDatasource(datasource);
 
         DimensionTablePO table = requirePhysicalTable(tableId);
@@ -111,7 +111,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
             vo.setTargetDatabase(database);
             vo.setTargetTable(table.getTableName());
             vo.setTableModel(dto.getTableModel());
-            vo.setPublishMode(dto.getPublishMode());
+            vo.setPublishMode(toPublishMode(plan));
             vo.setPublishRemark(StringUtils.trimToNull(dto.getPublishRemark()));
             vo.setDdlContent(plan.getDdlContent());
             vo.setDdlHash(sha256(plan.getDdlContent()));
@@ -138,12 +138,8 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
     @Override
     public DimensionDorisPublishVO publish(
             String tableId, DimensionDorisPublishDTO dto, DataSource datasource, String operator) {
-        validatePublishRequest(dto, true);
+        validatePublishRequest(dto);
         validateDatasource(datasource);
-        if (dto.getPublishMode() == DorisPublishModeEnum.DROP_RECREATE
-                && !Boolean.TRUE.equals(dto.getConfirmDrop())) {
-            throw new IllegalArgumentException("删除重建需要二次确认");
-        }
 
         DimensionTablePO table = requirePhysicalTable(tableId);
         requireSubmitted(table);
@@ -159,15 +155,20 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
             database = context.getDatabase();
             DdlRequest request = buildDdlRequest(table, fields, dto, database);
             DdlPlan plan = ddlEngine.plan(context, request);
-            if (plan.isRequiresConfirmation() && !Boolean.TRUE.equals(dto.getConfirmDropColumns())) {
-                throw new IllegalArgumentException("增量发布包含删除字段操作，需要二次确认");
-            }
-            if ((dto.getPublishMode() == DorisPublishModeEnum.DROP_RECREATE || plan.isRequiresConfirmation())
-                    && !StringUtils.equalsIgnoreCase(dto.getConfirmedDdlHash(), sha256(plan.getDdlContent()))) {
-                throw new IllegalArgumentException("目标物理表结构已变化，请刷新 DDL 预览并重新确认后再发布");
+            DdlPublishMode publishMode = effectivePublishMode(plan);
+            if (plan.isRequiresConfirmation()) {
+                boolean legacyConfirmed = publishMode == DdlPublishMode.DROP_RECREATE
+                        ? Boolean.TRUE.equals(dto.getConfirmDrop())
+                        : Boolean.TRUE.equals(dto.getConfirmDropColumns());
+                if (!Boolean.TRUE.equals(dto.getConfirmDestructive()) && !legacyConfirmed) {
+                    throw new IllegalArgumentException("本次变更会删除数据，请确认后发布");
+                }
+                if (!StringUtils.equalsIgnoreCase(dto.getConfirmedDdlHash(), sha256(plan.getDdlContent()))) {
+                    throw new IllegalArgumentException("物理结构已变化，请刷新预览后重新确认");
+                }
             }
             DimensionDorisPublishPO pending = createPublishRecord(
-                    table, version, datasource, dto, plan, database, currentOperator);
+                    table, version, datasource, dto, plan, publishMode, database, currentOperator);
             startedAt = new Date();
             publish = publishRecordService.createRunning(tableId, pending, startedAt);
 
@@ -175,7 +176,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
                 log.info(
                         "Doris publish started: publishId={}, tableId={}, datasourceId={}, database={}, table={}, mode={}, model={}, ddlStatements={}",
                         publish.getId(), tableId, datasource.getId(), database, table.getTableName(),
-                        dto.getPublishMode(), dto.getTableModel(), plan.getStatements().size());
+                        publishMode, dto.getTableModel(), plan.getStatements().size());
                 String physicalSchema = ddlEngine.execute(context, request, plan, publish.getId());
                 publishRecordService.updatePhysicalSchema(
                         publish.getId(), physicalSchema, currentOperator);
@@ -191,7 +192,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
                 log.info(
                         "Doris publish completed: publishId={}, tableId={}, datasourceId={}, database={}, table={}, mode={}, model={}, durationMs={}, noChanges={}",
                         publish.getId(), tableId, datasource.getId(), database, table.getTableName(),
-                        dto.getPublishMode(), dto.getTableModel(), duration, plan.isNoChanges());
+                        publishMode, dto.getTableModel(), duration, plan.isNoChanges());
             } catch (Exception ex) {
                 Date finishedAt = new Date();
                 long duration = System.currentTimeMillis() - startedMillis;
@@ -227,7 +228,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
                         "Doris publish {}: publishId={}, tableId={}, datasourceId={}, database={}, table={}, mode={}, model={}, durationMs={}",
                         verificationFailed ? "verification failed after DDL execution" : "DDL execution failed",
                         publish.getId(), tableId, datasource.getId(), database, table.getTableName(),
-                        dto.getPublishMode(), dto.getTableModel(), duration, ex);
+                        publishMode, dto.getTableModel(), duration, ex);
             }
         } catch (Exception ex) {
             if (publish == null) {
@@ -259,6 +260,79 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
     }
 
     @Override
+    public DimensionDorisPublishVO reverify(
+            String tableId, String publishId, DataSource datasource, String operator) {
+        DimensionDorisPublishPO publish = dimensionDorisPublishDao.queryById(publishId);
+        if (publish == null || !StringUtils.equals(tableId, publish.getTableId())) {
+            throw new IllegalArgumentException("Doris 发布记录不存在");
+        }
+        if (publish.getStatus() != DorisPublishStatusEnum.VERIFY_FAILED) {
+            throw new IllegalArgumentException("只有校验未通过的记录可以重新校验");
+        }
+        validateDatasource(datasource);
+        if (publish.getDatasourceId() == null || !publish.getDatasourceId().equals(datasource.getId())) {
+            throw new IllegalArgumentException("发布记录与 Doris 数据源不匹配");
+        }
+
+        DimensionTablePO table = requirePhysicalTable(tableId);
+        requireSubmitted(table);
+        DimensionDorisPublishDTO dto = new DimensionDorisPublishDTO();
+        dto.setDatasourceId(datasource.getId());
+        DorisDataModelEnum tableModel = publish.getTableModel() == null
+                ? inferPreviousTableModel(publish)
+                : publish.getTableModel();
+        dto.setTableModel(tableModel);
+        dto.setPublishRemark(publish.getPublishRemark());
+        String currentOperator = StringUtils.defaultIfBlank(operator, "sys");
+
+        try (DdlSession context = openSession(datasource)) {
+            if (!StringUtils.equals(publish.getTargetDatabase(), context.getDatabase())) {
+                throw new IllegalArgumentException("发布记录的目标数据库与当前数据源不一致");
+            }
+            DdlRequest request = buildDdlRequest(
+                    table, listFields(tableId), dto, context.getDatabase());
+            DdlPlan plan = ddlEngine.plan(context, request);
+            if (!plan.isNoChanges() || plan.isRequiresConfirmation()) {
+                if (StringUtils.isNotBlank(plan.getPhysicalSchema())) {
+                    publishRecordService.updatePhysicalSchema(
+                            publishId, plan.getPhysicalSchema(), currentOperator);
+                }
+                publishRecordService.updateStatus(
+                        publishId,
+                        DorisPublishStatusEnum.VERIFY_FAILED,
+                        "物理结构仍有差异，未执行 DDL。",
+                        null,
+                        new Date(),
+                        null,
+                        currentOperator);
+                return toPublishVO(dimensionDorisPublishDao.queryById(publishId));
+            }
+
+            String physicalSchema = ddlEngine.execute(context, request, plan, publishId);
+            publishRecordService.updatePhysicalSchema(publishId, physicalSchema, currentOperator);
+            publishRecordService.updateStatus(
+                    publishId, DorisPublishStatusEnum.SUCCESS, null,
+                    null, new Date(), null, currentOperator);
+        } catch (Exception ex) {
+            String physicalSchema = ex instanceof SchemaVerificationException
+                    ? ((SchemaVerificationException) ex).getPhysicalSchema()
+                    : null;
+            if (StringUtils.isNotBlank(physicalSchema)) {
+                publishRecordService.updatePhysicalSchema(publishId, physicalSchema, currentOperator);
+            }
+            publishRecordService.updateStatus(
+                    publishId,
+                    DorisPublishStatusEnum.VERIFY_FAILED,
+                    errorMessage(ex),
+                    null,
+                    new Date(),
+                    null,
+                    currentOperator);
+        }
+        return toPublishVO(dimensionDorisPublishDao.queryById(publishId));
+    }
+
+    @Override
     public List<DimensionDorisPublishVO> history(String tableId) {
         requirePhysicalTable(tableId);
         List<DimensionDorisPublishPO> records = dimensionDorisPublishDao.queryList(
@@ -276,14 +350,12 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
         DorisDataModelEnum previousModel = null;
         List<String> previousKeys = Collections.emptyList();
         String previousPhysicalSchema = null;
-        if (dto.getPublishMode() == DorisPublishModeEnum.INCREMENTAL) {
-            DimensionDorisPublishPO previous = latestSuccessfulPublish(
-                    table.getId(), dto.getDatasourceId(), database, table.getTableName());
-            if (previous != null) {
-                previousModel = inferPreviousTableModel(previous);
-                previousKeys = readPreviousKeyFields(previous, previousModel);
-                previousPhysicalSchema = previous.getPhysicalSchema();
-            }
+        DimensionDorisPublishPO previous = latestSuccessfulPublish(
+                table.getId(), dto.getDatasourceId(), database, table.getTableName());
+        if (previous != null) {
+            previousModel = inferPreviousTableModel(previous);
+            previousKeys = readPreviousKeyFields(previous, previousModel);
+            previousPhysicalSchema = previous.getPhysicalSchema();
         }
         DorisOptions options = new DorisOptions(
                 DorisTableModel.valueOf(dto.getTableModel().name()),
@@ -293,7 +365,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
                 previousPhysicalSchema);
         return new DdlRequest(
                 toTableDefinition(table, fields, database),
-                DdlPublishMode.valueOf(dto.getPublishMode().name()),
+                DdlPublishMode.INCREMENTAL,
                 options);
     }
 
@@ -326,6 +398,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
             DataSource datasource,
             DimensionDorisPublishDTO dto,
             DdlPlan plan,
+            DdlPublishMode publishMode,
             String database,
             String operator) {
         DimensionDorisPublishPO publish = new DimensionDorisPublishPO();
@@ -337,8 +410,8 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
         publish.setTargetDatabase(database);
         publish.setTargetTable(table.getTableName());
         publish.setTableModel(dto.getTableModel());
-        publish.setPublishMode(dto.getPublishMode());
-        publish.setPublishRemark(dto.getPublishRemark().trim());
+        publish.setPublishMode(DorisPublishModeEnum.valueOf(publishMode.name()));
+        publish.setPublishRemark(StringUtils.trimToNull(dto.getPublishRemark()));
         publish.setKeyFields(serializeKeyFields(plan.getKeyFields()));
         publish.setDdlContent(plan.getDdlContent());
         publish.setDdlHash(sha256(plan.getDdlContent()));
@@ -483,7 +556,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
         return safeList(fields);
     }
 
-    private void validatePublishRequest(DimensionDorisPublishDTO dto, boolean publishing) {
+    private void validatePublishRequest(DimensionDorisPublishDTO dto) {
         if (dto == null) {
             throw new IllegalArgumentException("Doris 发布参数不能为空");
         }
@@ -492,12 +565,6 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
         }
         if (dto.getTableModel() == null) {
             throw new IllegalArgumentException("请选择 Doris 表类型");
-        }
-        if (dto.getPublishMode() == null) {
-            throw new IllegalArgumentException("请选择发布模式");
-        }
-        if (publishing && StringUtils.isBlank(dto.getPublishRemark())) {
-            throw new IllegalArgumentException("请输入发布备注");
         }
         if (StringUtils.length(dto.getPublishRemark()) > 2048) {
             throw new IllegalArgumentException("发布备注不能超过 2048 个字符");
@@ -531,6 +598,14 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
                 option.getMaxScale());
     }
 
+    private DdlPublishMode effectivePublishMode(DdlPlan plan) {
+        return plan.getPublishMode() == null ? DdlPublishMode.INCREMENTAL : plan.getPublishMode();
+    }
+
+    private DorisPublishModeEnum toPublishMode(DdlPlan plan) {
+        return DorisPublishModeEnum.valueOf(effectivePublishMode(plan).name());
+    }
+
     private DimensionDorisPublishVO toPublishVO(DimensionDorisPublishPO publish) {
         if (publish == null) {
             return null;
@@ -541,7 +616,8 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
             vo.setPhysicalSchema(null);
         }
         vo.setNoChanges(
-                StringUtils.startsWith(publish.getDdlContent(), "-- 当前 Doris 物理表结构与模型一致")
+                StringUtils.startsWith(publish.getDdlContent(), "-- 无需变更")
+                        || StringUtils.startsWith(publish.getDdlContent(), "-- 当前 Doris 物理表结构与模型一致")
                         || StringUtils.startsWith(publish.getDdlContent(), "-- 当前目标表结构与模型一致"));
         return vo;
     }

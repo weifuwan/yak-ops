@@ -18,6 +18,7 @@ import io.yak.ops.modeling.ddl.doris.model.DorisTableModel;
 import io.yak.ops.modeling.ddl.doris.model.DorisOptions;
 import io.yak.ops.modeling.ddl.model.DdlPublishMode;
 import io.yak.ops.modeling.ddl.model.DdlColumnDefinition;
+import io.yak.ops.modeling.ddl.model.DdlColumnMetadata;
 import io.yak.ops.modeling.ddl.model.DdlPlan;
 import io.yak.ops.modeling.ddl.model.DdlTableDefinition;
 import io.yak.ops.modeling.ddl.model.DdlRequest;
@@ -298,7 +299,41 @@ class DorisDialectTest {
     }
 
     @Test
-    void shouldTreatNullabilityChangesAsIncompatibleSchemaChanges() throws Exception {
+    void shouldTreatDorisStringVarcharAliasAsEquivalent() {
+        DdlGenerator generator = new DdlGenerator(
+                new TableSchemaBuilder(), new DdlFormatter());
+        DdlColumnDefinition expected = column(
+                "product_id", DdlDataType.STRING, null, null, null, true);
+        DdlColumnMetadata actual = new DdlColumnMetadata(
+                "product_id", "VARCHAR", 65533, 0, true, false);
+
+        assertTrue(generator.matches(actual, expected));
+    }
+
+    @Test
+    void shouldAutomaticallyRecreateForIncompatibleFieldTypeChanges() throws Exception {
+        when(catalog.getObject(any(Connection.class), any())).thenReturn(tableObject());
+        mockShowCreateTable("DUPLICATE");
+        when(catalog.listColumns(any(Connection.class), any())).thenReturn(Collections.singletonList(
+                new DataSourceCatalogColumn(
+                        "customer_id", "INT", Types.INTEGER, 10, 0, false, 1, false, null)));
+
+        DdlRequest request = request(
+                DorisTableModel.DUPLICATE,
+                DdlPublishMode.INCREMENTAL,
+                DorisTableModel.DUPLICATE,
+                Collections.singletonList("customer_id"),
+                Collections.singletonList(column(
+                        "customer_id", DdlDataType.BIGINT, null, null, null, false)));
+
+        DdlPlan plan = engine.plan(session, request);
+
+        assertEquals(DdlPublishMode.DROP_RECREATE, plan.getPublishMode());
+        assertTrue(plan.isRequiresConfirmation());
+    }
+
+    @Test
+    void shouldAutomaticallyRecreateForNullabilityChanges() throws Exception {
         when(catalog.getObject(any(Connection.class), any())).thenReturn(tableObject());
         mockShowCreateTable("DUPLICATE");
         when(catalog.listColumns(any(Connection.class), any())).thenReturn(Arrays.asList(
@@ -316,9 +351,11 @@ class DorisDialectTest {
                         column("customer_id", DdlDataType.BIGINT, null, null, null, false),
                         column("customer_name", DdlDataType.VARCHAR, 128, null, null, false)));
 
-        IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class, () -> engine.plan(session, request));
-        assertTrue(error.getMessage().contains("字段结构发生不兼容变化"));
+        DdlPlan plan = engine.plan(session, request);
+
+        assertEquals(DdlPublishMode.DROP_RECREATE, plan.getPublishMode());
+        assertTrue(plan.isRequiresConfirmation());
+        assertTrue(plan.getStatements().get(0).startsWith("DROP TABLE IF EXISTS"));
     }
 
     @Test
@@ -359,7 +396,7 @@ class DorisDialectTest {
     }
 
     @Test
-    void shouldProtectPartitionColumnsFromIncrementalDrop() throws Exception {
+    void shouldAutomaticallyRecreateWhenRemovingProtectedPartitionColumn() throws Exception {
         when(catalog.getObject(any(Connection.class), any())).thenReturn(tableObject());
         mockShowCreateTableDdl(
                 "CREATE TABLE `warehouse`.`dwd_order_detail` ("
@@ -383,10 +420,11 @@ class DorisDialectTest {
                 Collections.singletonList(column(
                         "customer_id", DdlDataType.BIGINT, null, null, null, true)));
 
-        IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class, () -> engine.plan(session, request));
+        DdlPlan plan = engine.plan(session, request);
 
-        assertTrue(error.getMessage().contains("分区或分桶字段"));
+        assertEquals(DdlPublishMode.DROP_RECREATE, plan.getPublishMode());
+        assertTrue(plan.isRequiresConfirmation());
+        assertEquals(Collections.singletonList("event_date"), plan.getDroppedColumns());
     }
 
     @Test
@@ -416,7 +454,7 @@ class DorisDialectTest {
     }
 
     @Test
-    void shouldRejectPhysicalTableModelMismatch() throws Exception {
+    void shouldAutomaticallyRecreateWhenTableModelChanges() throws Exception {
         when(catalog.getObject(any(Connection.class), any())).thenReturn(tableObject());
         mockShowCreateTable("DUPLICATE");
         when(catalog.listColumns(any(Connection.class), any())).thenReturn(Collections.singletonList(
@@ -433,10 +471,11 @@ class DorisDialectTest {
                 Collections.<String>emptyList(),
                 Collections.singletonList(primaryId));
 
-        IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class, () -> engine.plan(session, request));
+        DdlPlan plan = engine.plan(session, request);
 
-        assertTrue(error.getMessage().contains("与当前选择的 UNIQUE 不一致"));
+        assertEquals(DdlPublishMode.DROP_RECREATE, plan.getPublishMode());
+        assertTrue(plan.isRequiresConfirmation());
+        assertTrue(plan.getDdlContent().contains("DROP TABLE IF EXISTS"));
     }
 
     @Test

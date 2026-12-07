@@ -20,10 +20,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class DorisDialect extends AbstractDdlDialect {
 
-    private static final long INCREMENTAL_SCHEMA_VERIFY_TIMEOUT_MILLIS = 30_000L;
-    private static final long RECREATE_SCHEMA_VERIFY_TIMEOUT_MILLIS = 10_000L;
-    private static final long PHYSICAL_SCHEMA_VERIFY_INTERVAL_MILLIS = 500L;
-
     private final ModelValidator validator;
     private final SchemaPlanner planner;
     private final StatementExecutor executor;
@@ -71,47 +67,25 @@ public class DorisDialect extends AbstractDdlDialect {
         String tableName = request.getTable().getTableName();
         executor.execute(session.getConnection(), plan, database, tableName, publishId);
 
-        boolean recreate = request.getPublishMode() == DdlPublishMode.DROP_RECREATE;
+        DdlPublishMode publishMode = plan.getPublishMode() == null
+                ? request.getPublishMode()
+                : plan.getPublishMode();
+        boolean recreate = publishMode == DdlPublishMode.DROP_RECREATE;
         DorisTableModel expectedModel = request.getOptions(DorisOptions.class).getTableModel();
-        long timeout = recreate
-                ? RECREATE_SCHEMA_VERIFY_TIMEOUT_MILLIS
-                : INCREMENTAL_SCHEMA_VERIFY_TIMEOUT_MILLIS;
-        long deadline = System.currentTimeMillis() + timeout;
-        SchemaInspector.VerificationResult lastResult;
-
-        while (true) {
-            lastResult = inspector.verify(
-                    session.getConnection(),
-                    session.getCatalog(),
-                    request.getTable(),
-                    expectedModel,
-                    plan.getKeyFields(),
-                    generator,
-                    !recreate);
-            if (lastResult.isMatched()) {
-                return lastResult.getPhysicalSchema();
-            }
-
-            long remaining = deadline - System.currentTimeMillis();
-            if (remaining <= 0) {
-                break;
-            }
-            try {
-                Thread.sleep(Math.min(PHYSICAL_SCHEMA_VERIFY_INTERVAL_MILLIS, remaining));
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new SchemaVerificationException(
-                        "Doris DDL 已执行，但物理结构校验被中断。请先检查目标表，不要直接重复删除重建。",
-                        lastResult.getPhysicalSchema(),
-                        ex);
-            }
+        SchemaInspector.VerificationResult result = inspector.verify(
+                session.getConnection(),
+                session.getCatalog(),
+                request.getTable(),
+                expectedModel,
+                plan.getKeyFields(),
+                generator,
+                !recreate);
+        if (result.isMatched()) {
+            return result.getPhysicalSchema();
         }
 
-        String details = lastResult.getSummary();
-        String message = recreate
-                ? "Doris 已执行 DROP/CREATE，但新表物理结构校验未通过（等待 10 秒）。具体差异：" + details
-                        + "。请先检查目标表，不要直接重复删除重建。"
-                : "Doris DDL 已执行，但物理结构校验未通过（等待 30 秒）。具体差异：" + details;
-        throw new SchemaVerificationException(message, lastResult.getPhysicalSchema());
+        throw new SchemaVerificationException(
+                "Doris DDL 已执行，但物理结构校验未通过：" + result.getSummary(),
+                result.getPhysicalSchema());
     }
 }

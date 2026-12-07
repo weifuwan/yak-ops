@@ -113,28 +113,33 @@ class DimensionDorisServiceImplTest {
     }
 
     @Test
-    void shouldRequirePublishRemark() {
-        DimensionDorisPublishDTO dto = request();
-        dto.setPublishRemark(" ");
+    void shouldRequireConfirmationForAutomaticallyPlannedRecreate() throws Exception {
+        when(dimensionTableDao.queryById("table-id")).thenReturn(table());
+        when(dimensionTableFieldDao.queryList(any())).thenReturn(Collections.singletonList(
+                field("customer_id", DimensionDataTypeEnum.BIGINT)));
+        when(sessionFactory.open(any(DdlConnectionInfo.class)))
+                .thenReturn(new DdlSession("DORIS", connection, catalog, "warehouse"));
+        when(ddlEngine.plan(any(DdlSession.class), any(DdlRequest.class))).thenReturn(new DdlPlan(
+                "DROP TABLE IF EXISTS ...; CREATE TABLE ...",
+                Arrays.asList("DROP TABLE IF EXISTS ...", "CREATE TABLE ..."),
+                false,
+                Collections.singletonList("customer_id"),
+                true,
+                Collections.<String>emptyList(),
+                Collections.<String>emptyList(),
+                true,
+                false,
+                "SHOW CREATE TABLE ...",
+                null,
+                io.yak.ops.modeling.ddl.model.DdlPublishMode.DROP_RECREATE));
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
-                () -> service.publish("table-id", dto, dorisDatasource(), "tester"));
+                () -> service.publish("table-id", request(), dorisDatasource(), "tester"));
 
-        assertTrue(error.getMessage().contains("请输入发布备注"));
-    }
-
-    @Test
-    void shouldRequireConfirmationForDropRecreate() throws Exception {
-        DimensionDorisPublishDTO dto = request();
-        dto.setPublishMode(DorisPublishModeEnum.DROP_RECREATE);
-
-        IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class,
-                () -> service.publish("table-id", dto, dorisDatasource(), "tester"));
-
-        assertTrue(error.getMessage().contains("删除重建需要二次确认"));
-        verify(sessionFactory, never()).open(any(DdlConnectionInfo.class));
+        assertTrue(error.getMessage().contains("确认后发布"));
+        verify(publishRecordService, never()).createRunning(
+                eq("table-id"), any(DimensionDorisPublishPO.class), any());
     }
 
     @Test
@@ -229,32 +234,36 @@ class DimensionDorisServiceImplTest {
     }
 
     @Test
-    void shouldNotLoadHistoricalBaselineForDropRecreatePreview() throws Exception {
+    void shouldAlwaysLoadHistoricalBaselineForAutomaticPreview() throws Exception {
         DimensionDorisPublishDTO dto = request();
         dto.setPublishMode(DorisPublishModeEnum.DROP_RECREATE);
         when(dimensionTableDao.queryById("table-id")).thenReturn(table());
         when(dimensionTableFieldDao.queryList(any())).thenReturn(Collections.singletonList(
                 field("customer_id", DimensionDataTypeEnum.BIGINT)));
+        when(dimensionDorisPublishDao.queryLatestSuccessful(
+                anyString(), any(), anyString(), anyString())).thenReturn(null);
         when(sessionFactory.open(any(DdlConnectionInfo.class)))
                 .thenReturn(new DdlSession("DORIS", connection, catalog, "warehouse"));
         when(ddlEngine.plan(any(DdlSession.class), any(DdlRequest.class)))
                 .thenAnswer(invocation -> {
                     DdlRequest ddlRequest = (DdlRequest) invocation.getArguments()[1];
                     DorisOptions options = ddlRequest.getOptions(DorisOptions.class);
+                    assertEquals(io.yak.ops.modeling.ddl.model.DdlPublishMode.INCREMENTAL,
+                            ddlRequest.getPublishMode());
                     assertNull(options.getPreviousTableModel());
                     assertTrue(options.getPreviousKeyFields().isEmpty());
                     assertNull(options.getPreviousPhysicalSchema());
                     return new DdlPlan(
-                            "DROP TABLE IF EXISTS ...; CREATE TABLE ...",
-                            Arrays.asList("DROP TABLE IF EXISTS ...", "CREATE TABLE ..."),
+                            "CREATE TABLE ...",
+                            Collections.singletonList("CREATE TABLE ..."),
                             false,
                             Collections.singletonList("customer_id"));
                 });
 
         service.preview("table-id", dto, dorisDatasource());
 
-        verify(dimensionDorisPublishDao, never()).queryLatestSuccessful(
-                anyString(), any(), anyString(), anyString());
+        verify(dimensionDorisPublishDao).queryLatestSuccessful(
+                "table-id", 100, "warehouse", "dwd_order_detail");
     }
 
     @Test
@@ -285,7 +294,7 @@ class DimensionDorisServiceImplTest {
                 IllegalArgumentException.class,
                 () -> service.publish("table-id", request(), dorisDatasource(), "tester"));
 
-        assertTrue(error.getMessage().contains("需要二次确认"));
+        assertTrue(error.getMessage().contains("确认后发布"));
         verify(publishRecordService, never()).createRunning(
                 eq("table-id"), any(DimensionDorisPublishPO.class), any());
     }
@@ -321,7 +330,7 @@ class DimensionDorisServiceImplTest {
                 IllegalArgumentException.class,
                 () -> service.publish("table-id", dto, dorisDatasource(), "tester"));
 
-        assertTrue(error.getMessage().contains("物理表结构已变化"));
+        assertTrue(error.getMessage().contains("物理结构已变化"));
         verify(publishRecordService, never()).createRunning(
                 eq("table-id"), any(DimensionDorisPublishPO.class), any());
     }
