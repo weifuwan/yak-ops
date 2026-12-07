@@ -328,7 +328,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
                 any(), any(), eq("LOCAL_MINICLUSTER"))).thenReturn(true);
 
         DataSyncInstanceActionResultVO result =
-                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP);
+                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, true);
 
         assertEquals(DataSyncInstanceAction.STOP, result.getAction());
         assertEquals(42, result.getSourceInstanceId());
@@ -402,7 +402,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
                 eq(55L), eq("file:///yak-ops/savepoints/savepoint-42"), any(),
                 any(), any(), eq("LOCAL_MINICLUSTER"))).thenReturn(false, true);
 
-        instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP);
+        instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, true);
 
         verify(dataSyncRecoveryPointDao, times(2)).markAvailable(
                 eq(55L), eq("file:///yak-ops/savepoints/savepoint-42"), any(),
@@ -428,7 +428,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.markFailed(56L)).thenReturn(true);
 
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, true));
 
         verify(dataSyncRecoveryPointDao).markFailed(56L);
     }
@@ -444,7 +444,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(point);
 
         DataSyncInstanceActionResultVO result =
-                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP);
+                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.STOP, true);
 
         assertEquals(DataSyncInstanceAction.STOP, result.getAction());
         verifyNoInteractions(taskInstanceService);
@@ -462,7 +462,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableRecoveryPoint(55L));
 
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RESUME));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RESUME, true));
 
         verifyNoInteractions(executorService, taskInstanceService);
     }
@@ -478,9 +478,9 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableCheckpoint(57L));
 
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE, true));
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RERUN));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RERUN, true));
 
         verifyNoInteractions(executorService, taskInstanceService);
     }
@@ -523,7 +523,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.markUsed(55L, 99)).thenReturn(true);
 
         DataSyncInstanceActionResultVO result =
-                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RESUME);
+                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RESUME, true);
 
         assertEquals(99, result.getNewWorkflowInstanceId());
         verify(executorService).triggerDataSyncWorkflowInstance(
@@ -557,7 +557,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.markAllAvailableSuperseded(42)).thenReturn(true);
 
         DataSyncInstanceActionResultVO result =
-                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RERUN);
+                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RERUN, true);
 
         assertEquals(100, result.getNewWorkflowInstanceId());
         verify(executorService).triggerDataSyncWorkflowInstance(
@@ -588,7 +588,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.markAllAvailableSuperseded(42)).thenReturn(true);
 
         DataSyncInstanceActionResultVO result =
-                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE);
+                instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE, true);
 
         assertEquals(101, result.getNewWorkflowInstanceId());
         verify(executorService).triggerDataSyncWorkflowInstance(
@@ -613,7 +613,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableRecoveryPoint(55L));
 
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE, true));
 
         verifyNoInteractions(executorService, taskInstanceService);
     }
@@ -628,7 +628,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
 
         assertThrows(ServiceException.class,
-                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE));
+                () -> instanceService.performInstanceAction(user, PROJECT_CODE, 42, DataSyncInstanceAction.RECOVER_FAILURE, true));
 
         verifyNoInteractions(executorService);
     }

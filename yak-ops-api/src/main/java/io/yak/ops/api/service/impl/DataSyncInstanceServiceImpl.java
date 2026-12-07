@@ -313,12 +313,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         return toInstanceVOs(Collections.singletonList(instance)).get(0);
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action) {
-        return performInstanceAction(user, projectCode, instanceId, action, true);
-    }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -354,7 +349,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         DataSyncRecoveryPoint recoveryPoint = instance.getTaskExecuteType() == TaskExecuteType.STREAM
                 ? dataSyncRecoveryPointDao.queryByTaskInstanceId(instanceId)
                 : null;
-        boolean recoveryPointAvailable = hasUsableRecoveryPoint(recoveryPoint);
+        boolean recoveryPointAvailable = (recoveryPoint != null && recoveryPoint.isUsable());
 
         List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
                 instance, workflow, taskReleaseState, recoveryPointAvailable);
@@ -529,7 +524,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
             dataSyncRecoveryPointDao.queryByTaskInstanceIds(instanceIds).forEach(point -> {
                 DataSyncRecoveryPoint existing = recoveryPoints.get(point.getTaskInstanceId());
                 if (existing == null
-                        || (hasUsableRecoveryPoint(point) && !hasUsableRecoveryPoint(existing))) {
+                        || (point.isUsable() && !existing.isUsable())) {
                     recoveryPoints.put(point.getTaskInstanceId(), point);
                 }
             });
@@ -575,7 +570,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
         List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
-                instance, workflow, taskReleaseState, hasUsableRecoveryPoint(recoveryPoint));
+                instance, workflow, taskReleaseState, (recoveryPoint != null && recoveryPoint.isUsable()));
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
                 .definitionId(String.valueOf(instance.getTaskCode()))
@@ -589,7 +584,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 .status(instance.getState())
                 .workflowStatus(workflow == null ? null : workflow.getState())
                 .availableActions(availableActions)
-                .recoveryPointAvailable(hasUsableRecoveryPoint(recoveryPoint))
+                .recoveryPointAvailable((recoveryPoint != null && recoveryPoint.isUsable()))
                 .recoveryPointTime(recoveryPoint == null
                         ? null
                         : (recoveryPoint.getCompletedAt() == null
@@ -612,12 +607,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 .build();
     }
 
-    private static boolean hasUsableRecoveryPoint(DataSyncRecoveryPoint recoveryPoint) {
-        return recoveryPoint != null
-                && "AVAILABLE".equals(recoveryPoint.getState())
-                && recoveryPoint.getRestorePath() != null
-                && !recoveryPoint.getRestorePath().trim().isEmpty();
-    }
+
 
     private static String recoveryUnavailableReason(
             boolean recoveryRequired, DataSyncRecoveryPoint recoveryPoint) {
@@ -642,7 +632,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         if ("EXPIRED".equals(recoveryPoint.getState())) {
             return "恢复点已过期";
         }
-        if ("AVAILABLE".equals(recoveryPoint.getState()) && !hasUsableRecoveryPoint(recoveryPoint)) {
+        if ("AVAILABLE".equals(recoveryPoint.getState()) && !recoveryPoint.isUsable()) {
             return "恢复点路径不可用";
         }
         return "当前实例没有可用恢复点";

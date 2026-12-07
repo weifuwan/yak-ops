@@ -41,9 +41,6 @@ public interface DataSyncInstanceService {
     DataSyncInstanceVO getInstance(User user, long projectCode, int instanceId);
 
     DataSyncInstanceActionResultVO performInstanceAction(
-            User user, long projectCode, int instanceId, DataSyncInstanceAction action);
-
-    DataSyncInstanceActionResultVO performInstanceAction(
             User user, long projectCode, int instanceId, DataSyncInstanceAction action, boolean savepoint);
 
     DataSyncExecutionReportVO getInstanceReport(User user, long projectCode, int instanceId);
