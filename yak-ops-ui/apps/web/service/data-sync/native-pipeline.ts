@@ -379,6 +379,9 @@ const DEFAULT_CHECKPOINT_CONFIG: Record<string, unknown> = {
   "execution.checkpointing.num-retained": 3,
   "execution.checkpointing.externalized-checkpoint-retention": "RETAIN_ON_CANCELLATION",
   "execution.checkpointing.storage": "filesystem",
+  "restart-strategy.type": "fixed-delay",
+  "restart-strategy.fixed-delay.attempts": 3,
+  "restart-strategy.fixed-delay.delay": "10s",
 };
 
 function withDefaultCheckpointConfig(definition: PipelineDefinition): PipelineDefinition {
@@ -390,7 +393,11 @@ function withDefaultCheckpointConfig(definition: PipelineDefinition): PipelineDe
   if (definition.pipeline["execution.runtime-mode"] !== "STREAMING") {
     const flinkConf = object(configured) ? { ...configured } : {};
     for (const key of Object.keys(flinkConf)) {
-      if (key.startsWith("execution.checkpointing.") || key === "state.checkpoints.dir") {
+      if (
+        key.startsWith("execution.checkpointing.") ||
+        key.startsWith("restart-strategy.") ||
+        key === "state.checkpoints.dir"
+      ) {
         delete flinkConf[key];
       }
     }
