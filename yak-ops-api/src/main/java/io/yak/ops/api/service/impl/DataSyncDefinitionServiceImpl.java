@@ -139,7 +139,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         List<Long> taskCodes = null;
         if (scope != null) {
             taskCodes = taskDefinitionDao.queryDataSyncOverview(projectCode).stream()
-                    .filter(task -> scope == taskScope(task.getTaskParams()))
+                    .filter(task -> scope == taskScope(parseTaskParameters(task.getTaskParams())))
                     .map(DataSyncOverviewTaskRow::getTaskCode)
                     .collect(Collectors.toList());
             if (taskCodes.isEmpty()) {
@@ -279,14 +279,15 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 }
             }
 
-            DataSyncScope scope = taskScope(task.getTaskParams());
+            JsonNode parameters = parseTaskParameters(task.getTaskParams());
+            DataSyncScope scope = taskScope(parameters);
             if (scope == null) {
                 unreadable++;
                 continue;
             }
             int index = scope == DataSyncScope.DATABASE ? 0
                     : scope == DataSyncScope.MULTI_TABLE ? 1 : 2;
-            JsonNode definition = JSONUtils.parseObject(task.getTaskParams()).path("definition");
+            JsonNode definition = parameters.path("definition");
             String mode = definition.path("pipeline").path("execution.runtime-mode").asText("");
             distribution[index]["BATCH".equals(mode) ? 0 : 1]++;
         }
@@ -333,9 +334,19 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 .build();
     }
 
-    private static DataSyncScope taskScope(String taskParams) {
+    private static JsonNode parseTaskParameters(String taskParams) {
         try {
-            JsonNode parameters = JSONUtils.parseObject(taskParams);
+            return JSONUtils.parseObject(taskParams);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static DataSyncScope taskScope(JsonNode parameters) {
+        if (parameters == null) {
+            return null;
+        }
+        try {
             JsonNode explicitScope = parameters.path("scope");
             if (explicitScope.isTextual()) {
                 return DataSyncScope.valueOf(explicitScope.asText());
@@ -352,7 +363,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 return DataSyncScope.MULTI_TABLE;
             }
             return sources[0].endsWith(".\\.*") ? DataSyncScope.DATABASE : DataSyncScope.SINGLE_TABLE;
-        } catch (RuntimeException error) {
+        } catch (IllegalArgumentException ignored) {
             return null;
         }
     }
@@ -367,18 +378,17 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Override
     public String preview(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
-        DataSource[] dataSources = validate(request.getName(), request.getParameters(), projectCode);
+        DataSources dataSources = validateAndResolveDataSources(
+                request.getName(), request.getParameters(), projectCode);
         return pipelineBuilder.preview(
-                request.getParameters().path("definition"),
-                toDataSourceParameters(dataSources[0]),
-                toDataSourceParameters(dataSources[1]));
+                request.getParameters().path("definition"), dataSources.source, dataSources.sink);
     }
 
     @Override
     @Transactional
     public DataSyncTaskVO createTask(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
-        validate(request.getName(), request.getParameters(), projectCode);
+        validateAndResolveDataSources(request.getName(), request.getParameters(), projectCode);
         long taskCode = CodeGenerateUtils.genCode();
         TaskDefinitionLog task = newTask(taskCode, user, projectCode, request);
         WorkflowTaskRelationLog relation = newRelation(taskCode, Constants.VERSION_FIRST, task.getName());
@@ -406,7 +416,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         JsonNode parameters = request.getParameters() == null
                 ? JSONUtils.parseObject(original.getTaskParams())
                 : request.getParameters();
-        validate(request.getName(), parameters, projectCode);
+        validateAndResolveDataSources(request.getName(), parameters, projectCode);
         DataSyncTaskRequest effective = new DataSyncTaskRequest();
         effective.setName(request.getName());
         effective.setRemark(request.getRemark());
@@ -442,7 +452,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 || request.getExpectedRevision() != definition.getVersion()) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "version");
         }
-        validate(definition.getName(), JSONUtils.parseObject(definition.getTaskParams()), projectCode);
+        validateAndResolveDataSources(definition.getName(), JSONUtils.parseObject(definition.getTaskParams()), projectCode);
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
         workflowDefinitionService.onlineWorkflowDefinition(user, projectCode, workflow.getCode());
         return getTask(user, projectCode, taskCode);
@@ -602,19 +612,16 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         return toTaskVersionVO(historical);
     }
 
-    private static DataSyncTaskVersionVO toTaskVersionSummary(TaskDefinition definition) {
+
+
+    private static DataSyncTaskVersionVO toTaskVersionVO(TaskDefinition definition) {
         return DataSyncTaskVersionVO.builder()
                 .definitionId(String.valueOf(definition.getCode()))
                 .version(definition.getVersion())
                 .createBy(String.valueOf(definition.getUserId()))
                 .createTime(definition.getCreateTime())
+                .parameters(JSONUtils.parseObject(definition.getTaskParams()))
                 .build();
-    }
-
-    private static DataSyncTaskVersionVO toTaskVersionVO(TaskDefinition definition) {
-        DataSyncTaskVersionVO result = toTaskVersionSummary(definition);
-        result.setParameters(JSONUtils.parseObject(definition.getTaskParams()));
-        return result;
     }
 
     private void authorizeRead(User user, long projectCode) {
@@ -710,7 +717,8 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 .build();
     }
 
-    private DataSource[] validate(String name, JsonNode parameters, long projectCode) {
+    private DataSources validateAndResolveDataSources(
+            String name, JsonNode parameters, long projectCode) {
         if (name == null || name.trim().isEmpty()) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "name");
         }
@@ -721,15 +729,15 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             DataSyncParameters params = (DataSyncParameters) TaskPluginManager.parseTaskParameters(
                     TASK_TYPE, JSONUtils.toJsonString(parameters));
             params.validate();
-        } catch (IllegalArgumentException | ClassCastException e) {
-            String reason = e.getMessage();
+        } catch (IllegalArgumentException | ClassCastException error) {
+            String reason = error.getMessage();
             if (reason == null || reason.trim().isEmpty()) {
                 reason = "invalid pipeline definition";
             }
             log.warn("Invalid DATA_SYNC parameters: {}", reason);
-            throw new ServiceException(
-                    Status.REQUEST_PARAMS_NOT_VALID_ERROR, "parameters: " + reason);
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "parameters: " + reason);
         }
+
         JsonNode definition = parameters.path("definition");
         int sourceId = definition.path("source").path("datasource-id").asInt();
         int targetId = definition.path("sink").path("datasource-id").asInt();
@@ -738,18 +746,29 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         if (source == null || sink == null) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
+
+        DataSourceParameters sourceParameters = toDataSourceParameters(source);
+        DataSourceParameters sinkParameters = toDataSourceParameters(sink);
         try {
-            DataSourceParameters sourceParameters = toDataSourceParameters(source);
-            DataSourceParameters sinkParameters = toDataSourceParameters(sink);
             connectorRegistry.validateConnectorOptions(definition, sourceParameters, sinkParameters);
-        } catch (RuntimeException error) {
+        } catch (IllegalArgumentException error) {
             String reason = error.getMessage();
             log.warn("Invalid DATA_SYNC connector configuration: {}", reason);
             throw new ServiceException(
                     Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                     "datasource type: " + (reason == null ? "unsupported connector" : reason));
         }
-        return new DataSource[]{source, sink};
+        return new DataSources(sourceParameters, sinkParameters);
+    }
+
+    private static final class DataSources {
+        private final DataSourceParameters source;
+        private final DataSourceParameters sink;
+
+        private DataSources(DataSourceParameters source, DataSourceParameters sink) {
+            this.source = source;
+            this.sink = sink;
+        }
     }
 
     private static DataSourceParameters toDataSourceParameters(DataSource dataSource) {
