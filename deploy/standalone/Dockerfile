@@ -35,6 +35,8 @@ RUN --mount=type=cache,id=yak-ops-maven-cache,target=/root/.m2/repository,sharin
     MAVEN_OPTS="${MAVEN_OPTS}" mvn -B -s /root/.m2/settings.xml -Pstaging -Dmaven.test.skip=true \
       -pl yak-ops-standalone-server -am clean package \
     && bash deploy/standalone/verify-cdc-packaging.sh \
+      /workspace/yak-ops-standalone-server/target/standalone-server/libs \
+    && bash deploy/standalone/verify-flink-runtime-packaging.sh \
       /workspace/yak-ops-standalone-server/target/standalone-server/libs
 
 # Yak Ops uses sudo/useradd inside the container for Linux tenant execution.
