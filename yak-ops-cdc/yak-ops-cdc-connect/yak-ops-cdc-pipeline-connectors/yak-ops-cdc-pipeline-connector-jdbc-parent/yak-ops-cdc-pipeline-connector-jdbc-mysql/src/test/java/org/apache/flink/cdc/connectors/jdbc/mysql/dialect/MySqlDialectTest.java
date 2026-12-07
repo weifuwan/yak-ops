@@ -6,7 +6,6 @@ import org.apache.flink.cdc.common.schema.Column;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypes;
-import org.apache.flink.cdc.connectors.jdbc.dialect.JdbcColumn;
 import org.apache.flink.cdc.connectors.jdbc.mysql.type.MySqlTypeTransformer;
 
 import org.junit.jupiter.api.Test;
@@ -18,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Regression tests for MySQL DDL column types and nullability. */
-class MySqlStmtCreatorFactoryTest {
+class MySqlDialectTest {
 
-    private static final MySqlStmtCreatorFactory FACTORY = MySqlStmtCreatorFactory.INSTANCE;
+    private static final MySqlDialect DIALECT = new MySqlDialect();
     private static final TableId TABLE_ID =
             TableId.tableId("yak_e2e_target", "orders_flink_cdc");
 
@@ -42,7 +41,7 @@ class MySqlStmtCreatorFactoryTest {
                         .primaryKey("id")
                         .build();
 
-        String ddl = FACTORY.buildCreateTableSql(TABLE_ID, schema, true);
+        String ddl = DIALECT.buildCreateTableSql(TABLE_ID, schema, true);
 
         assertTrue(ddl.contains("CREATE TABLE IF NOT EXISTS"), ddl);
         assertTrue(ddl.contains("`id` BIGINT NOT NULL"), ddl);
@@ -209,11 +208,7 @@ class MySqlStmtCreatorFactoryTest {
     }
 
     private static void assertType(DataType logicalType, String expectedType, boolean nullable) {
-        JdbcColumn.Builder builder = new JdbcColumn.Builder();
-        logicalType.accept(new MySqlTypeTransformer(builder));
-        JdbcColumn jdbcColumn = builder.build();
-        assertEquals(expectedType, jdbcColumn.getColumnType());
-        assertEquals(nullable, jdbcColumn.isNullable());
-        assertFalse(jdbcColumn.getColumnType().contains("NOT NULL"));
+        assertEquals(expectedType, logicalType.accept(new MySqlTypeTransformer()));
+        assertEquals(nullable, logicalType.isNullable());
     }
 }

@@ -2,16 +2,28 @@ package org.apache.flink.cdc.connectors.jdbc.mysql.dialect;
 
 import org.apache.flink.cdc.common.event.AddColumnEvent;
 import org.apache.flink.cdc.common.event.TableId;
+import org.apache.flink.cdc.common.schema.Column;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataType;
-import org.apache.flink.cdc.connectors.jdbc.mysql.converter.MySqlRowConverter;
+import org.apache.flink.cdc.common.utils.StringUtils;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.JdbcRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
+import org.apache.flink.cdc.connectors.jdbc.mysql.converter.MySqlRowConverter;
+import org.apache.flink.cdc.connectors.jdbc.mysql.type.MySqlTypeTransformer;
+
+import org.apache.flink.shaded.guava31.com.google.common.collect.ImmutableSet;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
-/** MySQL SQL dialect; no connection or DDL execution is owned by this class. */
+/** MySQL SQL dialect and JDBC type mapping. */
 public class MySqlDialect implements JdbcDialect {
+
+    private static final String RENAME_DDL = "ALTER TABLE %s RENAME COLUMN `%s` TO `%s`;";
+    private static final String DROP_COLUMN_DDL = "ALTER TABLE %s DROP COLUMN `%s`;";
+    private static final Set<String> COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE =
+            ImmutableSet.of("BLOB", "TEXT", "GEOMETRY", "JSON");
 
     @Override
     public String dialectName() {
@@ -30,50 +42,151 @@ public class MySqlDialect implements JdbcDialect {
 
     @Override
     public String getUpsertStatement(TableId tableId, Schema schema) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildUpsertSql(tableId, schema.getColumns());
+        List<Column> columns = schema.getColumns();
+        String columnNames = columns.stream().map(Column::getName).collect(Collectors.joining(", "));
+        String placeholders = columns.stream().map(column -> "?").collect(Collectors.joining(", "));
+        String updates =
+                columns.stream()
+                        .map(column -> column.getName() + " = VALUES(" + column.getName() + ")")
+                        .collect(Collectors.joining(", "));
+        return "INSERT INTO "
+                + tableId.identifier()
+                + " ("
+                + columnNames
+                + ") VALUES ("
+                + placeholders
+                + ") ON DUPLICATE KEY UPDATE "
+                + updates
+                + ";";
     }
 
     @Override
     public String getDeleteStatement(TableId tableId, Schema schema) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildDeleteSql(
-                tableId,
-                schema.primaryKeys().isEmpty() ? schema.getColumnNames() : schema.primaryKeys());
+        List<String> deleteColumns =
+                schema.primaryKeys().isEmpty() ? schema.getColumnNames() : schema.primaryKeys();
+        String predicates =
+                deleteColumns.stream()
+                        .map(column -> column + " = ?")
+                        .collect(Collectors.joining(" AND "));
+        return "DELETE FROM " + tableId.identifier() + " WHERE " + predicates;
     }
 
     @Override
     public String buildCreateTableSql(TableId tableId, Schema schema, boolean ignoreIfExists) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildCreateTableSql(
-                tableId, schema, ignoreIfExists);
+        String columns =
+                schema.getColumns().stream()
+                        .map(this::buildColumnStmt)
+                        .collect(Collectors.joining(",\n"));
+        StringBuilder sql =
+                new StringBuilder("CREATE TABLE ")
+                        .append(ignoreIfExists ? "IF NOT EXISTS " : "")
+                        .append(tableId.identifier())
+                        .append(" (\n")
+                        .append(columns);
+        if (!schema.primaryKeys().isEmpty()) {
+            String primaryKeys =
+                    schema.primaryKeys().stream()
+                            .map(key -> "`" + key + "`")
+                            .collect(Collectors.joining(", "));
+            sql.append(",\nPRIMARY KEY (").append(primaryKeys).append(")");
+        }
+        return sql.append("\n);").toString();
     }
 
     @Override
     public String buildAlterAddColumnsSql(
             TableId tableId, List<AddColumnEvent.ColumnWithPosition> addedColumns) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildAlterAddColumnsSql(tableId, addedColumns);
+        String columns =
+                addedColumns.stream()
+                        .map(this::buildAddColumnStmt)
+                        .collect(Collectors.joining(", "));
+        return "ALTER TABLE " + tableId.identifier() + " " + columns + ";";
     }
 
     @Override
     public String buildRenameColumnSql(TableId tableId, String oldName, String newName) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildRenameColumnSql(tableId, oldName, newName);
+        return String.format(RENAME_DDL, tableId.identifier(), oldName, newName);
     }
 
     @Override
     public String buildDropColumnSql(TableId tableId, String columnName) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildDropColumnSql(tableId, columnName);
+        return String.format(DROP_COLUMN_DDL, tableId.identifier(), columnName);
     }
 
     @Override
     public String buildAlterColumnTypeSql(TableId tableId, String name, DataType type) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildAlterColumnTypeSql(tableId, name, type);
+        return "ALTER TABLE "
+                + tableId.identifier()
+                + " MODIFY COLUMN `"
+                + name
+                + "` "
+                + columnTypeDefinition(type)
+                + ";";
     }
 
     @Override
     public String buildTruncateTableSql(TableId tableId) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildTruncateTableSql(tableId);
+        return "TRUNCATE TABLE " + tableId.identifier() + ";";
     }
 
     @Override
     public String buildDropTableSql(TableId tableId, boolean ignoreIfNotExists) {
-        return MySqlStmtCreatorFactory.INSTANCE.buildDropTableSql(tableId, ignoreIfNotExists);
+        return "DROP TABLE "
+                + (ignoreIfNotExists ? "IF EXISTS " : "")
+                + tableId.identifier()
+                + ";";
+    }
+
+    public String buildColumnStmt(Column column) {
+        StringBuilder sql =
+                new StringBuilder("`")
+                        .append(column.getName())
+                        .append("` ")
+                        .append(columnTypeDefinition(column.getType()));
+
+        if (!StringUtils.isNullOrWhitespaceOnly(column.getComment())) {
+            sql.append(String.format(" COMMENT '%s'", column.getComment()));
+        }
+        String type = toMySqlType(column.getType());
+        if (!COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(type)
+                && !StringUtils.isNullOrWhitespaceOnly(column.getDefaultValueExpression())) {
+            sql.append(String.format(" DEFAULT '%s'", column.getDefaultValueExpression()));
+        }
+        return sql.toString();
+    }
+
+    private String buildAddColumnStmt(AddColumnEvent.ColumnWithPosition position) {
+        Column column = position.getAddColumn();
+        StringBuilder sql =
+                new StringBuilder("ADD COLUMN `")
+                        .append(column.getName())
+                        .append("` ")
+                        .append(columnTypeDefinition(column.getType()));
+        if (column.getComment() != null) {
+            sql.append(" COMMENT '").append(column.getComment()).append("'");
+        }
+        switch (position.getPosition()) {
+            case FIRST:
+                sql.append(" FIRST");
+                break;
+            case AFTER:
+                sql.append(" AFTER `").append(position.getExistedColumnName()).append("`");
+                break;
+            case BEFORE:
+                sql.append(" BEFORE `").append(position.getExistedColumnName()).append("`");
+                break;
+            case LAST:
+            default:
+                break;
+        }
+        return sql.toString();
+    }
+
+    private static String columnTypeDefinition(DataType type) {
+        return toMySqlType(type) + (type.isNullable() ? "" : " NOT NULL");
+    }
+
+    private static String toMySqlType(DataType type) {
+        return type.accept(new MySqlTypeTransformer());
     }
 }
