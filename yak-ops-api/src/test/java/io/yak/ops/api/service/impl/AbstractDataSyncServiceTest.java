@@ -135,7 +135,7 @@ abstract class AbstractDataSyncServiceTest {
                 .thenAnswer(invocation -> Optional.of(onlineWorkflow(invocation.getArgument(0))));
     }
 
-    private static DataSyncExecutionDailyRow dailyRow(String day, int executeType, int state, long count) {
+    protected static DataSyncExecutionDailyRow dailyRow(String day, int executeType, int state, long count) {
         DataSyncExecutionDailyRow row = new DataSyncExecutionDailyRow();
         row.setBucketDate(day);
         row.setExecuteType(executeType);
@@ -144,7 +144,7 @@ abstract class AbstractDataSyncServiceTest {
         return row;
     }
 
-    private static DataSyncOverviewTaskRow overviewTask(String params, ReleaseState release, int state) {
+    protected static DataSyncOverviewTaskRow overviewTask(String params, ReleaseState release, int state) {
         DataSyncOverviewTaskRow row = new DataSyncOverviewTaskRow();
         row.setTaskParams(params);
         row.setReleaseState(release.getCode());
@@ -152,20 +152,20 @@ abstract class AbstractDataSyncServiceTest {
         return row;
     }
 
-    private static DataSyncPublishRequest publication(int version) {
+    protected static DataSyncPublishRequest publication(int version) {
         DataSyncPublishRequest request = new DataSyncPublishRequest();
         request.setVersion(version);
         request.setExpectedRevision(version);
         return request;
     }
 
-    private static User testUser() {
+    protected static User testUser() {
         User user = new User();
         user.setId(1);
         return user;
     }
 
-    private void prepareDataSyncTask(ReleaseState releaseState) {
+    protected void prepareDataSyncTask(ReleaseState releaseState) {
         TaskDefinition task = taskDefinition(99L);
         task.setVersion(4);
         task.setName("order_sync");
@@ -187,12 +187,12 @@ abstract class AbstractDataSyncServiceTest {
         when(dataSourceDao.queryByIdAndProjectCode(2, PROJECT_CODE)).thenReturn(mysql);
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode validParameters() {
+    protected static com.fasterxml.jackson.databind.JsonNode validParameters() {
         return JSONUtils.parseObject(
                 "{\"definition\":{\"source\":{\"type\":\"mysql\",\"datasource-id\":\"1\",\"tables\":\"src_db.orders\",\"scan.startup.mode\":\"initial\"},\"sink\":{\"type\":\"jdbc\",\"datasource-id\":\"2\",\"exclude.schema.changes\":[\"drop.column\"]},\"route\":[{\"source-table\":\"src_db.orders\",\"sink-table\":\"dst_db.orders\"}],\"pipeline\":{\"execution.runtime-mode\":\"STREAMING\"}}}");
     }
 
-    private static TaskDefinition taskDefinition(long taskCode) {
+    protected static TaskDefinition taskDefinition(long taskCode) {
         TaskDefinition task = new TaskDefinition();
         task.setCode(taskCode);
         task.setProjectCode(PROJECT_CODE);
@@ -201,7 +201,7 @@ abstract class AbstractDataSyncServiceTest {
         return task;
     }
 
-    private static WorkflowDefinition workflow(long code, long taskCode) {
+    protected static WorkflowDefinition workflow(long code, long taskCode) {
         WorkflowDefinition workflow = new WorkflowDefinition();
         workflow.setCode(code);
         workflow.setProjectCode(PROJECT_CODE);
@@ -211,13 +211,13 @@ abstract class AbstractDataSyncServiceTest {
         return workflow;
     }
 
-    private static WorkflowDefinition onlineWorkflow(long code) {
+    protected static WorkflowDefinition onlineWorkflow(long code) {
         WorkflowDefinition workflow = workflow(code, 99L);
         workflow.setReleaseState(ReleaseState.ONLINE);
         return workflow;
     }
 
-    private static WorkflowTaskRelation relation(long workflowCode, long taskCode) {
+    protected static WorkflowTaskRelation relation(long workflowCode, long taskCode) {
         WorkflowTaskRelation relation = new WorkflowTaskRelation();
         relation.setWorkflowDefinitionCode(workflowCode);
         relation.setProjectCode(PROJECT_CODE);
@@ -226,7 +226,7 @@ abstract class AbstractDataSyncServiceTest {
         return relation;
     }
 
-    private static TaskInstance taskInstance(int id) {
+    protected static TaskInstance taskInstance(int id) {
         TaskInstance instance = new TaskInstance();
         instance.setId(id);
         instance.setProjectCode(PROJECT_CODE);
@@ -236,7 +236,7 @@ abstract class AbstractDataSyncServiceTest {
         return instance;
     }
 
-    private static TaskInstance streamTaskInstance(int id, TaskExecutionStatus state) {
+    protected static TaskInstance streamTaskInstance(int id, TaskExecutionStatus state) {
         TaskInstance instance = taskInstance(id);
         instance.setTaskExecuteType(TaskExecuteType.STREAM);
         instance.setTaskDefinitionVersion(4);
@@ -245,7 +245,7 @@ abstract class AbstractDataSyncServiceTest {
         return instance;
     }
 
-    private static WorkflowInstance actionWorkflow(int id, WorkflowExecutionStatus state) {
+    protected static WorkflowInstance actionWorkflow(int id, WorkflowExecutionStatus state) {
         WorkflowInstance workflow = new WorkflowInstance();
         workflow.setId(id);
         workflow.setProjectCode(PROJECT_CODE);
@@ -258,14 +258,14 @@ abstract class AbstractDataSyncServiceTest {
         return workflow;
     }
 
-    private static WorkflowDefinition workflowVersion(int version) {
+    protected static WorkflowDefinition workflowVersion(int version) {
         WorkflowDefinition definition = workflow(101L, 99L);
         definition.setVersion(version);
         definition.setReleaseState(ReleaseState.OFFLINE);
         return definition;
     }
 
-    private static DataSyncRecoveryPoint availableCheckpoint(long id) {
+    protected static DataSyncRecoveryPoint availableCheckpoint(long id) {
         DataSyncRecoveryPoint point = new DataSyncRecoveryPoint();
         point.setId(id);
         point.setTaskInstanceId(42);
@@ -284,7 +284,7 @@ abstract class AbstractDataSyncServiceTest {
         return point;
     }
 
-    private static DataSyncRecoveryPoint availableRecoveryPoint(long id) {
+    protected static DataSyncRecoveryPoint availableRecoveryPoint(long id) {
         DataSyncRecoveryPoint point = new DataSyncRecoveryPoint();
         point.setId(id);
         point.setTaskInstanceId(42);
