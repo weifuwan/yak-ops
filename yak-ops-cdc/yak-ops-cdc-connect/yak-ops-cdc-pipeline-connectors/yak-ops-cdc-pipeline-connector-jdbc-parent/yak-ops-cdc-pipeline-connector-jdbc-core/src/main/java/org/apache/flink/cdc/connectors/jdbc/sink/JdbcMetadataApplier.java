@@ -28,7 +28,10 @@ public class JdbcMetadataApplier implements MetadataApplier {
 
     @Override
     public void applySchemaChange(SchemaChangeEvent event) {
-        LOG.info("Applying {} to JDBC table {}", event.getClass().getSimpleName(), event.tableId());
+        LOG.info(
+                "Applying {} to JDBC table {}",
+                event.getClass().getSimpleName(),
+                event.tableId());
         try {
             if (event instanceof CreateTableEvent) {
                 catalog.createTable((CreateTableEvent) event, true);

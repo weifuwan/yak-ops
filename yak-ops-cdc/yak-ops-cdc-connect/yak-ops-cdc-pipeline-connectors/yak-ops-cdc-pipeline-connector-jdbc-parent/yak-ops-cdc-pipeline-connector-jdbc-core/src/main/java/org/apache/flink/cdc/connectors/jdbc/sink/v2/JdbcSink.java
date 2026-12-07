@@ -9,7 +9,6 @@ import org.apache.flink.connector.jdbc.JdbcConnectionOptions;
 import org.apache.flink.connector.jdbc.datasource.connections.JdbcConnectionProvider;
 import org.apache.flink.connector.jdbc.internal.JdbcOutputSerializer;
 
-
 import java.io.IOException;
 
 /** JDBC Sink V2 implementation. */
@@ -56,5 +55,4 @@ public class JdbcSink<IN> implements Sink<IN> {
                 dialect,
                 sinkConfig);
     }
-
 }

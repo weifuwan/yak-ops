@@ -1,11 +1,11 @@
 package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
-import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.JdbcRowConverter;
@@ -64,7 +64,8 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
         checkNotNull(sinkConfig, "sinkConfig must be defined");
         this.metricGroup = initContext.metricGroup();
         this.committedRecords = this.metricGroup.counter("numCommittedRecords");
-        this.rowConverter = checkNotNull(dialect.createRowConverter(), "JDBC row converter is required");
+        this.rowConverter =
+                checkNotNull(dialect.createRowConverter(), "JDBC row converter is required");
         int maxOpenTables =
                 connectionOptions == null ? 1 : sinkConfig.getWriteMaxOpenTables();
         this.tableWriters =
@@ -126,5 +127,4 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
     public void close() throws Exception {
         flush(true);
     }
-
 }

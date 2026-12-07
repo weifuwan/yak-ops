@@ -59,7 +59,6 @@ public class JdbcSinkBuilder<IN> {
     }
 
     private JdbcSink<IN> build(JdbcConnectionProvider connectionProvider) {
-
         return new JdbcSink<>(
                 executionOptions,
                 connectionOptions,
