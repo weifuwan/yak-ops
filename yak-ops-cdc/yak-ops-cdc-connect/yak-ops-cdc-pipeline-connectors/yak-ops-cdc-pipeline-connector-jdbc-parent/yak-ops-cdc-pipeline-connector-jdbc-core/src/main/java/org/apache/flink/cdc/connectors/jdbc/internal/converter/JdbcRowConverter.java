@@ -11,9 +11,4 @@ import java.util.List;
 public interface JdbcRowConverter extends Serializable {
     JdbcStatementBuilder<JdbcRowData> createStatementBuilder(
             Schema tableSchema, List<String> statementColumns, List<String> rowColumns);
-
-    default JdbcStatementBuilder<JdbcRowData> createStatementBuilder(
-            List<String> statementColumns, List<String> rowColumns) {
-        return createStatementBuilder(null, statementColumns, rowColumns);
-    }
 }

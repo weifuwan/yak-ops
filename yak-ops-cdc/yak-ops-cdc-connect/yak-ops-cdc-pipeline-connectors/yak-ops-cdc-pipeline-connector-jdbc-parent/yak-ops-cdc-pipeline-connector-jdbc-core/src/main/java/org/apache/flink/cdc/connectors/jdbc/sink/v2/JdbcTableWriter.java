@@ -25,21 +25,6 @@ public class JdbcTableWriter implements AutoCloseable {
     private long pendingRecords;
 
     public JdbcTableWriter(
-            TableId tableId, Schema schema, JdbcOutputFormatBuilder outputFormatBuilder)
-            throws IOException {
-        this(tableId, schema, outputFormatBuilder, null, null);
-    }
-
-    public JdbcTableWriter(
-            TableId tableId,
-            Schema schema,
-            JdbcOutputFormatBuilder outputFormatBuilder,
-            MetricGroup parentMetricGroup)
-            throws IOException {
-        this(tableId, schema, outputFormatBuilder, parentMetricGroup, null);
-    }
-
-    public JdbcTableWriter(
             TableId tableId,
             Schema schema,
             JdbcOutputFormatBuilder outputFormatBuilder,
@@ -59,13 +44,6 @@ public class JdbcTableWriter implements AutoCloseable {
                         .counter(COMMITTED_RECORDS);
     }
 
-    public TableId getTableId() {
-        return tableId;
-    }
-
-    public Schema getSchema() {
-        return schema;
-    }
 
     public void write(JdbcRowData rowData) throws IOException {
         checkArgument(tableId.equals(rowData.getTableId()), "JDBC table writer received wrong table");

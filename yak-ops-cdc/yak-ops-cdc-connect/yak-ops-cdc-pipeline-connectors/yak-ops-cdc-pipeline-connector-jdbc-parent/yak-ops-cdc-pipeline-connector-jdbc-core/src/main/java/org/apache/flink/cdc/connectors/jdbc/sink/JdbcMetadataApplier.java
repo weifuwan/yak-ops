@@ -16,7 +16,7 @@ import org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Apply schema change events to JDBC-like sinks. */
+/** Applies schema changes to the JDBC target catalog. */
 public class JdbcMetadataApplier implements MetadataApplier {
     private static final Logger LOG = LoggerFactory.getLogger(JdbcMetadataApplier.class);
 
@@ -28,55 +28,27 @@ public class JdbcMetadataApplier implements MetadataApplier {
 
     @Override
     public void applySchemaChange(SchemaChangeEvent event) {
-        LOG.info("Applying schema change event: {}", event);
+        LOG.info("Applying {} to JDBC table {}", event.getClass().getSimpleName(), event.tableId());
         try {
             if (event instanceof CreateTableEvent) {
-                applyCreateTableEvent((CreateTableEvent) event);
+                catalog.createTable((CreateTableEvent) event, true);
             } else if (event instanceof AddColumnEvent) {
-                applyAddColumnEvent((AddColumnEvent) event);
+                catalog.addColumn((AddColumnEvent) event);
             } else if (event instanceof DropColumnEvent) {
-                applyDropColumnEvent((DropColumnEvent) event);
+                catalog.dropColumn((DropColumnEvent) event);
             } else if (event instanceof RenameColumnEvent) {
-                applyRenameColumnEvent((RenameColumnEvent) event);
+                catalog.renameColumn((RenameColumnEvent) event);
             } else if (event instanceof AlterColumnTypeEvent) {
-                applyAlterColumnType((AlterColumnTypeEvent) event);
+                catalog.alterColumnType((AlterColumnTypeEvent) event);
             } else if (event instanceof TruncateTableEvent) {
-                applyTruncateTableEvent((TruncateTableEvent) event);
+                catalog.truncateTable((TruncateTableEvent) event);
             } else if (event instanceof DropTableEvent) {
-                applyDropTableEvent((DropTableEvent) event);
+                catalog.dropTable((DropTableEvent) event, true);
             } else {
                 throw new UnsupportedSchemaChangeEventException(event);
             }
         } catch (Exception ex) {
-            throw new SchemaEvolveException(event, "Failed to apply schema change event. ", ex);
+            throw new SchemaEvolveException(event, "Failed to apply schema change event.", ex);
         }
-    }
-
-    private void applyCreateTableEvent(CreateTableEvent event) {
-        catalog.createTable(event, true);
-    }
-
-    private void applyAddColumnEvent(AddColumnEvent event) {
-        catalog.addColumn(event);
-    }
-
-    private void applyAlterColumnType(AlterColumnTypeEvent event) {
-        catalog.alterColumnType(event);
-    }
-
-    private void applyRenameColumnEvent(RenameColumnEvent event) {
-        catalog.renameColumn(event);
-    }
-
-    private void applyDropColumnEvent(DropColumnEvent event) {
-        catalog.dropColumn(event);
-    }
-
-    private void applyTruncateTableEvent(TruncateTableEvent event) {
-        catalog.truncateTable(event);
-    }
-
-    private void applyDropTableEvent(DropTableEvent event) {
-        catalog.dropTable(event, true);
     }
 }

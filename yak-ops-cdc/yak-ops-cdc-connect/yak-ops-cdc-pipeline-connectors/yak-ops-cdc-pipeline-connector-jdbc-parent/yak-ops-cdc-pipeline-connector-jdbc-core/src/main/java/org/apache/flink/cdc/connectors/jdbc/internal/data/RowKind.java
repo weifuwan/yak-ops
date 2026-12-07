@@ -9,7 +9,4 @@ public enum RowKind {
     SCHEMA_CHANGE,
     PK_ROW;
 
-    public boolean is(RowKind otherKind) {
-        return this == otherKind;
-    }
 }

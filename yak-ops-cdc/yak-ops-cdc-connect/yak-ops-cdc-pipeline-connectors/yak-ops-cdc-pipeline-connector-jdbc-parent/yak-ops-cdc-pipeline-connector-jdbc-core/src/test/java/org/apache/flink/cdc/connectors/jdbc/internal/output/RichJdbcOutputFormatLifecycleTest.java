@@ -95,7 +95,7 @@ class RichJdbcOutputFormatLifecycleTest {
                         2,
                         (tableId, schema) -> {
                             TrackingConnectionProvider provider = providers.remove(0);
-                            return new JdbcTableWriter(tableId, schema, builder(provider));
+                            return new JdbcTableWriter(tableId, schema, builder(provider), null, null);
                         },
                         JdbcTableWriter::flush);
 

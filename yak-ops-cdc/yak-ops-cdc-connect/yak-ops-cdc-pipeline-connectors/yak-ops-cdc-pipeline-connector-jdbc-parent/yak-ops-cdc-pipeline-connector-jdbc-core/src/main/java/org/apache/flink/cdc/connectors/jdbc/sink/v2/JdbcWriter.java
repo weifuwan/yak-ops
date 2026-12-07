@@ -85,7 +85,7 @@ public class JdbcWriter<IN> implements StatefulSink.StatefulSinkWriter<IN, JdbcW
     public void write(IN event, Context context) throws IOException {
         for (JdbcRowData row : serializationSchema.serialize(event)) {
             TableId tableId = row.getTableId();
-            if (RowKind.SCHEMA_CHANGE.is(row.getRowKind())) {
+            if (row.getRowKind() == RowKind.SCHEMA_CHANGE) {
                 flush(false);
                 tableWriters.invalidate(tableId);
             } else {
