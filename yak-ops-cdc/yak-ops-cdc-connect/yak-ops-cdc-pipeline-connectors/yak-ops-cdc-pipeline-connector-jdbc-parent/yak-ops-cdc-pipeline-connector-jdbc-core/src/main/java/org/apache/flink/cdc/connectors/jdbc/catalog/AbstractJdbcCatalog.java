@@ -227,7 +227,7 @@ public abstract class AbstractJdbcCatalog implements JdbcCatalog {
         try (Connection connection = connectionFactory.connect();
                 Statement statement = connection.createStatement()) {
             statement.executeUpdate(sql);
-            LOG.info("Applied JDBC schema change to table {}. Raw SQL: {}", tableId, sql);
+            LOG.info("Applied JDBC schema change to table {}", tableId);
         } catch (SQLException exception) {
             throw new JdbcCatalogException(
                     "Failed to update JDBC table " + tableId + ". Raw SQL: " + sql, exception);

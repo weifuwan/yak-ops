@@ -44,20 +44,16 @@ public final class JdbcDataSourceFactory implements DataSourceFactory {
         FactoryHelper.createFactoryHelper(this, context).validate();
         Configuration source = context.getFactoryConfiguration();
         String tables = source.get(JdbcSourceOptions.TABLES);
-        Set<String> uniqueTables =
+        List<String> selectedTables =
                 Arrays.stream(tables.split(","))
                         .map(String::trim)
                         .filter(value -> !value.isEmpty())
-                        .collect(Collectors.toCollection(LinkedHashSet::new));
-        long tableCount =
-                Arrays.stream(tables.split(","))
-                        .map(String::trim)
-                        .filter(value -> !value.isEmpty())
-                        .count();
-        if (uniqueTables.isEmpty()) {
+                        .collect(Collectors.toList());
+        Set<String> uniqueTables = new LinkedHashSet<>(selectedTables);
+        if (selectedTables.isEmpty()) {
             throw new IllegalArgumentException("source.tables must contain at least one table");
         }
-        if (uniqueTables.size() != tableCount) {
+        if (uniqueTables.size() != selectedTables.size()) {
             throw new IllegalArgumentException("source.tables must not contain duplicate tables");
         }
 
@@ -71,7 +67,7 @@ public final class JdbcDataSourceFactory implements DataSourceFactory {
                         source.get(JdbcSourceOptions.DRIVER_NAME),
                         source.get(JdbcSourceOptions.USERNAME),
                         source.get(JdbcSourceOptions.PASSWORD),
-                        uniqueTables.stream().collect(Collectors.toList()),
+                        selectedTables,
                         source.get(JdbcSourceOptions.FETCH_SIZE),
                         source.get(JdbcSourceOptions.SPLIT_SIZE),
                         parallelism);
