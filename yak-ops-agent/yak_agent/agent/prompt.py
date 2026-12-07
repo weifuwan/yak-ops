@@ -42,7 +42,9 @@ def compose_system_prompt(
     prompt_dir: Path = DEFAULT_PROMPT_DIR,
     include_ptc: bool = False,
     include_workspace: bool = False,
+    page_prompt: str | None = None,
     profile: str | None = None,
+    context_block: str | None = None,
 ) -> str:
     """Compose core + active domain fragments + optional sections + profile."""
     parts = [load_core_prompt(prompt_dir)]
@@ -56,8 +58,14 @@ def compose_system_prompt(
         parts.append(load_section(prompt_dir, "ptc"))
     if include_workspace:
         parts.append(load_section(prompt_dir, "workspace"))
+    if page_prompt:
+        parts.append(page_prompt)
     if profile:
         parts.append(profile)
+    if context_block:
+        # Host context is mutable per session; keep it last so the stable
+        # prefix (core + domains + page rules + profile) stays cache-friendly.
+        parts.append(context_block)
     return "\n\n".join(parts)
 
 

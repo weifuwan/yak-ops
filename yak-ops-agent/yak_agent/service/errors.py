@@ -58,3 +58,7 @@ class MemoryDisabled(AgentSessionError):
 
 class ToolConfigurationExceeded(AgentSessionError):
     default_message = "工具配置无效或超过数量上限，请检查 operations/allowlist 与工具名"
+
+
+class InvalidPageContext(AgentSessionError):
+    default_message = "页面上下文无效，请检查 page/object 参数"

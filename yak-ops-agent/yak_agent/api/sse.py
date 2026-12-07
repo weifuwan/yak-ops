@@ -154,6 +154,18 @@ async def forward_event(session: Session, event: Any) -> None:
             },
         )
     elif event_type == EventType.TOOL_RESULT_END:
+        metadata = getattr(event, "metadata", None) or {}
+        proposal = metadata.get("form_proposal") if isinstance(metadata, dict) else None
+        if isinstance(proposal, dict):
+            await emit(
+                session,
+                {
+                    "type": "form_proposal",
+                    "proposal": proposal,
+                    "toolCallId": event.tool_call_id,
+                    "replyId": reply_id,
+                },
+            )
         await emit(
             session,
             {

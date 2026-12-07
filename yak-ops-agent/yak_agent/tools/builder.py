@@ -21,11 +21,13 @@ from agentscope.message import TextBlock, ToolResultState
 from agentscope.tool import FunctionTool, ToolChunk
 
 from yak_agent.config import Settings
+from yak_agent.page_context import PageSpec
+from yak_agent.tools.proposal_tools import ProposalSink, build_proposal_tool
 from yak_agent.tools.registry import is_read_only, load_allowlist, load_operations
 from yak_agent.tools.runtime import execute
 from yak_agent.tools.schema import build_schema
 from yak_agent.tools.time_tools import build_time_tools
-from yak_agent.tools.validation import validate_registry
+from yak_agent.tools.validation import ToolConfigurationError, validate_registry
 from yak_agent.tools.workspace_tools import build_workspace_tools
 from yak_agent.yak_client import YakApiError, YakAuth
 
@@ -46,23 +48,35 @@ def build_tools(
     auth: YakAuth | None = None,
     workspace: Any | None = None,
     project_code: int | None = None,
+    page_spec: PageSpec | None = None,
+    proposal_sink: ProposalSink | None = None,
+    include_workspace_tools: bool = True,
+    include_ptc: bool = True,
 ) -> list[FunctionTool]:
     """Materialize the registry as AgentScope tools bound to one workspace.
 
     `project_code` is the workspace the caller is currently in; every REST
     call is scoped to it. `workspace` (a SessionWorkspace) enables the
     persistent PTC working directory and the read/list workspace tools.
+    `page_spec` limits the surface to one page's reviewed read-only tools.
     """
     if not project_code:
         raise YakApiError("project_code is required; refusing to build tools without a workspace")
     validate_registry()
     auth = auth or build_auth(settings)
 
+    allowed = set(page_spec.tools) if page_spec is not None else None
     tools: list[FunctionTool] = []
     allowlisted = load_allowlist()
     for op in load_operations():
         if op["id"] not in allowlisted:
             continue  # allowlist enforcement: not reviewed, not exposed
+        if allowed is not None and op["id"] not in allowed:
+            continue
+        if allowed is not None and not is_read_only(op):
+            raise ToolConfigurationError(
+                f"page {page_spec.id!r} exposes non-readonly tool {op['id']!r}"
+            )
         readonly = is_read_only(op)
 
         async def async_runner(_op: dict[str, Any] = op, **kwargs: Any) -> str:
@@ -82,8 +96,15 @@ def build_tools(
             )
         )
     tools.extend(build_time_tools())
-    if workspace is not None:
+    if page_spec is not None and page_spec.form is not None:
+        if proposal_sink is None:
+            raise ToolConfigurationError(f"page {page_spec.id!r} has a form but no proposal sink")
+        tools.append(build_proposal_tool(page_spec, page_spec.form, proposal_sink))
+    if workspace is not None and include_workspace_tools:
         tools.extend(build_workspace_tools(workspace))
+
+    if not include_ptc:
+        return tools
 
     # PTC tool: opt-in only (`YAK_AGENT_PTC_ENABLED`). Code execution is never
     # auto-approved: if enabled, the tool is registered as a non-read-only

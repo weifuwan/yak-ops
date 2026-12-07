@@ -17,11 +17,14 @@ from yak_agent.agent.budget import ContextBudgetError
 from yak_agent.agent.builder import build_agent
 from yak_agent.config import Settings
 from yak_agent.memory import get_memory
+from yak_agent.page_context import PageContext, get_page_registry
+from yak_agent.page_context import context_key as build_context_key
 from yak_agent.service import persistence
 from yak_agent.service.errors import (
     ContextBudgetExceeded,
     QueueItemNotFound,
     QueueItemStarted,
+    SessionBusy,
     SessionForbidden,
     SessionNotFound,
     SessionQueueFull,
@@ -97,6 +100,9 @@ class Session:
     idle_event: asyncio.Event = field(default_factory=_idle_event)
     title: str = ""
     preview: str = ""
+    page_context: PageContext | None = None
+    context_key: str = ""
+    proposals: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, int] = field(default_factory=dict)
     last_active_at: float = field(default_factory=time.time)
     # Context capacity snapshot: the last real prompt size, the configured
@@ -126,6 +132,18 @@ SESSIONS: dict[str, Session] = {}
 # memory flush/SSE close), so this marker is what stops a concurrent request
 # from loading the on-disk state and starting a turn that would resurrect it.
 _DELETING: set[str] = set()
+# One lock per page/object key so concurrent page opens cannot create duplicates.
+_CONTEXT_LOCKS: dict[str, asyncio.Lock] = {}
+_MAX_PROPOSALS = 50
+
+
+def _proposal_sink(proposals: list[dict[str, Any]]):
+    def add(proposal: dict[str, Any]) -> None:
+        proposals.append(proposal)
+        if len(proposals) > _MAX_PROPOSALS:
+            del proposals[:-_MAX_PROPOSALS]
+
+    return add
 
 
 def mark_deleting(sid: str) -> None:
@@ -144,13 +162,32 @@ def _memory_scope_in_use(owner: str, workspace_id: str) -> bool:
     )
 
 
-def create_session(sid: str, identity: Identity, settings: Settings) -> Session:
+def _page_context_from_meta(meta: dict[str, Any]) -> PageContext | None:
+    raw = meta.get("pageContext")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        context = PageContext.model_validate(raw)
+        get_page_registry().validate_context(context)
+        return context
+    except Exception as ex:  # noqa: BLE001 - malformed context must not block resume
+        _LOGGER.warning("session pageContext ignored: %s", ex)
+        return None
+
+
+def create_session(
+    sid: str,
+    identity: Identity,
+    settings: Settings,
+    page_context: PageContext | None = None,
+) -> Session:
     workspace = SessionWorkspace(persistence.SESSION_DIR / sid / "workspace")
     memory = (
         get_memory(identity.owner, identity.workspace_id, settings, _memory_scope_in_use)
         if identity.persistent
         else None
     )
+    proposals: list[dict[str, Any]] = []
     try:
         agent = build_agent(
             settings,
@@ -160,6 +197,8 @@ def create_session(sid: str, identity: Identity, settings: Settings) -> Session:
             project_code=int(identity.workspace_id),
             memory=memory,
             audit_caller=identity.owner,
+            page_context=page_context,
+            proposal_sink=_proposal_sink(proposals),
         )
     except ContextBudgetError as ex:
         raise ContextBudgetExceeded(str(ex)) from ex
@@ -174,6 +213,9 @@ def create_session(sid: str, identity: Identity, settings: Settings) -> Session:
         auth=identity.auth,
         memory=memory,
         persistent=identity.persistent,
+        page_context=page_context,
+        context_key=build_context_key(page_context) if page_context is not None else "",
+        proposals=proposals,
         context_limit_tokens=int(getattr(settings, "llm_context_size", 0) or 0),
     )
     SESSIONS[sid] = session
@@ -208,11 +250,19 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
     except Exception as ex:  # noqa: BLE001
         raise SessionStateInvalid() from ex
     workspace = SessionWorkspace(persistence.SESSION_DIR / sid / "workspace")
+    page_context = _page_context_from_meta(meta)
+    if meta.get("contextKey") and page_context is None:
+        # Never load a page session with a malformed context: doing so would
+        # fall back to the full tool surface and break the read-only boundary.
+        raise SessionStateInvalid()
     memory = (
         get_memory(identity.owner, identity.workspace_id, settings, _memory_scope_in_use)
         if identity.persistent and settings is not None
         else None
     )
+    proposals = [
+        proposal for proposal in (meta.get("proposals") or []) if isinstance(proposal, dict)
+    ]
     try:
         agent = build_agent(
             settings,
@@ -222,6 +272,8 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
             project_code=int(identity.workspace_id),
             memory=memory,
             audit_caller=identity.owner,
+            page_context=page_context,
+            proposal_sink=_proposal_sink(proposals),
         )
     except ContextBudgetError as ex:
         raise ContextBudgetExceeded(str(ex)) from ex
@@ -240,6 +292,13 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
         memory=memory,
         title=str(meta.get("title", "")),
         preview=str(meta.get("preview", "")),
+        page_context=page_context,
+        context_key=(
+            build_context_key(page_context)
+            if page_context is not None
+            else str(meta.get("contextKey", ""))
+        ),
+        proposals=proposals,
         usage={
             key: max(0, int(value))
             for key, value in stored_usage.items()
@@ -262,6 +321,98 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
 
 def remove_session(sid: str) -> None:
     SESSIONS.pop(sid, None)
+
+
+def find_page_session(identity: Identity, page_context: PageContext) -> str | None:
+    """Find a persisted/in-memory session for the same page+object key."""
+    key = build_context_key(page_context)
+    for session in SESSIONS.values():
+        if (
+            session.sid not in _DELETING
+            and session.owner == identity.owner
+            and session.workspace_id == identity.workspace_id
+            and session.context_key == key
+        ):
+            return session.sid
+    if not identity.persistent or not persistence.SESSION_DIR.exists():
+        return None
+    suffix = ".meta.json"
+    for path in persistence.SESSION_DIR.glob(f"*{suffix}"):
+        sid = path.name[: -len(suffix)]
+        if sid in _DELETING:
+            continue
+        meta = persistence.read_meta(sid)
+        if (
+            meta.get("owner") == identity.owner
+            and str(meta.get("workspace", "")) == identity.workspace_id
+            and meta.get("contextKey") == key
+        ):
+            return sid
+    return None
+
+
+def _rebuild_page_agent(
+    session: Session,
+    settings: Settings,
+    page_context: PageContext,
+) -> None:
+    try:
+        agent = build_agent(
+            settings,
+            state=getattr(session.agent, "state", None),
+            workspace=session.workspace,
+            auth=session.auth,
+            project_code=int(session.workspace_id),
+            memory=session.memory,
+            audit_caller=session.owner,
+            page_context=page_context,
+            proposal_sink=_proposal_sink(session.proposals),
+        )
+    except ContextBudgetError as ex:
+        raise ContextBudgetExceeded(str(ex)) from ex
+    except ToolConfigurationError as ex:
+        raise ToolConfigurationExceeded(str(ex)) from ex
+    session.agent = agent
+    session.page_context = page_context
+    session.context_key = build_context_key(page_context)
+    session.context_fixed.clear()
+    session.context_snapshot = None
+
+
+async def resolve_page_session(
+    identity: Identity,
+    settings: Settings,
+    page_context: PageContext,
+) -> tuple[Session, bool]:
+    """Return (session, created); reuse the page/object key unless busy."""
+    try:
+        spec = get_page_registry().validate_context(page_context)
+    except ToolConfigurationError as ex:
+        raise ToolConfigurationExceeded(str(ex)) from ex
+    key = build_context_key(page_context)
+    lock = _CONTEXT_LOCKS.setdefault(key, asyncio.Lock())
+    async with lock:
+        sid = find_page_session(identity, page_context)
+        if sid is not None:
+            session = load_session(sid, identity, settings)
+            if not session.title:
+                label = page_context.object_name or page_context.object_id or ""
+                session.title = f"{spec.title} · {label}".strip(" ·")
+            if session.page_context != page_context:
+                if session.busy or session.pending_event is not None or session.queue:
+                    raise SessionBusy(
+                        "会话正在处理、排队或等待确认，无法更新页面上下文，请稍后重试"
+                    )
+                _rebuild_page_agent(session, settings, page_context)
+            persistence.persist(session)
+            return session, False
+
+        sid = uuid.uuid4().hex
+        session = create_session(sid, identity, settings, page_context)
+        label = page_context.object_name or page_context.object_id or ""
+        session.title = f"{spec.title} · {label}".strip(" ·")
+        persistence.persist(session)
+        return session, True
 
 
 def queue_position(session: Session, queue_id: str) -> int:
