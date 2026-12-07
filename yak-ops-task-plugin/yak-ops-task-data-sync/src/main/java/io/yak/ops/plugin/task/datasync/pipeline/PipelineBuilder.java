@@ -261,7 +261,7 @@ public final class PipelineBuilder {
         int attempts = 3;
         if (configuredAttempts != null && !configuredAttempts.isNull()) {
             try {
-                if (configuredAttempts.isIntegralNumber()) {
+                if (configuredAttempts.isIntegralNumber() && configuredAttempts.canConvertToInt()) {
                     attempts = configuredAttempts.intValue();
                 } else if (configuredAttempts.isTextual()) {
                     attempts = Integer.parseInt(configuredAttempts.asText().trim());
