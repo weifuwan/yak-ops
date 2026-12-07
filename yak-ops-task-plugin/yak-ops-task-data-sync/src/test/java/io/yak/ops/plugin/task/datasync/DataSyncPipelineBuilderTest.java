@@ -247,7 +247,7 @@ class DataSyncPipelineBuilderTest {
         assertEquals("secret_target", sink.path("password").asText());
         assertEquals("jdbc:mysql:loadbalance://doris-fe:9030,doris-fe-2:9030/dst_db",
                 sink.path("jdbc-url").asText());
-        assertTrue(sink.path("auto-redirect").asBoolean());
+        assertFalse(sink.path("auto-redirect").asBoolean());
         assertEquals("UTF-8", sink.path("charset-encoding").asText());
         assertFalse(sink.path("sink.enable.batch-mode").asBoolean());
         assertFalse(pipeline.toString().contains("datasource-id"));
@@ -259,12 +259,12 @@ class DataSyncPipelineBuilderTest {
         com.fasterxml.jackson.databind.node.ObjectNode sink =
                 (com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink");
         sink.put("type", "doris");
-        sink.put("auto-redirect", false);
+        sink.put("auto-redirect", true);
         sink.put("charset-encoding", "GB18030");
 
         JsonNode pipeline = YAML.readTree(new PipelineBuilder().build(dorisContext(), parameters));
         JsonNode configuredSink = pipeline.path("sink");
-        assertFalse(configuredSink.path("auto-redirect").asBoolean());
+        assertTrue(configuredSink.path("auto-redirect").asBoolean());
         assertEquals("GB18030", configuredSink.path("charset-encoding").asText());
         assertEquals("writer", configuredSink.path("username").asText());
     }
