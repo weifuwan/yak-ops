@@ -448,6 +448,10 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         projectService.checkProjectAndAuthThrowException(user, projectCode, null);
     }
 
+    private void authorizeWrite(User user, long projectCode) {
+        projectService.checkHasProjectWritePermissionThrowException(user, projectCode);
+    }
+
     private TaskInstance requireInstance(User user, long projectCode, int instanceId) {
         authorizeRead(user, projectCode);
         TaskInstance instance = taskInstanceDao.queryById(instanceId);

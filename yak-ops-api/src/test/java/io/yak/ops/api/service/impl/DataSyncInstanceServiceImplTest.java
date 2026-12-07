@@ -305,6 +305,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
 
         assertEquals(DataSyncInstanceAction.STOP, result.getAction());
         assertEquals(42, result.getSourceInstanceId());
+        verify(projectService).checkHasProjectWritePermissionThrowException(user, PROJECT_CODE);
         verify(taskInstanceService).stopTaskWithSavepoint(user, PROJECT_CODE, 42);
         verify(dataSyncRecoveryPointDao).insertPending(argThat(point ->
                 "CREATING".equals(point.getState())
