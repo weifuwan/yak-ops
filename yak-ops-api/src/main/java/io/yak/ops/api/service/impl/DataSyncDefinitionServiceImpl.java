@@ -7,6 +7,7 @@ import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ProjectService;
+import io.yak.ops.api.service.DataSyncDefinitionService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;

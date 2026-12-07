@@ -5,6 +5,7 @@ import io.yak.ops.api.enums.ExecuteType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ExecutorService;
+import io.yak.ops.api.service.DataSyncExecutorService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.common.enums.TaskExecuteType;
@@ -34,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class DataSyncExecutorServiceImpl {
+public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
 
     private final TaskInstanceService taskInstanceService;
     private final DataSyncRecoveryPointDao recoveryPointDao;
@@ -43,6 +44,7 @@ public class DataSyncExecutorServiceImpl {
     private final WorkflowInstanceDao workflowInstanceDao;
     private final ExecutorService executorService;
 
+    @Override
     public Integer execute(
             User user,
             TaskInstance instance,

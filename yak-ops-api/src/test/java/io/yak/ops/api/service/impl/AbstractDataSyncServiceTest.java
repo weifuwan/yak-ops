@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.service.ExecutorService;
+import io.yak.ops.api.service.DataSyncExecutorService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
@@ -78,7 +79,7 @@ abstract class AbstractDataSyncServiceTest {
 
     @BeforeEach
     void setUpServices() {
-        DataSyncExecutorServiceImpl dataSyncExecutorService = new DataSyncExecutorServiceImpl(
+        DataSyncExecutorService dataSyncExecutorService = new DataSyncExecutorServiceImpl(
                 taskInstanceService, dataSyncRecoveryPointDao, dataSyncExecutionReportService,
                 workflowDefinitionService, workflowInstanceDao, executorService);
         definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,

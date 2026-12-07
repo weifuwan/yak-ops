@@ -5,6 +5,8 @@ import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ProjectService;
+import io.yak.ops.api.service.DataSyncExecutorService;
+import io.yak.ops.api.service.DataSyncInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
@@ -83,7 +85,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     private final WorkflowInstanceDao workflowInstanceDao;
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
-    private final DataSyncExecutorServiceImpl dataSyncExecutorService;
+    private final DataSyncExecutorService dataSyncExecutorService;
 
     @Override
     public DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
