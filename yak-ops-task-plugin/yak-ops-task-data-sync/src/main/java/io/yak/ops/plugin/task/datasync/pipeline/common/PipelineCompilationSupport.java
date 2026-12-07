@@ -10,10 +10,7 @@ import io.yak.ops.plugin.task.datasync.pipeline.PipelineValidator;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 
-
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
-
-
 
 import java.util.Map;
 

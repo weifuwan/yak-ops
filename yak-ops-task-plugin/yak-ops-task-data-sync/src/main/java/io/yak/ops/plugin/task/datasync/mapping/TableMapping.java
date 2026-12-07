@@ -2,7 +2,6 @@ package io.yak.ops.plugin.task.datasync.mapping;
 
 import java.util.Locale;
 
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,8 +23,6 @@ public class TableMapping {
 
     @Builder.Default
     private boolean schemaScope = false;
-
-
 
     public boolean matchesSourceTable(String actualTable) {
         if (schemaScope) {
@@ -80,14 +77,6 @@ public class TableMapping {
             return sourceTable;
         }
         return databaseName(sourceTable, ".\\.*") + "." + tableName(actualSinkTable);
-    }
-
-    private static boolean isPostgresDatabaseRoute(String source, String sink) {
-        String[] sourceParts = split(source);
-        return sourceParts.length == 3
-                && sourceParts[1].equals("(.*)")
-                && sourceParts[2].equals("(.*)")
-                && sink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2");
     }
 
     private static boolean matchesDatabasePattern(String actualTable, String pattern, String suffix) {
