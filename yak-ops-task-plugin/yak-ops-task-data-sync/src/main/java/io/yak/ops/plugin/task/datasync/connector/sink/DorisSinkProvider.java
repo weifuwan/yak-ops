@@ -78,9 +78,9 @@ public final class DorisSinkProvider implements SinkProvider {
                     .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
                     .group("write", "写入策略").description("是否启用断点恢复使用的缓冲缓存。").build(),
             ConnectorOption.builder("table.create.properties.replication_num", "副本数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(null).min(1)
+                    .type(ConnectorOptionType.INTEGER).defaultValue(1).min(1)
                     .group("table-create", "目标表创建")
-                    .description("自动建表时设置的副本数量。留空时使用 Doris 集群默认值。").build(),
+                    .description("自动建表时设置的副本数量。默认值：1。").build(),
             ConnectorOption.builder("charset-encoding", "字符编码")
                     .type(ConnectorOptionType.STRING).defaultValue("UTF-8")
                     .group("table-create", "目标表创建")
