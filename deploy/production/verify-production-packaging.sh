@@ -3,6 +3,7 @@ set -Eeuo pipefail
 DIST_DIR="${1:?Usage: verify-production-packaging.sh <production-distribution-directory>}"
 [[ -d "${DIST_DIR}" ]] || { echo "Production distribution directory not found: ${DIST_DIR}" >&2; exit 1; }
 DIST_DIR="$(cd -- "${DIST_DIR}" && pwd)"
+DEPLOY_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 fail() { echo "Production packaging verification failed: $*" >&2; exit 1; }
 shopt -s nullglob
 declare -A SERVICE_ARTIFACTS=(
@@ -52,6 +53,7 @@ done
 [[ -d "${DIST_DIR}/licenses" ]] || fail "third-party licenses directory is missing"
 for directory in api-server master-server worker-server; do
   compgen -G "${DIST_DIR}/${directory}/libs/yak-ops-task-data-sync-*.jar" >/dev/null || fail "${directory} is missing the Data Sync task provider"
+  bash "${DEPLOY_DIR}/standalone/verify-flink-runtime-packaging.sh" "${DIST_DIR}/${directory}/libs"
 done
-bash "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/standalone/verify-cdc-packaging.sh" "${DIST_DIR}/worker-server/libs"
-echo "Production packaging verified: API, Master, Worker, Alert, UI, tools, licenses and isolated CDC plugins."
+bash "${DEPLOY_DIR}/standalone/verify-cdc-packaging.sh" "${DIST_DIR}/worker-server/libs"
+echo "Production packaging verified: API, Master, Worker, Alert, UI, tools, licenses, Flink runtime and isolated CDC plugins."
