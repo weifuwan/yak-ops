@@ -3,7 +3,7 @@ package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.api.connector.sink2.Sink;
-import org.apache.flink.api.connector.sink2.StatefulSink;
+import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
@@ -16,13 +16,10 @@ import org.apache.flink.connector.jdbc.JdbcExecutionOptions;
 import org.apache.flink.connector.jdbc.datasource.connections.JdbcConnectionProvider;
 import org.apache.flink.connector.jdbc.datasource.connections.SimpleJdbcConnectionProvider;
 import org.apache.flink.connector.jdbc.internal.JdbcOutputSerializer;
-import org.apache.flink.connector.jdbc.core.datastream.sink.writer.JdbcWriterState;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.List;
 
 import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -32,7 +29,7 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
  *
  * <p>SQL assembly and parameter binding are deliberately delegated to the internal builder.
  */
-public class JdbcWriter<IN> implements StatefulSink.StatefulSinkWriter<IN, JdbcWriterState> {
+public class JdbcWriter<IN> implements SinkWriter<IN> {
     private final JdbcExecutionOptions executionOptions;
     private final JdbcConnectionOptions connectionOptions;
     private final JdbcConnectionProvider suppliedConnectionProvider;
@@ -73,12 +70,6 @@ public class JdbcWriter<IN> implements StatefulSink.StatefulSinkWriter<IN, JdbcW
         this.tableWriters =
                 new JdbcTableWriterRegistry<>(
                         maxOpenTables, this::createTableWriter, JdbcTableWriter::flush);
-    }
-
-    @Override
-    public List<JdbcWriterState> snapshotState(long checkpointId) {
-        // Flink JDBC's at-least-once writer does not snapshot transactional state.
-        return Collections.emptyList();
     }
 
     @Override
