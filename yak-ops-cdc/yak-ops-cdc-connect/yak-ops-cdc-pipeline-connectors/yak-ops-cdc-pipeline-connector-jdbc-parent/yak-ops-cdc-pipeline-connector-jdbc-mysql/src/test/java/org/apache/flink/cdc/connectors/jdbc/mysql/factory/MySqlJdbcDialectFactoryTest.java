@@ -4,7 +4,7 @@ import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataTypes;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialectFactory;
@@ -57,8 +57,8 @@ class MySqlJdbcDialectFactoryTest {
                 Schema.newBuilder()
                         .physicalColumn("recorded_at", DataTypes.TIMESTAMP_LTZ(3))
                         .build();
-        RichJdbcRowData row =
-                new RichJdbcRowData.Builder()
+        JdbcRowData row =
+                new JdbcRowData.Builder()
                         .setTableId(TableId.tableId("db", "events"))
                         .setSchema(schema)
                         .setRowKind(RowKind.INSERT)

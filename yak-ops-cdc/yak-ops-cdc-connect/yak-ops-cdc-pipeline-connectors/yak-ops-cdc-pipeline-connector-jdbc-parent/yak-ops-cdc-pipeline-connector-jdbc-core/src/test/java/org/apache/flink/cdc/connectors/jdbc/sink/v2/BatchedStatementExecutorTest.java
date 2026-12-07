@@ -2,7 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.connectors.jdbc.internal.executor.BatchedStatementExecutor;
 import org.apache.flink.cdc.common.event.TableId;
@@ -100,7 +100,7 @@ class BatchedStatementExecutorTest {
     }
 
     private static JdbcRowData row(Schema schema, RowKind rowKind, Object... values) {
-        return new RichJdbcRowData.Builder()
+        return new JdbcRowData.Builder()
                 .setRowKind(rowKind)
                 .setTableId(TABLE_ID)
                 .setSchema(schema)

@@ -1,7 +1,7 @@
 package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.common.converter.JavaObjectConverter;
 import org.apache.flink.cdc.common.data.RecordData;
@@ -55,7 +55,7 @@ public class EventRecordSerializationSchema implements RecordSerializationSchema
         TableInfo tableInfo = new TableInfo(newSchema);
         tableInfoMap.put(tableId, tableInfo);
 
-        return new RichJdbcRowData.Builder()
+        return new JdbcRowData.Builder()
                 .setRowKind(RowKind.SCHEMA_CHANGE)
                 .setTableId(event.tableId())
                 .build();
@@ -65,8 +65,8 @@ public class EventRecordSerializationSchema implements RecordSerializationSchema
         TableInfo tableInfo = tableInfoMap.get(event.tableId());
         Preconditions.checkNotNull(tableInfo, event.tableId() + " does not exist");
 
-        RichJdbcRowData.Builder builder =
-                new RichJdbcRowData.Builder()
+        JdbcRowData.Builder builder =
+                new JdbcRowData.Builder()
                         .setTableId(event.tableId())
                         .setSchema(tableInfo.schema);
 

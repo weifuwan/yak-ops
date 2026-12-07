@@ -3,7 +3,7 @@ package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.DefaultJdbcRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
@@ -56,7 +56,7 @@ class JdbcWriterTypeBindingTest {
                 List.of("order_date", "amount", "binary_col", "emitted_at", "zoned_at",
                         "order_time", "created_at", "name", "nullable_col");
         JdbcRowData row =
-                new RichJdbcRowData.Builder()
+                new JdbcRowData.Builder()
                         .setTableId(TABLE_ID)
                         .setRowKind(RowKind.INSERT)
                         .setRows(new Object[] {
@@ -100,7 +100,7 @@ class JdbcWriterTypeBindingTest {
                         .primaryKey("primary_id", "secondary_id")
                         .build();
         JdbcRowData row =
-                new RichJdbcRowData.Builder()
+                new JdbcRowData.Builder()
                         .setRowKind(RowKind.DELETE)
                         .setTableId(TABLE_ID)
                         .setSchema(schema)
@@ -133,15 +133,15 @@ class JdbcWriterTypeBindingTest {
                         .build();
         byte[] originalKey = new byte[] {3, 2, 1};
         Object[] input = new Object[] {originalKey};
-        RichJdbcRowData first =
-                new RichJdbcRowData.Builder()
+        JdbcRowData first =
+                new JdbcRowData.Builder()
                         .setRowKind(RowKind.PK_ROW)
                         .setTableId(TABLE_ID)
                         .setSchema(schema)
                         .setRows(input)
                         .build();
-        RichJdbcRowData second =
-                new RichJdbcRowData.Builder()
+        JdbcRowData second =
+                new JdbcRowData.Builder()
                         .setRowKind(RowKind.PK_ROW)
                         .setTableId(TABLE_ID)
                         .setSchema(schema)
@@ -161,8 +161,8 @@ class JdbcWriterTypeBindingTest {
 
     @Test
     void rowStringDoesNotExposePayload() {
-        RichJdbcRowData row =
-                new RichJdbcRowData.Builder()
+        JdbcRowData row =
+                new JdbcRowData.Builder()
                         .setRowKind(RowKind.INSERT)
                         .setTableId(TABLE_ID)
                         .setRows(new Object[] {"private-customer-data"})
@@ -182,7 +182,7 @@ class JdbcWriterTypeBindingTest {
         JdbcStatementBuilder<JdbcRowData> builder =
                 new DefaultJdbcRowConverter().createStatementBuilder(List.of("id"), List.of("id", "name"));
         JdbcRowData row =
-                new RichJdbcRowData.Builder()
+                new JdbcRowData.Builder()
                         .setRowKind(RowKind.INSERT)
                         .setTableId(TABLE_ID)
                         .setRows(new Object[] {1L})

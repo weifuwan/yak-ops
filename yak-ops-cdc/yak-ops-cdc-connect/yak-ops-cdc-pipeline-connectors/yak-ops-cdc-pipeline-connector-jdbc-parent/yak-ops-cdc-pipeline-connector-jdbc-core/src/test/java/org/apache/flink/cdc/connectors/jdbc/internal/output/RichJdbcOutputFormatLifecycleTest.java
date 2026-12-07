@@ -5,7 +5,7 @@ import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataTypes;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.DefaultJdbcRowConverter;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
 import org.apache.flink.cdc.connectors.jdbc.internal.writer.JdbcTableWriterRegistry;
@@ -148,12 +148,12 @@ class RichJdbcOutputFormatLifecycleTest {
                 new DefaultJdbcRowConverter());
     }
 
-    private static RichJdbcRowData insert(long id) {
+    private static JdbcRowData insert(long id) {
         return row(TABLE, id);
     }
 
-    private static RichJdbcRowData row(TableId tableId, long id) {
-        return new RichJdbcRowData.Builder()
+    private static JdbcRowData row(TableId tableId, long id) {
+        return new JdbcRowData.Builder()
                 .setTableId(tableId)
                 .setSchema(SCHEMA)
                 .setRowKind(RowKind.INSERT)

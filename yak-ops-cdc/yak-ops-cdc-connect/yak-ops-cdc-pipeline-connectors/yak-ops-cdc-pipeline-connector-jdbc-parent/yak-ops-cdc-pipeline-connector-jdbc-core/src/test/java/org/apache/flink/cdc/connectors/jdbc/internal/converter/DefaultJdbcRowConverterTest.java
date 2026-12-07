@@ -4,7 +4,7 @@ import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataTypes;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
-import org.apache.flink.cdc.connectors.jdbc.internal.data.RichJdbcRowData;
+import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.connector.jdbc.JdbcStatementBuilder;
 
@@ -97,7 +97,7 @@ class DefaultJdbcRowConverterTest {
     }
 
     private static JdbcRowData row(Schema schema, Object... values) {
-        return new RichJdbcRowData.Builder()
+        return new JdbcRowData.Builder()
                 .setTableId(TABLE_ID)
                 .setSchema(schema)
                 .setRowKind(RowKind.INSERT)
