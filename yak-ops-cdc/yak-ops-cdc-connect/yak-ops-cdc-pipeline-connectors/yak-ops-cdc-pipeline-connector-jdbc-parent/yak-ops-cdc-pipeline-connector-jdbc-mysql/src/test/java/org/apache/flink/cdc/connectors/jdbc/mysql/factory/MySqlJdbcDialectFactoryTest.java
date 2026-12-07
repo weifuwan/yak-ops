@@ -35,7 +35,7 @@ class MySqlJdbcDialectFactoryTest {
         }
         assertNotNull(factory, "MySQL dialect SPI is not registered");
         JdbcSinkConfig config =
-                new JdbcSinkConfig.Builder<>()
+                new JdbcSinkConfig.Builder()
                         .connUrl("jdbc:mysql://localhost:3306")
                         .username("root")
                         .password("password")
@@ -49,7 +49,7 @@ class MySqlJdbcDialectFactoryTest {
     void mysqlDialectBindsTimestampLtzNullAsJdbcTimestamp() throws Exception {
         JdbcDialect dialect = new MySqlJdbcDialectFactory()
                 .createDialect(
-                        new JdbcSinkConfig.Builder<>()
+                        new JdbcSinkConfig.Builder()
                                 .connUrl("jdbc:mysql://localhost:3306")
                                 .build());
         assertTrue(dialect.createRowConverter() instanceof MySqlRowConverter);

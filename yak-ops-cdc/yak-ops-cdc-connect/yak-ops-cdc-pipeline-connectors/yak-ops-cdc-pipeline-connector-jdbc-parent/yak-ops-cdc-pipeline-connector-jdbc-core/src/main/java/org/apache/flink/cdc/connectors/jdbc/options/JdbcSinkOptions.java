@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Configurations for JDBC data source. */
+/** Configurations for JDBC sink. */
 public class JdbcSinkOptions {
     public static final ConfigOption<String> CONN_URL =
             ConfigOptions.key("url")

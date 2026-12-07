@@ -13,8 +13,7 @@ public class JdbcSinkConfig implements Serializable {
     private final String connUrl;
     private final String username;
     private final String password;
-    private final String table;
-    private final String driverClassName;
+        private final String driverClassName;
     private final String serverTimeZone;
     private final Duration connectTimeout;
     private final int connectMaxRetries;
@@ -29,11 +28,10 @@ public class JdbcSinkConfig implements Serializable {
     private final String hostname;
     private final int port;
 
-    protected JdbcSinkConfig(Builder<?> builder) {
+    protected JdbcSinkConfig(Builder builder) {
         this.connUrl = builder.connUrl;
         this.username = builder.username;
         this.password = builder.password;
-        this.table = builder.table;
         this.driverClassName = builder.driverClassName;
         this.serverTimeZone = builder.serverTimeZone;
         this.connectTimeout = builder.connectTimeout;
@@ -56,11 +54,10 @@ public class JdbcSinkConfig implements Serializable {
     }
 
     /** Builder class for JDBC Sink Config. */
-    public static class Builder<T extends Builder<T>> {
+    public static class Builder {
         private String connUrl;
         private String username;
         private String password;
-        private String table;
         private String driverClassName;
         private String serverTimeZone;
         private Duration connectTimeout;
@@ -72,80 +69,71 @@ public class JdbcSinkConfig implements Serializable {
         private int writeMaxRetries;
         private Properties jdbcProperties;
 
-        public T connUrl(String connUrl) {
+        public Builder connUrl(String connUrl) {
             this.connUrl = connUrl;
-            return self();
+            return this;
         }
 
-        public T username(String username) {
+        public Builder username(String username) {
             this.username = username;
-            return self();
+            return this;
         }
 
-        public T password(String password) {
+        public Builder password(String password) {
             this.password = password;
-            return self();
+            return this;
         }
 
-        public T table(String table) {
-            this.table = table;
-            return self();
-        }
-
-        public T driverClassName(String driverClassName) {
+        public Builder driverClassName(String driverClassName) {
             this.driverClassName = driverClassName;
-            return self();
+            return this;
         }
 
-        public T serverTimeZone(String serverTimeZone) {
+        public Builder serverTimeZone(String serverTimeZone) {
             this.serverTimeZone = serverTimeZone;
-            return self();
+            return this;
         }
 
-        public T connectTimeout(Duration connectTimeout) {
+        public Builder connectTimeout(Duration connectTimeout) {
             this.connectTimeout = connectTimeout;
-            return self();
+            return this;
         }
 
-        public T connectMaxRetries(int connectMaxRetries) {
+        public Builder connectMaxRetries(int connectMaxRetries) {
             this.connectMaxRetries = connectMaxRetries;
-            return self();
+            return this;
         }
 
-        public T connectionPoolSize(int connectionPoolSize) {
+        public Builder connectionPoolSize(int connectionPoolSize) {
             this.connectionPoolSize = connectionPoolSize;
-            return self();
+            return this;
         }
 
-        public T writeBatchIntervalMs(long writeBatchIntervalMs) {
+        public Builder writeBatchIntervalMs(long writeBatchIntervalMs) {
             this.writeBatchIntervalMs = writeBatchIntervalMs;
-            return self();
+            return this;
         }
 
-        public T writeBatchSize(int writeBatchSize) {
+        public Builder writeBatchSize(int writeBatchSize) {
             this.writeBatchSize = writeBatchSize;
-            return self();
+            return this;
         }
 
-        public T writeMaxOpenTables(int writeMaxOpenTables) {
+        public Builder writeMaxOpenTables(int writeMaxOpenTables) {
             Preconditions.checkArgument(
                     writeMaxOpenTables > 0, "write.max-open-tables must be positive");
             this.writeMaxOpenTables = writeMaxOpenTables;
-            return self();
+            return this;
         }
 
-        public T writeMaxRetries(int writeMaxRetries) {
+        public Builder writeMaxRetries(int writeMaxRetries) {
             this.writeMaxRetries = writeMaxRetries;
-            return self();
+            return this;
         }
 
-        public T jdbcProperties(Properties jdbcProperties) {
+        public Builder jdbcProperties(Properties jdbcProperties) {
             this.jdbcProperties = jdbcProperties;
-            return self();
-        }
-
-        protected T self() {
-            return (T) this;
+            return this;
         }
 
         public JdbcSinkConfig build() {
@@ -175,10 +163,6 @@ public class JdbcSinkConfig implements Serializable {
 
     public String getPassword() {
         return password;
-    }
-
-    public String getTable() {
-        return table;
     }
 
     public String getDriverClassName() {
@@ -238,7 +222,6 @@ public class JdbcSinkConfig implements Serializable {
                 && connUrl.equals(that.connUrl)
                 && Objects.equals(username, that.username)
                 && Objects.equals(password, that.password)
-                && Objects.equals(table, that.table)
                 && Objects.equals(driverClassName, that.driverClassName)
                 && Objects.equals(serverTimeZone, that.serverTimeZone)
                 && Objects.equals(connectTimeout, that.connectTimeout)
@@ -253,7 +236,6 @@ public class JdbcSinkConfig implements Serializable {
                 connUrl,
                 username,
                 password,
-                table,
                 driverClassName,
                 serverTimeZone,
                 connectTimeout,

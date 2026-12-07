@@ -125,7 +125,7 @@ class MySqlCatalogTest {
                 String connectionUrl = url + (url.contains("?") ? "&" : "?")
                         + "databaseTerm=" + term + "&useInformationSchema=" + informationSchema
                         + "&nullDatabaseMeansCurrent=true";
-                JdbcSinkConfig config = new JdbcSinkConfig.Builder<>()
+                JdbcSinkConfig config = new JdbcSinkConfig.Builder()
                         .connUrl(connectionUrl)
                         .username(System.getenv("JDBC_CATALOG_TEST_USER"))
                         .password(System.getenv("JDBC_CATALOG_TEST_PASSWORD"))
@@ -296,7 +296,7 @@ class MySqlCatalogTest {
     }
 
     private static MySqlCatalog createCatalog(FakeMetadata metadata) {
-        JdbcSinkConfig config = new JdbcSinkConfig.Builder<>()
+        JdbcSinkConfig config = new JdbcSinkConfig.Builder()
                 .connUrl("jdbc:mysql://localhost:3306")
                 .username("root")
                 .password("password")

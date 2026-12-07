@@ -55,7 +55,7 @@ public class JdbcDataSinkFactory implements DataSinkFactory {
 
         // Construct JdbcSinkConfig from FactoryConfigurations
         final Configuration config = context.getFactoryConfiguration();
-        JdbcSinkConfig.Builder<?> builder = new JdbcSinkConfig.Builder<>();
+        JdbcSinkConfig.Builder builder = new JdbcSinkConfig.Builder();
 
         List<JdbcDialectFactory<JdbcSinkConfig>> dialectFactories =
                 discoverDialectFactories(getClass().getClassLoader());
