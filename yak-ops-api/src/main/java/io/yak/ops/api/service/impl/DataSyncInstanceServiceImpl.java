@@ -5,8 +5,6 @@ import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ProjectService;
-import io.yak.ops.api.service.datasync.DataSyncInstancePolicy;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncInstanceLifecycle;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
@@ -20,6 +18,7 @@ import io.yak.ops.api.vo.DataSyncTaskExecutionStateVO;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
+import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
@@ -60,6 +59,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,7 +83,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     private final WorkflowInstanceDao workflowInstanceDao;
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
-    private final DataSyncInstanceLifecycle dataSyncInstanceLifecycle;
+    private final DataSyncExecutorServiceImpl dataSyncExecutorService;
 
     @Override
     public DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
@@ -315,7 +316,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 : null;
         boolean recoveryPointAvailable = recoveryPoint != null && recoveryPoint.isUsable();
 
-        List<DataSyncInstanceAction> availableActions = DataSyncInstancePolicy.availableActions(
+        List<DataSyncInstanceAction> availableActions = availableActions(
                 instance, workflow, taskReleaseState, recoveryPointAvailable);
         if (!availableActions.contains(action)) {
             String message = action != DataSyncInstanceAction.STOP && taskReleaseState != ReleaseState.ONLINE
@@ -324,7 +325,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, message);
         }
 
-        Integer newWorkflowInstanceId = dataSyncInstanceLifecycle.execute(
+        Integer newWorkflowInstanceId = dataSyncExecutorService.execute(
                 user, instance, workflow, recoveryPoint, action, savepoint);
 
         return DataSyncInstanceActionResultVO.builder()
@@ -442,6 +443,11 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 JSONUtils.parseObject(definition.getTaskParams()));
     }
 
+
+    private void authorizeRead(User user, long projectCode) {
+        projectService.checkProjectAndAuthThrowException(user, projectCode, null);
+    }
+
     private TaskInstance requireInstance(User user, long projectCode, int instanceId) {
         authorizeRead(user, projectCode);
         TaskInstance instance = taskInstanceDao.queryById(instanceId);
@@ -523,7 +529,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 || instance.getState() == TaskExecutionStatus.FAILURE
                 || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
-        List<DataSyncInstanceAction> availableActions = DataSyncInstancePolicy.availableActions(
+        List<DataSyncInstanceAction> availableActions = availableActions(
                 instance, workflow, taskReleaseState, recoveryPoint != null && recoveryPoint.isUsable());
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
@@ -559,6 +565,73 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                         ? instance.getWorkflowInstanceId()
                         : null)
                 .build();
+    }
+
+
+    private static List<DataSyncInstanceAction> availableActions(
+            TaskInstance instance,
+            WorkflowInstance workflow,
+            ReleaseState taskReleaseState,
+            boolean recoveryPointAvailable) {
+        if (instance == null || instance.getState() == null
+                || workflow == null || workflow.getState() == null
+                || workflow.getState() == WorkflowExecutionStatus.FAILOVER) {
+            return Collections.emptyList();
+        }
+
+        List<DataSyncInstanceAction> actions = new ArrayList<>();
+        WorkflowExecutionStatus workflowState = workflow.getState();
+        if (instance.getTaskExecuteType() == TaskExecuteType.STREAM) {
+            appendStreamActions(instance, workflowState, recoveryPointAvailable, actions);
+        } else if (workflowState.isCanStop()) {
+            actions.add(DataSyncInstanceAction.STOP);
+        } else if (workflowState.isPaused() || workflowState.isStopped()) {
+            actions.add(DataSyncInstanceAction.RESUME);
+            actions.add(DataSyncInstanceAction.RERUN);
+        } else if (workflowState.isFailure()) {
+            actions.add(DataSyncInstanceAction.RECOVER_FAILURE);
+            actions.add(DataSyncInstanceAction.RERUN);
+        } else if (workflowState.isFinalState()) {
+            actions.add(DataSyncInstanceAction.RERUN);
+        }
+
+        if (taskReleaseState != ReleaseState.ONLINE) {
+            actions.removeIf(action -> action != DataSyncInstanceAction.STOP);
+        }
+        return actions;
+    }
+
+    private static void appendStreamActions(
+            TaskInstance instance,
+            WorkflowExecutionStatus workflowState,
+            boolean recoveryPointAvailable,
+            List<DataSyncInstanceAction> actions) {
+        TaskExecutionStatus status = instance.getState();
+        if (status.shouldFailover()) {
+            if (workflowState.isCanStop() && StringUtils.isNotBlank(instance.getHost())) {
+                actions.add(DataSyncInstanceAction.STOP);
+            }
+            return;
+        }
+
+        if (status.isKill() && workflowState.isStopped()) {
+            if (recoveryPointAvailable) {
+                actions.add(DataSyncInstanceAction.RESUME);
+            }
+            actions.add(DataSyncInstanceAction.RERUN);
+        } else if (status.isPause() && workflowState.isPaused()) {
+            if (recoveryPointAvailable) {
+                actions.add(DataSyncInstanceAction.RESUME);
+            }
+            actions.add(DataSyncInstanceAction.RERUN);
+        } else if (status.isFailure() && workflowState.isFailure()) {
+            if (recoveryPointAvailable) {
+                actions.add(DataSyncInstanceAction.RECOVER_FAILURE);
+            }
+            actions.add(DataSyncInstanceAction.RERUN);
+        } else if ((status.isSuccess() || status.isForceSuccess()) && workflowState.isSuccess()) {
+            actions.add(DataSyncInstanceAction.RERUN);
+        }
     }
 
     private static String recoveryUnavailableReason(

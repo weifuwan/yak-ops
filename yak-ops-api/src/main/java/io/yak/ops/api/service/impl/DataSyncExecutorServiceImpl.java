@@ -1,4 +1,4 @@
-package io.yak.ops.api.service.datasync.lifecycle;
+package io.yak.ops.api.service.impl;
 
 import io.yak.ops.api.enums.DataSyncInstanceAction;
 import io.yak.ops.api.enums.ExecuteType;
@@ -25,16 +25,16 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /** Executes lifecycle operations for offline and realtime DATA_SYNC instances. */
 @Slf4j
-@Component
+@Service
 @RequiredArgsConstructor
-public class DataSyncInstanceLifecycle {
+public class DataSyncExecutorServiceImpl {
 
     private final TaskInstanceService taskInstanceService;
     private final DataSyncRecoveryPointDao recoveryPointDao;

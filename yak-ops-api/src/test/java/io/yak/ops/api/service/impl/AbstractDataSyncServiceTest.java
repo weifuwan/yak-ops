@@ -10,7 +10,6 @@ import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.service.WorkflowInstanceService;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncInstanceLifecycle;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
@@ -79,7 +78,7 @@ abstract class AbstractDataSyncServiceTest {
 
     @BeforeEach
     void setUpServices() {
-        DataSyncInstanceLifecycle lifecycle = new DataSyncInstanceLifecycle(
+        DataSyncExecutorServiceImpl dataSyncExecutorService = new DataSyncExecutorServiceImpl(
                 taskInstanceService, dataSyncRecoveryPointDao, dataSyncExecutionReportService,
                 workflowDefinitionService, workflowInstanceDao, executorService);
         definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,
@@ -87,7 +86,7 @@ abstract class AbstractDataSyncServiceTest {
                 workflowDefinitionService, workflowInstanceService);
         instanceService = new DataSyncInstanceServiceImpl(projectService, taskDefinitionDao, taskInstanceDao,
                 workflowDefinitionDao, workflowInstanceDao, dataSyncExecutionReportService,
-                dataSyncRecoveryPointDao, lifecycle);
+                dataSyncRecoveryPointDao, dataSyncExecutorService);
         lenient().when(taskDefinitionDao.queryByCodeForUpdate(anyLong()))
                 .thenAnswer(invocation -> taskDefinition(invocation.getArgument(0)));
         lenient().when(workflowDefinitionDao.queryByCode(anyLong()))

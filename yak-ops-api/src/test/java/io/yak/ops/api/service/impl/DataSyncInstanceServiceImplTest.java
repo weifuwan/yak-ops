@@ -1,6 +1,8 @@
 package io.yak.ops.api.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,6 +27,7 @@ import io.yak.ops.api.vo.DataSyncInstanceActionResultVO;
 import io.yak.ops.api.vo.DataSyncTaskExecutionStateVO;
 import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.Flag;
+import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
@@ -602,4 +605,111 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
 
         verifyNoInteractions(executorService);
     }
+
+    @Test
+    void runningStreamInstanceOnlyOffersStop() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
+                instanceActions(task, workflow, ReleaseState.ONLINE, false));
+    }
+
+    @Test
+    void stoppedStreamInstanceOffersResumeOnlyWhenRecoveryPointExists() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.KILL);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
+                instanceActions(task, workflow, ReleaseState.ONLINE, false));
+        assertEquals(Arrays.asList(DataSyncInstanceAction.RESUME, DataSyncInstanceAction.RERUN),
+                instanceActions(task, workflow, ReleaseState.ONLINE, true));
+    }
+
+    @Test
+    void failedStreamInstanceRequiresRecoveryPointForFailureRecovery() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.FAILURE);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
+                instanceActions(task, workflow, ReleaseState.ONLINE, false));
+        assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
+                instanceActions(task, workflow, ReleaseState.ONLINE, true));
+    }
+
+    @Test
+    void faultToleranceStateIsNotActiveAndCannotBeManuallyOperatedDuringFailover() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.NEED_FAULT_TOLERANCE);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILOVER);
+
+        assertFalse(TaskExecutionStatus.NEED_FAULT_TOLERANCE.shouldFailover());
+        assertTrue(instanceActions(task, workflow, ReleaseState.ONLINE, true).isEmpty());
+    }
+
+    @Test
+    void faultToleranceStateCanRecoverAfterWorkflowFailureIsFinal() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.NEED_FAULT_TOLERANCE);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
+
+        assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
+                instanceActions(task, workflow, ReleaseState.ONLINE, true));
+    }
+
+    @Test
+    void batchActionsContinueToFollowWorkflowStateWhenTaskIsOnline() {
+        TaskInstance task = taskInstance(42);
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setState(TaskExecutionStatus.FAILURE);
+
+        assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
+                instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.FAILURE), ReleaseState.ONLINE, false));
+    }
+
+    @Test
+    void offlineStoppedStreamInstanceCannotResumeOrRerunEvenWithRecoveryPoint() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.KILL);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
+
+        assertTrue(instanceActions(task, workflow, ReleaseState.OFFLINE, true).isEmpty());
+        assertTrue(instanceActions(task, workflow, null, true).isEmpty());
+    }
+
+    @Test
+    void offlineRunningStreamInstanceCanStillBeStopped() {
+        TaskInstance task = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
+                instanceActions(task, workflow, ReleaseState.OFFLINE, false));
+    }
+
+    @Test
+    void offlineBatchInstanceCannotResumeOrRecoverFailure() {
+        TaskInstance task = taskInstance(42);
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setState(TaskExecutionStatus.FAILURE);
+
+        assertTrue(instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.FAILURE),
+                ReleaseState.OFFLINE, false).isEmpty());
+    }
+
+    private List<DataSyncInstanceAction> instanceActions(
+            TaskInstance task, WorkflowInstance workflow, ReleaseState releaseState, boolean recoveryPointAvailable) {
+        WorkflowDefinition definition = workflow(101L, 99L);
+        definition.setReleaseState(releaseState);
+        when(taskInstanceDao.queryById(42)).thenReturn(task);
+        when(workflowInstanceDao.queryByIds(Collections.singleton(workflow.getId())))
+                .thenReturn(Collections.singletonList(workflow));
+        when(workflowDefinitionDao.queryByCodes(Collections.singleton(101L)))
+                .thenReturn(Collections.singletonList(definition));
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceIds(Collections.singletonList(42)))
+                .thenReturn(recoveryPointAvailable
+                        ? Collections.singletonList(availableCheckpoint(57L))
+                        : Collections.emptyList());
+        when(dataSyncExecutionReportService.getLatestExecutionReports(Collections.singletonList(42)))
+                .thenReturn(Collections.emptyMap());
+
+        return instanceService.getInstance(testUser(), PROJECT_CODE, 42).getAvailableActions();
+    }
+
 }
