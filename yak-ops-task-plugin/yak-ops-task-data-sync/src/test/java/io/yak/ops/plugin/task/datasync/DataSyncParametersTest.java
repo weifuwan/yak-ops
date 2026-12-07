@@ -31,6 +31,25 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void validatesOfflineJdbcWithoutRealtimeSchemaEvolutionSettings() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "jdbc");
+        source.remove("scan.startup.mode");
+        source.put("scan.fetch-size", 1000);
+        source.put("scan.split-size", 100000);
+
+        ObjectNode sink = (ObjectNode) definition.path("sink");
+        sink.putArray("exclude.schema.changes").add("not-a-cdc-event");
+        ((ObjectNode) definition.path("pipeline"))
+                .put("execution.runtime-mode", "BATCH")
+                .put("schema.change.behavior", "not-a-cdc-strategy");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
     void rejectsUnsupportedConnectorsAndRuntimeModes() {
         DataSyncParameters parameters = valid();
         ((ObjectNode) parameters.getDefinition().path("source")).put("type", "oracle");

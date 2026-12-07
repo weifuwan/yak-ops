@@ -350,9 +350,12 @@ class DataSyncPipelineBuilderTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline"))
                 .put("execution.runtime-mode", "BATCH");
 
-        JsonNode pipeline = YAML.readTree(
-                new PipelineBuilder().build(dorisContext(), parameters));
+        String yaml = new PipelineBuilder().build(dorisContext(), parameters);
+        new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
+        JsonNode pipeline = YAML.readTree(yaml);
         assertTrue(pipeline.path("sink").path("sink.enable.batch-mode").asBoolean());
+        assertEquals("ignore", pipeline.path("pipeline").path("schema.change.behavior").asText());
+        assertTrue(pipeline.path("sink").path("exclude.schema.changes").isMissingNode());
         assertTrue(pipeline.path("pipeline").get("flink-conf") == null);
     }
 

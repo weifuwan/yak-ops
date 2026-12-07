@@ -1,5 +1,6 @@
 import type {
   DataSyncPipelineDefinition,
+  DataSyncOfflinePipelineDefinition,
   DataSyncParameters,
   DataSyncSchemaChangeBehavior,
   DataSyncSchemaChangeEvent,
@@ -9,6 +10,24 @@ import type {
 } from "./types";
 
 export type PipelineDefinition = DataSyncPipelineDefinition;
+
+export function isOfflinePipelineDefinition(
+  definition: PipelineDefinition,
+): definition is DataSyncOfflinePipelineDefinition {
+  return definition.source.type === "jdbc";
+}
+
+/** Removes CDC-only settings from legacy JDBC task definitions. */
+export function normalizePipelineDefinition(
+  definition: PipelineDefinition,
+): PipelineDefinition {
+  const next = structuredClone(definition);
+  if (isOfflinePipelineDefinition(next)) {
+    delete next.pipeline["schema.change.behavior"];
+    delete next.sink["exclude.schema.changes"];
+  }
+  return next;
+}
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 
@@ -241,6 +260,8 @@ export function setPipelineSteps(
     delete next.source["tables.exclude"];
     delete next.source["scan.startup.mode"];
     next.pipeline["execution.runtime-mode"] = "BATCH";
+    delete next.pipeline["schema.change.behavior"];
+    delete next.sink["exclude.schema.changes"];
     return withDefaultCheckpointConfig(next);
   }
   const startupMode = startupModeFromSteps(steps);
@@ -443,12 +464,10 @@ export function createPipelineDefinition(
       sink: {
         type: "jdbc",
         "datasource-id": "",
-        "exclude.schema.changes": ["drop.column", "truncate.table", "drop.table"],
       },
       route: [],
       pipeline: {
         "execution.runtime-mode": "BATCH",
-        "schema.change.behavior": "evolve",
         parallelism: 1,
       },
     };
@@ -481,7 +500,9 @@ export function readPipelineDefinition(parameters: unknown): PipelineDefinition 
   if (!object(parameters) || !object(parameters.definition)) {
     throw new Error("缺少 Flink CDC Pipeline definition");
   }
-  const definition = structuredClone(parameters.definition) as unknown as PipelineDefinition;
+  const definition = normalizePipelineDefinition(
+    structuredClone(parameters.definition) as unknown as PipelineDefinition,
+  );
   const rawScope = parameters.scope;
   const validScopes = ["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"];
   if (rawScope !== undefined && !validScopes.includes(String(rawScope))) {
@@ -496,8 +517,9 @@ export function pipelineParameters(
   definition: PipelineDefinition,
   scope: DataSyncScope,
 ): DataSyncParameters {
-  validatePipelineDefinition(definition, scope);
-  return { scope, definition: structuredClone(definition) };
+  const normalized = normalizePipelineDefinition(definition);
+  validatePipelineDefinition(normalized, scope);
+  return { scope, definition: normalized };
 }
 
 export function setPipelineDatabaseScope(
@@ -980,7 +1002,7 @@ export function validatePipelineDefinition(
   }
 
   const excludedSchemaChanges = sink["exclude.schema.changes"];
-  if (excludedSchemaChanges !== undefined &&
+  if (!jdbcSource && excludedSchemaChanges !== undefined &&
       (!Array.isArray(excludedSchemaChanges) ||
        excludedSchemaChanges.some((event) =>
          typeof event !== "string" ||
@@ -1036,7 +1058,7 @@ export function validatePipelineDefinition(
   }
 
   const change = pipeline["schema.change.behavior"];
-  if (change !== undefined &&
+  if (!jdbcSource && change !== undefined &&
       (typeof change !== "string" ||
        !SCHEMA_CHANGE_BEHAVIORS.includes(change as DataSyncSchemaChangeBehavior))) {
     throw new Error("不支持的 Schema 变更策略");

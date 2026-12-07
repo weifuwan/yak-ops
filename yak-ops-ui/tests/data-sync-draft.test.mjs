@@ -7,6 +7,7 @@ import {
 } from "../apps/web/service/data-sync/native-draft.ts";
 import {
   createPipelineDefinition,
+  normalizePipelineDefinition,
   databaseExcludedTablePaths,
   pipelineDatabaseRoute,
   pipelineScope,
@@ -69,6 +70,19 @@ function createRealtimeDraft(targetType, sinkConnector) {
     },
   };
 }
+
+test("keeps offline JDBC definitions free of CDC schema-evolution settings", () => {
+  const definition = createPipelineDefinition(["SCHEMA", "FULL"], "jdbc");
+  assert.equal(definition.pipeline["schema.change.behavior"], undefined);
+  assert.equal(definition.sink["exclude.schema.changes"], undefined);
+
+  const legacy = structuredClone(definition);
+  legacy.pipeline["schema.change.behavior"] = "evolve";
+  legacy.sink["exclude.schema.changes"] = ["drop.table"];
+  const normalized = normalizePipelineDefinition(legacy);
+  assert.equal(normalized.pipeline["schema.change.behavior"], undefined);
+  assert.equal(normalized.sink["exclude.schema.changes"], undefined);
+});
 
 test("uses a bounded fixed-delay restart policy for realtime pipelines", () => {
   const definition = createPipelineDefinition(

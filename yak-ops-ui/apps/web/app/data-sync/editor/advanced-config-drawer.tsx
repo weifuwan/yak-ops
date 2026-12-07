@@ -25,6 +25,7 @@ import { CircleHelp } from "lucide-react";
 import {
   SCHEMA_CHANGE_BEHAVIORS,
   SCHEMA_CHANGE_EVENTS,
+  isOfflinePipelineDefinition,
   type PipelineDefinition,
 } from "@/service/data-sync/native-pipeline";
 import type {
@@ -140,6 +141,14 @@ export function AdvancedConfigDrawer({
     setEndpointTab("source");
     onDirtyChange(false);
   }, [open]);
+
+  const offline = isOfflinePipelineDefinition(form);
+
+  useEffect(() => {
+    if (offline && mainTab === "ddl") {
+      setMainTab("parameters");
+    }
+  }, [offline, mainTab]);
 
   const change = (
     mutate: (
@@ -276,12 +285,14 @@ export function AdvancedConfigDrawer({
               高级参数
             </TabsTab>
 
-            <TabsTab
-              value="ddl"
-              className={MAIN_TAB_CLASS}
-            >
-              DDL能力配置
-            </TabsTab>
+{!offline ? (
+              <TabsTab
+                value="ddl"
+                className={MAIN_TAB_CLASS}
+              >
+                DDL能力配置
+              </TabsTab>
+            ) : null}
 
             <TabsTab
               value="engine"
@@ -309,18 +320,16 @@ export function AdvancedConfigDrawer({
             />
           </TabsPanel>
 
-          <TabsPanel value="ddl">
-            <SchemaChangeConfig
-              behavior={behavior}
-              excluded={excluded}
-              onBehaviorChange={
-                changeBehavior
-              }
-              onEventChange={
-                changeEvent
-              }
-            />
-          </TabsPanel>
+{!offline ? (
+            <TabsPanel value="ddl">
+              <SchemaChangeConfig
+                behavior={behavior}
+                excluded={excluded}
+                onBehaviorChange={changeBehavior}
+                onEventChange={changeEvent}
+              />
+            </TabsPanel>
+          ) : null}
 
           <TabsPanel value="engine">
             <EngineConfig

@@ -208,6 +208,18 @@ export interface DataSyncPipelineDefinition {
   transform?: Array<Record<string, unknown>>;
 }
 
+export type DataSyncOfflinePipelineDefinition =
+  Omit<DataSyncPipelineDefinition, "source"> & {
+    source: DataSyncPipelineDefinition["source"] & { type: "jdbc" };
+  };
+
+export type DataSyncRealtimePipelineDefinition =
+  Omit<DataSyncPipelineDefinition, "source"> & {
+    source: DataSyncPipelineDefinition["source"] & {
+      type: "mysql" | "postgres";
+    };
+  };
+
 export interface DataSyncParameters {
   scope?: DataSyncScope;
   definition: DataSyncPipelineDefinition;
