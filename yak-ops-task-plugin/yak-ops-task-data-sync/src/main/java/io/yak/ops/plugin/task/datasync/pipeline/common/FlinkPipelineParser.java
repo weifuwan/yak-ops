@@ -16,14 +16,23 @@ public final class FlinkPipelineParser {
         return new YamlPipelineDefinitionParser().parse(pipelineDefinition, new Configuration());
     }
 
+    public ObjectNode normalize(ObjectNode definition) {
+        SourceType sourceType = SourceType.fromConnectorType(
+                definition.path("source").path("type").asText());
+        if (!sourceType.isRealtime()) {
+            ((ObjectNode) definition.path("pipeline")).put("schema.change.behavior", "ignore");
+            ((ObjectNode) definition.path("sink")).remove("exclude.schema.changes");
+        }
+        return definition;
+    }
+
     public void validate(JsonNode definition, SourceType sourceType) {
         try {
-            JsonNode flinkDefinition = definition.deepCopy();
-            if (!sourceType.isRealtime()) {
-                ObjectNode offlineDefinition = (ObjectNode) flinkDefinition;
-                ((ObjectNode) offlineDefinition.path("pipeline")).put("schema.change.behavior", "ignore");
-                ((ObjectNode) offlineDefinition.path("sink")).remove("exclude.schema.changes");
+            if (definition == null || !definition.isObject()) {
+                throw new IllegalArgumentException("definition: object required");
             }
+            ObjectNode flinkDefinition = (ObjectNode) definition.deepCopy();
+            normalize(flinkDefinition);
             parse(JSONUtils.toJsonString(flinkDefinition));
         } catch (Exception exception) {
             String reason = exception.getMessage();

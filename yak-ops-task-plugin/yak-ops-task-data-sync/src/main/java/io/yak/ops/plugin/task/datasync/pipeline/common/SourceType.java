@@ -25,4 +25,15 @@ public enum SourceType {
     public boolean isRealtime() {
         return realtime;
     }
+
+    public static SourceType fromConnectorType(String connectorType) {
+        if (connectorType != null) {
+            for (SourceType type : values()) {
+                if (type.connectorType.equalsIgnoreCase(connectorType.trim())) {
+                    return type;
+                }
+            }
+        }
+        throw new IllegalArgumentException("Unsupported DATA_SYNC source type: " + connectorType);
+    }
 }
