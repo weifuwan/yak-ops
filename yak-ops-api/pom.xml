@@ -75,6 +75,20 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- SSH datasource types required by API compilation -->
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-datasource-ssh</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- DataSync implementation types required by API compilation -->
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-task-data-sync</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-task-api</artifactId>
