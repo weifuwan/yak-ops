@@ -103,9 +103,6 @@ public class RpcReportPublisher implements ReportPublisher {
 
         String masterAddress = resolveMasterAddress();
         persist(new OutboxEntry(masterAddress, request));
-        if (retrySchedulingEnabled) {
-            scheduleRetries(outboxDirectory);
-        }
         log.error("Final CDC report queued in durable outbox, executionId={}, sequence={}, directory={}",
                 request.getExecutionId(), request.getSequence(), outboxDirectory, exception);
         return DataSyncReportAck.accepted("QUEUED", request.getSequence());

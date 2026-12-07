@@ -33,9 +33,8 @@ public class FlinkRestRecoveryPointService {
      */
     public boolean areAllTasksRunning(ExecutionHandle handle)
             throws IOException, InterruptedException {
-        if (handle == null
-                || StringUtils.isAnyBlank(handle.getExecutionId(), handle.getRestEndpoint(), handle.getJobId())) {
-            throw new IllegalArgumentException("Execution id, Flink REST endpoint and job id are required");
+        if (handle == null || StringUtils.isAnyBlank(handle.getRestEndpoint(), handle.getJobId())) {
+            throw new IllegalArgumentException("Flink REST endpoint and job id are required");
         }
 
         String baseUrl = FlinkRestClient.normalizeBaseUrl(handle.getRestEndpoint());

@@ -31,7 +31,6 @@ class FlinkRestDataSyncRecoveryPointServiceTest {
                 org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
 
         ExecutionHandle handle = ExecutionHandle.builder()
-                .executionId("execution-1")
                 .jobId("job-1")
                 .restEndpoint("http://127.0.0.1:8081")
                 .build();

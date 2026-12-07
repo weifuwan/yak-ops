@@ -1,6 +1,9 @@
 package io.yak.ops.plugin.task.datasync.connector;
 
+import lombok.Getter;
+
 /** Metadata for one user-configurable native Flink CDC connector option. */
+@Getter
 public final class ConnectorOption {
     private final String key;
     private final String label;
@@ -33,19 +36,6 @@ public final class ConnectorOption {
     }
 
     public static Builder builder(String key, String label) { return new Builder(key, label); }
-    public String getKey() { return key; }
-    public String getLabel() { return label; }
-    public String getDescription() { return description; }
-    public ConnectorOptionType getType() { return type; }
-    public Object getDefaultValue() { return defaultValue; }
-    public Number getMin() { return min; }
-    public Number getMax() { return max; }
-    public String getSuffix() { return suffix; }
-    public String getPlaceholder() { return placeholder; }
-    public String getGroup() { return group; }
-    public String getGroupLabel() { return groupLabel; }
-    public boolean isRequired() { return required; }
-    public boolean isAdvanced() { return advanced; }
 
     public static final class Builder {
         private final String key;
