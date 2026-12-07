@@ -82,6 +82,78 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void acceptsExcludedTablesForMysqlDatabaseScope() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("tables", "src_db.\\\\.*");
+        source.put("tables.exclude", "src_db.sys_log,src_db.temp_data");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.\\\\.*")
+                .put("sink-table", "dst_db.<>")
+                .put("replace-symbol", "<>");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
+    void acceptsExcludedTablesForPostgresDatabaseScope() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.\\\\.*.\\\\.*");
+        source.put("tables.exclude", "src_db.public.sys_log,src_db.audit.temp_data");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.(.*).(.*)")
+                .put("sink-table", "dst_db_$1.$2");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
+    void rejectsExcludedTablesOutsideTheRealtimeDatabaseScope() {
+        DataSyncParameters parameters = valid();
+        ((ObjectNode) parameters.getDefinition().path("source"))
+                .put("tables.exclude", "src_db.sys_log");
+        assertFalse(parameters.checkParameters());
+
+        parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("tables", "src_db.\\\\.*");
+        source.put("tables.exclude", "other_db.sys_log");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.\\\\.*")
+                .put("sink-table", "dst_db.<>")
+                .put("replace-symbol", "<>");
+        parameters.setScope("DATABASE");
+        assertFalse(parameters.checkParameters());
+    }
+
+    @Test
+    void rejectsDuplicateExcludedTables() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("tables", "src_db.\\\\.*");
+        source.put("tables.exclude", "src_db.sys_log,src_db.sys_log");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.\\\\.*")
+                .put("sink-table", "dst_db.<>")
+                .put("replace-symbol", "<>");
+        parameters.setScope("DATABASE");
+
+        assertFalse(parameters.checkParameters());
+    }
+
+    @Test
     void rejectsPostgresTablesFromDifferentDatabases() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
