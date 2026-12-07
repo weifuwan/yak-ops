@@ -7,7 +7,7 @@ import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.TaskGroupQueueService;
 import io.yak.ops.api.service.TaskInstanceService;
-import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
+import io.yak.ops.api.service.datasync.DataSyncInstancePolicy;
 import io.yak.ops.api.service.UsersService;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.api.utils.PageInfo;
@@ -299,7 +299,7 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
                 || !"DATA_SYNC".equals(taskInstance.getTaskType())) {
             throw new ServiceException("Graceful savepoint stop is only supported for DATA_SYNC streaming tasks");
         }
-        if (!DataSyncInstanceActionPolicy.isActive(taskInstance.getState())) {
+        if (!DataSyncInstancePolicy.isActive(taskInstance.getState())) {
             throw new ServiceException("Only an active streaming task can be stopped");
         }
         String host = taskInstance.getHost();
@@ -329,7 +329,7 @@ public class TaskInstanceServiceImpl extends BaseServiceImpl implements TaskInst
                 || !DATA_SYNC_TASK_TYPE.equals(taskInstance.getTaskType())) {
             throw new ServiceException("Direct cancellation is only supported for DATA_SYNC streaming tasks");
         }
-        if (!DataSyncInstanceActionPolicy.isActive(taskInstance.getState())) {
+        if (!DataSyncInstancePolicy.isActive(taskInstance.getState())) {
             throw new ServiceException("Only an active streaming task can be stopped");
         }
 

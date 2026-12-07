@@ -1,4 +1,4 @@
-package io.yak.ops.api.service;
+package io.yak.ops.api.service.datasync;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,7 +17,7 @@ import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
 
-class DataSyncInstanceActionPolicyTest {
+class DataSyncInstancePolicyTest {
 
     @Test
     void runningStreamInstanceOnlyOffersStop() {
@@ -55,7 +55,7 @@ class DataSyncInstanceActionPolicyTest {
         TaskInstance task = streamInstance(TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         WorkflowInstance workflow = workflow(WorkflowExecutionStatus.FAILOVER);
 
-        assertFalse(DataSyncInstanceActionPolicy.isActive(TaskExecutionStatus.NEED_FAULT_TOLERANCE));
+        assertFalse(DataSyncInstancePolicy.isActive(TaskExecutionStatus.NEED_FAULT_TOLERANCE));
         assertTrue(actions(task, workflow, ReleaseState.ONLINE, true).isEmpty());
     }
 
@@ -107,7 +107,7 @@ class DataSyncInstanceActionPolicyTest {
 
     private static java.util.List<DataSyncInstanceAction> actions(
             TaskInstance task, WorkflowInstance workflow, ReleaseState releaseState, boolean recoveryPointAvailable) {
-        return DataSyncInstanceActionPolicy.availableActions(
+        return DataSyncInstancePolicy.availableActions(
                 task, workflow, releaseState, recoveryPointAvailable);
     }
 

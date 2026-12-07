@@ -1,4 +1,4 @@
-package io.yak.ops.api.service;
+package io.yak.ops.api.service.datasync;
 
 import io.yak.ops.api.enums.DataSyncInstanceAction;
 import io.yak.ops.common.enums.ReleaseState;
@@ -15,9 +15,9 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
 /** Centralized operation policy shared by instance queries and action validation. */
-public final class DataSyncInstanceActionPolicy {
+public final class DataSyncInstancePolicy {
 
-    private DataSyncInstanceActionPolicy() {
+    private DataSyncInstancePolicy() {
     }
 
     public static List<DataSyncInstanceAction> availableActions(

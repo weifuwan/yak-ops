@@ -10,9 +10,7 @@ import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.service.WorkflowInstanceService;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
-import io.yak.ops.api.service.datasync.lifecycle.OfflineDataSyncLifecycleStrategy;
-import io.yak.ops.api.service.datasync.lifecycle.RealtimeDataSyncLifecycleStrategy;
+import io.yak.ops.api.service.datasync.lifecycle.DataSyncInstanceLifecycle;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
@@ -81,16 +79,15 @@ abstract class AbstractDataSyncServiceTest {
 
     @BeforeEach
     void setUpServices() {
-        DataSyncLifecycleStrategyResolver resolver = new DataSyncLifecycleStrategyResolver(
-                new OfflineDataSyncLifecycleStrategy(executorService),
-                new RealtimeDataSyncLifecycleStrategy(taskInstanceService, dataSyncRecoveryPointDao,
-                        dataSyncExecutionReportService, workflowDefinitionService, workflowInstanceDao, executorService));
+        DataSyncInstanceLifecycle lifecycle = new DataSyncInstanceLifecycle(
+                taskInstanceService, dataSyncRecoveryPointDao, dataSyncExecutionReportService,
+                workflowDefinitionService, workflowInstanceDao, executorService);
         definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,
                 taskInstanceDao, workflowDefinitionDao, workflowInstanceDao, workflowTaskRelationDao,
                 workflowDefinitionService, workflowInstanceService);
         instanceService = new DataSyncInstanceServiceImpl(projectService, taskDefinitionDao, taskInstanceDao,
                 workflowDefinitionDao, workflowInstanceDao, dataSyncExecutionReportService,
-                dataSyncRecoveryPointDao, resolver);
+                dataSyncRecoveryPointDao, lifecycle);
         lenient().when(taskDefinitionDao.queryByCodeForUpdate(anyLong()))
                 .thenAnswer(invocation -> taskDefinition(invocation.getArgument(0)));
         lenient().when(workflowDefinitionDao.queryByCode(anyLong()))

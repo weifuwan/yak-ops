@@ -4,10 +4,9 @@ import io.yak.ops.api.enums.DataSyncInstanceAction;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
-import io.yak.ops.api.service.DataSyncInstanceActionPolicy;
+import io.yak.ops.api.service.datasync.DataSyncInstancePolicy;
 import io.yak.ops.api.service.ProjectService;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleContext;
-import io.yak.ops.api.service.datasync.lifecycle.DataSyncLifecycleStrategyResolver;
+import io.yak.ops.api.service.datasync.lifecycle.DataSyncInstanceLifecycle;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncDefinitionVO;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
@@ -83,7 +82,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     private final WorkflowInstanceDao workflowInstanceDao;
     private final DataSyncExecutionReportService dataSyncExecutionReportService;
     private final DataSyncRecoveryPointDao dataSyncRecoveryPointDao;
-    private final DataSyncLifecycleStrategyResolver lifecycleStrategyResolver;
+    private final DataSyncInstanceLifecycle dataSyncInstanceLifecycle;
 
     @Override
     public DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
@@ -316,7 +315,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 : null;
         boolean recoveryPointAvailable = recoveryPoint != null && recoveryPoint.isUsable();
 
-        List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
+        List<DataSyncInstanceAction> availableActions = DataSyncInstancePolicy.availableActions(
                 instance, workflow, taskReleaseState, recoveryPointAvailable);
         if (!availableActions.contains(action)) {
             String message = action != DataSyncInstanceAction.STOP && taskReleaseState != ReleaseState.ONLINE
@@ -325,18 +324,8 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, message);
         }
 
-        Integer newWorkflowInstanceId = lifecycleStrategyResolver
-                .resolve(instance.getTaskExecuteType())
-                .execute(
-                        DataSyncLifecycleContext.builder()
-                                .user(user)
-                                .projectCode(projectCode)
-                                .taskInstance(instance)
-                                .workflowInstance(workflow)
-                                .recoveryPoint(recoveryPoint)
-                                .savepointEnabled(savepoint)
-                                .build(),
-                        action);
+        Integer newWorkflowInstanceId = dataSyncInstanceLifecycle.execute(
+                user, instance, workflow, recoveryPoint, action, savepoint);
 
         return DataSyncInstanceActionResultVO.builder()
                 .action(action)
@@ -534,7 +523,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 || instance.getState() == TaskExecutionStatus.FAILURE
                 || instance.getState() == TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         ReleaseState taskReleaseState = taskWorkflow == null ? null : taskWorkflow.getReleaseState();
-        List<DataSyncInstanceAction> availableActions = DataSyncInstanceActionPolicy.availableActions(
+        List<DataSyncInstanceAction> availableActions = DataSyncInstancePolicy.availableActions(
                 instance, workflow, taskReleaseState, recoveryPoint != null && recoveryPoint.isUsable());
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
