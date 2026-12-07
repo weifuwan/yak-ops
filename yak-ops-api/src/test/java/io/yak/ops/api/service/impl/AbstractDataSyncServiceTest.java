@@ -119,10 +119,10 @@ abstract class AbstractDataSyncServiceTest {
 
     @BeforeEach
     void setUpServices() {
-        DataSyncLifecycleStrategyResolver resolver = new DataSyncLifecycleStrategyResolver(Arrays.asList(
+        DataSyncLifecycleStrategyResolver resolver = new DataSyncLifecycleStrategyResolver(
                 new OfflineDataSyncLifecycleStrategy(executorService),
                 new RealtimeDataSyncLifecycleStrategy(taskInstanceService, dataSyncRecoveryPointDao,
-                        dataSyncExecutionReportService, workflowDefinitionService, workflowInstanceDao, executorService)));
+                        dataSyncExecutionReportService, workflowDefinitionService, workflowInstanceDao, executorService));
         definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,
                 taskInstanceDao, workflowDefinitionDao, workflowInstanceDao, workflowTaskRelationDao,
                 workflowDefinitionService, workflowInstanceService);

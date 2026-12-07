@@ -6,10 +6,10 @@ import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowInstance;
 
 import lombok.Builder;
-import lombok.Data;
+import lombok.Value;
 
 /** Immutable execution context shared by the DATA_SYNC lifecycle strategies. */
-@Data
+@Value
 @Builder
 public class DataSyncLifecycleContext {
 

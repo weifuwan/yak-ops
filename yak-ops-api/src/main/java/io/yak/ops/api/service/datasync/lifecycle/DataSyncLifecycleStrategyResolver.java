@@ -2,7 +2,6 @@ package io.yak.ops.api.service.datasync.lifecycle;
 
 import io.yak.ops.common.enums.TaskExecuteType;
 
-import java.util.List;
 
 import org.springframework.stereotype.Component;
 
@@ -13,13 +12,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DataSyncLifecycleStrategyResolver {
 
-    private final List<DataSyncLifecycleStrategy> strategies;
+    private final OfflineDataSyncLifecycleStrategy offline;
+    private final RealtimeDataSyncLifecycleStrategy realtime;
 
     public DataSyncLifecycleStrategy resolve(TaskExecuteType executeType) {
-        return strategies.stream()
-                .filter(strategy -> strategy.supports(executeType))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unsupported DATA_SYNC execution type: " + executeType));
+        if (executeType == TaskExecuteType.BATCH) {
+            return offline;
+        }
+        if (executeType == TaskExecuteType.STREAM) {
+            return realtime;
+        }
+        throw new IllegalArgumentException("Unsupported DATA_SYNC execution type: " + executeType);
     }
 }

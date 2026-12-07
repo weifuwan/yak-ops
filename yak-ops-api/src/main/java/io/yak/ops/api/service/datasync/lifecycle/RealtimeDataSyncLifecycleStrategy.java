@@ -6,7 +6,7 @@ import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
-import io.yak.ops.common.enums.TaskExecuteType;
+import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.entity.WorkflowInstance;
@@ -30,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycleStrategy {
+public class RealtimeDataSyncLifecycleStrategy implements DataSyncLifecycleStrategy {
 
     private final TaskInstanceService taskInstanceService;
     private final DataSyncRecoveryPointDao recoveryPointDao;
@@ -39,10 +39,7 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
     private final WorkflowInstanceDao workflowInstanceDao;
     private final ExecutorService executorService;
 
-    @Override
-    public boolean supports(TaskExecuteType executeType) {
-        return executeType == TaskExecuteType.STREAM;
-    }
+
 
     @Override
     public Integer execute(DataSyncLifecycleContext context, DataSyncInstanceAction action) {
@@ -85,7 +82,7 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
         }
         if (existing != null
                 && "SAVEPOINT".equals(existing.getRecoveryType())
-                && hasUsableRecoveryPoint(existing)) {
+                && existing.isUsable()) {
             // A retried stop request returns the already persisted Savepoint.
             return;
         }
@@ -150,7 +147,7 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
                     DataSyncRecoveryPoint persistedPoint = recoveryPointDao.queryByTaskInstanceId(instanceId);
                     if (persistedPoint != null
                             && point.getId().equals(persistedPoint.getId())
-                            && hasUsableRecoveryPoint(persistedPoint)) {
+                            && persistedPoint.isUsable()) {
                         return;
                     }
                 } catch (RuntimeException retryException) {
@@ -176,12 +173,12 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
 
     private Integer recover(DataSyncLifecycleContext context) {
         DataSyncRecoveryPoint recoveryPoint = context.getRecoveryPoint();
-        if (!hasUsableRecoveryPoint(recoveryPoint)) {
+        if (recoveryPoint == null || !recoveryPoint.isUsable()) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                     "该实例没有可用的恢复点，无法恢复执行");
         }
         WorkflowInstance workflow = context.getWorkflowInstance();
-        ensureNoActiveWorkflow(workflow, workflowInstanceDao);
+        ensureNoActiveWorkflow(workflow);
         Integer newWorkflowInstanceId = startStreamDataSyncInstance(context, recoveryPoint);
         if (!recoveryPointDao.markUsed(recoveryPoint.getId(), newWorkflowInstanceId)) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
@@ -193,10 +190,19 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
 
     private Integer rerun(DataSyncLifecycleContext context) {
         WorkflowInstance workflow = context.getWorkflowInstance();
-        ensureNoActiveWorkflow(workflow, workflowInstanceDao);
+        ensureNoActiveWorkflow(workflow);
         Integer newWorkflowInstanceId = startStreamDataSyncInstance(context, null);
         recoveryPointDao.markAllAvailableSuperseded(context.getTaskInstance().getId());
         return newWorkflowInstanceId;
+    }
+
+    private void ensureNoActiveWorkflow(WorkflowInstance sourceWorkflow) {
+        if (!workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
+                sourceWorkflow.getWorkflowDefinitionCode(),
+                WorkflowExecutionStatus.NOT_TERMINAL_STATES).isEmpty()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "该数据同步任务已有运行中的实例，请先停止当前实例");
+        }
     }
 
     private Integer startStreamDataSyncInstance(
@@ -216,10 +222,5 @@ public class RealtimeDataSyncLifecycleStrategy extends AbstractDataSyncLifecycle
                 context.getUser(), context.getProjectCode(), sourceWorkflow, definition, startParams);
     }
 
-    private static boolean hasUsableRecoveryPoint(DataSyncRecoveryPoint recoveryPoint) {
-        return recoveryPoint != null
-                && "AVAILABLE".equals(recoveryPoint.getState())
-                && recoveryPoint.getRestorePath() != null
-                && !recoveryPoint.getRestorePath().trim().isEmpty();
-    }
+
 }
