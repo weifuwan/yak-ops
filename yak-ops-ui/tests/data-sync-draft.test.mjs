@@ -69,6 +69,29 @@ function createRealtimeDraft(targetType, sinkConnector) {
   };
 }
 
+test("uses a bounded fixed-delay restart policy for realtime pipelines", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "mysql",
+  );
+  const flinkConf = definition.pipeline["flink-conf"];
+
+  assert.equal(flinkConf["restart-strategy.type"], "fixed-delay");
+  assert.equal(flinkConf["restart-strategy.fixed-delay.attempts"], 3);
+  assert.equal(flinkConf["restart-strategy.fixed-delay.delay"], "10s");
+});
+
+test("does not keep streaming restart settings when switching to batch mode", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "mysql",
+  );
+  const batchDefinition = createPipelineDefinition(["SCHEMA", "FULL"], "mysql");
+
+  assert.equal(definition.pipeline["flink-conf"]["restart-strategy.type"], "fixed-delay");
+  assert.equal(batchDefinition.pipeline["flink-conf"], undefined);
+});
+
 test("round-trips a Doris sink draft without falling back to MySQL", () => {
   installSessionStorage();
   const draft = createRealtimeDraft("DORIS", "doris");
