@@ -49,6 +49,11 @@ public abstract class AbstractJdbcCatalog implements JdbcCatalog {
         this.connectionFactory = factory;
     }
 
+    @Override
+    public void close() {
+        connectionFactory.close();
+    }
+
     /** JDBC catalogs and schemas are different concepts; subclasses map TableId appropriately. */
     protected String jdbcCatalog(DatabaseMetaData metadata, TableId tableId) throws SQLException {
         return null;

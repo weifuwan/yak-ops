@@ -17,7 +17,7 @@ import java.io.Serializable;
  *
  * <p>All connections used by a catalog operation are returned after that operation.
  */
-public interface JdbcCatalog extends Serializable {
+public interface JdbcCatalog extends Serializable, AutoCloseable {
     boolean tableExists(TableId tableId);
 
     /** Reads the current physical target-table schema through JDBC metadata. */
@@ -36,4 +36,7 @@ public interface JdbcCatalog extends Serializable {
     void truncateTable(TruncateTableEvent event);
 
     void dropTable(DropTableEvent event, boolean ignoreIfNotExists);
+
+    @Override
+    default void close() {}
 }

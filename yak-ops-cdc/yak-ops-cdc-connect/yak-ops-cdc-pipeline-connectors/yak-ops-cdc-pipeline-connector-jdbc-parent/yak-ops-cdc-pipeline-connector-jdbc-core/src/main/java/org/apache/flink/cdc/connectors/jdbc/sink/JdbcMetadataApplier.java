@@ -51,4 +51,9 @@ public class JdbcMetadataApplier implements MetadataApplier {
             throw new SchemaEvolveException(event, "Failed to apply schema change event.", ex);
         }
     }
+
+    @Override
+    public void close() {
+        catalog.close();
+    }
 }
