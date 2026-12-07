@@ -17,10 +17,6 @@ public final class JdbcRecordEmitter
     private final Set<TableId> emittedSchemas = new HashSet<>();
     private final JdbcSourceReaderMetrics metrics;
 
-    public JdbcRecordEmitter() {
-        this(null);
-    }
-
     public JdbcRecordEmitter(JdbcSourceReaderMetrics metrics) {
         this.metrics = metrics;
     }
@@ -30,9 +26,7 @@ public final class JdbcRecordEmitter
             JdbcRecord record, SourceOutput<Event> output, JdbcSourceSplitState splitState) {
         Event event = record.getEvent();
         if (event instanceof CreateTableEvent) {
-            if (metrics != null) {
-                metrics.registerTable(record.getTableId());
-            }
+            metrics.registerTable(record.getTableId());
             if (emittedSchemas.add(((CreateTableEvent) event).tableId())) {
                 output.collect(event);
             }
@@ -41,7 +35,7 @@ public final class JdbcRecordEmitter
         if (record.getLastReadValue() != null) {
             splitState.setLastReadValue(record.getLastReadValue());
         }
-        if (metrics != null && event instanceof DataChangeEvent) {
+        if (event instanceof DataChangeEvent) {
             metrics.recordRead(record.getTableId());
         }
         output.collect(event);

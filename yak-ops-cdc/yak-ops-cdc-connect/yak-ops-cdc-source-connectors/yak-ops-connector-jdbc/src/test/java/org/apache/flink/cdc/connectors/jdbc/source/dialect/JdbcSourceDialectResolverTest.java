@@ -4,9 +4,8 @@ import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
 import org.apache.flink.cdc.common.types.DecimalType;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.mysql.MySqlJdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalogImpl;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.oracle.OracleJdbcSourceCatalog;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.postgresql.PostgreSqlJdbcSourceCatalog;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.mysql.MySqlJdbcSourceDialect;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.postgresql.PostgreSqlJdbcSourceDialect;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.oracle.OracleJdbcSourceDialect;
@@ -50,14 +49,14 @@ class JdbcSourceDialectResolverTest {
         JdbcSourceDialectFactory mysqlFactory =
                 JdbcSourceDialectResolver.resolveFactory(metadata("MySQL"));
         JdbcSourceDialect mysql = mysqlFactory.createDialect(metadata("MySQL"));
-        assertTrue(mysqlFactory.createCatalog(config, mysql) instanceof MySqlJdbcSourceCatalog);
+        assertTrue(mysqlFactory.createCatalog(config, mysql) instanceof JdbcSourceCatalogImpl);
 
         JdbcSourceDialectFactory postgresFactory =
                 JdbcSourceDialectResolver.resolveFactory(metadata("PostgreSQL"));
         JdbcSourceDialect postgres = postgresFactory.createDialect(metadata("PostgreSQL"));
         assertTrue(
                 postgresFactory.createCatalog(config, postgres)
-                        instanceof PostgreSqlJdbcSourceCatalog);
+                        instanceof JdbcSourceCatalogImpl);
 
         JdbcSourceDialectFactory oracleFactory =
                 JdbcSourceDialectResolver.resolveFactory(metadata("Oracle"));

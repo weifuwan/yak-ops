@@ -1,14 +1,14 @@
 package org.apache.flink.cdc.connectors.jdbc.source.catalog.oracle;
 
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.AbstractJdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalogImpl;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
 
 import java.util.Collections;
 import java.util.List;
 
 /** Oracle catalog: the service is selected by the JDBC URL and users are schema namespaces. */
-public final class OracleJdbcSourceCatalog extends AbstractJdbcSourceCatalog {
+public final class OracleJdbcSourceCatalog extends JdbcSourceCatalogImpl {
 
     public OracleJdbcSourceCatalog(JdbcSourceConfig config, JdbcSourceDialect dialect) {
         super(config, dialect);

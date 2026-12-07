@@ -2,7 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.source.dialect.mysql;
 
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalog;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.mysql.MySqlJdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalogImpl;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialectFactory;
 
@@ -34,6 +34,6 @@ public final class MySqlJdbcSourceDialectFactory implements JdbcSourceDialectFac
 
     @Override
     public JdbcSourceCatalog createCatalog(JdbcSourceConfig config, JdbcSourceDialect dialect) {
-        return new MySqlJdbcSourceCatalog(config, dialect);
+        return new JdbcSourceCatalogImpl(config, dialect);
     }
 }

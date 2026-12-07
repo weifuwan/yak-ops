@@ -18,16 +18,6 @@ public final class PostgreSqlJdbcSourceDialect extends AbstractJdbcSourceDialect
     }
 
     @Override
-    public String catalogForLookup(String namespace, String schemaName) {
-        return namespace;
-    }
-
-    @Override
-    public String schemaForLookup(String namespace, String schemaName) {
-        return schemaName;
-    }
-
-    @Override
     public TableId toTableId(String catalog, String schema, String table) {
         if (catalog != null && !catalog.isEmpty() && schema != null && !schema.isEmpty()) {
             return TableId.tableId(catalog, schema, table);

@@ -35,11 +35,6 @@ public final class JdbcSourceDialectResolver {
         return new GenericJdbcSourceDialectFactory();
     }
 
-    public static JdbcSourceDialect resolve(DatabaseMetaData metadata) throws SQLException {
-        JdbcSourceDialectFactory factory = resolveFactory(metadata);
-        return factory.createDialect(metadata);
-    }
-
     public static JdbcSourceCatalog createCatalog(JdbcSourceConfig config) {
         try (Connection connection = JdbcSourceConnectionFactory.openConnection(config)) {
             JdbcSourceDialectFactory factory = resolveFactory(connection.getMetaData());

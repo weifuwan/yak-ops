@@ -18,12 +18,12 @@ import java.util.List;
 import java.util.TreeMap;
 
 /** Shared JDBC metadata implementation; vendor catalogs override only real metadata differences. */
-public abstract class AbstractJdbcSourceCatalog implements JdbcSourceCatalog {
+public class JdbcSourceCatalogImpl implements JdbcSourceCatalog {
 
     protected final JdbcSourceConfig config;
     protected final JdbcSourceDialect dialect;
 
-    protected AbstractJdbcSourceCatalog(JdbcSourceConfig config, JdbcSourceDialect dialect) {
+    public JdbcSourceCatalogImpl(JdbcSourceConfig config, JdbcSourceDialect dialect) {
         this.config = config;
         this.dialect = dialect;
     }

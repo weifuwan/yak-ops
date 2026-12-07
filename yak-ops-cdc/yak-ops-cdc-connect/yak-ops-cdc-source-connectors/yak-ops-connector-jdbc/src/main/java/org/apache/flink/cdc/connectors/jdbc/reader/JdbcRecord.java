@@ -12,10 +12,6 @@ final class JdbcRecord {
     private final BigDecimal lastReadValue;
     private final TableId tableId;
 
-    JdbcRecord(Event event, BigDecimal lastReadValue) {
-        this(event, lastReadValue, null);
-    }
-
     JdbcRecord(Event event, BigDecimal lastReadValue, TableId tableId) {
         this.event = event;
         this.lastReadValue = lastReadValue;

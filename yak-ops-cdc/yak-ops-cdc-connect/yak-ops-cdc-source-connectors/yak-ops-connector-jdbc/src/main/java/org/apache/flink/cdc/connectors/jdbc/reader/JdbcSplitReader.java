@@ -119,7 +119,9 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
 
     private void openSplit(JdbcSourceSplit split) throws SQLException {
         connection = JdbcSourceConnectionFactory.openConnection(config);
-        JdbcSourceDialect dialect = JdbcSourceDialectResolver.resolve(connection.getMetaData());
+        JdbcSourceDialect dialect =
+                JdbcSourceDialectResolver.resolveFactory(connection.getMetaData())
+                        .createDialect(connection.getMetaData());
         cursorTransaction = dialect.useCursorTransaction();
         if (cursorTransaction) {
             connection.setAutoCommit(false);

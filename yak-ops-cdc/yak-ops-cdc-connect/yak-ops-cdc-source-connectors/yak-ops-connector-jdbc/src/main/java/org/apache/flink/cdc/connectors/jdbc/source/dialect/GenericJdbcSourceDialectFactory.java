@@ -1,7 +1,7 @@
 package org.apache.flink.cdc.connectors.jdbc.source.dialect;
 
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.GenericJdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalogImpl;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalog;
 
 import java.sql.DatabaseMetaData;
@@ -27,6 +27,6 @@ public final class GenericJdbcSourceDialectFactory implements JdbcSourceDialectF
 
     @Override
     public JdbcSourceCatalog createCatalog(JdbcSourceConfig config, JdbcSourceDialect dialect) {
-        return new GenericJdbcSourceCatalog(config, dialect);
+        return new JdbcSourceCatalogImpl(config, dialect);
     }
 }

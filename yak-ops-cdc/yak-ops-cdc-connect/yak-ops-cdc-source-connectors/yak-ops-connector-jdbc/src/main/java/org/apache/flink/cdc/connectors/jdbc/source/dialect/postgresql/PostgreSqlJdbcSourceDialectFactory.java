@@ -2,7 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.source.dialect.postgresql;
 
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalog;
-import org.apache.flink.cdc.connectors.jdbc.source.catalog.postgresql.PostgreSqlJdbcSourceCatalog;
+import org.apache.flink.cdc.connectors.jdbc.source.catalog.JdbcSourceCatalogImpl;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialect;
 import org.apache.flink.cdc.connectors.jdbc.source.dialect.JdbcSourceDialectFactory;
 
@@ -31,6 +31,6 @@ public final class PostgreSqlJdbcSourceDialectFactory implements JdbcSourceDiale
 
     @Override
     public JdbcSourceCatalog createCatalog(JdbcSourceConfig config, JdbcSourceDialect dialect) {
-        return new PostgreSqlJdbcSourceCatalog(config, dialect);
+        return new JdbcSourceCatalogImpl(config, dialect);
     }
 }
