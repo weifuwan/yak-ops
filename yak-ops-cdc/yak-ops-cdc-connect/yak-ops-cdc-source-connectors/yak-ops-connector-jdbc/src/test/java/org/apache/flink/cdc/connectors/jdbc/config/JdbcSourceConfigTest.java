@@ -88,5 +88,33 @@ class JdbcSourceConfigTest {
                                 10000,
                                 86401,
                                 2));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new JdbcSourceConfig(
+                                "jdbc:test://localhost/inventory",
+                                "example.Driver",
+                                "",
+                                "",
+                                Collections.singletonList("inventory.orders"),
+                                100001,
+                                1024,
+                                10000,
+                                0,
+                                2));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new JdbcSourceConfig(
+                                "jdbc:test://localhost/inventory",
+                                "example.Driver",
+                                "",
+                                "",
+                                Collections.singletonList("inventory.orders"),
+                                1000,
+                                1024,
+                                10000,
+                                0,
+                                129));
     }
 }
