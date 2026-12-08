@@ -61,8 +61,6 @@ public class MiniClusterExecutionService implements ExecutionService {
         JobGraph jobGraph = execution.getJobGraph();
         JobID jobId = jobGraph.getJobID();
         String jobIdValue = jobId.toHexString();
-        TaskLogRegistry.registerJob(jobIdValue, TaskLogContext.currentTaskLogPath());
-        TaskLogRegistry.registerClassLoader(Thread.currentThread().getContextClassLoader(), jobIdValue);
         if (restorePath != null && !restorePath.trim().isEmpty()) {
             jobGraph.setSavepointRestoreSettings(SavepointRestoreSettings.forPath(restorePath, false));
         }
@@ -85,6 +83,8 @@ public class MiniClusterExecutionService implements ExecutionService {
                         .build();
 
         MiniCluster miniCluster = new MiniCluster(miniClusterConfiguration);
+        TaskLogRegistry.registerJob(jobIdValue, TaskLogContext.currentTaskLogPath());
+        TaskLogRegistry.registerClassLoader(Thread.currentThread().getContextClassLoader(), jobIdValue);
         MiniClusterClient client = null;
         try (TaskLogContext.Scope ignored = TaskLogContext.openWithJobId(jobIdValue)) {
             miniCluster.start();
