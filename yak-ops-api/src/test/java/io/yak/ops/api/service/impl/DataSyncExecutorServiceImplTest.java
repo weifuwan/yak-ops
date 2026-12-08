@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,7 +18,6 @@ import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
-import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowInstance;
@@ -79,29 +77,39 @@ class DataSyncExecutorServiceImplTest {
         verify(executorService, never()).controlWorkflowInstance(any(), anyInt(), any());
     }
 
+        @Test
+    void offlineResumeIsRejected() {
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> executor.execute(new User(), offlineInstance(), workflow(34), null,
+                        DataSyncInstanceAction.RESUME, false));
+
+        assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), error.getCode());
+        verify(executorService, never()).controlWorkflowInstance(any(), anyInt(), any());
+    }
+
     @Test
-    void offlineResumeIgnoresTheSourceWorkflowWhenCheckingForOtherActiveInstances() {
+    void offlineFailureRecoveryIsRejected() {
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> executor.execute(new User(), offlineInstance(), workflow(34), null,
+                        DataSyncInstanceAction.RECOVER_FAILURE, false));
+
+        assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), error.getCode());
+        verify(executorService, never()).controlWorkflowInstance(any(), anyInt(), any());
+    }
+
+    @Test
+    void offlineRerunUsesRepeatRunningWithoutRecoveryPoint() {
         User user = new User();
         TaskInstance taskInstance = offlineInstance();
         WorkflowInstance sourceWorkflow = workflow(34);
-        WorkflowInstanceSummaryDto currentWorkflow = new WorkflowInstanceSummaryDto();
-        currentWorkflow.setId(34);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
                 eq(101L), eq(WorkflowExecutionStatus.NOT_TERMINAL_STATES)))
-                .thenReturn(Collections.singletonList(currentWorkflow));
+                .thenReturn(Collections.emptyList());
 
-        DataSyncRecoveryPoint checkpoint = new DataSyncRecoveryPoint();
-        checkpoint.setId(55L);
-        checkpoint.setRecoveryType("CHECKPOINT");
-        checkpoint.setRestorePath("file:///checkpoints/chk-12");
+        executor.execute(user, taskInstance, sourceWorkflow, null,
+                DataSyncInstanceAction.RERUN, false);
 
-        executor.execute(user, taskInstance, sourceWorkflow, checkpoint,
-                DataSyncInstanceAction.RESUME, false);
-
-        verify(executorService).controlWorkflowInstance(
-                user, 34, ExecuteType.RECOVER_SUSPENDED_PROCESS);
-        verify(executorService, never()).triggerDataSyncWorkflowInstance(
-                any(), anyLong(), any(), any(), any());
+        verify(executorService).controlWorkflowInstance(user, 34, ExecuteType.REPEAT_RUNNING);
     }
 
     private static TaskInstance offlineInstance() {
