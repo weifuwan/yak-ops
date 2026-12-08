@@ -45,6 +45,8 @@ import java.util.Queue;
 /** Executes one JDBC split at a time and returns bounded batches to Flink's split fetcher. */
 public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSourceSplit> {
 
+    private static final int CONNECTION_CHECK_TIMEOUT_SECONDS = 5;
+
     private final JdbcSourceConfig config;
     private final Queue<JdbcSourceSplit> pendingSplits = new ArrayDeque<>();
 
@@ -205,7 +207,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
 
     private boolean isConnectionValid(Connection candidate) {
         try {
-            return !candidate.isClosed() && candidate.isValid(5);
+            return !candidate.isClosed() && candidate.isValid(CONNECTION_CHECK_TIMEOUT_SECONDS);
         } catch (SQLFeatureNotSupportedException e) {
             try {
                 return !candidate.isClosed();
