@@ -344,7 +344,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         TaskInstance previousAttempt = taskInstance(41);
         previousAttempt.setFlag(Flag.NO);
         previousAttempt.setTaskExecuteType(TaskExecuteType.BATCH);
-        when(taskInstanceDao.queryByIdForUpdate(41)).thenReturn(previousAttempt);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(41)).thenReturn(previousAttempt);
 
         assertThrows(ServiceException.class, () -> instanceService.performInstanceAction(
                 user, PROJECT_CODE, 41, DataSyncInstanceAction.RERUN, false));
@@ -360,7 +360,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         previousAttempt.setFlag(Flag.YES);
         previousAttempt.setCurrentAttempt(false);
         previousAttempt.setTaskExecuteType(TaskExecuteType.STREAM);
-        when(taskInstanceDao.queryByIdForUpdate(40)).thenReturn(previousAttempt);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(40)).thenReturn(previousAttempt);
 
         assertThrows(ServiceException.class, () -> instanceService.performInstanceAction(
                 user, PROJECT_CODE, 40, DataSyncInstanceAction.RERUN, false));
@@ -374,7 +374,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
         when(taskInstanceService.stopTaskWithSavepoint(user, PROJECT_CODE, 42))
@@ -411,7 +411,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
         DataSyncRecoveryPoint checkpoint = availableCheckpoint(57L);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(checkpoint);
 
@@ -433,7 +433,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
         DataSyncRecoveryPoint pending = availableRecoveryPoint(55L);
         pending.setState("CREATING");
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableCheckpoint(57L));
         when(dataSyncRecoveryPointDao.queryCreatingByTaskInstanceId(42)).thenReturn(pending);
@@ -450,7 +450,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
         when(dataSyncRecoveryPointDao.insertPending(any(DataSyncRecoveryPoint.class))).thenAnswer(invocation -> {
@@ -477,7 +477,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
         when(dataSyncRecoveryPointDao.insertPending(any(DataSyncRecoveryPoint.class))).thenAnswer(invocation -> {
@@ -501,7 +501,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
         DataSyncRecoveryPoint point = availableRecoveryPoint(55L);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(point);
 
@@ -518,7 +518,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.KILL);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableRecoveryPoint(55L));
@@ -534,7 +534,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.FAILURE);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableCheckpoint(57L));
@@ -552,7 +552,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow(101L, 99L)));
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
@@ -572,7 +572,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
         DataSyncRecoveryPoint point = availableRecoveryPoint(55L);
         WorkflowDefinition definition = workflowVersion(5);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any(int[].class)))
                 .thenReturn(Collections.emptyList());
@@ -606,7 +606,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
         DataSyncRecoveryPoint point = availableRecoveryPoint(55L);
         WorkflowDefinition definition = workflowVersion(5);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any(int[].class)))
                 .thenReturn(Collections.emptyList());
@@ -636,7 +636,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
         DataSyncRecoveryPoint point = availableCheckpoint(57L);
         WorkflowDefinition definition = workflowVersion(5);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any(int[].class)))
                 .thenReturn(Collections.emptyList());
@@ -670,7 +670,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.NEED_FAULT_TOLERANCE);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILOVER);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(availableRecoveryPoint(55L));
 
@@ -685,7 +685,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.FAILURE);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.FAILURE);
-        when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(instance);
+        when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(null);
 
