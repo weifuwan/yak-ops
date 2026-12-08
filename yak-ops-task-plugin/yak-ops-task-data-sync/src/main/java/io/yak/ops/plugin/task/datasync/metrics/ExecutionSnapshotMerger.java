@@ -16,15 +16,15 @@ public final class ExecutionSnapshotMerger {
         boolean completeCurrentSample =
                 current.getReadRecords() != null && current.getCommittedRecords() != null;
         return current.toBuilder()
-                .readRecords(firstNonNull(current.getReadRecords(), previous.getReadRecords()))
-                .snapshotRecords(firstNonNull(current.getSnapshotRecords(), previous.getSnapshotRecords()))
-                .incrementalRecords(firstNonNull(current.getIncrementalRecords(), previous.getIncrementalRecords()))
-                .insertRecords(firstNonNull(current.getInsertRecords(), previous.getInsertRecords()))
-                .updateRecords(firstNonNull(current.getUpdateRecords(), previous.getUpdateRecords()))
-                .deleteRecords(firstNonNull(current.getDeleteRecords(), previous.getDeleteRecords()))
-                .committedRecords(firstNonNull(current.getCommittedRecords(), previous.getCommittedRecords()))
-                .ddlEvents(firstNonNull(current.getDdlEvents(), previous.getDdlEvents()))
-                .errorRecords(firstNonNull(current.getErrorRecords(), previous.getErrorRecords()))
+                .readRecords(maxCounter(current.getReadRecords(), previous.getReadRecords()))
+                .snapshotRecords(maxCounter(current.getSnapshotRecords(), previous.getSnapshotRecords()))
+                .incrementalRecords(maxCounter(current.getIncrementalRecords(), previous.getIncrementalRecords()))
+                .insertRecords(maxCounter(current.getInsertRecords(), previous.getInsertRecords()))
+                .updateRecords(maxCounter(current.getUpdateRecords(), previous.getUpdateRecords()))
+                .deleteRecords(maxCounter(current.getDeleteRecords(), previous.getDeleteRecords()))
+                .committedRecords(maxCounter(current.getCommittedRecords(), previous.getCommittedRecords()))
+                .ddlEvents(maxCounter(current.getDdlEvents(), previous.getDdlEvents()))
+                .errorRecords(maxCounter(current.getErrorRecords(), previous.getErrorRecords()))
                 .snapshotting(current.getSnapshotting() != null
                         ? current.getSnapshotting() : previous.getSnapshotting())
                 .streamReading(current.getStreamReading() != null
@@ -72,14 +72,14 @@ public final class ExecutionSnapshotMerger {
                 .sinkTable(current.getSinkTable() != null
                         ? current.getSinkTable() : previous.getSinkTable())
                 .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
-                .readRecords(firstNonNull(current.getReadRecords(), previous.getReadRecords()))
-                .snapshotRecords(firstNonNull(current.getSnapshotRecords(), previous.getSnapshotRecords()))
-                .incrementalRecords(firstNonNull(current.getIncrementalRecords(), previous.getIncrementalRecords()))
-                .insertRecords(firstNonNull(current.getInsertRecords(), previous.getInsertRecords()))
-                .updateRecords(firstNonNull(current.getUpdateRecords(), previous.getUpdateRecords()))
-                .deleteRecords(firstNonNull(current.getDeleteRecords(), previous.getDeleteRecords()))
-                .committedRecords(firstNonNull(current.getCommittedRecords(), previous.getCommittedRecords()))
-                .ddlEvents(firstNonNull(current.getDdlEvents(), previous.getDdlEvents()))
+                .readRecords(maxCounter(current.getReadRecords(), previous.getReadRecords()))
+                .snapshotRecords(maxCounter(current.getSnapshotRecords(), previous.getSnapshotRecords()))
+                .incrementalRecords(maxCounter(current.getIncrementalRecords(), previous.getIncrementalRecords()))
+                .insertRecords(maxCounter(current.getInsertRecords(), previous.getInsertRecords()))
+                .updateRecords(maxCounter(current.getUpdateRecords(), previous.getUpdateRecords()))
+                .deleteRecords(maxCounter(current.getDeleteRecords(), previous.getDeleteRecords()))
+                .committedRecords(maxCounter(current.getCommittedRecords(), previous.getCommittedRecords()))
+                .ddlEvents(maxCounter(current.getDdlEvents(), previous.getDdlEvents()))
                 .build();
     }
 
@@ -116,9 +116,9 @@ public final class ExecutionSnapshotMerger {
                         ? split
                         : TableSplitMetrics.builder()
                                 .tableIdentifier(split.getTableIdentifier())
-                                .plannedSplits(firstNonNull(
+                                .plannedSplits(maxCounter(
                                         split.getPlannedSplits(), previousSplit.getPlannedSplits()))
-                                .completedSplits(firstNonNull(
+                                .completedSplits(maxCounter(
                                         split.getCompletedSplits(), previousSplit.getCompletedSplits()))
                                 .build());
             }
@@ -139,7 +139,17 @@ public final class ExecutionSnapshotMerger {
                 : previous == null ? java.util.Collections.emptyList() : previous;
     }
 
-    private static Long firstNonNull(Long current, Long previous) {
-        return current != null ? current : previous;
+    /**
+     * Batch counters are cumulative for one Flink execution and must never move backwards
+     * when the REST metric cache returns an older sample.
+     */
+    private static Long maxCounter(Long current, Long previous) {
+        if (current == null) {
+            return previous;
+        }
+        if (previous == null) {
+            return current;
+        }
+        return Math.max(current, previous);
     }
 }
