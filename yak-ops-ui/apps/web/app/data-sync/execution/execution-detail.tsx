@@ -6,13 +6,12 @@ import { ExecutionStatusIndicator } from "@/app/components/execution-status-indi
 import { isTaskInstanceActive } from "@/service/data-sync/execution";
 import type { DataSyncInstanceRecord, DataSyncInstanceStatus } from "@/service/data-sync";
 import { dataSyncTriggerText } from "@/service/data-sync/presentation";
-
-export { dataSyncTriggerText };
-
 import { ExecutionProgressBar } from "./execution-progress-bar";
 import { ExecutionStages } from "./execution-stages";
 import { TableExecutionResults } from "./table-execution-results";
 import "./execution-detail.css";
+
+export { dataSyncTriggerText };
 
 export const isActiveDataSyncInstance = (record?: Pick<DataSyncInstanceRecord, "status">): boolean =>
   record ? isTaskInstanceActive(record.status) : false;

@@ -1,8 +1,13 @@
 import { Button, Spinner, Switch, Tabs, TabsList, TabsPanel, TabsTab } from "@yak-ops/yak-ui";
 import { RefreshCw } from "lucide-react";
+import {
+  workflowStatusText,
+  type DataSyncInstanceAction,
+  type DataSyncInstanceRecord,
+  type DataSyncWorkflowInstance,
+  type WorkflowExecutionStatus,
+} from "@/service/data-sync";
 import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
-import { workflowStatusText, type DataSyncInstanceAction, type DataSyncInstanceRecord,
-  type DataSyncWorkflowInstance, type WorkflowExecutionStatus } from "@/service/data-sync";
 import {
   DataSyncExecutionDetailContent,
   DataSyncExecutionDetailSkeleton,
@@ -125,11 +130,11 @@ export function ExecutionTabs({
               </div>
             ) : null}
             <DataSyncExecutionDetailContent
-            record={selectedInstance}
-            onViewScheduleHistory={() => {
-              onViewScheduleHistory(selectedInstance.scheduleId || undefined);
-            }}
-            controls={controls}
+              record={selectedInstance}
+              onViewScheduleHistory={() => {
+                onViewScheduleHistory(selectedInstance.scheduleId || undefined);
+              }}
+              controls={controls}
             />
           </>
         ) : pendingWorkflowId ? (

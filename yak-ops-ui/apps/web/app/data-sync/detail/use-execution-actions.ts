@@ -6,6 +6,7 @@ import {
 } from "@/service/data-sync/execution";
 import {
   getLatestDataSyncWorkflow,
+  listLatestDataSyncTaskInstances,
   operateDataSyncInstance,
   isWorkflowActive,
   runDataSyncTask,
@@ -13,7 +14,6 @@ import {
   type DataSyncTaskRecord,
   type DataSyncWorkflowInstance,
 } from "@/service/data-sync";
-import { listLatestDataSyncTaskInstances } from "@/service/data-sync";
 import type { TaskInstanceRecord } from "@/service/task-execution/types";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import type { StartWorkflowOptions } from "@/service/workflow/execution";
@@ -169,5 +169,14 @@ export function useExecutionActions({
       toast.error("复制失败");
     }
   };
-  return { run, cancel, performInstanceAction, copyTaskId, running, canceling, instanceActionPending, pendingWorkflowInstanceId };
+  return {
+    run,
+    cancel,
+    performInstanceAction,
+    copyTaskId,
+    running,
+    canceling,
+    instanceActionPending,
+    pendingWorkflowInstanceId,
+  };
 }

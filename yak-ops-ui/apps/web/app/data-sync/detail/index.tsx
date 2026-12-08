@@ -10,6 +10,7 @@ import {
 } from "@/service/data-sync/execution";
 import {
   getDataSyncWorkflowInstance, isWorkflowActive, workflowStatusText,
+  type DataSyncInstanceAction,
 } from "@/service/data-sync";
 import { useActiveTaskInstance } from "./use-active-task-instance";
 import { ExecutionSidebar } from "./execution-sidebar";

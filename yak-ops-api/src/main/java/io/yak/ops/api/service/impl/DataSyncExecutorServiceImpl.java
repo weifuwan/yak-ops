@@ -233,7 +233,7 @@ public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                     "该实例没有可用的恢复点，无法恢复执行");
         }
-        ensureNoActiveWorkflow(workflow);
+        ensureNoOtherActiveWorkflow(workflow);
         Integer newWorkflowInstanceId = startStreamDataSyncInstance(user, instance, workflow, recoveryPoint);
         if (!recoveryPointDao.markUsed(recoveryPoint.getId(), newWorkflowInstanceId)) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
@@ -244,7 +244,7 @@ public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
     }
 
     private Integer rerun(User user, TaskInstance instance, WorkflowInstance workflow) {
-        ensureNoActiveWorkflow(workflow);
+        ensureNoOtherActiveWorkflow(workflow);
         Integer newWorkflowInstanceId = startStreamDataSyncInstance(user, instance, workflow, null);
         recoveryPointDao.markAllAvailableSuperseded(instance.getId());
         return newWorkflowInstanceId;
