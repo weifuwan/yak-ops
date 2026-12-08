@@ -7,6 +7,8 @@ import org.apache.flink.metrics.groups.SourceReaderMetricGroup;
 import org.apache.flink.runtime.metrics.MetricNames;
 import org.apache.flink.util.clock.SystemClock;
 
+import io.yak.ops.common.logging.TaskLogRegistry;
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.debezium.data.Envelope;
 import io.debezium.relational.TableId;
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +37,8 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     public static final String NUM_RECORDS_IN_ERRORS = "numRecordsInErrors";
 
     private final MetricGroup metricGroup;
+    private final String jobId;
+    private final Map<String, String> metricVariables;
     private final Counter snapshotCounter;
     private final Counter insertCounter;
     private final Counter updateCounter;
@@ -49,6 +53,8 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
 
     protected AbstractSourceReaderMetrics(MetricGroup metricGroup) {
         this.metricGroup = metricGroup;
+        this.metricVariables = metricGroup.getAllVariables();
+        this.jobId = TaskLogRegistry.jobIdFromMetricVariables(metricVariables);
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()
@@ -83,6 +89,8 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     @Override
     public void addNumRecordsInErrors(long delta) {
         numRecordsInErrorsCounter.inc(delta);
+        DataSyncExecutionMetricsRegistry.recordSourceMetric(
+                jobId, metricVariables, null, null, null, NUM_RECORDS_IN_ERRORS, delta);
     }
 
     @Override
@@ -139,24 +147,28 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         switch (operation) {
             case READ:
                 snapshotCounter.inc();
+                recordExecutionMetric(tableId, NUM_SNAPSHOT_RECORDS);
                 if (tableId != null) {
                     getTableMetrics(tableId).markSnapshotRecord();
                 }
                 break;
             case CREATE:
                 insertCounter.inc();
+                recordExecutionMetric(tableId, NUM_INSERT_DML_RECORDS);
                 if (tableId != null) {
                     getTableMetrics(tableId).markInsertRecord();
                 }
                 break;
             case UPDATE:
                 updateCounter.inc();
+                recordExecutionMetric(tableId, NUM_UPDATE_DML_RECORDS);
                 if (tableId != null) {
                     getTableMetrics(tableId).markUpdateRecord();
                 }
                 break;
             case DELETE:
                 deleteCounter.inc();
+                recordExecutionMetric(tableId, NUM_DELETE_DML_RECORDS);
                 if (tableId != null) {
                     getTableMetrics(tableId).markDeleteRecord();
                 }
@@ -170,9 +182,21 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     @Override
     public void recordSchemaChange(TableId tableId) {
         schemaChangeCounter.inc();
+        recordExecutionMetric(tableId, NUM_DDL_RECORDS);
         if (tableId != null) {
             getTableMetrics(tableId).markSchemaChangeRecord();
         }
+    }
+
+    private void recordExecutionMetric(TableId tableId, String metricName) {
+        DataSyncExecutionMetricsRegistry.recordSourceMetric(
+                jobId,
+                metricVariables,
+                tableId == null ? null : tableId.catalog(),
+                tableId == null ? null : tableId.schema(),
+                tableId == null ? null : tableId.table(),
+                metricName,
+                1L);
     }
 
     private TableId resolveTableId(SourceRecord record) {

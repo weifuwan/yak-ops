@@ -8,4 +8,10 @@ import java.io.IOException;
 public interface ExecutionMetricsCollector {
 
     ExecutionSnapshot collect(ExecutionHandle handle) throws IOException, InterruptedException;
+
+    /** Collects the terminal counters for one batch execution. */
+    default ExecutionSnapshot collectFinalBatch(ExecutionHandle handle)
+            throws IOException, InterruptedException {
+        return collect(handle);
+    }
 }

@@ -1,5 +1,7 @@
 package org.apache.flink.cdc.connectors.doris.sink;
 
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+
 import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.event.DataChangeEvent;
@@ -10,6 +12,7 @@ import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,6 +29,8 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
 
     private final SinkWriter<IN> delegate;
     private final MetricGroup metricGroup;
+    private final String jobId;
+    private final Map<String, String> metricVariables;
     private final Counter executionCommittedRecords;
     private final Map<TableId, Counter> tableCommittedRecords = new LinkedHashMap<>();
     private final Map<TableId, Long> pendingRows = new LinkedHashMap<>();
@@ -33,9 +38,11 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     private final AtomicLong nonEventElements = new AtomicLong();
     private final AtomicLong totalCommittedRows = new AtomicLong();
 
-    DorisBatchMetricsSinkWriter(SinkWriter<IN> delegate, MetricGroup metricGroup) {
+    DorisBatchMetricsSinkWriter(SinkWriter<IN> delegate, MetricGroup metricGroup, String jobId) {
         this.delegate = delegate;
         this.metricGroup = metricGroup;
+        this.jobId = jobId;
+        this.metricVariables = metricGroup == null ? Collections.emptyMap() : metricGroup.getAllVariables();
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
         if (metricGroup == null) {
@@ -59,10 +66,6 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             }
             return;
         }
-        if (executionCommittedRecords == null) {
-            return;
-        }
-
         Event event = (Event) element;
         if (event instanceof DataChangeEvent) {
             TableId tableId = ((DataChangeEvent) event).tableId();
@@ -72,7 +75,9 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             }
             long tablePending = pendingRows.merge(tableId, 1L, Long::sum);
             long total = dataChangeEvents.incrementAndGet();
-            tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+            if (metricGroup != null) {
+                tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+            }
             if (total == 1L || total % 1_000L == 0L) {
                 LOG.info(
                         "Doris batch sink received CDC row, tableId={}, totalDataChangeEvents={}, pendingRowsForTable={}",
@@ -82,7 +87,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             }
         } else if (event instanceof SchemaChangeEvent) {
             TableId tableId = ((SchemaChangeEvent) event).tableId();
-            if (tableId != null) {
+            if (tableId != null && metricGroup != null) {
                 tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
             }
             LOG.info("Doris batch sink received schema event, eventType={}, tableId={}",
@@ -114,17 +119,24 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         }
 
         long committedRows = 0L;
-        if (executionCommittedRecords != null) {
-            for (Map.Entry<TableId, Long> entry : pendingRows.entrySet()) {
-                Counter tableCounter = tableCommittedRecords.get(entry.getKey());
-                if (tableCounter != null) {
-                    tableCounter.inc(entry.getValue());
-                    committedRows += entry.getValue();
-                }
+        for (Map.Entry<TableId, Long> entry : pendingRows.entrySet()) {
+            TableId tableId = entry.getKey();
+            long rows = entry.getValue();
+            Counter tableCounter = tableCommittedRecords.get(tableId);
+            if (tableCounter != null) {
+                tableCounter.inc(rows);
             }
-            if (committedRows > 0L) {
-                executionCommittedRecords.inc(committedRows);
-            }
+            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
+                    jobId,
+                    metricVariables,
+                    tableId.getNamespace(),
+                    tableId.getSchemaName(),
+                    tableId.getTableName(),
+                    rows);
+            committedRows += rows;
+        }
+        if (executionCommittedRecords != null && committedRows > 0L) {
+            executionCommittedRecords.inc(committedRows);
         }
         pendingRows.clear();
         long totalCommitted = totalCommittedRows.addAndGet(committedRows);

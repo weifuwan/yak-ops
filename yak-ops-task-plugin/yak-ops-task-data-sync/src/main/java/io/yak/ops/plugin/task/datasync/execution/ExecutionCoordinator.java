@@ -1,5 +1,6 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
@@ -31,9 +32,6 @@ public class ExecutionCoordinator {
     private static final long STATE_POLL_INTERVAL_MILLIS = 1_000L;
     private static final long BATCH_METRICS_POLL_INTERVAL_MILLIS = 1_000L;
     private static final long STREAMING_METRICS_POLL_INTERVAL_MILLIS = 5_000L;
-    private static final long FINAL_BATCH_METRICS_SETTLE_MILLIS = 150L;
-    private static final long FINAL_BATCH_METRICS_RETRY_INTERVAL_MILLIS = 100L;
-    private static final int FINAL_BATCH_METRICS_MAX_ATTEMPTS = 3;
     private static final long SAVEPOINT_READINESS_TIMEOUT_MILLIS = 30_000L;
 
     private final TaskExecutionContext context;
@@ -108,11 +106,19 @@ public class ExecutionCoordinator {
 
         try {
             handle = executionService.submit(
-                    execution, executionId, context.getTaskInstanceId(), restorePath);
+                    execution, executionId, context.getTaskInstanceId(), restorePath, executionMode);
             if (handle == null) {
                 throw new IllegalStateException("DATA_SYNC execution service returned an empty execution handle");
             }
             handle.setTableMappings(tableMappings);
+            if (executionMode == ExecutionMode.BATCH) {
+                for (TableMapping mapping : handle.getTableMappings()) {
+                    if (mapping != null && !mapping.isDatabaseScope()) {
+                        DataSyncExecutionMetricsRegistry.registerTableMapping(
+                                handle.getJobId(), mapping.getSourceTable(), mapping.getSinkTable());
+                    }
+                }
+            }
 
             boolean realtime = executionMode.isStreaming();
             ExecutionSummaryTracker summaryTracker = realtime
@@ -137,7 +143,7 @@ public class ExecutionCoordinator {
                     // Give the asynchronous REST metric cache a bounded finalization window before
                     // releasing the MiniCluster. Publish only FINAL, not a terminal SNAPSHOT.
                     latestSnapshot = realtime
-                            ? collectOrReuse(handle, latestSnapshot, false)
+                            ? collectOrReuse(handle, latestSnapshot, false, false)
                             : collectFinalBatchSnapshot(handle, latestSnapshot);
                     if (realtime) {
                         latestRecoveryPoint = collectLatestCheckpointOrReuse(handle, latestRecoveryPoint);
@@ -169,7 +175,7 @@ public class ExecutionCoordinator {
                 }
 
                 if (latestSnapshot == null || now >= nextMetricsTime) {
-                    latestSnapshot = collectOrReuse(handle, latestSnapshot, !realtime);
+                    latestSnapshot = collectOrReuse(handle, latestSnapshot, !realtime, false);
                     if (realtime) {
                         latestRecoveryPoint = collectLatestCheckpointOrReuse(handle, latestRecoveryPoint);
                     }
@@ -332,65 +338,28 @@ public class ExecutionCoordinator {
     private ExecutionSnapshot collectFinalBatchSnapshot(
             ExecutionHandle current,
             ExecutionSnapshot previous) throws InterruptedException {
-        // The REST API serves the JobManager's asynchronously refreshed metric cache.
-        // Allow at least one refresh after the terminal transition before sampling.
-        Thread.sleep(FINAL_BATCH_METRICS_SETTLE_MILLIS);
-
-        ExecutionSnapshot latest = previous;
-        for (int attempt = 1; attempt <= FINAL_BATCH_METRICS_MAX_ATTEMPTS; attempt++) {
-            log.info(
-                    "Final batch metrics collection started, taskInstanceId={}, executionId={}, jobId={}, attempt={}/{}",
-                    current.getTaskInstanceId(),
-                    current.getExecutionId(),
-                    current.getJobId(),
-                    attempt,
-                    FINAL_BATCH_METRICS_MAX_ATTEMPTS);
-            latest = collectOrReuse(current, latest, true);
-            log.info(
-                    "Final batch metrics collection completed, taskInstanceId={}, executionId={}, jobId={}, attempt={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tables={}",
-                    current.getTaskInstanceId(),
-                    current.getExecutionId(),
-                    current.getJobId(),
-                    attempt,
-                    latest == null ? null : latest.getMetricsState(),
-                    latest == null ? null : latest.getReadRecords(),
-                    latest == null ? null : latest.getSnapshotRecords(),
-                    latest == null ? null : latest.getIncrementalRecords(),
-                    latest == null ? null : latest.getCommittedRecords(),
-                    latest == null ? null : latest.getTables());
-            if (attempt >= 2 && latest != null && "AVAILABLE".equals(latest.getMetricsState())) {
-                log.info(
-                        "Collected final batch metrics, taskInstanceId={}, executionId={}, jobId={}, attempts={}, readRecords={}, committedRecords={}",
-                        current.getTaskInstanceId(),
-                        current.getExecutionId(),
-                        current.getJobId(),
-                        attempt,
-                        latest.getReadRecords(),
-                        latest.getCommittedRecords());
-                return latest;
-            }
-            if (attempt < FINAL_BATCH_METRICS_MAX_ATTEMPTS) {
-                Thread.sleep(FINAL_BATCH_METRICS_RETRY_INTERVAL_MILLIS);
-            }
-        }
-
-        log.warn(
-                "Final batch metrics remain incomplete, taskInstanceId={}, executionId={}, jobId={}, metricsState={}, readRecords={}, committedRecords={}",
+        ExecutionSnapshot latest = collectOrReuse(current, previous, true, true);
+        log.info(
+                "Final batch execution metrics collected, taskInstanceId={}, executionId={}, jobId={}, metricsState={}, readRecords={}, committedRecords={}, tables={}",
                 current.getTaskInstanceId(),
                 current.getExecutionId(),
                 current.getJobId(),
                 latest == null ? null : latest.getMetricsState(),
                 latest == null ? null : latest.getReadRecords(),
-                latest == null ? null : latest.getCommittedRecords());
+                latest == null ? null : latest.getCommittedRecords(),
+                latest == null ? null : latest.getTables());
         return latest;
     }
 
     private ExecutionSnapshot collectOrReuse(
             ExecutionHandle current,
             ExecutionSnapshot previous,
-            boolean preserveBatchMetrics) throws InterruptedException {
+            boolean preserveBatchMetrics,
+            boolean finalBatch) throws InterruptedException {
         try {
-            ExecutionSnapshot collected = metricsCollector.collect(current);
+            ExecutionSnapshot collected = finalBatch
+                    ? metricsCollector.collectFinalBatch(current)
+                    : metricsCollector.collect(current);
             if (collected == null) {
                 throw new IllegalStateException("Metrics collector returned a null snapshot");
             }

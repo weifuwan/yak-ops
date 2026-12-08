@@ -1,5 +1,6 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
@@ -32,6 +33,14 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private static final String SOURCE_OFFSET = "yakOpsSourceOffset";
+    private static final Set<String> EXECUTION_COUNTERS = Set.of(
+            "numSnapshotRecords",
+            "numInsertDMLRecords",
+            "numUpdateDMLRecords",
+            "numDeleteDMLRecords",
+            "numDDLRecords",
+            "numCommittedRecords",
+            "numRecordsInErrors");
 
     private static final Set<String> SUBTASK_METRICS = Set.of(
             "numSnapshotRecords",
@@ -71,11 +80,53 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
 
     @Override
     public ExecutionSnapshot collect(ExecutionHandle handle) throws IOException, InterruptedException {
+        validateHandle(handle);
+        boolean hasExecutionMetrics = DataSyncExecutionMetricsRegistry.isRegistered(handle.getJobId());
+        Map<String, Long> executionCounters = hasExecutionMetrics
+                ? DataSyncExecutionMetricsRegistry.snapshot(handle.getJobId())
+                : Map.of();
+
+        RawFlinkMetrics raw;
+        try {
+            raw = collectRawMetrics(handle);
+        } catch (IOException exception) {
+            if (!hasExecutionMetrics) {
+                throw exception;
+            }
+            log.warn(
+                    "Flink REST metrics are unavailable; using execution-scoped batch counters, taskInstanceId={}, executionId={}, jobId={}",
+                    handle.getTaskInstanceId(),
+                    handle.getExecutionId(),
+                    handle.getJobId(),
+                    exception);
+            raw = RawFlinkMetrics.ofCounters(Map.of());
+        }
+
+        if (hasExecutionMetrics) {
+            raw = mergeExecutionCounters(raw, executionCounters);
+        }
+        return assembleSnapshot(handle, raw);
+    }
+
+    @Override
+    public ExecutionSnapshot collectFinalBatch(ExecutionHandle handle)
+            throws IOException, InterruptedException {
+        validateHandle(handle);
+        if (!DataSyncExecutionMetricsRegistry.isRegistered(handle.getJobId())) {
+            return collect(handle);
+        }
+        return assembleSnapshot(
+                handle,
+                RawFlinkMetrics.ofCounters(DataSyncExecutionMetricsRegistry.snapshot(handle.getJobId())));
+    }
+
+    private void validateHandle(ExecutionHandle handle) {
         if (handle == null || StringUtils.isBlank(handle.getJobId())) {
             throw new IllegalArgumentException("Execution handle and Flink job id are required");
         }
+    }
 
-        RawFlinkMetrics raw = collectRawMetrics(handle);
+    private ExecutionSnapshot assembleSnapshot(ExecutionHandle handle, RawFlinkMetrics raw) {
         List<TableMapping> mappings = handle.getTableMappings();
         ExecutionSnapshot snapshot = snapshotAssembler.assemble(
                 raw,
@@ -95,6 +146,15 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
                 snapshot.getCommittedRecords(),
                 snapshot.getTables());
         return snapshot;
+    }
+
+    private static RawFlinkMetrics mergeExecutionCounters(
+            RawFlinkMetrics raw, Map<String, Long> executionCounters) {
+        Map<String, Long> counters = new LinkedHashMap<>(raw.counters());
+        counters.entrySet().removeIf(entry ->
+                EXECUTION_COUNTERS.contains(metricName(entry.getKey())));
+        counters.putAll(executionCounters);
+        return new RawFlinkMetrics(counters, raw.sourceOffsets());
     }
 
     private RawFlinkMetrics collectRawMetrics(ExecutionHandle handle)

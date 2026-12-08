@@ -14,6 +14,15 @@ public interface ExecutionService {
             FlinkPipelineExecution execution, String executionId,
             int taskInstanceId, String restorePath) throws Exception;
 
+    default ExecutionHandle submit(
+            FlinkPipelineExecution execution,
+            String executionId,
+            int taskInstanceId,
+            String restorePath,
+            ExecutionMode executionMode) throws Exception {
+        return submit(execution, executionId, taskInstanceId, restorePath);
+    }
+
     ExecutionState queryState(ExecutionHandle handle) throws Exception;
 
     /** True only when the Flink job and every vertex subtask are RUNNING. */

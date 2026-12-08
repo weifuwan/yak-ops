@@ -11,6 +11,7 @@ import org.apache.flink.api.common.JobInfo;
 import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.api.connector.sink2.WriterInitContext;
+import org.apache.flink.metrics.MetricGroup;
 
 import java.io.IOException;
 
@@ -27,18 +28,32 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
 
     @Override
     public SinkWriter<IN> createWriter(Sink.InitContext context) throws IOException {
-        registerJobClassLoader(
-                Thread.currentThread().getContextClassLoader(),
-                context.getJobInfo());
-        return new DorisBatchMetricsSinkWriter<>(super.createWriter(context), context.metricGroup());
+        JobInfo jobInfo = context.getJobInfo();
+        MetricGroup metricGroup = context.metricGroup();
+        registerJobClassLoader(Thread.currentThread().getContextClassLoader(), jobInfo);
+        return new DorisBatchMetricsSinkWriter<>(
+                super.createWriter(context), metricGroup, resolveJobId(jobInfo, metricGroup));
     }
 
     @Override
     public SinkWriter<IN> createWriter(WriterInitContext context) throws IOException {
-        registerJobClassLoader(
-                context.getUserCodeClassLoader().asClassLoader(),
-                context == null ? null : context.getJobInfo());
-        return new DorisBatchMetricsSinkWriter<>(super.createWriter(context), context.metricGroup());
+        if (context == null) {
+            throw new IllegalArgumentException("Doris writer initialization context is required");
+        }
+        JobInfo jobInfo = context.getJobInfo();
+        MetricGroup metricGroup = context.metricGroup();
+        registerJobClassLoader(context.getUserCodeClassLoader().asClassLoader(), jobInfo);
+        return new DorisBatchMetricsSinkWriter<>(
+                super.createWriter(context), metricGroup, resolveJobId(jobInfo, metricGroup));
+    }
+
+    private static String resolveJobId(JobInfo jobInfo, MetricGroup metricGroup) {
+        if (jobInfo != null && jobInfo.getJobId() != null) {
+            return jobInfo.getJobId().toHexString();
+        }
+        return metricGroup == null
+                ? null
+                : TaskLogRegistry.jobIdFromMetricVariables(metricGroup.getAllVariables());
     }
 
     private static void registerJobClassLoader(ClassLoader classLoader, JobInfo jobInfo) {

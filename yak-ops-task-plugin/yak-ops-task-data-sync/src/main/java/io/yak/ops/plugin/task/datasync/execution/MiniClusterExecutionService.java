@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.common.logging.TaskLogContext;
 import io.yak.ops.common.logging.TaskLogRegistry;
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
 
 import org.apache.flink.api.common.JobID;
 import org.apache.flink.api.common.JobStatus;
@@ -48,6 +49,16 @@ public class MiniClusterExecutionService implements ExecutionService {
             String executionId,
             int taskInstanceId,
             String restorePath) throws Exception {
+        return submit(execution, executionId, taskInstanceId, restorePath, null);
+    }
+
+    @Override
+    public ExecutionHandle submit(
+            FlinkPipelineExecution execution,
+            String executionId,
+            int taskInstanceId,
+            String restorePath,
+            ExecutionMode executionMode) throws Exception {
         if (execution == null || executionId == null || executionId.trim().isEmpty()) {
             throw new IllegalArgumentException("Execution and executionId are required");
         }
@@ -61,6 +72,10 @@ public class MiniClusterExecutionService implements ExecutionService {
         JobGraph jobGraph = execution.getJobGraph();
         JobID jobId = jobGraph.getJobID();
         String jobIdValue = jobId.toHexString();
+        boolean captureBatchMetrics = executionMode == ExecutionMode.BATCH;
+        if (captureBatchMetrics) {
+            DataSyncExecutionMetricsRegistry.start(jobIdValue);
+        }
         if (restorePath != null && !restorePath.trim().isEmpty()) {
             jobGraph.setSavepointRestoreSettings(SavepointRestoreSettings.forPath(restorePath, false));
         }
@@ -115,6 +130,9 @@ public class MiniClusterExecutionService implements ExecutionService {
             return handle;
         } catch (Exception exception) {
             TaskLogRegistry.unregisterJob(jobIdValue);
+            if (captureBatchMetrics) {
+                DataSyncExecutionMetricsRegistry.remove(jobIdValue);
+            }
             closeAfterFailedSubmission(client, miniCluster, exception);
             throw exception;
         }
@@ -201,7 +219,9 @@ public class MiniClusterExecutionService implements ExecutionService {
                 // Keep a partially closed runtime registered so a later release() can retry it.
                 if (runtime.isClosed()) {
                     executions.remove(executionId, runtime);
-                    TaskLogRegistry.unregisterJob(runtime.jobId.toHexString());
+                    String jobId = runtime.jobId.toHexString();
+                    TaskLogRegistry.unregisterJob(jobId);
+                    DataSyncExecutionMetricsRegistry.remove(jobId);
                 }
             }
         }
