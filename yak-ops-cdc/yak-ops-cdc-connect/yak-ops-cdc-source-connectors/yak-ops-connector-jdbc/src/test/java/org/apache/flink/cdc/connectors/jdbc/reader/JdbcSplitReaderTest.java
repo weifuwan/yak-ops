@@ -5,11 +5,13 @@ import org.apache.flink.cdc.common.types.DataTypes;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
 import java.sql.Blob;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +24,17 @@ class JdbcSplitReaderTest {
         assertArrayEquals(
                 bytes,
                 (byte[]) JdbcSplitReader.convertValue(bytes, DataTypes.BYTES()));
+    }
+
+    @Test
+    void copiesBinaryValuesReturnedAsByteBuffers() throws Exception {
+        ByteBuffer buffer = ByteBuffer.wrap(new byte[] {0, 1, 2, 3});
+        buffer.position(1);
+
+        assertArrayEquals(
+                new byte[] {1, 2, 3},
+                (byte[]) JdbcSplitReader.convertValue(buffer, DataTypes.BYTES()));
+        assertEquals(1, buffer.position());
     }
 
     @Test
