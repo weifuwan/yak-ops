@@ -771,6 +771,9 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         WorkflowDefinition definition = workflow(101L, 99L);
         definition.setReleaseState(releaseState);
         when(taskInstanceDao.queryById(42)).thenReturn(task);
+        when(taskInstanceDao.queryLatestByTaskCodes(
+                PROJECT_CODE, "DATA_SYNC", Collections.singletonList(task.getTaskCode()), null))
+                .thenReturn(Collections.singletonList(task));
         when(workflowInstanceDao.queryByIds(Collections.singleton(workflow.getId())))
                 .thenReturn(Collections.singletonList(workflow));
         when(workflowDefinitionDao.queryByCodes(Collections.singleton(101L)))
