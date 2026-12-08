@@ -15,7 +15,7 @@ export const EXECUTION_METRICS = [
   { key: "runningCount", label: "运行中" },
   { key: "queuedCount", label: "排队中" },
   { key: "pausedCount", label: "已暂停" },
-  { key: "successRate", label: "成功率" },
+  { key: "successRate", label: "尝试成功率" },
 ] as const;
 
 export type ExecutionMetricKey = (typeof EXECUTION_METRICS)[number]["key"];
