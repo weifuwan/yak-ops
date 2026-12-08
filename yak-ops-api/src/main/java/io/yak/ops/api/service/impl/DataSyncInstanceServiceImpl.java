@@ -295,7 +295,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "action");
         }
 
-        TaskInstance instance = taskInstanceDao.queryByIdForUpdate(instanceId);
+        TaskInstance instance = taskInstanceDao.queryByIdForUpdateWithAttempt(instanceId);
         if (instance == null || instance.getProjectCode() != projectCode
                 || !TASK_TYPE.equals(instance.getTaskType())) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
