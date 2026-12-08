@@ -89,11 +89,18 @@ class DataSyncExecutorServiceImplTest {
                 eq(101L), eq(WorkflowExecutionStatus.NOT_TERMINAL_STATES)))
                 .thenReturn(Collections.singletonList(currentWorkflow));
 
-        executor.execute(user, taskInstance, sourceWorkflow, null,
+        DataSyncRecoveryPoint checkpoint = new DataSyncRecoveryPoint();
+        checkpoint.setId(55L);
+        checkpoint.setRecoveryType("CHECKPOINT");
+        checkpoint.setRestorePath("file:///checkpoints/chk-12");
+
+        executor.execute(user, taskInstance, sourceWorkflow, checkpoint,
                 DataSyncInstanceAction.RESUME, false);
 
         verify(executorService).controlWorkflowInstance(
                 user, 34, ExecuteType.RECOVER_SUSPENDED_PROCESS);
+        verify(executorService, never()).triggerDataSyncWorkflowInstance(
+                any(), anyLong(), any(), any(), any());
     }
 
     private static TaskInstance offlineInstance() {
