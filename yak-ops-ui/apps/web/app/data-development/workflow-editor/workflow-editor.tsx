@@ -221,11 +221,17 @@ function WorkflowEditorShell({
         "WAITING_THREAD",
       ].includes(state.state),
   ).length;
+  const executionPausingCount = executionNodeStates.filter(
+    (state) => state.state === "READY_PAUSE",
+  ).length;
   const executionPausedCount = executionNodeStates.filter(
-    (state) => ["PAUSE", "READY_PAUSE"].includes(state.state),
+    (state) => state.state === "PAUSE",
+  ).length;
+  const executionStoppingCount = executionNodeStates.filter(
+    (state) => state.state === "READY_STOP",
   ).length;
   const executionStoppedCount = executionNodeStates.filter(
-    (state) => ["KILL", "STOP", "READY_STOP"].includes(state.state),
+    (state) => state.state === "KILL" || state.state === "STOP",
   ).length;
   const executionSkippedCount = executionNodeStates.filter(
     (state) => state.state === "SKIPPED",
@@ -439,8 +445,14 @@ function WorkflowEditorShell({
               {executionRunningCount > 0 ? (
                 <span className="text-[#315efb]">进行中 {executionRunningCount}</span>
               ) : null}
+              {executionPausingCount > 0 ? (
+                <span className="text-[#a56b12]">暂停中 {executionPausingCount}</span>
+              ) : null}
               {executionPausedCount > 0 ? (
                 <span className="text-[#a56b12]">已暂停 {executionPausedCount}</span>
+              ) : null}
+              {executionStoppingCount > 0 ? (
+                <span className="text-[#a56b12]">停止中 {executionStoppingCount}</span>
               ) : null}
               {executionStoppedCount > 0 ? (
                 <span className="text-[#8b93a1]">已停止 {executionStoppedCount}</span>
