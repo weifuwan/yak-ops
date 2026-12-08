@@ -1,5 +1,8 @@
 package org.apache.flink.cdc.runtime.operators.schema.regular;
 
+import io.yak.ops.common.logging.TaskLogContext;
+import io.yak.ops.common.logging.TaskLogRegistry;
+
 import org.apache.flink.cdc.common.annotation.Internal;
 import org.apache.flink.cdc.common.pipeline.ExistingTableSchemaExpansionMode;
 import org.apache.flink.cdc.common.pipeline.RouteMode;
@@ -9,6 +12,7 @@ import org.apache.flink.cdc.common.sink.MetadataApplier;
 import org.apache.flink.cdc.runtime.operators.schema.common.CoordinatorExecutorThreadFactory;
 import org.apache.flink.runtime.jobgraph.OperatorID;
 import org.apache.flink.runtime.operators.coordination.OperatorCoordinator;
+import org.slf4j.MDC;
 
 import java.time.Duration;
 import java.util.List;
@@ -74,9 +78,15 @@ public class SchemaCoordinatorProvider implements OperatorCoordinator.Provider {
 
     @Override
     public OperatorCoordinator create(OperatorCoordinator.Context context) throws Exception {
+        String jobId = TaskLogRegistry.jobIdFromMetricVariables(
+                context.metricGroup() == null ? null : context.metricGroup().getAllVariables());
+        if (jobId == null) {
+            jobId = MDC.get(TaskLogContext.FLINK_JOB_ID);
+        }
+        TaskLogRegistry.registerClassLoader(context.getUserCodeClassloader(), jobId);
         CoordinatorExecutorThreadFactory coordinatorThreadFactory =
                 new CoordinatorExecutorThreadFactory(
-                        "schema-evolution-coordinator", context.getUserCodeClassloader());
+                        "schema-evolution-coordinator", context.getUserCodeClassloader(), jobId);
         ExecutorService coordinatorExecutor =
                 Executors.newSingleThreadExecutor(coordinatorThreadFactory);
         return new SchemaCoordinator(
