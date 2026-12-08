@@ -26,8 +26,6 @@ import org.apache.flink.cdc.common.sink.MetadataApplier;
 import org.apache.doris.flink.cfg.DorisExecutionOptions;
 import org.apache.doris.flink.cfg.DorisOptions;
 import org.apache.doris.flink.cfg.DorisReadOptions;
-import org.apache.doris.flink.sink.DorisSink;
-import org.apache.doris.flink.sink.batch.DorisBatchSink;
 
 import java.io.Serializable;
 import java.time.ZoneId;
@@ -58,14 +56,14 @@ public class DorisDataSink implements DataSink, Serializable {
     public EventSinkProvider getEventSinkProvider() {
         if (!executionOptions.enableBatchMode()) {
             return FlinkSinkProvider.of(
-                    new DorisSink<>(
+                    new TaskLogAwareDorisSink<>(
                             dorisOptions,
                             readOptions,
                             executionOptions,
                             new DorisEventSerializer(zoneId, configuration)));
         } else {
             return FlinkSinkProvider.of(
-                    new DorisBatchSink<>(
+                    new TaskLogAwareDorisBatchSink<>(
                             dorisOptions,
                             readOptions,
                             executionOptions,

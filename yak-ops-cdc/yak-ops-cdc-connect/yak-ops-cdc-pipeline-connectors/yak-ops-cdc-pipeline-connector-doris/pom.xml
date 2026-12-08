@@ -36,6 +36,12 @@ limitations under the License.
     <dependencies>
         <dependency>
             <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-common</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-cdc-composer</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
