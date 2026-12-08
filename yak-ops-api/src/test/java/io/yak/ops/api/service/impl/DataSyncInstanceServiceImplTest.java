@@ -744,14 +744,37 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
                 instanceActions(task, workflow, ReleaseState.ONLINE, true));
     }
 
-    @Test
-    void batchActionsContinueToFollowWorkflowStateWhenTaskIsOnline() {
+        @Test
+    void offlineBatchFailedInstanceOnlyOffersRerun() {
         TaskInstance task = taskInstance(42);
         task.setTaskExecuteType(TaskExecuteType.BATCH);
         task.setState(TaskExecutionStatus.FAILURE);
 
-        assertEquals(Arrays.asList(DataSyncInstanceAction.RECOVER_FAILURE, DataSyncInstanceAction.RERUN),
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
                 instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.FAILURE), ReleaseState.ONLINE, false));
+    }
+
+    @Test
+    void offlineBatchStoppedInstanceOnlyOffersRerun() {
+        TaskInstance task = taskInstance(42);
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setState(TaskExecutionStatus.KILL);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
+                instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.STOP), ReleaseState.ONLINE, false));
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
+                instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.PAUSE), ReleaseState.ONLINE, false));
+    }
+
+    @Test
+    void offlineBatchRunningInstanceOnlyOffersStop() {
+        TaskInstance task = taskInstance(42);
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setState(TaskExecutionStatus.RUNNING_EXECUTION);
+
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.STOP),
+                instanceActions(task, actionWorkflow(34, WorkflowExecutionStatus.RUNNING_EXECUTION),
+                        ReleaseState.ONLINE, false));
     }
 
     @Test
