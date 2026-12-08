@@ -405,7 +405,7 @@ public class ExecutionCoordinator {
             }
         }
         for (TableMetrics previousTable : previousByTable.values()) {
-            merged.add(previousTable.toBuilder().metricsState("PARTIAL").build());
+            merged.add(copyTableMetric(previousTable, "PARTIAL"));
         }
         return merged;
     }
@@ -413,7 +413,11 @@ public class ExecutionCoordinator {
     private static TableMetrics mergeTableMetric(TableMetrics current, TableMetrics previous) {
         boolean completeCurrentSample =
                 current.getReadRecords() != null && current.getCommittedRecords() != null;
-        return current.toBuilder()
+        return TableMetrics.builder()
+                .sourceTable(current.getSourceTable() != null
+                        ? current.getSourceTable() : previous.getSourceTable())
+                .sinkTable(current.getSinkTable() != null
+                        ? current.getSinkTable() : previous.getSinkTable())
                 .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
                 .readRecords(firstNonNull(current.getReadRecords(), previous.getReadRecords()))
                 .snapshotRecords(firstNonNull(current.getSnapshotRecords(), previous.getSnapshotRecords()))
@@ -423,6 +427,22 @@ public class ExecutionCoordinator {
                 .deleteRecords(firstNonNull(current.getDeleteRecords(), previous.getDeleteRecords()))
                 .committedRecords(firstNonNull(current.getCommittedRecords(), previous.getCommittedRecords()))
                 .ddlEvents(firstNonNull(current.getDdlEvents(), previous.getDdlEvents()))
+                .build();
+    }
+
+    private static TableMetrics copyTableMetric(TableMetrics table, String metricsState) {
+        return TableMetrics.builder()
+                .sourceTable(table.getSourceTable())
+                .sinkTable(table.getSinkTable())
+                .metricsState(metricsState)
+                .readRecords(table.getReadRecords())
+                .snapshotRecords(table.getSnapshotRecords())
+                .incrementalRecords(table.getIncrementalRecords())
+                .insertRecords(table.getInsertRecords())
+                .updateRecords(table.getUpdateRecords())
+                .deleteRecords(table.getDeleteRecords())
+                .committedRecords(table.getCommittedRecords())
+                .ddlEvents(table.getDdlEvents())
                 .build();
     }
 
@@ -441,7 +461,8 @@ public class ExecutionCoordinator {
                 TableSplitMetrics previousSplit = previousByTable.remove(split.getTableIdentifier());
                 merged.add(previousSplit == null
                         ? split
-                        : split.toBuilder()
+                        : TableSplitMetrics.builder()
+                                .tableIdentifier(split.getTableIdentifier())
                                 .plannedSplits(firstNonNull(
                                         split.getPlannedSplits(), previousSplit.getPlannedSplits()))
                                 .completedSplits(firstNonNull(
