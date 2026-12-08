@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -10,24 +10,50 @@ import type { PanelKey } from "../shared/types";
 
 const HISTORY_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 const OPERATIONS_PAGE_SIZE = 20;
+const ACTIVE_WORKFLOW_STATES = new Set([
+  "SUBMITTED_SUCCESS",
+  "RUNNING_EXECUTION",
+  "READY_PAUSE",
+  "READY_STOP",
+  "SERIAL_WAIT",
+  "FAILOVER",
+]);
+
+function isWorkflowActive(state?: string | null) {
+  return Boolean(state && ACTIVE_WORKFLOW_STATES.has(state));
+}
 
 interface UseWorkflowInstancesOptions {
   workflowCode: number;
   workspaceId: string;
   activePanel: PanelKey | null;
+  selectedInstanceId: number | null;
+  onSelectedInstanceChange: (instanceId: number | null) => void;
 }
 
 export function useWorkflowInstances({
   workflowCode,
   workspaceId,
   activePanel,
+  selectedInstanceId,
+  onSelectedInstanceChange,
 }: UseWorkflowInstancesOptions) {
-  const [selectedInstanceId, setSelectedInstanceId] = useState<number | null>(null);
   const [historyPagination, setHistoryPagination] = useState({
     workflowCode,
     pageNo: 1,
     pageSize: HISTORY_PAGE_SIZE_OPTIONS[0],
   });
+  const [isPageVisible, setIsPageVisible] = useState(
+    () => typeof document === "undefined" || document.visibilityState === "visible",
+  );
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      setIsPageVisible(document.visibilityState === "visible");
+    };
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
 
   // Keep history pagination independent from the operations overview's fixed recent-20 query.
   const historyPageNo =
@@ -65,11 +91,10 @@ export function useWorkflowInstances({
       selectedInstanceId,
     ],
     queryFn: ({ signal }) => getWorkflowInstanceDetail(selectedInstanceId!, signal),
-    enabled: Boolean(
-      workspaceId &&
-        selectedInstanceId !== null &&
-        (activePanel === "history" || activePanel === "ops"),
-    ),
+    enabled: Boolean(workspaceId && selectedInstanceId !== null),
+    refetchInterval: (query) =>
+      isPageVisible && isWorkflowActive(query.state.data?.state) ? 3000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const instanceTasksQuery = useQuery({
@@ -80,20 +105,19 @@ export function useWorkflowInstances({
       selectedInstanceId,
     ],
     queryFn: ({ signal }) => getWorkflowInstanceTasks(selectedInstanceId!, signal),
-    enabled: Boolean(
-      workspaceId &&
-        selectedInstanceId !== null &&
-        (activePanel === "history" || activePanel === "ops"),
-    ),
+    enabled: Boolean(workspaceId && selectedInstanceId !== null),
+    refetchInterval: () =>
+      isPageVisible && isWorkflowActive(selectedInstanceQuery.data?.state)
+        ? 3000
+        : false,
+    refetchIntervalInBackground: false,
   });
 
   const instances = instancesQuery.data?.totalList ?? [];
   const selectedInstance = instances.find((item) => item.id === selectedInstanceId);
   const tasks = instanceTasksQuery.data?.taskList ?? [];
   const activeInstanceCount = instances.filter((item) =>
-    ["SUBMITTED_SUCCESS", "RUNNING_EXECUTION", "READY_PAUSE", "READY_STOP", "SERIAL_WAIT"].includes(
-      item.state,
-    ),
+    ACTIVE_WORKFLOW_STATES.has(item.state),
   ).length;
   const failedInstanceCount = instances.filter((item) => item.state === "FAILURE").length;
   const successInstanceCount = instances.filter((item) => item.state === "SUCCESS").length;
@@ -108,7 +132,7 @@ export function useWorkflowInstances({
 
   return {
     selectedInstanceId,
-    setSelectedInstanceId,
+    setSelectedInstanceId: onSelectedInstanceChange,
     instancesQuery,
     selectedInstanceQuery,
     instanceTasksQuery,
