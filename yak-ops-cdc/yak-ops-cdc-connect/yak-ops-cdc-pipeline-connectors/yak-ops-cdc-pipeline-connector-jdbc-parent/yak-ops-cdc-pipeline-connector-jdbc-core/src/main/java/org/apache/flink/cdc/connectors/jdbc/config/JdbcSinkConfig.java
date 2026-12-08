@@ -122,7 +122,7 @@ public class JdbcSinkConfig implements Serializable {
         }
 
         public Builder writeBatchSize(int writeBatchSize) {
-            Preconditions.checkArgument(writeBatchSize > 0, "write.batch.size must be positive");
+            Preconditions.checkArgument(writeBatchSize >= 0, "write.batch.size must not be negative");
             this.writeBatchSize = writeBatchSize;
             return this;
         }
