@@ -146,6 +146,7 @@
         </if>
     </select>
 
+    <!-- Counts execution attempts, including superseded flag=0 rows; this is not a logical workflow-run count. -->
     <select id="queryDataSyncDailyExecution" resultType="io.yak.ops.dao.model.DataSyncExecutionDailyRow">
         select date(submit_time) as bucket_date,
                task_execute_type as execute_type,
