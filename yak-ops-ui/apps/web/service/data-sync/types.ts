@@ -349,6 +349,7 @@ export type DataSyncInstanceAction = "STOP" | "RESUME" | "RECOVER_FAILURE" | "RE
 
 export interface DataSyncInstanceActionMetadata {
   workflowStatus?: string | null;
+  currentAttempt?: boolean;
   availableActions?: DataSyncInstanceAction[];
   recoveryPointAvailable?: boolean;
   recoveryPointTime?: string | null;
