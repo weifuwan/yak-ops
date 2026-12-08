@@ -18,6 +18,10 @@ public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<Jdbc
     private final Function<JdbcRowData, JdbcRowData> keyExtractor;
     private final Map<JdbcRowData, JdbcRowData> reduceBuffer = new HashMap<>();
 
+    private boolean batchPrepared;
+    private boolean upsertsCompleted;
+    private boolean deletesCompleted;
+
     public BatchedStatementExecutor(
             JdbcBatchStatementExecutor<JdbcRowData> upsertExecutor,
             JdbcBatchStatementExecutor<JdbcRowData> deleteExecutor,
@@ -30,7 +34,16 @@ public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<Jdbc
     @Override
     public void prepareStatements(Connection connection) throws SQLException {
         upsertExecutor.prepareStatements(connection);
-        deleteExecutor.prepareStatements(connection);
+        try {
+            deleteExecutor.prepareStatements(connection);
+        } catch (SQLException failure) {
+            try {
+                upsertExecutor.closeStatements();
+            } catch (SQLException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     @Override
@@ -44,30 +57,62 @@ public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<Jdbc
             return;
         }
 
-        for (Map.Entry<JdbcRowData, JdbcRowData> entry : reduceBuffer.entrySet()) {
-            JdbcRowData record = entry.getValue();
-            switch (record.getRowKind()) {
-                case INSERT:
-                case UPDATE_AFTER:
-                    upsertExecutor.addToBatch(record);
-                    break;
-                case DELETE:
-                case UPDATE_BEFORE:
-                    deleteExecutor.addToBatch(entry.getKey());
-                    break;
-                default:
-                    throw new UnsupportedOperationException(
-                            "Unsupported JDBC row kind: " + record.getRowKind());
+        if (!batchPrepared) {
+            for (Map.Entry<JdbcRowData, JdbcRowData> entry : reduceBuffer.entrySet()) {
+                JdbcRowData record = entry.getValue();
+                switch (record.getRowKind()) {
+                    case INSERT:
+                    case UPDATE_AFTER:
+                        upsertExecutor.addToBatch(record);
+                        break;
+                    case DELETE:
+                    case UPDATE_BEFORE:
+                        deleteExecutor.addToBatch(entry.getKey());
+                        break;
+                    default:
+                        throw new UnsupportedOperationException(
+                                "Unsupported JDBC row kind: " + record.getRowKind());
+                }
             }
+            batchPrepared = true;
         }
-        upsertExecutor.executeBatch();
-        deleteExecutor.executeBatch();
+
+        // Flink JDBC retries executeBatch() on this executor after recreating the statements.
+        // Keep successful stages complete so a later stage failure does not replay them.
+        if (!upsertsCompleted) {
+            upsertExecutor.executeBatch();
+            upsertsCompleted = true;
+        }
+        if (!deletesCompleted) {
+            deleteExecutor.executeBatch();
+            deletesCompleted = true;
+        }
+
         reduceBuffer.clear();
+        batchPrepared = false;
+        upsertsCompleted = false;
+        deletesCompleted = false;
     }
 
     @Override
     public void closeStatements() throws SQLException {
-        upsertExecutor.closeStatements();
-        deleteExecutor.closeStatements();
+        SQLException failure = null;
+        try {
+            upsertExecutor.closeStatements();
+        } catch (SQLException exception) {
+            failure = exception;
+        }
+        try {
+            deleteExecutor.closeStatements();
+        } catch (SQLException exception) {
+            if (failure == null) {
+                failure = exception;
+            } else if (failure != exception) {
+                failure.addSuppressed(exception);
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 }
