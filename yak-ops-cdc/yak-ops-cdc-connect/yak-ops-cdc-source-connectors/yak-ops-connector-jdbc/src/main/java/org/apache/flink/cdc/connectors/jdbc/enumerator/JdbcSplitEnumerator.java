@@ -195,7 +195,8 @@ public final class JdbcSplitEnumerator
     @Override
     public void handleSourceEvent(int subtaskId, SourceEvent sourceEvent) {
         if (sourceEvent instanceof JdbcSplitFinishedEvent) {
-            metrics.markFinished(((JdbcSplitFinishedEvent) sourceEvent).getSplitId());
+            JdbcSplitFinishedEvent finishedEvent = (JdbcSplitFinishedEvent) sourceEvent;
+            metrics.markFinished(finishedEvent.getSplitId(), finishedEvent.getTableId());
         }
     }
 
