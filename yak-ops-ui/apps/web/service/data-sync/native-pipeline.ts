@@ -19,7 +19,7 @@ export function isJdbcSourceDefinition(
 
 export function isOfflinePipelineDefinition(
   definition: PipelineDefinition,
-): definition is DataSyncOfflinePipelineDefinition {
+): definition is PipelineDefinition & DataSyncOfflinePipelineDefinition {
   return isJdbcSourceDefinition(definition)
     && definition.pipeline["execution.runtime-mode"] === "BATCH";
 }
