@@ -123,6 +123,28 @@ export function formatTime(value?: string | null): string {
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
+export function formatDuration(
+  duration?: string | null,
+  startTime?: string | null,
+  endTime?: string | null,
+): string {
+  if (duration?.trim()) return duration;
+  if (!startTime) return "-";
+
+  const start = Date.parse(startTime);
+  const end = endTime ? Date.parse(endTime) : Date.now();
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return "-";
+
+  const seconds = Math.max(0, Math.floor((end - start) / 1000));
+  if (seconds < 60) return seconds + "s";
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return minutes + "m " + (seconds % 60) + "s";
+
+  const hours = Math.floor(minutes / 60);
+  return hours + "h " + (minutes % 60) + "m";
+}
+
 export function statusLabel(state?: string | null): string {
   if (!state) return "未知";
   return WORKFLOW_STATES[state] ?? TASK_STATES[state] ?? state;
@@ -134,7 +156,12 @@ export function statusClass(state?: string | null): string {
   }
   if (state === "FAILURE") return "bg-[#fff0ef] text-[#cf4a43]";
   if (state === "KILL" || state === "STOP") return "bg-[#f1f3f5] text-[#687282]";
-  if (state === "NEED_FAULT_TOLERANCE" || state === "PAUSE") {
+  if (
+    state === "NEED_FAULT_TOLERANCE" ||
+    state === "PAUSE" ||
+    state === "READY_PAUSE" ||
+    state === "READY_STOP"
+  ) {
     return "bg-[#fff7e8] text-[#a56b12]";
   }
   if (
@@ -142,9 +169,7 @@ export function statusClass(state?: string | null): string {
     state === "SUBMITTED_SUCCESS" ||
     state === "DISPATCH" ||
     state === "DELAY_EXECUTION" ||
-    state === "SERIAL_WAIT" ||
-    state === "READY_PAUSE" ||
-    state === "READY_STOP"
+    state === "SERIAL_WAIT"
   ) {
     return "bg-[#edf3ff] text-[#3568c8]";
   }
