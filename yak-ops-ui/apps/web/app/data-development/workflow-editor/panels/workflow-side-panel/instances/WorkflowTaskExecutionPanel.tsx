@@ -8,19 +8,15 @@ import {
   downloadTaskInstanceLog,
 } from "@/service/workflow/log";
 import type { WorkflowInstanceTask } from "@/service/workflow/management";
-import { formatDuration, formatTime, statusClass, statusLabel } from "../shared/utils";
+import {
+  formatDuration,
+  formatTime,
+  isExecutionActiveState,
+  statusClass,
+  statusLabel,
+} from "../shared/utils";
 
 type ExecutionTab = "log" | "result";
-
-const ACTIVE_TASK_STATES = new Set([
-  "SUBMITTED_SUCCESS",
-  "RUNNING_EXECUTION",
-  "DISPATCH",
-  "DELAY_EXECUTION",
-  "WAITING_THREAD",
-  "READY_PAUSE",
-  "READY_STOP",
-]);
 
 export function WorkflowTaskExecutionPanel({
   task,
@@ -47,7 +43,7 @@ export function WorkflowTaskExecutionPanel({
     queryFn: ({ signal }) => getTaskInstanceLog(task.id, 0, 1000, signal),
     enabled: activeTab === "log",
     refetchInterval: () =>
-      isPageVisible && ACTIVE_TASK_STATES.has(task.state) ? 3000 : false,
+      isPageVisible && isExecutionActiveState(task.state) ? 3000 : false,
     refetchIntervalInBackground: false,
   });
 
@@ -122,7 +118,12 @@ export function WorkflowTaskExecutionPanel({
         <div className="min-w-0">
           <div className="text-[11px] leading-4 text-[#8b93a1]">运行耗时</div>
           <div className="mt-1 text-[13px] font-medium leading-5 text-[#303846]">
-            {formatDuration(task.duration, task.startTime, task.endTime)}
+            {formatDuration(
+              task.duration,
+              task.startTime,
+              task.endTime,
+              isExecutionActiveState(task.state),
+            )}
           </div>
         </div>
         <div className="min-w-0">
