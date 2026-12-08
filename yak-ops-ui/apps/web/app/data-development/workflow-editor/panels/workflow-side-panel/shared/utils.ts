@@ -123,13 +123,30 @@ export function formatTime(value?: string | null): string {
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
+const ACTIVE_EXECUTION_STATES = new Set([
+  "SUBMITTED_SUCCESS",
+  "RUNNING_EXECUTION",
+  "DISPATCH",
+  "DELAY_EXECUTION",
+  "WAITING_THREAD",
+  "READY_PAUSE",
+  "READY_STOP",
+  "SERIAL_WAIT",
+  "FAILOVER",
+]);
+
+export function isExecutionActiveState(state?: string | null): boolean {
+  return Boolean(state && ACTIVE_EXECUTION_STATES.has(state));
+}
+
 export function formatDuration(
   duration?: string | null,
   startTime?: string | null,
   endTime?: string | null,
+  isRunning = false,
 ): string {
   if (duration?.trim()) return duration;
-  if (!startTime) return "-";
+  if (!startTime || (!endTime && !isRunning)) return "-";
 
   const start = Date.parse(startTime);
   const end = endTime ? Date.parse(endTime) : Date.now();
