@@ -121,7 +121,7 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
   const alertGroupsQuery = useQuery({
     queryKey: ["data-development", "manual-run", "alert-groups"],
     queryFn: () => listAlertGroups(),
-    enabled: open,
+    enabled: open && warningType !== "NONE",
   });
 
   const groups = useMemo(() => {
