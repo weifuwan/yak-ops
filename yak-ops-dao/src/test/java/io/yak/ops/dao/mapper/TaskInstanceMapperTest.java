@@ -196,14 +196,16 @@ public class TaskInstanceMapperTest extends BaseDaoTest {
                 workflowInstance.getId(), taskCode, TaskExecutionStatus.KILL, Flag.NO);
         TaskInstance currentAttempt = insertDataSyncTaskInstance(
                 workflowInstance.getId(), taskCode, TaskExecutionStatus.KILL, Flag.YES);
+        long submittedAt = 946684800000L;
         previousAttempt.setTaskExecuteType(TaskExecuteType.BATCH);
+        previousAttempt.setSubmitTime(new Date(submittedAt));
         currentAttempt.setTaskExecuteType(TaskExecuteType.BATCH);
+        currentAttempt.setSubmitTime(new Date(submittedAt));
         taskInstanceMapper.updateById(previousAttempt);
         taskInstanceMapper.updateById(currentAttempt);
 
-        Date now = new Date();
-        Date startTime = new Date(now.getTime() - 24L * 60L * 60L * 1000L);
-        Date endTime = new Date(now.getTime() + 24L * 60L * 60L * 1000L);
+        Date startTime = new Date(submittedAt - 24L * 60L * 60L * 1000L);
+        Date endTime = new Date(submittedAt + 24L * 60L * 60L * 1000L);
         try {
             List<DataSyncExecutionDailyRow> rows =
                     taskInstanceMapper.queryDataSyncDailyExecution(1L, startTime, endTime);
