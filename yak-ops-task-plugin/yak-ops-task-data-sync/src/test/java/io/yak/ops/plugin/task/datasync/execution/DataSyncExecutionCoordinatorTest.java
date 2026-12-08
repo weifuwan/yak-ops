@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync.execution;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -233,7 +234,7 @@ class DataSyncExecutionCoordinatorTest {
                 org.mockito.ArgumentMatchers.eq("file:///checkpoints/chk-12"));
     }
 
-        @Test
+    @Test
     void offlineMetricsDoNotReusePreviousSnapshotWhenCurrentSampleIsUnavailable() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
@@ -360,7 +361,7 @@ class DataSyncExecutionCoordinatorTest {
     }
 
 
-        @Test
+    @Test
     void offlinePartialMetricsDoNotBorrowPreviousCommittedRows() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
