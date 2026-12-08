@@ -24,7 +24,9 @@ import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.vo.DataSyncExecutionReportVO;
 import io.yak.ops.api.vo.DataSyncExecutionStatsVO;
 import io.yak.ops.api.vo.DataSyncInstanceActionResultVO;
+import io.yak.ops.api.vo.DataSyncInstanceVO;
 import io.yak.ops.api.vo.DataSyncTaskExecutionStateVO;
+import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
@@ -248,8 +250,9 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         Page<TaskInstance> page = new Page<>(1, 20);
         page.setTotal(2);
         page.setRecords(Arrays.asList(currentAttempt, previousAttempt));
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(taskDefinition(99L));
         when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
-                isNull(), isNull(), isNull())).thenReturn(page);
+                eq(99L), isNull(), isNull())).thenReturn(page);
         when(workflowInstanceDao.queryByIds(eq(Collections.singleton(34))))
                 .thenReturn(Collections.singletonList(workflow));
         when(workflowDefinitionDao.queryByCodes(eq(Collections.singleton(101L))))
