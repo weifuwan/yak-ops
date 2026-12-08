@@ -3,8 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
-  Field,
-  FieldLabel,
   Input,
   Modal,
   Select,
@@ -347,8 +345,8 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
       {workflow ? (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Field>
-              <FieldLabel>Worker Group</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">Worker Group</div>
               <Select<string>
                 size="small"
                 items={Object.fromEntries(groups.map((group) => [group, group]))}
@@ -370,10 +368,10 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
-            <Field>
-              <FieldLabel>租户</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">租户</div>
               <Select<string>
                 size="small"
                 items={Object.fromEntries(
@@ -397,10 +395,10 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
-            <Field>
-              <FieldLabel>执行环境</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">执行环境</div>
               <Select<string>
                 size="small"
                 items={Object.fromEntries([
@@ -437,10 +435,10 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
-            <Field>
-              <FieldLabel>失败策略</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">失败策略</div>
               <Select<WorkflowFailureStrategy>
                 size="small"
                 items={FAILURE_STRATEGIES}
@@ -464,10 +462,10 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
-            <Field>
-              <FieldLabel>实例优先级</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">实例优先级</div>
               <Select<WorkflowPriority>
                 size="small"
                 items={PRIORITIES}
@@ -488,10 +486,10 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
-            <Field>
-              <FieldLabel>通知策略</FieldLabel>
+            <div className="grid min-w-0 gap-1.5">
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">通知策略</div>
               <Select<WorkflowWarningType>
                 size="small"
                 items={WARNING_TYPES}
@@ -514,11 +512,11 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </div>
 
             {warningType !== "NONE" ? (
-              <Field>
-                <FieldLabel>通知组</FieldLabel>
+              <div className="grid min-w-0 gap-1.5">
+                <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">通知组</div>
                 <Select<string>
                   size="small"
                   items={Object.fromEntries(
@@ -549,7 +547,7 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                     ))}
                   </SelectContent>
                 </Select>
-              </Field>
+              </div>
             ) : null}
           </div>
 
@@ -575,7 +573,7 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <FieldLabel>运行参数</FieldLabel>
+              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">运行参数</div>
               <Button
                 size="sm"
                 variant="ghost"
