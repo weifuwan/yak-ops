@@ -90,7 +90,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
                 .build();
 
         coordinator.execute(
-                createPipeline(FAST_SOURCE_HOLD_MILLIS),
+                createPipeline(FAST_SOURCE_HOLD_MILLIS, 2_006L),
                 Collections.singletonList(mapping),
                 null,
                 null,
@@ -103,19 +103,23 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         assertNotNull(finalReport);
         assertEquals("FINISHED", finalReport.getExecutionState());
         assertEquals("AVAILABLE", finalReport.getMetricsState());
-        assertEquals(7L, finalReport.getSummary().getReadRecords());
-        assertEquals(7L, finalReport.getSummary().getCommittedRecords());
+        assertEquals(2_006L, finalReport.getSummary().getReadRecords());
+        assertEquals(2_006L, finalReport.getSummary().getCommittedRecords());
         assertEquals(1, finalReport.getTables().size());
-        assertEquals(7L, finalReport.getTables().get(0).getReadRecords());
-        assertEquals(7L, finalReport.getTables().get(0).getCommittedRecords());
+        assertEquals(2_006L, finalReport.getTables().get(0).getReadRecords());
+        assertEquals(2_006L, finalReport.getTables().get(0).getCommittedRecords());
     }
 
     private static FlinkPipelineExecution createPipeline(long sourceHoldMillis) {
+        return createPipeline(sourceHoldMillis, 7L);
+    }
+
+    private static FlinkPipelineExecution createPipeline(long sourceHoldMillis, long recordCount) {
         StreamExecutionEnvironment environment =
                 StreamExecutionEnvironment.createLocalEnvironment(1, new Configuration());
         environment.setParallelism(1);
         environment.disableOperatorChaining();
-        environment.addSource(new TableMetricsSource(sourceHoldMillis))
+        environment.addSource(new TableMetricsSource(sourceHoldMillis, recordCount))
                 .name("data-sync-metrics-source")
                 .setParallelism(1)
                 .addSink(new TableMetricsSink())
@@ -195,10 +199,12 @@ class FlinkRestMetricsCollectorMiniClusterTest {
     private static final class TableMetricsSource extends RichParallelSourceFunction<Long> {
 
         private final long holdMillis;
+        private final long recordCount;
         private volatile boolean running = true;
 
-        private TableMetricsSource(long holdMillis) {
+        private TableMetricsSource(long holdMillis, long recordCount) {
             this.holdMillis = holdMillis;
+            this.recordCount = recordCount;
         }
 
         @Override
@@ -208,7 +214,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
             sourceMetrics.registerMetrics();
             TableId tableId = new TableId("db", null, "orders");
 
-            for (long record = 0; record < 7L && running; record++) {
+            for (long record = 0; record < recordCount && running; record++) {
                 synchronized (context.getCheckpointLock()) {
                     context.collect(record);
                     if (record < 3L) {
