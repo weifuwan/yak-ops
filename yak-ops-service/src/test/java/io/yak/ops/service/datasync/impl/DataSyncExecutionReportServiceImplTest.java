@@ -480,6 +480,40 @@ class DataSyncExecutionReportServiceImplTest {
     }
 
     @Test
+    void keepsBatchMetricsIndependentAcrossTaskInstanceAttempts() {
+        String firstSnapshot = "{\"batchReport\":{\"version\":1,\"observedAt\":\"2026-12-08T00:00:00Z\","
+                + "\"tables\":[{\"mappingIndex\":0,\"step\":\"FULL\",\"status\":\"FINISHED\","
+                + "\"progressPercent\":100,\"progressUnit\":\"SPLITS\",\"readRows\":50000,"
+                + "\"committedRows\":30000}]}}";
+        String secondSnapshot = "{\"batchReport\":{\"version\":1,\"observedAt\":\"2026-12-08T00:05:00Z\","
+                + "\"tables\":[{\"mappingIndex\":0,\"step\":\"FULL\",\"status\":\"FINISHED\","
+                + "\"progressPercent\":100,\"progressUnit\":\"SPLITS\",\"readRows\":99441,"
+                + "\"committedRows\":99441}]}}";
+        when(executionReportDao.queryByTaskInstanceIds(java.util.List.of(41, 42)))
+                .thenReturn(java.util.List.of(
+                        DataSyncExecutionReport.builder()
+                                .taskInstanceId(41)
+                                .executionId("execution-first")
+                                .latestSnapshotJson(firstSnapshot)
+                                .build(),
+                        DataSyncExecutionReport.builder()
+                                .taskInstanceId(42)
+                                .executionId("execution-second")
+                                .latestSnapshotJson(secondSnapshot)
+                                .build()));
+
+        java.util.Map<Integer, String> reports =
+                service.getLatestExecutionReports(java.util.List.of(41, 42));
+
+        assertTrue(reports.get(41).contains("\"readRows\":50000"));
+        assertTrue(reports.get(41).contains("\"committedRows\":30000"));
+        assertTrue(reports.get(42).contains("\"readRows\":99441"));
+        assertTrue(reports.get(42).contains("\"committedRows\":99441"));
+        assertFalse(reports.get(42).contains("149441"));
+        assertFalse(reports.get(42).contains("129441"));
+    }
+
+    @Test
     void deletesExecutionReportsAndAllDependentMetricsForTaskInstances() {
         when(executionReportDao.queryByTaskInstanceIds(java.util.List.of(42, 43)))
                 .thenReturn(java.util.List.of(
