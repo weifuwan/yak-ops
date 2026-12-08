@@ -1,6 +1,7 @@
 import { YAK_OPS_API_PREFIX } from "@/config/api";
 import HttpUtils from "@/service/http/HttpUtils";
 import type { PageInfo } from "@/service/http/page-info";
+import type { WorkflowDagRecord } from "@/service/workflow/definition";
 import { requireActiveProjectCode } from "@/service/workspace/project-scope";
 
 export type WorkflowWarningType = "NONE" | "SUCCESS" | "FAILURE" | "ALL";
@@ -63,6 +64,8 @@ export interface WorkflowInstanceDetail extends WorkflowInstanceSummary {
   tenantCode?: string;
   timeout?: number;
   commandStartTime?: string | null;
+  dagData?: WorkflowDagRecord | null;
+  locations?: string | null;
 }
 
 export interface WorkflowInstanceTask {
@@ -76,6 +79,13 @@ export interface WorkflowInstanceTask {
   duration?: string | null;
   host?: string | null;
   executorName?: string | null;
+  workerGroup?: string | null;
+  submitTime?: string | null;
+  firstSubmitTime?: string | null;
+  taskDefinitionVersion?: number;
+  retryTimes?: number;
+  maxRetryTimes?: number;
+  taskParams?: string | null;
   taskInstanceDependentResults?: unknown[];
 }
 
