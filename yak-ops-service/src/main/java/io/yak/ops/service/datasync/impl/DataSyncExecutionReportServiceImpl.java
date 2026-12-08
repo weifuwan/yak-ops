@@ -161,19 +161,19 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             report.setFinalized(false);
         }
 
-        int reportAffectedRows;
+        boolean reportWriteSucceeded;
         String reportWriteOperation;
         if (report.getId() == null) {
-            reportAffectedRows = executionReportDao.insert(report);
+            reportWriteSucceeded = executionReportDao.insert(report) > 0;
             reportWriteOperation = "INSERT";
         } else {
-            reportAffectedRows = executionReportDao.updateById(report);
+            reportWriteSucceeded = executionReportDao.updateById(report);
             reportWriteOperation = "UPDATE";
         }
         log.info(
-                "Wrote data sync execution report row, operation={}, affectedRows={}, rowId={}, executionId={}, taskInstanceId={}, sequence={}, reportType={}, metricsState={}, summaryJsonLength={}",
+                "Wrote data sync execution report row, operation={}, writeSucceeded={}, rowId={}, executionId={}, taskInstanceId={}, sequence={}, reportType={}, metricsState={}, summaryJsonLength={}",
                 reportWriteOperation,
-                reportAffectedRows,
+                reportWriteSucceeded,
                 report.getId(),
                 request.getExecutionId(),
                 request.getTaskInstanceId(),
@@ -556,19 +556,19 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
                     report.setFinalMetricsJson(JSONUtils.toJsonString(metrics));
                     report.setFinalCollectedAt(collectedAt);
                 }
-                int affectedRows;
+                boolean writeSucceeded;
                 String operation;
                 if (report.getId() == null) {
-                    affectedRows = tableReportDao.insert(report);
+                    writeSucceeded = tableReportDao.insert(report) > 0;
                     operation = "INSERT";
                 } else {
-                    affectedRows = tableReportDao.updateById(report);
+                    writeSucceeded = tableReportDao.updateById(report);
                     operation = "UPDATE";
                 }
                 log.info(
-                        "Wrote data sync table metrics row, operation={}, affectedRows={}, rowId={}, executionId={}, sequence={}, reportType={}, sourceTable={}, sinkTable={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}",
+                        "Wrote data sync table metrics row, operation={}, writeSucceeded={}, rowId={}, executionId={}, sequence={}, reportType={}, sourceTable={}, sinkTable={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}",
                         operation,
-                        affectedRows,
+                        writeSucceeded,
                         report.getId(),
                         request.getExecutionId(),
                         request.getSequence(),
