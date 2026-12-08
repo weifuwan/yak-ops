@@ -31,9 +31,11 @@ import io.yak.ops.dao.entity.TaskGroupQueue;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.entity.WorkflowInstance;
+import io.yak.ops.dao.entity.WorkflowTaskRelation;
 import io.yak.ops.dao.model.WorkflowInstanceSummaryDto;
 import io.yak.ops.dao.mapper.TaskGroupQueueMapper;
 import io.yak.ops.dao.repository.TaskDefinitionDao;
+import io.yak.ops.dao.repository.WorkflowTaskRelationDao;
 import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.service.process.ProcessService;
 
@@ -85,6 +87,9 @@ public class ExecutorServiceTest {
 
     @Mock
     private TaskDefinitionDao taskDefinitionDao;
+
+    @Mock
+    private WorkflowTaskRelationDao workflowTaskRelationDao;
 
     @Mock
     private TaskGroupQueueMapper taskGroupQueueMapper;
@@ -176,14 +181,20 @@ public class ExecutorServiceTest {
                 .loginUser(loginUser)
                 .workflowDefinition(workflowDefinition)
                 .build();
+        long taskCode = 300L;
         TaskDefinition taskDefinition = new TaskDefinition();
-        taskDefinition.setCode(workflowDefinitionCode);
+        taskDefinition.setCode(taskCode);
         taskDefinition.setProjectCode(projectCode);
         taskDefinition.setTaskType("DATA_SYNC");
+        WorkflowTaskRelation relation = new WorkflowTaskRelation();
+        relation.setPostTaskCode(taskCode);
 
         when(triggerWorkflowRequestTransformer.transform(request)).thenReturn(dto);
-        when(taskDefinitionDao.queryByCode(workflowDefinitionCode)).thenReturn(taskDefinition);
-        when(taskDefinitionDao.queryByCodeForUpdate(workflowDefinitionCode)).thenReturn(taskDefinition);
+        when(workflowTaskRelationDao.queryDownstreamByWorkflowDefinitionCode(workflowDefinitionCode))
+                .thenReturn(Collections.singletonList(relation));
+        when(taskDefinitionDao.queryByCodes(Collections.singleton(taskCode)))
+                .thenReturn(Collections.singletonList(taskDefinition));
+        when(taskDefinitionDao.queryByCodeForUpdate(taskCode)).thenReturn(taskDefinition);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
                 Mockito.eq(workflowDefinitionCode), Mockito.any(int[].class)))
                 .thenReturn(Collections.singletonList(new WorkflowInstanceSummaryDto()));
@@ -192,7 +203,7 @@ public class ExecutorServiceTest {
                 () -> executorService.triggerWorkflowDefinition(request));
 
         assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), ex.getCode());
-        verify(taskDefinitionDao).queryByCodeForUpdate(workflowDefinitionCode);
+        verify(taskDefinitionDao).queryByCodeForUpdate(taskCode);
         verify(triggerWorkflowDTOValidator).validate(dto);
         Mockito.verifyNoInteractions(executorClient);
     }
