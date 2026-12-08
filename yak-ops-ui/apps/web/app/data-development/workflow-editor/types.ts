@@ -56,6 +56,27 @@ export type WorkflowBranchOutput = {
   caseIndex?: number;
 };
 
+export type WorkflowNodeExecutionTone =
+  | "success"
+  | "danger"
+  | "warning"
+  | "running"
+  | "muted";
+
+export type WorkflowNodeExecution = {
+  taskInstanceId?: number;
+  state: string;
+  label: string;
+  tone: WorkflowNodeExecutionTone;
+  duration?: string | null;
+  retryTimes?: number;
+  host?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+};
+
+export type WorkflowEdgeExecutionState = "active" | "skipped" | "pending";
+
 export type WorkflowNodeData = {
   workflowCode?: number;
   taskCode: number | null;
@@ -65,6 +86,8 @@ export type WorkflowNodeData = {
   task?: WorkflowTaskRecord;
   focused?: boolean;
   readOnly?: boolean;
+  executionMode?: boolean;
+  execution?: WorkflowNodeExecution;
   // Derived from the active canvas edges; never persisted to the backend.
   connectedSourceHandleIds?: string[];
   connectedTargetHandleIds?: string[];
@@ -79,6 +102,8 @@ export type WorkflowEdgeData = {
   backend: boolean;
   hovered?: boolean;
   relation?: WorkflowTaskRelationRecord;
+  executionMode?: boolean;
+  executionState?: WorkflowEdgeExecutionState;
 };
 
 export type WorkflowCanvasNode = Node<WorkflowNodeData>;
