@@ -495,4 +495,83 @@ class DataSyncExecutionCoordinatorTest {
         verify(executionService).submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull());
     }
 
+
+    @Test
+    void retriesFinalBatchMetricsUntilTheCountersAreAvailable() throws Exception {
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+
+        ExecutionService executionService = mock(ExecutionService.class);
+        ExecutionMetricsCollector metricsCollector = mock(ExecutionMetricsCollector.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
+        FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-final-batch-retry")
+                .taskInstanceId(42)
+                .jobId("job-final-batch-retry")
+                .deploymentMode("LOCAL_MINICLUSTER")
+                .submittedAt(100L)
+                .build();
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .build();
+
+        TableMetrics partialTable = TableMetrics.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .metricsState("PARTIAL")
+                .readRecords(0L)
+                .committedRecords(0L)
+                .build();
+        ExecutionSnapshot partial = ExecutionSnapshot.builder()
+                .readRecords(0L)
+                .committedRecords(0L)
+                .metricsState("PARTIAL")
+                .collectedAt(200L)
+                .tables(Collections.singletonList(partialTable))
+                .build();
+        TableMetrics availableTable = TableMetrics.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .metricsState("AVAILABLE")
+                .readRecords(2_006L)
+                .committedRecords(2_006L)
+                .build();
+        ExecutionSnapshot available = ExecutionSnapshot.builder()
+                .readRecords(2_006L)
+                .snapshotRecords(2_006L)
+                .committedRecords(2_006L)
+                .metricsState("AVAILABLE")
+                .collectedAt(400L)
+                .tables(Collections.singletonList(availableTable))
+                .build();
+
+        when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
+                .thenReturn(handle);
+        when(executionService.queryState(handle)).thenReturn(ExecutionState.FINISHED);
+        when(metricsCollector.collect(handle)).thenReturn(partial, available);
+        when(reportPublisher.publish(any()))
+                .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
+
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsCollector, reportPublisher);
+        coordinator.execute(
+                pipeline, Collections.singletonList(mapping), null, null, ExecutionMode.BATCH);
+
+        ArgumentCaptor<DataSyncReportRequest> reports =
+                ArgumentCaptor.forClass(DataSyncReportRequest.class);
+        verify(reportPublisher, times(1)).publish(reports.capture());
+        DataSyncReportRequest finalReport = reports.getValue();
+
+        assertEquals("FINAL", finalReport.getReportType());
+        assertEquals("AVAILABLE", finalReport.getMetricsState());
+        assertEquals(2_006L, finalReport.getSummary().getReadRecords());
+        assertEquals(2_006L, finalReport.getSummary().getCommittedRecords());
+        assertEquals(2_006L, finalReport.getTables().get(0).getReadRecords());
+        assertEquals(2_006L, finalReport.getTables().get(0).getCommittedRecords());
+        verify(metricsCollector, times(2)).collect(handle);
+        verify(executionService).release(handle);
+    }
 }

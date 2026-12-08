@@ -72,7 +72,9 @@ public class MiniClusterExecutionService implements ExecutionService {
         Configuration configuration = new Configuration();
         configuration.set(RestOptions.ADDRESS, "127.0.0.1");
         configuration.set(RestOptions.BIND_ADDRESS, "127.0.0.1");
-        configuration.set(MetricOptions.METRIC_FETCHER_UPDATE_INTERVAL, Duration.ofSeconds(1));
+        // Keep the JobManager metric cache fresh enough for short-lived batch jobs whose
+        // source and final sink flush can finish between the default multi-second refreshes.
+        configuration.set(MetricOptions.METRIC_FETCHER_UPDATE_INTERVAL, Duration.ofMillis(100));
 
         MiniClusterConfiguration miniClusterConfiguration =
                 new MiniClusterConfiguration.Builder()

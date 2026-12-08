@@ -29,7 +29,11 @@ import lombok.extern.slf4j.Slf4j;
 public class ExecutionCoordinator {
 
     private static final long STATE_POLL_INTERVAL_MILLIS = 1_000L;
-    private static final long METRICS_POLL_INTERVAL_MILLIS = 5_000L;
+    private static final long BATCH_METRICS_POLL_INTERVAL_MILLIS = 1_000L;
+    private static final long STREAMING_METRICS_POLL_INTERVAL_MILLIS = 5_000L;
+    private static final long FINAL_BATCH_METRICS_SETTLE_MILLIS = 150L;
+    private static final long FINAL_BATCH_METRICS_RETRY_INTERVAL_MILLIS = 100L;
+    private static final int FINAL_BATCH_METRICS_MAX_ATTEMPTS = 3;
     private static final long SAVEPOINT_READINESS_TIMEOUT_MILLIS = 30_000L;
 
     private final TaskExecutionContext context;
@@ -132,7 +136,9 @@ public class ExecutionCoordinator {
                 if (state.isTerminal()) {
                     // Collect once at termination and publish only FINAL. Do not emit a
                     // terminal SNAPSHOT followed by a second, potentially different sample.
-                    latestSnapshot = collectOrReuse(handle, latestSnapshot, !realtime);
+                    latestSnapshot = realtime
+                            ? collectOrReuse(handle, latestSnapshot, false)
+                            : collectFinalBatchSnapshot(handle, latestSnapshot);
                     if (realtime) {
                         latestRecoveryPoint = collectLatestCheckpointOrReuse(handle, latestRecoveryPoint);
                     }
@@ -177,7 +183,9 @@ public class ExecutionCoordinator {
                             latestRecoveryPoint,
                             recoveredFromRecoveryPointId,
                             summaryTracker);
-                    nextMetricsTime = now + METRICS_POLL_INTERVAL_MILLIS;
+                    nextMetricsTime = now + (realtime
+                            ? STREAMING_METRICS_POLL_INTERVAL_MILLIS
+                            : BATCH_METRICS_POLL_INTERVAL_MILLIS);
                 }
 
                 if (cancelRequested.get()) {
@@ -319,6 +327,43 @@ public class ExecutionCoordinator {
                     current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
             return previous;
         }
+    }
+
+    private ExecutionSnapshot collectFinalBatchSnapshot(
+            ExecutionHandle current,
+            ExecutionSnapshot previous) throws InterruptedException {
+        // The REST API serves the JobManager's asynchronously refreshed metric cache.
+        // Allow at least one refresh after the terminal transition before sampling.
+        Thread.sleep(FINAL_BATCH_METRICS_SETTLE_MILLIS);
+
+        ExecutionSnapshot latest = previous;
+        for (int attempt = 1; attempt <= FINAL_BATCH_METRICS_MAX_ATTEMPTS; attempt++) {
+            latest = collectOrReuse(current, latest, true);
+            if (attempt >= 2 && "AVAILABLE".equals(latest.getMetricsState())) {
+                log.info(
+                        "Collected final batch metrics, taskInstanceId={}, executionId={}, jobId={}, attempts={}, readRecords={}, committedRecords={}",
+                        current.getTaskInstanceId(),
+                        current.getExecutionId(),
+                        current.getJobId(),
+                        attempt,
+                        latest.getReadRecords(),
+                        latest.getCommittedRecords());
+                return latest;
+            }
+            if (attempt < FINAL_BATCH_METRICS_MAX_ATTEMPTS) {
+                Thread.sleep(FINAL_BATCH_METRICS_RETRY_INTERVAL_MILLIS);
+            }
+        }
+
+        log.warn(
+                "Final batch metrics remain incomplete, taskInstanceId={}, executionId={}, jobId={}, metricsState={}, readRecords={}, committedRecords={}",
+                current.getTaskInstanceId(),
+                current.getExecutionId(),
+                current.getJobId(),
+                latest == null ? null : latest.getMetricsState(),
+                latest == null ? null : latest.getReadRecords(),
+                latest == null ? null : latest.getCommittedRecords());
+        return latest;
     }
 
     private ExecutionSnapshot collectOrReuse(
