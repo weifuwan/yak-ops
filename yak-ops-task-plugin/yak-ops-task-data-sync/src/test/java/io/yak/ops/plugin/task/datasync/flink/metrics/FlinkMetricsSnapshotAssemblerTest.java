@@ -130,6 +130,54 @@ class FlinkMetricsSnapshotAssemblerTest {
         assertNull(snapshot.getTables().get(0).getCommittedRecords());
     }
 
+    @Test
+    void attributesRootCountersToTheOnlyConfiguredBatchTableWhenTableMetricsAreMissing() {
+        Map<String, Long> rawMetrics = new LinkedHashMap<>();
+        rawMetrics.put("source.numSnapshotRecords", 12L);
+        rawMetrics.put("sink.numCommittedRecords", 10L);
+
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders")
+                .build();
+
+        ExecutionSnapshot snapshot = assemble(rawMetrics, mapping);
+
+        assertEquals("AVAILABLE", snapshot.getMetricsState());
+        assertEquals(12L, snapshot.getTables().get(0).getReadRecords());
+        assertEquals(10L, snapshot.getTables().get(0).getCommittedRecords());
+        assertEquals("AVAILABLE", snapshot.getTables().get(0).getMetricsState());
+    }
+
+    @Test
+    void doesNotAttributeRootCountersToMultipleTablesWhenTableMetricsAreMissing() {
+        Map<String, Long> rawMetrics = new LinkedHashMap<>();
+        rawMetrics.put("source.numSnapshotRecords", 12L);
+        rawMetrics.put("sink.numCommittedRecords", 10L);
+
+        TableMapping orders = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders")
+                .build();
+        TableMapping customers = TableMapping.builder()
+                .sourceTable("source_db.customers")
+                .sinkTable("target_db.customers")
+                .build();
+
+        ExecutionSnapshot snapshot = assemble(rawMetrics, orders, customers);
+
+        assertEquals("PARTIAL", snapshot.getMetricsState());
+        assertEquals(12L, snapshot.getReadRecords());
+        assertEquals(10L, snapshot.getCommittedRecords());
+        assertEquals(2, snapshot.getTables().size());
+        assertNull(snapshot.getTables().get(0).getReadRecords());
+        assertNull(snapshot.getTables().get(0).getCommittedRecords());
+        assertEquals("UNAVAILABLE", snapshot.getTables().get(0).getMetricsState());
+        assertNull(snapshot.getTables().get(1).getReadRecords());
+        assertNull(snapshot.getTables().get(1).getCommittedRecords());
+        assertEquals("UNAVAILABLE", snapshot.getTables().get(1).getMetricsState());
+    }
+
     private static ExecutionSnapshot assemble(
             Map<String, Long> metrics, TableMapping... mappings) {
         return new FlinkMetricsSnapshotAssembler().assemble(
