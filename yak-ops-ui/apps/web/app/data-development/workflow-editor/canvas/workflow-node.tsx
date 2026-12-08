@@ -271,7 +271,7 @@ export function WorkflowTaskNode({
         className={[
           "relative flex rounded-2xl border transition-[border-color,box-shadow] duration-200",
           data.executionMode
-            ? executionBorderClass
+            ? "border-2 " + executionBorderClass
             : data.focused
               ? "border-[var(--yak-color-primary)] shadow-[0_4px_12px_rgba(49,94,251,0.14)]"
               : selected
@@ -292,12 +292,12 @@ export function WorkflowTaskNode({
               taskType={data.taskType || "TASK"}
               size={24}
             />
-            <div className="ml-2 min-w-0 grow">
-              <div className="truncate text-[13px] font-semibold uppercase text-[var(--yak-components-panel-text)]">
+            <div className="ml-2 flex min-w-0 grow items-center gap-2">
+              <div className="min-w-0 flex-1 truncate text-[13px] font-semibold uppercase text-[var(--yak-components-panel-text)]">
                 {data.name}
               </div>
               {data.executionMode && data.execution ? (
-                <div className="ml-2 inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[#667085]">
+                <div className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[#667085]">
                   <ExecutionStatusIcon tone={data.execution.tone} />
                   <span>{data.execution.label}</span>
                 </div>
