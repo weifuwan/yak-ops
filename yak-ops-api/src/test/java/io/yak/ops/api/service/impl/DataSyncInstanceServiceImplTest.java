@@ -215,7 +215,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         page.setTotal(2);
         when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
         when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
-                eq(99L), isNull(), isNull())).thenReturn(page);
+                eq(99L), isNull(), eq(TaskExecuteType.BATCH))).thenReturn(page);
 
         assertEquals(2, instanceService.listInstances(new User(), PROJECT_CODE, 1, 20, 99L, null, null).getTotal());
     }
