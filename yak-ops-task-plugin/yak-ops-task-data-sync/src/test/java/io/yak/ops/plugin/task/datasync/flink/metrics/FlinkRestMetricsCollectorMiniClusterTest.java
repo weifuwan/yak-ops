@@ -267,8 +267,12 @@ class FlinkRestMetricsCollectorMiniClusterTest {
             committedRecords.inc();
             tableCommittedRecords.inc();
             Map<String, String> variables = rootMetricVariables();
+            String jobId = variables.get("<job_id>");
+            if (jobId == null) {
+                jobId = variables.get("job_id");
+            }
             DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
-                    variables.get("<job_id>"), variables, "", "db", "orders", 1L);
+                    jobId, variables, "", "db", "orders", 1L);
         }
     }
 }

@@ -62,7 +62,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
                         "Doris batch sink received a non-CDC element, elementType={}, count={}, metricsEnabled={}",
                         element == null ? null : element.getClass().getName(),
                         count,
-                        executionCommittedRecords != null);
+                        executionCommittedRecords != null || DataSyncExecutionMetricsRegistry.isRegistered(jobId));
             }
             return;
         }

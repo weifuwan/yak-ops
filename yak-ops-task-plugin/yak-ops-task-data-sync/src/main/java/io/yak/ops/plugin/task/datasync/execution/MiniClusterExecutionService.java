@@ -117,7 +117,7 @@ public class MiniClusterExecutionService implements ExecutionService {
             ExecutionHandle handle = ExecutionHandle.builder()
                     .executionId(executionId)
                     .taskInstanceId(taskInstanceId)
-                    .jobId(jobId.toString())
+                    .jobId(jobIdValue)
                     .deploymentMode("LOCAL_MINICLUSTER")
                     .clusterId(UUID.randomUUID().toString())
                     .restEndpoint(restEndpoint)
