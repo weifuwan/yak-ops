@@ -172,10 +172,8 @@ public class MiniClusterExecutionService implements ExecutionService {
 
     @Override
     public void cancel(ExecutionHandle handle) throws Exception {
-        if (handle == null || handle.getExecutionId() == null) {
-            return;
-        }
-        RuntimeExecution runtime = executions.get(handle.getExecutionId());
+        String executionId = requireExecutionId(handle);
+        RuntimeExecution runtime = executions.get(executionId);
         if (runtime == null) {
             // Cancellation is idempotent after an execution has already been released.
             return;
@@ -188,10 +186,7 @@ public class MiniClusterExecutionService implements ExecutionService {
 
     @Override
     public void release(ExecutionHandle handle) throws Exception {
-        if (handle == null || handle.getExecutionId() == null) {
-            return;
-        }
-        String executionId = handle.getExecutionId();
+        String executionId = requireExecutionId(handle);
         RuntimeExecution runtime = executions.get(executionId);
         if (runtime == null) {
             return;
@@ -223,14 +218,19 @@ public class MiniClusterExecutionService implements ExecutionService {
     }
 
     private RuntimeExecution requireRuntime(ExecutionHandle handle) {
+        String executionId = requireExecutionId(handle);
+        RuntimeExecution runtime = executions.get(executionId);
+        if (runtime == null) {
+            throw new IllegalStateException("MiniCluster runtime not found: " + executionId);
+        }
+        return runtime;
+    }
+
+    private static String requireExecutionId(ExecutionHandle handle) {
         if (handle == null || handle.getExecutionId() == null || handle.getExecutionId().trim().isEmpty()) {
             throw new IllegalArgumentException("CDC execution handle is required");
         }
-        RuntimeExecution runtime = executions.get(handle.getExecutionId());
-        if (runtime == null) {
-            throw new IllegalStateException("MiniCluster runtime not found: " + handle.getExecutionId());
-        }
-        return runtime;
+        return handle.getExecutionId();
     }
 
     private static void closeAfterFailedSubmission(

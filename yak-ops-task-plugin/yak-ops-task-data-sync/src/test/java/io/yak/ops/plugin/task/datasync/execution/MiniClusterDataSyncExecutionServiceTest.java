@@ -18,6 +18,20 @@ import org.junit.jupiter.api.Test;
 class MiniClusterDataSyncExecutionServiceTest {
 
     @Test
+    void requiresExecutionHandlesAndKeepsReleaseIdempotent() throws Exception {
+        MiniClusterExecutionService service = new MiniClusterExecutionService();
+
+        assertThrows(IllegalArgumentException.class, () -> service.cancel(null));
+        assertThrows(IllegalArgumentException.class, () -> service.release(null));
+
+        ExecutionHandle released = ExecutionHandle.builder()
+                .executionId("already-released")
+                .build();
+        service.cancel(released);
+        service.release(released);
+    }
+
+    @Test
     void ownsMiniClusterUntilExecutionIsCancelledAndReleased() throws Exception {
         StreamExecutionEnvironment environment =
                 StreamExecutionEnvironment.createLocalEnvironment(1, new Configuration());

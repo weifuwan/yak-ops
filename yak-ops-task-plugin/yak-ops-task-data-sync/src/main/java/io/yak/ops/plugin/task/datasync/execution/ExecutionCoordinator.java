@@ -212,27 +212,14 @@ public class ExecutionCoordinator {
     }
 
     public String triggerSavepoint() throws Exception {
-        if (!executionMode.isStreaming()) {
-            throw new IllegalStateException("Savepoint is only supported for STREAMING DATA_SYNC executions");
-        }
-        ExecutionHandle current = handle;
-        if (current == null) {
-            throw new IllegalStateException("CDC execution is not active");
-        }
+        ExecutionHandle current = requireStreamingExecution("Savepoint");
         return executionService.triggerSavepoint(current);
     }
 
     public String stopWithSavepoint() throws Exception {
-        if (!executionMode.isStreaming()) {
-            throw new IllegalStateException("Stop with Savepoint is only supported for STREAMING DATA_SYNC executions");
-        }
+        ExecutionHandle current = requireStreamingExecution("Stop with Savepoint");
         if (!stopWithSavepointRequested.compareAndSet(false, true)) {
             throw new IllegalStateException("CDC stop with savepoint is already in progress");
-        }
-        ExecutionHandle current = handle;
-        if (current == null) {
-            stopWithSavepointRequested.set(false);
-            throw new IllegalStateException("CDC execution is not active");
         }
         try {
             waitForSavepointReadiness(current);
@@ -256,6 +243,18 @@ public class ExecutionCoordinator {
 
     public boolean isCancellationConfirmed() {
         return cancellationConfirmed;
+    }
+
+    private ExecutionHandle requireStreamingExecution(String operation) {
+        ExecutionHandle current = handle;
+        if (current == null) {
+            throw new IllegalStateException("CDC execution is not active");
+        }
+        if (!executionMode.isStreaming()) {
+            throw new IllegalStateException(
+                    operation + " is only supported for STREAMING DATA_SYNC executions");
+        }
+        return current;
     }
 
     private void waitForSavepointReadiness(ExecutionHandle current) throws Exception {

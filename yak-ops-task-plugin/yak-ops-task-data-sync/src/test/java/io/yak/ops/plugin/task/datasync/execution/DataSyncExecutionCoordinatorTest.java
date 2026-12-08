@@ -97,6 +97,28 @@ class DataSyncExecutionCoordinatorTest {
     }
 
     @Test
+    void rejectsSavepointRequestsWhenExecutionIsNotActive() {
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+        ExecutionService executionService = mock(ExecutionService.class);
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context,
+                executionService,
+                mock(ExecutionMetricsCollector.class),
+                mock(ReportPublisher.class));
+
+        IllegalStateException savepointError =
+                assertThrows(IllegalStateException.class, coordinator::triggerSavepoint);
+        IllegalStateException stopError =
+                assertThrows(IllegalStateException.class, coordinator::stopWithSavepoint);
+
+        assertEquals("CDC execution is not active", savepointError.getMessage());
+        assertEquals("CDC execution is not active", stopError.getMessage());
+        verify(executionService, never()).triggerSavepoint(any());
+        verify(executionService, never()).stopWithSavepoint(any());
+    }
+
+    @Test
     void rejectsCheckpointRestoreForBatchExecutionBeforeSubmittingAJob() {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
