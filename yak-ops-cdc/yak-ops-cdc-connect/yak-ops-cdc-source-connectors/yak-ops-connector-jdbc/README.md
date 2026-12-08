@@ -13,7 +13,9 @@ source:
   password: ${secret}
   tables: public.orders,public.customers
   scan.fetch-size: 1000
+  scan.batch-size: 1024
   scan.split-size: 100000
+  scan.query-timeout: 0
 
 pipeline:
   execution.runtime-mode: BATCH
@@ -28,13 +30,14 @@ Yak Ops task definitions do not persist inline connection credentials. The data-
 - Uses JDBC DatabaseMetaData for columns, primary keys and table discovery.
 - A single numeric primary key is range-split using MIN/MAX/COUNT. The maximum number of splits is bounded by four times the configured Pipeline parallelism.
 - Tables without a single numeric primary key use one split.
-- `scan.fetch-size` defaults to 1000; `scan.split-size` defaults to 100000.
+- `scan.fetch-size` defaults to 1000 and controls the JDBC driver's fetch hint; `scan.batch-size` defaults to 1024 and controls records returned to Flink; `scan.split-size` defaults to 100000.
+- `scan.query-timeout` is measured in seconds; 0 (default) disables the per-query timeout.
 - Rows are emitted as INSERT DataChangeEvents. Existing Pipeline Route, Transform and JDBC Sink behavior is reused.
 - Field projection, filtering and primary-key declarations remain in the existing `transform` configuration. The source does not introduce another field-mapping model.
 
 ## Recovery and consistency
 
-The reader uses Flink's `SingleThreadMultiplexSourceReaderBase` and connector-base split fetcher. JDBC I/O runs on the fetcher thread, while the mailbox thread emits bounded batches and updates the active split's last emitted numeric key. Reader checkpoints include active and queued splits; enumerator checkpoints include unassigned splits and split-discovery completion state.
+The reader uses Flink's `SingleThreadMultiplexSourceReaderBase` and connector-base split fetcher. Readers request one split at a time and request another after the current split finishes, allowing faster readers to take more work. JDBC I/O runs on the fetcher thread, while the mailbox thread emits bounded batches and advances the active split's last emitted numeric key only after the event is accepted by the output. Each reader reuses its JDBC connection across successful splits and closes it when the reader shuts down or a split fails. Reader checkpoints include active and queued splits; enumerator checkpoints include unassigned and returned splits plus split-discovery completion state.
 
 New checkpoints use explicit version-2 serializers for splits and enumerator state. Version-1 Java-serialized split and enumerator payloads are still readable, so existing savepoints can be restored after the package refactor.
 
