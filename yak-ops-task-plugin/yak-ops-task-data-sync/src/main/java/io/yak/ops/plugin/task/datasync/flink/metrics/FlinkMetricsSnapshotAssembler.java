@@ -167,6 +167,7 @@ final class FlinkMetricsSnapshotAssembler {
                 if (!mapping.isDatabaseScope()) {
                     CounterSet source = findCounters(sourceCounters, mapping.getSourceTable());
                     CounterSet sink = findCounters(sinkCounters, mapping.getSinkTable());
+                    // Root counters are attributable only when this execution has one explicit table mapping.
                     if (mappings.size() == 1) {
                         source = mergeMissing(source, summary);
                         sink = mergeMissing(sink, summary);
