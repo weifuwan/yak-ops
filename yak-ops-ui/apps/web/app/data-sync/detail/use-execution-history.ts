@@ -62,23 +62,25 @@ export function useExecutionHistory(
   const selectedQuery = useQuery({
     queryKey: detailQueryKeys.instance(scope, taskId || "", executionId || ""),
     queryFn: async () => {
+      const instance = await getDataSyncInstance(executionId!);
+      if (instance.syncType !== "REALTIME") {
+        return { ...instance, metricsReport: null, metricsReportError: undefined };
+      }
+
       const previousMetricsReport = queryClient.getQueryData<DataSyncInstanceRecord>(
         detailQueryKeys.instance(scope, taskId || "", executionId || ""),
       )?.metricsReport;
-      const [instance, metricsResult] = await Promise.all([
-        getDataSyncInstance(executionId!),
-        getDataSyncInstanceReport(executionId!)
-          .then((report) => ({ report, error: undefined as string | undefined }))
-          .catch((error: unknown) => ({
-            report: previousMetricsReport ?? null,
-            error: error instanceof Error && error.message ? error.message : "未知错误",
-          })),
-      ]);
-      return {
-        ...instance,
-        metricsReport: metricsResult.report,
-        metricsReportError: metricsResult.error,
-      };
+      try {
+        const metricsReport = await getDataSyncInstanceReport(executionId!);
+        return { ...instance, metricsReport, metricsReportError: undefined };
+      } catch (error: unknown) {
+        return {
+          ...instance,
+          metricsReport: previousMetricsReport ?? null,
+          metricsReportError:
+            error instanceof Error && error.message ? error.message : "未知错误",
+        };
+      }
     },
     enabled: enabled && Boolean(executionId),
     retry: false,

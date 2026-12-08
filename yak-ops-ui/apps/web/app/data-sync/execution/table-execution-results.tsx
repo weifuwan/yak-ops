@@ -43,9 +43,9 @@ export function TableExecutionResults({
   record: DataSyncInstanceRecord;
   duration: string;
 }) {
-  const metricsReport = record.metricsReport;
-  const metricSnapshot = selectMetricsSnapshot(metricsReport);
   const realtime = record.syncType === "REALTIME";
+  const metricsReport = realtime ? record.metricsReport : undefined;
+  const metricSnapshot = realtime ? selectMetricsSnapshot(metricsReport) : undefined;
   const snapshot = record.definitionSnapshot;
   const mappings: DataSyncTableMapping[] = snapshot?.tableMappings?.length
     ? snapshot.tableMappings
@@ -54,7 +54,7 @@ export function TableExecutionResults({
       : [];
   const report = record.executionReport;
   const stale = useObservationStale(record.status, report?.observedAt);
-  const showStageColumns = !metricsReport;
+  const showStageColumns = realtime && !metricsReport;
   const hasIncremental = showStageColumns && report
     ? report.version === 1
       ? report.tables.some((table) => table.step === "INCREMENTAL")
@@ -97,7 +97,9 @@ export function TableExecutionResults({
       schema,
       full,
       incremental,
-      metrics: matchedMetrics ?? (mappings.length === 1 ? metricSnapshot : undefined),
+      metrics: realtime
+        ? matchedMetrics ?? (mappings.length === 1 ? metricSnapshot : undefined)
+        : undefined,
     };
   });
 
@@ -113,7 +115,7 @@ export function TableExecutionResults({
     });
   }
 
-  const showCdcMetrics = realtime || Boolean(metricsReport);
+  const showCdcMetrics = realtime && Boolean(metricsReport);
   const columns: TableColumns<TableExecutionRow> = [
     {
       key: "source",
@@ -190,7 +192,7 @@ export function TableExecutionResults({
       : []),
     {
       key: "readRecords",
-      title: metricsReport ? "总读取" : realtime ? "全量读取" : "读取条数",
+      title: realtime ? (metricsReport ? "总读取" : "全量读取") : "读取条数",
       width: 90,
       align: "right",
       render: (_value, row) =>
@@ -249,11 +251,11 @@ export function TableExecutionResults({
   columns.push(
     {
       key: "committedRecords",
-      title: metricsReport ? "已提交条数" : realtime ? "全量提交" : "已提交条数",
+      title: realtime ? "已提交条数" : "写入条数",
       width: 90,
       align: "right",
       render: (_value, row) => (
-        <span title="仅统计 JDBC Flush 成功后的记录；主键表可能等待 Checkpoint 或 Flush。">
+        <span title={realtime ? "统计目标端成功提交的记录数。" : "统计目标端成功 Flush 后的写入记录数。"}>
           {countText(
             row.metrics
               ? row.metrics.committedRecords
