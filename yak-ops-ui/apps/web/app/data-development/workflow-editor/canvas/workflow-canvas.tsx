@@ -670,7 +670,7 @@ export function WorkflowCanvas({
         elementsSelectable={
           executionMode || interactionMode === "pointer"
         }
-        panOnDrag={interactionMode === "pan"}
+        panOnDrag={executionMode || interactionMode === "pan"}
         selectionOnDrag={
           !executionMode && interactionMode === "pointer"
         }
@@ -1004,7 +1004,12 @@ export function WorkflowCanvas({
         ) : null}
       </Dialog>
 
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex w-12 items-center justify-center pl-2">
+      <div
+        className={[
+          "pointer-events-none absolute inset-y-0 left-0 z-10 flex w-12 items-center justify-center pl-2",
+          executionMode ? "hidden" : "",
+        ].join(" ")}
+      >
         <div className="pointer-events-auto flex flex-col items-center rounded-lg border-[0.5px] border-[var(--yak-components-panel-border)] bg-[var(--yak-components-panel-bg)] p-0.5 text-[var(--yak-components-input-icon)] shadow-lg">
           <button
             type="button"
