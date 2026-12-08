@@ -140,6 +140,21 @@ public final class ExecutionReporter {
                         .build())
                 .recoveredFromRecoveryPointId(recoveredFromRecoveryPointId)
                 .build();
+        log.info(
+                "Publishing data sync execution report, taskInstanceId={}, executionId={}, jobId={}, sequence={}, reportType={}, executionState={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tableCount={}, tables={}",
+                request.getTaskInstanceId(),
+                request.getExecutionId(),
+                request.getJobId(),
+                request.getSequence(),
+                request.getReportType(),
+                request.getExecutionState(),
+                request.getMetricsState(),
+                summary.getReadRecords(),
+                summary.getSnapshotRecords(),
+                summary.getIncrementalRecords(),
+                summary.getCommittedRecords(),
+                tables.size(),
+                tables);
         try {
             DataSyncReportAck ack = reportPublisher.publish(request);
             if (ack == null) {
@@ -148,6 +163,14 @@ public final class ExecutionReporter {
             } else if (!ack.isAccepted()) {
                 log.warn("Master rejected CDC report, executionId={}, sequence={}, result={}, message={}",
                         current.getExecutionId(), sequence, ack.getResult(), ack.getMessage());
+            } else {
+                log.info(
+                        "Master accepted data sync execution report, taskInstanceId={}, executionId={}, sequence={}, result={}, latestSequence={}",
+                        current.getTaskInstanceId(),
+                        current.getExecutionId(),
+                        sequence,
+                        ack.getResult(),
+                        ack.getLatestSequence());
             }
         } catch (Exception exception) {
             log.warn("Failed to publish CDC metrics, executionId={}, sequence={}, type={}",

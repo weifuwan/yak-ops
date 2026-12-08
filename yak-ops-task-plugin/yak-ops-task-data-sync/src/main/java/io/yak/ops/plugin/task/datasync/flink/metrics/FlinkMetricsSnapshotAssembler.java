@@ -17,7 +17,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import lombok.extern.slf4j.Slf4j;
+
 /** Assembles raw Flink metrics into a normalized execution snapshot. */
+@Slf4j
 final class FlinkMetricsSnapshotAssembler {
 
     private static final String SNAPSHOT = "numSnapshotRecords";
@@ -133,6 +136,29 @@ final class FlinkMetricsSnapshotAssembler {
         if (metrics.isEmpty()) {
             state = "UNAVAILABLE";
         }
+        if (snapshotRecords == null || committedRecords == null || tableMetricsIncomplete) {
+            log.warn(
+                    "Flink metrics are incomplete after aggregation, rawMetricIds={}, sourceMetricTables={}, sinkMetricTables={}, snapshotRecords={}, incrementalRecords={}, readRecords={}, committedRecords={}, tables={}",
+                    metrics.keySet(),
+                    sourceCounters.keySet(),
+                    sinkCounters.keySet(),
+                    snapshotRecords,
+                    incrementalRecords,
+                    readRecords,
+                    committedRecords,
+                    tables);
+        }
+        log.info(
+                "Flink metrics aggregation completed, rawMetricCount={}, sourceMetricTables={}, sinkMetricTables={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tables={}",
+                metrics.size(),
+                sourceCounters.keySet(),
+                sinkCounters.keySet(),
+                state,
+                readRecords,
+                snapshotRecords,
+                incrementalRecords,
+                committedRecords,
+                tables);
 
         return ExecutionSnapshot.builder()
                 .readRecords(readRecords)

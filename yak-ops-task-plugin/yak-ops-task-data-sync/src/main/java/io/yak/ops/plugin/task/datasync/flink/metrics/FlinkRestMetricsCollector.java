@@ -41,6 +41,10 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
             "numDDLRecords",
             "numCommittedRecords",
             "numRecordsInErrors",
+            "numRecordsIn",
+            "numRecordsOut",
+            "numBytesIn",
+            "numBytesOut",
             SOURCE_OFFSET);
 
     private static final Set<String> COORDINATOR_METRICS = Set.of(
@@ -73,10 +77,24 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
 
         RawFlinkMetrics raw = collectRawMetrics(handle);
         List<TableMapping> mappings = handle.getTableMappings();
-        return snapshotAssembler.assemble(
+        ExecutionSnapshot snapshot = snapshotAssembler.assemble(
                 raw,
                 mappings == null ? List.of() : mappings,
                 System.currentTimeMillis());
+        log.info(
+                "Flink metrics snapshot assembled, taskInstanceId={}, executionId={}, jobId={}, rawCounters={}, sourceOffsets={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tables={}",
+                handle.getTaskInstanceId(),
+                handle.getExecutionId(),
+                handle.getJobId(),
+                raw.counters(),
+                raw.sourceOffsets(),
+                snapshot.getMetricsState(),
+                snapshot.getReadRecords(),
+                snapshot.getSnapshotRecords(),
+                snapshot.getIncrementalRecords(),
+                snapshot.getCommittedRecords(),
+                snapshot.getTables());
+        return snapshot;
     }
 
     private RawFlinkMetrics collectRawMetrics(ExecutionHandle handle)
@@ -96,19 +114,33 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
 
         for (JsonNode vertex : vertices) {
             String vertexId = vertex.path("id").asText();
+            String vertexName = vertex.path("name").asText();
             if (StringUtils.isBlank(vertexId)) {
                 log.debug("Skipping Flink vertex without an id, jobId={}", jobId);
                 continue;
             }
 
             int parallelism = vertex.path("parallelism").asInt(1);
+            log.info(
+                    "Flink metrics vertex discovered, jobId={}, vertexName={}, vertexId={}, parallelism={}",
+                    jobId,
+                    vertexName,
+                    vertexId,
+                    parallelism);
             for (int subtask = 0; subtask < parallelism; subtask++) {
                 String path = "/jobs/" + jobId + "/vertices/" + vertexId
                         + "/subtasks/" + subtask + "/metrics";
                 try {
+                    JsonNode values = getMetricValues(baseUrl, path, SUBTASK_METRICS);
+                    log.info(
+                            "Flink subtask metrics collected, jobId={}, vertexName={}, vertexId={}, subtask={}, metrics={}",
+                            jobId,
+                            vertexName,
+                            vertexId,
+                            subtask,
+                            summarizeMetricValues(values));
                     collectSubtaskMetrics(
-                            getMetricValues(baseUrl, path, SUBTASK_METRICS),
-                            jobId, vertexId, subtask, counters, sourceOffsets);
+                            values, jobId, vertexId, subtask, counters, sourceOffsets);
                 } catch (IOException exception) {
                     unavailableEndpoints++;
                     if (lastFailure == null) {
@@ -121,7 +153,17 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
             }
 
             try {
-                collectCoordinatorMetrics(baseUrl, jobId, vertexId, counters);
+                JsonNode coordinatorValues = getMetricValues(
+                        baseUrl,
+                        "/jobs/" + jobId + "/vertices/" + vertexId + "/jm-operator-metrics",
+                        COORDINATOR_METRICS);
+                log.info(
+                        "Flink coordinator metrics collected, jobId={}, vertexName={}, vertexId={}, metrics={}",
+                        jobId,
+                        vertexName,
+                        vertexId,
+                        summarizeMetricValues(coordinatorValues));
+                collectCoordinatorMetrics(baseUrl, jobId, vertexId, counters, coordinatorValues);
             } catch (IOException exception) {
                 unavailableEndpoints++;
                 if (lastFailure == null) {
@@ -143,6 +185,12 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
             log.debug("No supported Flink metrics are exposed yet, jobId={}", jobId);
         }
 
+        log.info(
+                "Flink raw metrics collection completed, jobId={}, counters={}, sourceOffsets={}, unavailableEndpoints={}",
+                jobId,
+                counters,
+                sourceOffsets,
+                unavailableEndpoints);
         return new RawFlinkMetrics(counters, sourceOffsets);
     }
 
@@ -183,10 +231,11 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
     }
 
     private void collectCoordinatorMetrics(
-            String baseUrl, String jobId, String vertexId, Map<String, Long> counters)
-            throws IOException, InterruptedException {
-        String path = "/jobs/" + jobId + "/vertices/" + vertexId + "/jm-operator-metrics";
-        JsonNode values = getMetricValues(baseUrl, path, COORDINATOR_METRICS);
+            String baseUrl,
+            String jobId,
+            String vertexId,
+            Map<String, Long> counters,
+            JsonNode values) {
         if (values == null || !values.isArray()) {
             return;
         }
@@ -211,14 +260,45 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
             return null;
         }
 
-        String requested = available.findValuesAsText("id").stream()
+        List<String> availableIds = available.findValuesAsText("id").stream()
                 .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toList());
+        List<String> requestedIds = availableIds.stream()
                 .filter(id -> supportedMetrics.contains(metricName(id)))
+                .collect(Collectors.toList());
+        String requested = requestedIds.stream()
                 .map(id -> URLEncoder.encode(id, StandardCharsets.UTF_8))
                 .collect(Collectors.joining(","));
-        return StringUtils.isBlank(requested)
-                ? null
-                : restClient.getJson(baseUrl + path + "?get=" + requested, REQUEST_TIMEOUT);
+        if (StringUtils.isBlank(requested)) {
+            log.info(
+                    "Flink REST metrics endpoint has no supported metrics, endpoint={}, supportedMetrics={}, availableMetricIds={}",
+                    baseUrl + path,
+                    supportedMetrics,
+                    availableIds);
+            return null;
+        }
+        JsonNode values = restClient.getJson(
+                baseUrl + path + "?get=" + requested, REQUEST_TIMEOUT);
+        log.info(
+                "Flink REST metrics endpoint response, endpoint={}, requestedMetricIds={}, returnedMetrics={}",
+                baseUrl + path,
+                requestedIds,
+                summarizeMetricValues(values));
+        return values;
+    }
+
+    private static Map<String, String> summarizeMetricValues(JsonNode values) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (values == null || !values.isArray()) {
+            return result;
+        }
+        for (JsonNode metric : values) {
+            String id = metric.path("id").asText();
+            if (StringUtils.isNotBlank(id)) {
+                result.put(id, metric.path("value").asText());
+            }
+        }
+        return result;
     }
 
     private static String metricName(String metricId) {

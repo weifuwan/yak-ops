@@ -338,8 +338,27 @@ public class ExecutionCoordinator {
 
         ExecutionSnapshot latest = previous;
         for (int attempt = 1; attempt <= FINAL_BATCH_METRICS_MAX_ATTEMPTS; attempt++) {
+            log.info(
+                    "Final batch metrics collection started, taskInstanceId={}, executionId={}, jobId={}, attempt={}/{}",
+                    current.getTaskInstanceId(),
+                    current.getExecutionId(),
+                    current.getJobId(),
+                    attempt,
+                    FINAL_BATCH_METRICS_MAX_ATTEMPTS);
             latest = collectOrReuse(current, latest, true);
-            if (attempt >= 2 && "AVAILABLE".equals(latest.getMetricsState())) {
+            log.info(
+                    "Final batch metrics collection completed, taskInstanceId={}, executionId={}, jobId={}, attempt={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tables={}",
+                    current.getTaskInstanceId(),
+                    current.getExecutionId(),
+                    current.getJobId(),
+                    attempt,
+                    latest == null ? null : latest.getMetricsState(),
+                    latest == null ? null : latest.getReadRecords(),
+                    latest == null ? null : latest.getSnapshotRecords(),
+                    latest == null ? null : latest.getIncrementalRecords(),
+                    latest == null ? null : latest.getCommittedRecords(),
+                    latest == null ? null : latest.getTables());
+            if (attempt >= 2 && latest != null && "AVAILABLE".equals(latest.getMetricsState())) {
                 log.info(
                         "Collected final batch metrics, taskInstanceId={}, executionId={}, jobId={}, attempts={}, readRecords={}, committedRecords={}",
                         current.getTaskInstanceId(),
