@@ -191,6 +191,8 @@ def expire_proposals(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
             expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
         except ValueError:
             continue
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
         if expiry <= now:
             proposal["status"] = "expired"
             proposal["resolvedAt"] = now.isoformat()
