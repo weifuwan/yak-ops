@@ -125,6 +125,7 @@
         where workflow_instance_id = #{workflowInstanceId}
         and task_code = #{taskCode}
         and flag = 1
+        order by id desc
         limit 1
     </select>
     <select id="queryByWorkflowInstanceIdsAndTaskCodes" resultType="io.yak.ops.dao.entity.TaskInstance">
