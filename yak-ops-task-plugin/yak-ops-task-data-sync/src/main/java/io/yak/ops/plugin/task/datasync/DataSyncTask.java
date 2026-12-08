@@ -29,9 +29,20 @@ public class DataSyncTask extends AbstractTask implements StreamTask {
 
     @Override
     public void init() {
-        parameters = JSONUtils.parseObject(taskRequest.getTaskParams(), DataSyncParameters.class);
-        if (parameters == null || !parameters.checkParameters()) {
-            throw new TaskException("Invalid DATA_SYNC task configuration");
+        try {
+            parameters = JSONUtils.parseObject(taskRequest.getTaskParams(), DataSyncParameters.class);
+            if (parameters == null) {
+                throw new TaskException("Invalid DATA_SYNC task configuration: parameters are empty");
+            }
+            parameters.validate();
+        } catch (TaskException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            String reason = exception.getMessage();
+            String message = reason == null || reason.trim().isEmpty()
+                    ? "Invalid DATA_SYNC task configuration"
+                    : "Invalid DATA_SYNC task configuration: " + reason;
+            throw new TaskException(message, exception);
         }
     }
 

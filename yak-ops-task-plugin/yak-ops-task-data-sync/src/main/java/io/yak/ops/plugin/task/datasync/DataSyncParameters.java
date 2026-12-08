@@ -48,7 +48,9 @@ public class DataSyncParameters extends AbstractParameters {
 
     @Override
     public ResourceParametersHelper getResources() {
-        validate();
+        if (definition == null || !definition.isObject()) {
+            throw new IllegalArgumentException("definition: object required");
+        }
         ResourceParametersHelper resources = super.getResources();
         resources.put(ResourceType.DATASOURCE, PipelineValidator.datasourceId(definition.path("source")));
         resources.put(ResourceType.DATASOURCE, PipelineValidator.datasourceId(definition.path("sink")));

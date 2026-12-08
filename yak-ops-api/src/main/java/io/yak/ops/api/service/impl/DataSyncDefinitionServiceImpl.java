@@ -349,7 +349,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Override
     public String preview(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
-        DataSources dataSources = validateAndResolveDataSources(
+        DataSources dataSources = resolveDataSources(
                 request.getName(), request.getParameters(), projectCode);
         return pipelineBuilder.preview(
                 request.getParameters().path("definition"), dataSources.source, dataSources.sink);
@@ -688,6 +688,23 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
 
     private DataSources validateAndResolveDataSources(
             String name, JsonNode parameters, long projectCode) {
+        DataSources dataSources = resolveDataSources(name, parameters, projectCode);
+        JsonNode definition = parameters.path("definition");
+        try {
+            connectorRegistry.validateConnectorOptions(
+                    definition, dataSources.source, dataSources.sink);
+        } catch (IllegalArgumentException error) {
+            String reason = error.getMessage();
+            log.warn("Invalid DATA_SYNC connector configuration: {}", reason);
+            throw new ServiceException(
+                    Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "datasource type: " + (reason == null ? "unsupported connector" : reason));
+        }
+        return dataSources;
+    }
+
+    private DataSources resolveDataSources(
+            String name, JsonNode parameters, long projectCode) {
         if (name == null || name.trim().isEmpty()) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "name");
         }
@@ -716,18 +733,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
 
-        DataSourceParameters sourceParameters = toDataSourceParameters(source);
-        DataSourceParameters sinkParameters = toDataSourceParameters(sink);
-        try {
-            connectorRegistry.validateConnectorOptions(definition, sourceParameters, sinkParameters);
-        } catch (IllegalArgumentException error) {
-            String reason = error.getMessage();
-            log.warn("Invalid DATA_SYNC connector configuration: {}", reason);
-            throw new ServiceException(
-                    Status.REQUEST_PARAMS_NOT_VALID_ERROR,
-                    "datasource type: " + (reason == null ? "unsupported connector" : reason));
-        }
-        return new DataSources(sourceParameters, sinkParameters);
+        return new DataSources(toDataSourceParameters(source), toDataSourceParameters(sink));
     }
 
     private static final class DataSources {

@@ -31,6 +31,23 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void resolvesDatasourceResourcesWithoutValidatingUnrelatedPipelineSettings() {
+        DataSyncParameters parameters = valid();
+        ((ObjectNode) parameters.getDefinition().path("source")).put("tables", "invalid-table-path");
+
+        assertTrue(parameters.getResources().getResourceMap(ResourceType.DATASOURCE).containsKey(1));
+        assertTrue(parameters.getResources().getResourceMap(ResourceType.DATASOURCE).containsKey(2));
+    }
+
+    @Test
+    void defaultsMissingRuntimeModeToFlinkStreaming() {
+        DataSyncParameters parameters = valid();
+        ((ObjectNode) parameters.getDefinition().path("pipeline")).remove("execution.runtime-mode");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
     void validatesOfflineJdbcWithoutRealtimeSchemaEvolutionSettings() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();

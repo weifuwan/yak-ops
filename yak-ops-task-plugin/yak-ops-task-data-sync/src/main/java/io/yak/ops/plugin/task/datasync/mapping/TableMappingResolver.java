@@ -19,14 +19,14 @@ public final class TableMappingResolver {
 
         List<TableMapping> mappings = new ArrayList<>(routes.size());
         for (int index = 0; index < routes.size(); index++) {
-            JsonNode route = routes.get(index);
-            if (route == null || !route.isObject()) {
+            JsonNode route = routes.path(index);
+            if (!route.isObject()) {
                 throw new IllegalArgumentException("route[" + index + "]: object required");
             }
-            JsonNode sourceNode = route.get("source-table");
-            JsonNode sinkNode = route.get("sink-table");
-            if (sourceNode == null || !sourceNode.isTextual() || sourceNode.asText().trim().isEmpty()
-                    || sinkNode == null || !sinkNode.isTextual() || sinkNode.asText().trim().isEmpty()) {
+            JsonNode sourceNode = route.path("source-table");
+            JsonNode sinkNode = route.path("sink-table");
+            if (!sourceNode.isTextual() || sourceNode.asText().trim().isEmpty()
+                    || !sinkNode.isTextual() || sinkNode.asText().trim().isEmpty()) {
                 throw new IllegalArgumentException(
                         "route[" + index + "]: non-empty source-table and sink-table are required");
             }

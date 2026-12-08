@@ -88,7 +88,10 @@ public final class PipelineValidator {
         if (!Set.of("jdbc", "doris").contains(sinkType)) {
             throw new IllegalArgumentException("sink.type: unsupported value");
         }
-        String runtimeMode = text(pipeline, "execution.runtime-mode").toUpperCase(Locale.ROOT);
+        JsonNode runtimeModeNode = pipeline.path("execution.runtime-mode");
+        String runtimeMode = (runtimeModeNode.isMissingNode()
+                ? "STREAMING"
+                : text(pipeline, "execution.runtime-mode")).toUpperCase(Locale.ROOT);
         if (jdbcSource) {
             if (!"BATCH".equals(runtimeMode)) {
                 throw new IllegalArgumentException(
@@ -467,7 +470,7 @@ public final class PipelineValidator {
     }
 
     private static void object(JsonNode value, String label) {
-        if (value == null || !value.isObject()) {
+        if (!value.isObject()) {
             throw new IllegalArgumentException(label + ": object required");
         }
     }

@@ -152,16 +152,17 @@ public final class ConnectorRegistry {
 
     private static void validateOptionValue(String endpointName, ConnectorOption option, JsonNode value) {
         String field = endpointName + "." + option.getKey();
-        BigDecimal number = null;
         switch (option.getType()) {
-            case INTEGER:
-                number = decimalValue(value, field);
+            case INTEGER: {
+                BigDecimal number = decimalValue(value, field);
                 if (number.stripTrailingZeros().scale() > 0) {
                     throw new IllegalArgumentException(field + " must be an integer");
                 }
+                validateRange(field, option, number);
                 break;
+            }
             case DECIMAL:
-                number = decimalValue(value, field);
+                validateRange(field, option, decimalValue(value, field));
                 break;
             case BOOLEAN:
                 if (!(value.isBoolean() || (value.isTextual()
@@ -176,15 +177,16 @@ public final class ConnectorRegistry {
             default:
                 throw new IllegalArgumentException(field + " has an unsupported option type");
         }
-        if (number != null) {
-            if (option.getMin() != null
-                    && number.compareTo(new BigDecimal(option.getMin().toString())) < 0) {
-                throw new IllegalArgumentException(field + " must be greater than or equal to " + option.getMin());
-            }
-            if (option.getMax() != null
-                    && number.compareTo(new BigDecimal(option.getMax().toString())) > 0) {
-                throw new IllegalArgumentException(field + " must be less than or equal to " + option.getMax());
-            }
+    }
+
+    private static void validateRange(String field, ConnectorOption option, BigDecimal number) {
+        if (option.getMin() != null
+                && number.compareTo(new BigDecimal(option.getMin().toString())) < 0) {
+            throw new IllegalArgumentException(field + " must be greater than or equal to " + option.getMin());
+        }
+        if (option.getMax() != null
+                && number.compareTo(new BigDecimal(option.getMax().toString())) > 0) {
+            throw new IllegalArgumentException(field + " must be less than or equal to " + option.getMax());
         }
     }
 
