@@ -99,7 +99,9 @@ public final class PipelineValidator {
                         "source.scan.startup.mode is only supported by CDC sources");
             }
             validatePositiveInteger(source, "scan.fetch-size");
+            validatePositiveInteger(source, "scan.batch-size");
             validatePositiveInteger(source, "scan.split-size");
+            validateNonNegativeInteger(source, "scan.query-timeout");
         } else {
             String startupMode = text(source, "scan.startup.mode").toLowerCase(Locale.ROOT);
             if (!Set.of("initial", "snapshot", "latest-offset").contains(startupMode)) {
@@ -366,13 +368,33 @@ public final class PipelineValidator {
                 throw new IllegalArgumentException("source." + key + " must be an integer");
             }
             int parsed = value.isNumber() ? value.asInt() : Integer.parseInt(value.asText());
-            int maximum = "scan.fetch-size".equals(key) ? 100000 : 10000000;
+            int maximum = "scan.split-size".equals(key) ? 10000000 : 100000;
             if (parsed < 1 || parsed > maximum) {
                 throw new IllegalArgumentException(
                         "source." + key + " must be between 1 and " + maximum);
             }
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("source." + key + " must be a positive integer", e);
+        }
+    }
+
+    private static void validateNonNegativeInteger(JsonNode object, String key) {
+        JsonNode value = object.path(key);
+        if (value.isMissingNode()) {
+            return;
+        }
+        try {
+            if (value.isNumber() && !value.isIntegralNumber()) {
+                throw new IllegalArgumentException("source." + key + " must be an integer");
+            }
+            int parsed = value.isNumber() ? value.asInt() : Integer.parseInt(value.asText());
+            if (parsed < 0 || parsed > 86400) {
+                throw new IllegalArgumentException(
+                        "source." + key + " must be between 0 and 86400");
+            }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "source." + key + " must be a non-negative integer", e);
         }
     }
 
