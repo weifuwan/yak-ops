@@ -14,6 +14,8 @@ interface UseWorkflowSidePanelControllerOptions {
   dag: WorkflowDagRecord;
   activePanel: PanelKey | null;
   onVersionSwitched: () => void;
+  selectedInstanceId: number | null;
+  onSelectedInstanceChange: (instanceId: number | null) => void;
 }
 
 export function useWorkflowSidePanelController({
@@ -21,6 +23,8 @@ export function useWorkflowSidePanelController({
   dag,
   activePanel,
   onVersionSwitched,
+  selectedInstanceId,
+  onSelectedInstanceChange,
 }: UseWorkflowSidePanelControllerOptions) {
   const queryClient = useQueryClient();
   const { currentWorkspace } = useWorkspace();
@@ -55,6 +59,8 @@ export function useWorkflowSidePanelController({
     workflowCode,
     workspaceId,
     activePanel,
+    selectedInstanceId,
+    onSelectedInstanceChange,
   });
   const versions = useWorkflowVersions({
     workflowCode,
