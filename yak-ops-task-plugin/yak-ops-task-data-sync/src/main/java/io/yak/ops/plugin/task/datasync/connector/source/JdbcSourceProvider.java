@@ -47,14 +47,41 @@ public final class JdbcSourceProvider implements SourceProvider {
         return "jdbc".equalsIgnoreCase(connectorType) && SUPPORTED_TYPES.contains(type);
     }
 
-    private static final List<ConnectorOption> OPTIONS = List.of(
-            ConnectorOption.builder("scan.fetch-size", "单次读取条数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(1000).min(1).max(100000)
-                    .group("read", "数据读取").description("每次从来源数据库批量读取的记录数。").build(),
-            ConnectorOption.builder("scan.split-size", "读取分片大小")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(100000).min(1).max(10000000)
-                    .group("read", "数据读取").description("每个读取分片的目标记录数。").build()
-    );
+    private static final List<ConnectorOption> OPTIONS =
+            List.of(
+                    ConnectorOption.builder("scan.fetch-size", "JDBC 驱动抓取批次")
+                            .type(ConnectorOptionType.INTEGER)
+                            .defaultValue(1000)
+                            .min(1)
+                            .max(100000)
+                            .group("read", "数据读取")
+                            .description("JDBC Driver 每次从数据库获取的记录数。")
+                            .build(),
+                    ConnectorOption.builder("scan.batch-size", "Source 输出批次")
+                            .type(ConnectorOptionType.INTEGER)
+                            .defaultValue(1024)
+                            .min(1)
+                            .max(100000)
+                            .group("read", "数据读取")
+                            .description("每次向 Flink SourceReader 返回的记录数。")
+                            .build(),
+                    ConnectorOption.builder("scan.split-size", "读取分片大小")
+                            .type(ConnectorOptionType.INTEGER)
+                            .defaultValue(100000)
+                            .min(1)
+                            .max(10000000)
+                            .group("read", "数据读取")
+                            .description("每个读取分片的目标记录数。")
+                            .build(),
+                    ConnectorOption.builder("scan.query-timeout", "查询超时")
+                            .type(ConnectorOptionType.INTEGER)
+                            .defaultValue(0)
+                            .min(0)
+                            .max(86400)
+                            .suffix("s")
+                            .group("read", "数据读取")
+                            .description("单次查询的超时时间，0 表示不限制。")
+                            .build());
 
     @Override
     public List<ConnectorOption> getOptions() { return OPTIONS; }
