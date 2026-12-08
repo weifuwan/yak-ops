@@ -100,6 +100,12 @@ function taskStatePresentation(state: string): Pick<WorkflowNodeExecution, "labe
       return { label: "等待执行", tone: "running" };
     case "PAUSE":
       return { label: "已暂停", tone: "warning" };
+    case "READY_PAUSE":
+      return { label: "暂停中", tone: "warning" };
+    case "READY_STOP":
+      return { label: "停止中", tone: "warning" };
+    case "WAITING_THREAD":
+      return { label: "等待线程", tone: "muted" };
     case "KILL":
     case "STOP":
       return { label: "已停止", tone: "muted" };
