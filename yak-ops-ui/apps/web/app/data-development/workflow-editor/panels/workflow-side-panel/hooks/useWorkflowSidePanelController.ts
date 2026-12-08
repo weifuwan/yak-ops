@@ -81,7 +81,11 @@ export function useWorkflowSidePanelController({
       return;
     }
     if (activePanel === "history" || activePanel === "ops") {
-      await instances.instancesQuery.refetch();
+      await Promise.all([
+        instances.instancesQuery.refetch(),
+        instances.selectedInstanceQuery.refetch(),
+        instances.instanceTasksQuery.refetch(),
+      ]);
       return;
     }
     if (activePanel === "versions") {
