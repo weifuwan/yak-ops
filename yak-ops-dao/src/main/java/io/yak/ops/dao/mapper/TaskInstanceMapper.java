@@ -26,7 +26,7 @@ public interface TaskInstanceMapper extends BaseMapper<TaskInstance> {
             + "WHERE latest_attempt.project_code = t.project_code "
             + "AND latest_attempt.task_type = t.task_type "
             + "AND latest_attempt.task_code = t.task_code "
-            + "AND latest_attempt.flag = 1) THEN 1 ELSE 0 END AS current_attempt "
+            + "AND latest_attempt.flag = 1) THEN TRUE ELSE FALSE END AS current_attempt "
             + "FROM t_yak_ops_task_instance t WHERE t.id = #{taskInstanceId} FOR UPDATE")
     TaskInstance queryByIdForUpdate(@Param("taskInstanceId") int taskInstanceId);
 
