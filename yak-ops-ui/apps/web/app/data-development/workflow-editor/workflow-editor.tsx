@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReactFlowProvider } from "reactflow";
+import { PencilLine } from "lucide-react";
 import { Button, toast } from "@yak-ops/yak-ui";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -35,8 +36,6 @@ import {
 import type { WorkflowCanvasEdge, WorkflowCanvasNode } from "./types";
 import type { PanelKey } from "./panels/workflow-side-panel/shared/types";
 import {
-  formatDuration,
-  isExecutionActiveState,
   statusClass,
   statusLabel,
 } from "./panels/workflow-side-panel/shared/utils";
@@ -413,22 +412,9 @@ function WorkflowEditorShell({
     <div className="flex min-h-0 flex-1 flex-col">
       {isExecutionMode ? (
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-[#e5e7eb] bg-white px-4 py-2.5">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate text-[14px] font-semibold leading-5 text-[#252a32]">
               {executionInstance?.name || dag.workflowDefinition.name}
-            </div>
-            <div className="mt-0.5 text-[11px] leading-4 text-[#8b93a1]">
-              实例 #{selectedExecutionInstanceId}
-              {executionInstance?.workflowDefinitionVersion
-                ? " · V" + executionInstance.workflowDefinitionVersion
-                : ""}
-              {" · 历史执行 · "}
-              {formatDuration(
-                executionInstance?.duration,
-                executionInstance?.startTime,
-                executionInstance?.endTime,
-                isExecutionActiveState(executionInstance?.state),
-              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
@@ -470,9 +456,12 @@ function WorkflowEditorShell({
             <button
               type="button"
               onClick={handleExitExecution}
-              className="shrink-0 cursor-pointer rounded-md border border-[#dfe3e8] bg-white px-3 py-1.5 text-xs font-medium text-[#475467] transition-colors hover:border-[#cbd2dc] hover:bg-[#f7f9fc] hover:text-[#303846]"
+              title="编辑工作流"
+              aria-label="编辑工作流"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#dfe3e8] bg-white px-2.5 text-xs font-medium text-[#475467] transition-colors hover:border-[#cbd5e1] hover:bg-[#f7f9fc] hover:text-[#0033ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0033ff]/25"
             >
-              返回设计
+              <PencilLine size={14} />
+              编辑
             </button>
           </div>
         </div>
