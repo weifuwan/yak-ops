@@ -1,7 +1,6 @@
 package org.apache.flink.cdc.connectors.jdbc.enumerator;
 
 import org.apache.flink.cdc.common.event.TableId;
-import org.apache.flink.cdc.connectors.jdbc.split.JdbcSourceSplit;
 import org.apache.flink.metrics.Gauge;
 import org.apache.flink.metrics.MetricGroup;
 
