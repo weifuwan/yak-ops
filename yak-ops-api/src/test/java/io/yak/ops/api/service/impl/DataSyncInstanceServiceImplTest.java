@@ -339,6 +339,21 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
     }
 
     @Test
+    void supersededExecutionAttemptCannotBeOperatedDirectly() {
+        User user = testUser();
+        TaskInstance previousAttempt = taskInstance(41);
+        previousAttempt.setFlag(Flag.NO);
+        previousAttempt.setTaskExecuteType(TaskExecuteType.BATCH);
+        when(taskInstanceDao.queryByIdForUpdate(41)).thenReturn(previousAttempt);
+
+        assertThrows(ServiceException.class, () -> instanceService.performInstanceAction(
+                user, PROJECT_CODE, 41, DataSyncInstanceAction.RERUN, false));
+
+        verify(taskDefinitionDao, never()).queryByCodeForUpdate(anyLong());
+        verify(executorService, never()).controlWorkflowInstance(any(), anyInt(), any());
+    }
+
+    @Test
     void stopRealtimeInstancePersistsTheSavepointBeforeReturning() {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.RUNNING_EXECUTION);
