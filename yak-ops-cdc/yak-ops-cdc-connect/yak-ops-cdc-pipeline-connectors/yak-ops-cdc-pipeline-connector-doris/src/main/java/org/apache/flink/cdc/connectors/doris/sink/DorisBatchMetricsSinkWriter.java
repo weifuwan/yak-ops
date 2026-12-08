@@ -1,6 +1,6 @@
 package org.apache.flink.cdc.connectors.doris.sink;
 
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 
 import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.connector.sink2.SinkWriter;

@@ -1,4 +1,4 @@
-package io.yak.ops.common.metrics;
+package io.yak.ops.cdc.common.metrics;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;

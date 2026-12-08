@@ -7,8 +7,7 @@ import org.apache.flink.metrics.groups.SourceReaderMetricGroup;
 import org.apache.flink.runtime.metrics.MetricNames;
 import org.apache.flink.util.clock.SystemClock;
 
-import io.yak.ops.common.logging.TaskLogRegistry;
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.debezium.data.Envelope;
 import io.debezium.relational.TableId;
 import org.apache.commons.lang3.StringUtils;
@@ -54,7 +53,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     protected AbstractSourceReaderMetrics(MetricGroup metricGroup) {
         this.metricGroup = metricGroup;
         this.metricVariables = metricGroup.getAllVariables();
-        this.jobId = TaskLogRegistry.jobIdFromMetricVariables(metricVariables);
+        this.jobId = metricVariables == null ? null : metricVariables.get("<job_id>");
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()

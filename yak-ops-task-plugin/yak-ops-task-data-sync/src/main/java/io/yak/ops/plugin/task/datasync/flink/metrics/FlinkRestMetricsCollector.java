@@ -1,6 +1,6 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;

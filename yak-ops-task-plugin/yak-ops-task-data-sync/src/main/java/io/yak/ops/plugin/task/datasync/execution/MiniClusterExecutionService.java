@@ -2,7 +2,7 @@ package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.common.logging.TaskLogContext;
 import io.yak.ops.common.logging.TaskLogRegistry;
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 
 import org.apache.flink.api.common.JobID;
 import org.apache.flink.api.common.JobStatus;
