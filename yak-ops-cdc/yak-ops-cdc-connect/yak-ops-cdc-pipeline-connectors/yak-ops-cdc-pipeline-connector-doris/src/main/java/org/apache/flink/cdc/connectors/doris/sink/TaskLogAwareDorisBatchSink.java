@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.doris.sink;
 
 import io.yak.ops.common.logging.TaskLogRegistry;
 
+import org.apache.flink.api.common.JobInfo;
 import org.apache.doris.flink.cfg.DorisExecutionOptions;
 import org.apache.doris.flink.cfg.DorisOptions;
 import org.apache.doris.flink.cfg.DorisReadOptions;
@@ -27,22 +28,24 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
     @Override
     public SinkWriter<IN> createWriter(InitContext context) throws IOException {
         registerJobClassLoader(
-                Thread.currentThread().getContextClassLoader(), context);
+                Thread.currentThread().getContextClassLoader(),
+                context == null ? null : context.getJobInfo());
         return super.createWriter(context);
     }
 
     @Override
     public SinkWriter<IN> createWriter(WriterInitContext context) throws IOException {
         registerJobClassLoader(
-                context.getUserCodeClassLoader().asClassLoader(), context);
+                context.getUserCodeClassLoader().asClassLoader(),
+                context == null ? null : context.getJobInfo());
         return super.createWriter(context);
     }
 
-    private static void registerJobClassLoader(ClassLoader classLoader, InitContext context) {
-        if (context == null || context.getJobInfo() == null || context.getJobInfo().getJobId() == null) {
+    private static void registerJobClassLoader(ClassLoader classLoader, JobInfo jobInfo) {
+        if (jobInfo == null || jobInfo.getJobId() == null) {
             return;
         }
-        String jobId = context.getJobInfo().getJobId().toHexString();
+        String jobId = jobInfo.getJobId().toHexString();
         TaskLogRegistry.registerClassLoader(classLoader, jobId);
         TaskLogRegistry.registerClassLoader(Thread.currentThread().getContextClassLoader(), jobId);
     }
