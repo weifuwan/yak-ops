@@ -44,13 +44,14 @@ public final class BatchReportBuilder {
             Long committedRows = sumKnown(tables.stream()
                     .map(table -> {
                         Long committed = table.getCommittedRecords();
+                        if (committed != null) {
+                            return committed;
+                        }
                         Long read = firstNonNull(table.getReadRecords(), table.getSnapshotRecords());
-                        return committed == null
-                                        && state == ExecutionState.FINISHED
-                                        && read != null
-                                        && read == 0L
-                                ? 0L
-                                : committed;
+                        if (state == ExecutionState.FINISHED && Long.valueOf(0L).equals(read)) {
+                            return Long.valueOf(0L);
+                        }
+                        return null;
                     })
                     .collect(Collectors.toList()));
             Long plannedSplits = sumKnown(splits.stream()
