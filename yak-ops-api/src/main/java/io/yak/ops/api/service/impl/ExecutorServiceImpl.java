@@ -144,7 +144,8 @@ public class ExecutorServiceImpl extends BaseServiceImpl implements ExecutorServ
 
     private TaskDefinition lockDataSyncTaskDefinition(WorkflowDefinition workflowDefinition, long projectCode) {
         List<WorkflowTaskRelation> relations =
-                workflowTaskRelationDao.queryDownstreamByWorkflowDefinitionCode(workflowDefinition.getCode());
+                workflowTaskRelationDao.queryWorkflowTaskRelationsByWorkflowDefinitionCode(
+                        workflowDefinition.getCode(), workflowDefinition.getVersion());
         if (relations == null || relations.isEmpty()) {
             return null;
         }

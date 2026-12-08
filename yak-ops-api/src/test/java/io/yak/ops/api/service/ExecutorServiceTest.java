@@ -176,6 +176,7 @@ public class ExecutorServiceTest {
 
         WorkflowDefinition workflowDefinition = new WorkflowDefinition();
         workflowDefinition.setCode(workflowDefinitionCode);
+        workflowDefinition.setVersion(1);
         workflowDefinition.setProjectCode(projectCode);
         TriggerWorkflowDTO dto = TriggerWorkflowDTO.builder()
                 .loginUser(loginUser)
@@ -190,7 +191,7 @@ public class ExecutorServiceTest {
         relation.setPostTaskCode(taskCode);
 
         when(triggerWorkflowRequestTransformer.transform(request)).thenReturn(dto);
-        when(workflowTaskRelationDao.queryDownstreamByWorkflowDefinitionCode(workflowDefinitionCode))
+        when(workflowTaskRelationDao.queryWorkflowTaskRelationsByWorkflowDefinitionCode(workflowDefinitionCode, 1))
                 .thenReturn(Collections.singletonList(relation));
         when(taskDefinitionDao.queryByCodes(Collections.singleton(taskCode)))
                 .thenReturn(Collections.singletonList(taskDefinition));
