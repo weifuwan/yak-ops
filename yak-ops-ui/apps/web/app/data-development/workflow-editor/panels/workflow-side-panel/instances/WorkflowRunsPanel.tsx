@@ -4,7 +4,13 @@ import {
   EmptyState,
   PanelNotice,
 } from "../components/PanelPrimitives";
-import { formatDuration, formatTime, statusClass, statusLabel } from "../shared/utils";
+import {
+  formatDuration,
+  formatTime,
+  isExecutionActiveState,
+  statusClass,
+  statusLabel,
+} from "../shared/utils";
 import type { WorkflowSidePanelController } from "../hooks/useWorkflowSidePanelController";
 import { WorkflowTaskExecutionPanel } from "./WorkflowTaskExecutionPanel";
 
@@ -174,7 +180,12 @@ export function WorkflowRunsPanel({
                     </span>
                     <span className="min-w-0 truncate text-right tabular-nums">
                       {formatTime(instance.startTime)} ·{" "}
-                      {formatDuration(instance.duration, instance.startTime, instance.endTime)}
+                      {formatDuration(
+                        instance.duration,
+                        instance.startTime,
+                        instance.endTime,
+                        isExecutionActiveState(instance.state),
+                      )}
                     </span>
                   </div>
                 </button>
@@ -239,6 +250,7 @@ export function WorkflowRunsPanel({
       detail?.duration || selectedInstance?.duration,
       startTime,
       detail?.endTime || selectedInstance?.endTime,
+      isExecutionActiveState(state),
     );
 
     if (selectedExecutionTaskId !== null) {
@@ -383,7 +395,12 @@ export function WorkflowRunsPanel({
                     </div>
                     <div className="mt-0.5 truncate text-[11px] leading-4 text-[#8b93a1]">
                       {task.taskType} · #{task.id} ·{" "}
-                      {formatDuration(task.duration, task.startTime, task.endTime)}
+                      {formatDuration(
+                        task.duration,
+                        task.startTime,
+                        task.endTime,
+                        isExecutionActiveState(task.state),
+                      )}
                     </div>
                   </div>
                   <StateBadge state={task.state} />
