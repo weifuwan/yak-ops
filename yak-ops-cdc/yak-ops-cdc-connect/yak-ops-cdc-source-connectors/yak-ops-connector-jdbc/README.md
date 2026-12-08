@@ -31,7 +31,7 @@ Yak Ops task definitions do not persist inline connection credentials. The data-
 - A single numeric primary key is range-split using MIN/MAX/COUNT. The maximum number of splits is bounded by four times the configured Pipeline parallelism.
 - Tables without a single numeric primary key use one split.
 - `scan.fetch-size` defaults to 1000 and controls the JDBC driver's fetch hint; `scan.batch-size` defaults to 1024 and controls records returned to Flink; `scan.split-size` defaults to 100000.
-- `scan.query-timeout` is measured in seconds; 0 (default) disables the per-query timeout.
+- `scan.query-timeout` is measured in seconds and applies to split-discovery and split-read SQL; 0 (default) disables the per-query timeout.
 - Rows are emitted as INSERT DataChangeEvents. Existing Pipeline Route, Transform and JDBC Sink behavior is reused.
 - Field projection, filtering and primary-key declarations remain in the existing `transform` configuration. The source does not introduce another field-mapping model.
 
