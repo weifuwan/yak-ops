@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -93,6 +94,29 @@ class DataSyncExecutionCoordinatorTest {
         order.verify(reportPublisher).publish(any());
         order.verify(executionService, times(2)).release(handle);
         verify(metricsCollector).collect(handle);
+    }
+
+    @Test
+    void rejectsCheckpointRestoreForBatchExecutionBeforeSubmittingAJob() {
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+        ExecutionService executionService = mock(ExecutionService.class);
+        ExecutionMetricsCollector metricsCollector = mock(ExecutionMetricsCollector.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
+        FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
+
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsCollector, reportPublisher);
+
+        assertThrows(IllegalArgumentException.class, () -> coordinator.execute(
+                pipeline,
+                Collections.emptyList(),
+                "file:///checkpoints/chk-12",
+                "execution-1:checkpoint:12",
+                ExecutionMode.BATCH));
+
+        verify(executionService, never()).submit(
+                any(), any(), org.mockito.ArgumentMatchers.eq(42), any());
     }
 
     @Test
