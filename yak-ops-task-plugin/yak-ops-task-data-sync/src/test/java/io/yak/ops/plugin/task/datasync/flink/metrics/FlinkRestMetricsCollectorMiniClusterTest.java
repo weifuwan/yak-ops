@@ -3,6 +3,7 @@ package io.yak.ops.plugin.task.datasync.flink.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
@@ -27,6 +28,7 @@ import org.apache.flink.streaming.api.functions.source.RichParallelSourceFunctio
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
@@ -71,43 +73,45 @@ class FlinkRestMetricsCollectorMiniClusterTest {
 
 
     @Test
-    void publishesFinalMetricsForAFastFinishingBatchJob() throws Exception {
+    void publishesIndependentFinalMetricsForRepeatedFastFinishingBatchJobs() throws Exception {
         MiniClusterExecutionService executionService = new MiniClusterExecutionService();
         FlinkRestMetricsCollector metricsCollector = new FlinkRestMetricsCollector();
-        TaskExecutionContext context = new TaskExecutionContext();
-        context.setTaskInstanceId(42);
-
-        List<DataSyncReportRequest> reports = new CopyOnWriteArrayList<>();
-        ReportPublisher reportPublisher = request -> {
-            reports.add(request);
-            return DataSyncReportAck.accepted("ACCEPTED", request.getSequence());
-        };
-        ExecutionCoordinator coordinator = new ExecutionCoordinator(
-                context, executionService, metricsCollector, reportPublisher);
         TableMapping mapping = TableMapping.builder()
                 .sourceTable("db.orders")
                 .sinkTable("db.orders")
                 .build();
 
-        coordinator.execute(
-                createPipeline(FAST_SOURCE_HOLD_MILLIS, 2_006L),
-                Collections.singletonList(mapping),
-                null,
-                null,
-                ExecutionMode.BATCH);
+        for (int run = 0; run < 2; run++) {
+            TaskExecutionContext context = new TaskExecutionContext();
+            context.setTaskInstanceId(42);
+            List<DataSyncReportRequest> reports = new CopyOnWriteArrayList<>();
+            ReportPublisher reportPublisher = request -> {
+                reports.add(request);
+                return DataSyncReportAck.accepted("ACCEPTED", request.getSequence());
+            };
+            ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                    context, executionService, metricsCollector, reportPublisher);
 
-        DataSyncReportRequest finalReport = reports.stream()
-                .filter(report -> "FINAL".equals(report.getReportType()))
-                .findFirst()
-                .orElse(null);
-        assertNotNull(finalReport);
-        assertEquals("FINISHED", finalReport.getExecutionState());
-        assertEquals("AVAILABLE", finalReport.getMetricsState());
-        assertEquals(2_006L, finalReport.getSummary().getReadRecords());
-        assertEquals(2_006L, finalReport.getSummary().getCommittedRecords());
-        assertEquals(1, finalReport.getTables().size());
-        assertEquals(2_006L, finalReport.getTables().get(0).getReadRecords());
-        assertEquals(2_006L, finalReport.getTables().get(0).getCommittedRecords());
+            coordinator.execute(
+                    createPipeline(FAST_SOURCE_HOLD_MILLIS, 2_006L),
+                    Collections.singletonList(mapping),
+                    null,
+                    null,
+                    ExecutionMode.BATCH);
+
+            DataSyncReportRequest finalReport = reports.stream()
+                    .filter(report -> "FINAL".equals(report.getReportType()))
+                    .findFirst()
+                    .orElse(null);
+            assertNotNull(finalReport);
+            assertEquals("FINISHED", finalReport.getExecutionState());
+            assertEquals("AVAILABLE", finalReport.getMetricsState());
+            assertEquals(2_006L, finalReport.getSummary().getReadRecords());
+            assertEquals(2_006L, finalReport.getSummary().getCommittedRecords());
+            assertEquals(1, finalReport.getTables().size());
+            assertEquals(2_006L, finalReport.getTables().get(0).getReadRecords());
+            assertEquals(2_006L, finalReport.getTables().get(0).getCommittedRecords());
+        }
     }
 
     private static FlinkPipelineExecution createPipeline(long sourceHoldMillis) {
@@ -246,6 +250,10 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         private transient Counter committedRecords;
         private transient Counter tableCommittedRecords;
 
+        private Map<String, String> rootMetricVariables() {
+            return getRuntimeContext().getMetricGroup().getAllVariables();
+        }
+
         @Override
         public void invoke(Long value, Context context) {
             if (committedRecords == null) {
@@ -258,6 +266,9 @@ class FlinkRestMetricsCollectorMiniClusterTest {
             }
             committedRecords.inc();
             tableCommittedRecords.inc();
+            Map<String, String> variables = rootMetricVariables();
+            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
+                    variables.get("<job_id>"), variables, "", "db", "orders", 1L);
         }
     }
 }
