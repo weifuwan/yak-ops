@@ -31,18 +31,25 @@ public final class JdbcSourceEnumeratorMetrics {
     }
 
     public void registerSplits(List<JdbcSourceSplit> splits) {
-        if (splits == null) {
-            return;
+        if (splits != null) {
+            splits.forEach(
+                    split -> {
+                        if (split != null) {
+                            registerSplit(split.splitId(), split.getTableId());
+                        }
+                    });
         }
-        for (JdbcSourceSplit split : splits) {
-            if (split == null || !registeredSplitIds.add(split.splitId())) {
-                continue;
-            }
-            TableMetrics metrics = tableMetrics(split.getTableId());
-            metrics.registerSplit();
-            metricsBySplitId.put(split.splitId(), metrics);
-            remaining.incrementAndGet();
+    }
+
+    private TableMetrics registerSplit(String splitId, TableId tableId) {
+        if (splitId == null || !registeredSplitIds.add(splitId)) {
+            return metricsBySplitId.get(splitId);
         }
+        TableMetrics metrics = tableMetrics(tableId);
+        metrics.registerSplit();
+        metricsBySplitId.put(splitId, metrics);
+        remaining.incrementAndGet();
+        return metrics;
     }
 
     public void markAssigned(JdbcSourceSplit split) {
@@ -71,12 +78,24 @@ public final class JdbcSourceEnumeratorMetrics {
     }
 
     public void markFinished(String splitId) {
+        markFinished(splitId, null);
+    }
+
+    public void markFinished(String splitId, TableId tableId) {
         if (splitId == null || !finishedSplitIds.add(splitId)) {
             return;
         }
         finished.incrementAndGet();
         TableMetrics metrics = metricsBySplitId.get(splitId);
+        if (metrics == null && tableId != null) {
+            metrics = registerSplit(splitId, tableId);
+        }
         if (metrics != null) {
+            if (assignedSplitIds.add(splitId)) {
+                processed.incrementAndGet();
+                remaining.updateAndGet(value -> Math.max(0L, value - 1L));
+                metrics.markAssigned();
+            }
             metrics.markFinished();
         }
     }
