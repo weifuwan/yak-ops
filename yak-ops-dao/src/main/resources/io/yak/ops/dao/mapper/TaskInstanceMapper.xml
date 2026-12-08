@@ -181,6 +181,42 @@
         </if>
         order by id desc
     </select>
+    <!-- Keep superseded attempts in DATA_SYNC history while hiding orphaned invalid rows. -->
+    <select id="queryDataSyncExecutionAttempts" resultType="io.yak.ops.dao.entity.TaskInstance">
+        select
+        <include refid="listSql"/>
+        from t_yak_ops_task_instance
+        where project_code = #{projectCode}
+          and task_type = #{taskType}
+          and (
+              flag = 1
+              or (
+                  flag = 0
+                  and exists (
+                      select 1
+                      from t_yak_ops_task_instance active_instance
+                      where active_instance.project_code = t_yak_ops_task_instance.project_code
+                        and active_instance.task_type = t_yak_ops_task_instance.task_type
+                        and active_instance.workflow_instance_id = t_yak_ops_task_instance.workflow_instance_id
+                        and active_instance.task_code = t_yak_ops_task_instance.task_code
+                        and active_instance.flag = 1
+                  )
+              )
+          )
+        <if test="taskCode != null">
+            and task_code = #{taskCode}
+        </if>
+        <if test="taskExecuteType != null">
+            and task_execute_type = #{taskExecuteType}
+        </if>
+        <if test="states != null and states.length != 0">
+            and state in
+            <foreach collection="states" item="state" open="(" separator="," close=")">
+                #{state}
+            </foreach>
+        </if>
+        order by id desc
+    </select>
     <select id="queryTaskInstanceListPaging" resultType="io.yak.ops.dao.entity.TaskInstance">
         select
         <include refid="listSql"/>
