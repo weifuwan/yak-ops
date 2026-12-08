@@ -42,7 +42,10 @@ public final class JdbcSourceEnumeratorMetrics {
     }
 
     private TableMetrics registerSplit(String splitId, TableId tableId) {
-        if (splitId == null || !registeredSplitIds.add(splitId)) {
+        if (splitId == null) {
+            return null;
+        }
+        if (!registeredSplitIds.add(splitId)) {
             return metricsBySplitId.get(splitId);
         }
         TableMetrics metrics = tableMetrics(tableId);
