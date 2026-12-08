@@ -195,13 +195,13 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
 
     @Test
     void instanceSyncTypeFilterMapsRealtimeToStreamBeforePagination() {
-        when(taskInstanceDao.queryByProjectAndTaskType(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
+        when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
                 isNull(), isNull(), eq(TaskExecuteType.STREAM)))
                 .thenReturn(new Page<>(1, 20));
 
         instanceService.listInstances(new User(), PROJECT_CODE, 1, 20, null, null, DataSyncType.REALTIME);
 
-        verify(taskInstanceDao).queryByProjectAndTaskType(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
+        verify(taskInstanceDao).queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
                 isNull(), isNull(), eq(TaskExecuteType.STREAM));
     }
 
@@ -212,10 +212,64 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         Page<TaskInstance> page = new Page<>(1, 20);
         page.setTotal(2);
         when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
-        when(taskInstanceDao.queryByProjectAndTaskType(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
+        when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
                 eq(99L), isNull(), isNull())).thenReturn(page);
 
         assertEquals(2, instanceService.listInstances(new User(), PROJECT_CODE, 1, 20, 99L, null, null).getTotal());
+    }
+
+    @Test
+    void executionHistoryIncludesSupersededAttemptsButOnlyCurrentAttemptCanBeOperated() {
+        TaskInstance previousAttempt = TaskInstance.builder()
+                .id(41)
+                .projectCode(PROJECT_CODE)
+                .taskCode(99L)
+                .taskType("DATA_SYNC")
+                .taskDefinitionVersion(4)
+                .workflowInstanceId(34)
+                .name("order_sync")
+                .taskExecuteType(TaskExecuteType.BATCH)
+                .state(TaskExecutionStatus.KILL)
+                .flag(Flag.NO)
+                .build();
+        TaskInstance currentAttempt = TaskInstance.builder()
+                .id(42)
+                .projectCode(PROJECT_CODE)
+                .taskCode(99L)
+                .taskType("DATA_SYNC")
+                .taskDefinitionVersion(4)
+                .workflowInstanceId(34)
+                .name("order_sync")
+                .taskExecuteType(TaskExecuteType.BATCH)
+                .state(TaskExecutionStatus.SUCCESS)
+                .flag(Flag.YES)
+                .build();
+        WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.SUCCESS);
+        Page<TaskInstance> page = new Page<>(1, 20);
+        page.setTotal(2);
+        page.setRecords(Arrays.asList(currentAttempt, previousAttempt));
+        when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
+                isNull(), isNull(), isNull())).thenReturn(page);
+        when(workflowInstanceDao.queryByIds(eq(Collections.singleton(34))))
+                .thenReturn(Collections.singletonList(workflow));
+        when(workflowDefinitionDao.queryByCodes(eq(Collections.singleton(101L))))
+                .thenReturn(Collections.singletonList(onlineWorkflow(101L)));
+        when(dataSyncRecoveryPointDao.queryByTaskInstanceIds(eq(Arrays.asList(42, 41))))
+                .thenReturn(Collections.emptyList());
+        when(dataSyncExecutionReportService.getLatestExecutionReports(eq(Arrays.asList(42, 41))))
+                .thenReturn(Collections.emptyMap());
+
+        PageInfo<DataSyncInstanceVO> result = instanceService.listInstances(
+                new User(), PROJECT_CODE, 1, 20, 99L, null, DataSyncType.OFFLINE);
+
+        assertEquals(2, result.getTotal());
+        assertEquals("42", result.getTotalList().get(0).getId());
+        assertTrue(result.getTotalList().get(0).isCurrentAttempt());
+        assertEquals(Collections.singletonList(DataSyncInstanceAction.RERUN),
+                result.getTotalList().get(0).getAvailableActions());
+        assertEquals("41", result.getTotalList().get(1).getId());
+        assertFalse(result.getTotalList().get(1).isCurrentAttempt());
+        assertTrue(result.getTotalList().get(1).getAvailableActions().isEmpty());
     }
 
     @Test
@@ -235,7 +289,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
 
     @Test
     void instanceStatusFilterUsesTaskExecutionStatusCode() {
-        when(taskInstanceDao.queryByProjectAndTaskType(any(), eq(PROJECT_CODE),
+        when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE),
                 eq("DATA_SYNC"), isNull(), argThat(states -> states != null && states.length == 1
                         && states[0] == TaskExecutionStatus.DISPATCH.getCode()), isNull()))
                 .thenReturn(new Page<>(1, 20));
