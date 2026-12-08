@@ -117,7 +117,6 @@ export function WorkflowRunsPanel({
               {detail?.workflowDefinitionVersion
                 ? " · V" + detail.workflowDefinitionVersion
                 : ""}
-              {detail?.commandType ? " · " + detail.commandType : ""}
             </div>
           </div>
           <span className={"shrink-0 rounded px-2 py-0.5 text-[10px] " + statusClass(state)}>
