@@ -29,6 +29,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Timestamp;
 import java.sql.Date;
 import java.sql.Time;
@@ -48,6 +49,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
 
     private JdbcSourceSplit currentSplit;
     private volatile Connection connection;
+    private JdbcSourceDialect dialect;
     private volatile PreparedStatement statement;
     private ResultSet resultSet;
     private boolean cursorTransaction;
@@ -75,7 +77,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 openSplit(currentSplit);
             }
 
-            List<JdbcRecord> records = new ArrayList<>(config.getFetchSize() + 1);
+            List<JdbcRecord> records = new ArrayList<>(config.getBatchSize() + 1);
             if (!schemaEmitted) {
                 records.add(new JdbcRecord(
                         new CreateTableEvent(currentSplit.getTableId(), currentSplit.getSchema()),
@@ -84,7 +86,8 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 schemaEmitted = true;
             }
 
-            while (records.size() < config.getFetchSize() + 1 && resultSet.next()) {
+            int batchRecords = 0;
+            while (batchRecords < config.getBatchSize() && resultSet.next()) {
                 GenericRecordData row = convert(resultSet, currentSplit.getSchema());
                 BigDecimal lastReadValue =
                         keyIndex < 0 ? null : resultSet.getBigDecimal(keyIndex);
@@ -93,6 +96,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                                 DataChangeEvent.insertEvent(currentSplit.getTableId(), row),
                                 lastReadValue,
                                 currentSplit.getTableId()));
+                batchRecords++;
             }
 
             if (!records.isEmpty()) {
@@ -118,10 +122,13 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
     }
 
     private void openSplit(JdbcSourceSplit split) throws SQLException {
-        connection = JdbcSourceConnectionFactory.openConnection(config);
-        JdbcSourceDialect dialect =
-                JdbcSourceDialectResolver.resolveFactory(connection.getMetaData())
-                        .createDialect(connection.getMetaData());
+        if (connection == null || !isConnectionValid(connection)) {
+            closeConnection();
+            connection = JdbcSourceConnectionFactory.openConnection(config);
+            dialect =
+                    JdbcSourceDialectResolver.resolveFactory(connection.getMetaData())
+                            .createDialect(connection.getMetaData());
+        }
         cursorTransaction = dialect.useCursorTransaction();
         if (cursorTransaction) {
             connection.setAutoCommit(false);
@@ -175,6 +182,9 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                         ResultSet.TYPE_FORWARD_ONLY,
                         ResultSet.CONCUR_READ_ONLY);
         statement.setFetchSize(config.getFetchSize());
+        if (config.getQueryTimeoutSeconds() > 0) {
+            statement.setQueryTimeout(config.getQueryTimeoutSeconds());
+        }
         for (int i = 0; i < parameters.size(); i++) {
             statement.setBigDecimal(i + 1, parameters.get(i));
         }
@@ -188,6 +198,33 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                     "Split column does not exist in table schema: " + split.getSplitColumn());
         }
         schemaEmitted = false;
+    }
+
+    private boolean isConnectionValid(Connection candidate) {
+        try {
+            return !candidate.isClosed() && candidate.isValid(5);
+        } catch (SQLFeatureNotSupportedException e) {
+            try {
+                return !candidate.isClosed();
+            } catch (SQLException ignored) {
+                return false;
+            }
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    private void closeConnection() {
+        Connection activeConnection = connection;
+        connection = null;
+        dialect = null;
+        if (activeConnection != null) {
+            try {
+                activeConnection.close();
+            } catch (SQLException ignored) {
+                // The connection is already unusable; the next split will establish a new one.
+            }
+        }
     }
 
     private void closeCurrentSplit(boolean commit) throws SQLException {
@@ -227,7 +264,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 }
             }
         }
-        if (activeConnection != null) {
+        if (activeConnection != null && (!commit || failure != null)) {
             try {
                 activeConnection.close();
             } catch (SQLException e) {
@@ -237,11 +274,12 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                     failure.addSuppressed(e);
                 }
             }
+            connection = null;
+            dialect = null;
         }
 
         resultSet = null;
         statement = null;
-        connection = null;
         currentSplit = null;
         cursorTransaction = false;
         schemaEmitted = false;
