@@ -175,6 +175,7 @@ public final class JdbcSplitEnumerator
         if (splits == null || splits.isEmpty()) {
             return;
         }
+        metrics.registerSplits(splits);
         splits.forEach(metrics::markReturned);
         pendingByReader
                 .computeIfAbsent(subtaskId, ignored -> new ArrayDeque<>())
