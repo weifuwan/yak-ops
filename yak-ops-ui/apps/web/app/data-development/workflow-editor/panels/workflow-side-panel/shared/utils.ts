@@ -129,11 +129,19 @@ export function statusLabel(state?: string | null): string {
 }
 
 export function statusClass(state?: string | null): string {
-  if (state === "SUCCESS") return "bg-[#edf8f1] text-[#25834b]";
-  if (state === "FAILURE" || state === "KILL") return "bg-[#fff0ef] text-[#cf4a43]";
+  if (state === "SUCCESS" || state === "FORCED_SUCCESS") {
+    return "bg-[#edf8f1] text-[#25834b]";
+  }
+  if (state === "FAILURE") return "bg-[#fff0ef] text-[#cf4a43]";
+  if (state === "KILL" || state === "STOP") return "bg-[#f1f3f5] text-[#687282]";
+  if (state === "NEED_FAULT_TOLERANCE" || state === "PAUSE") {
+    return "bg-[#fff7e8] text-[#a56b12]";
+  }
   if (
     state === "RUNNING_EXECUTION" ||
     state === "SUBMITTED_SUCCESS" ||
+    state === "DISPATCH" ||
+    state === "DELAY_EXECUTION" ||
     state === "SERIAL_WAIT" ||
     state === "READY_PAUSE" ||
     state === "READY_STOP"
