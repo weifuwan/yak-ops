@@ -182,7 +182,7 @@
         </if>
         order by id desc
     </select>
-    <!-- Keep superseded attempts in DATA_SYNC history while hiding orphaned invalid rows. -->
+    <!-- DATA_SYNC history includes every execution attempt, including superseded task instances. -->
     <select id="queryDataSyncExecutionAttempts" resultType="io.yak.ops.dao.entity.TaskInstance">
         select
         <include refid="listSql"/>,
@@ -197,21 +197,6 @@
         from t_yak_ops_task_instance instance
         where instance.project_code = #{projectCode}
           and instance.task_type = #{taskType}
-          and (
-              instance.flag = 1
-              or (
-                  instance.flag = 0
-                  and exists (
-                      select 1
-                      from t_yak_ops_task_instance active_instance
-                      where active_instance.project_code = instance.project_code
-                        and active_instance.task_type = instance.task_type
-                        and active_instance.workflow_instance_id = instance.workflow_instance_id
-                        and active_instance.task_code = instance.task_code
-                        and active_instance.flag = 1
-                  )
-              )
-          )
         <if test="taskCode != null">
             and instance.task_code = #{taskCode}
         </if>
