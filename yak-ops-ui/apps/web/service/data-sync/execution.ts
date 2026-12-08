@@ -96,6 +96,7 @@ export function toDataSyncInstanceRecord(
     finishTime: instance.endTime ?? undefined,
     errorMessage: instance.failureCode ?? undefined,
     workflowStatus: instance.workflowStatus,
+    currentAttempt: instance.currentAttempt !== false,
     availableActions: instance.availableActions ?? [],
     recoveryPointAvailable: instance.recoveryPointAvailable ?? false,
     recoveryPointTime: instance.recoveryPointTime,
