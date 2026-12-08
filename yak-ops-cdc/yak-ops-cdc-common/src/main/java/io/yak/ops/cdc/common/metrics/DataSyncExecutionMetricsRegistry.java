@@ -159,10 +159,18 @@ public final class DataSyncExecutionMetricsRegistry {
         return value == null || value.trim().isEmpty();
     }
 
+    private static String metricVariable(Map<String, String> variables, String key) {
+        String value = variables.get(key);
+        if (isBlank(value) && key.length() > 2) {
+            value = variables.get(key.substring(1, key.length() - 1));
+        }
+        return value;
+    }
+
     private static int parseAttemptNumber(Map<String, String> variables) {
-        String value = variables.get("<task_attempt_num>");
+        String value = metricVariable(variables, "<task_attempt_num>");
         if (isBlank(value)) {
-            value = variables.get("<attempt_number>");
+            value = metricVariable(variables, "<attempt_number>");
         }
         if (isBlank(value)) {
             return 0;
@@ -228,9 +236,9 @@ public final class DataSyncExecutionMetricsRegistry {
         private static TaskAttempt from(Map<String, String> taskVariables) {
             Map<String, String> variables =
                     taskVariables == null ? Collections.emptyMap() : taskVariables;
-            String taskId = variables.get("<task_id>");
-            String taskName = variables.get("<task_name>");
-            String subtask = variables.get("<subtask_index>");
+            String taskId = metricVariable(variables, "<task_id>");
+            String taskName = metricVariable(variables, "<task_name>");
+            String subtask = metricVariable(variables, "<subtask_index>");
             String owner = !isBlank(taskId)
                     ? taskId + ":" + value(subtask)
                     : (!isBlank(taskName) ? taskName + ":" + value(subtask) : "default");

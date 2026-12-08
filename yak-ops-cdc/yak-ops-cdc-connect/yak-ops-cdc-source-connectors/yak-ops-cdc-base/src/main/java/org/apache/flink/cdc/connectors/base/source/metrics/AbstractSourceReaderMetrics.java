@@ -53,7 +53,10 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     protected AbstractSourceReaderMetrics(MetricGroup metricGroup) {
         this.metricGroup = metricGroup;
         this.metricVariables = metricGroup.getAllVariables();
-        this.jobId = metricVariables == null ? null : metricVariables.get("<job_id>");
+        String metricJobId = metricVariables == null ? null : metricVariables.get("<job_id>");
+        this.jobId = StringUtils.isNotBlank(metricJobId)
+                ? metricJobId
+                : metricVariables == null ? null : metricVariables.get("job_id");
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()
