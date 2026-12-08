@@ -269,6 +269,78 @@ class DataSyncExecutionCoordinatorTest {
         verify(executionService).release(handle);
     }
 
+
+    @Test
+    void preservesLastCommittedRowsWhenBatchMetricSampleIsPartial() throws Exception {
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+
+        ExecutionService executionService = mock(ExecutionService.class);
+        ExecutionMetricsCollector metricsCollector = mock(ExecutionMetricsCollector.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
+        FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-partial-batch")
+                .taskInstanceId(42)
+                .jobId("job-partial-batch")
+                .deploymentMode("LOCAL_MINICLUSTER")
+                .submittedAt(100L)
+                .build();
+        TableMetrics availableTable = TableMetrics.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .metricsState("AVAILABLE")
+                .readRecords(10L)
+                .committedRecords(8L)
+                .build();
+        ExecutionSnapshot available = ExecutionSnapshot.builder()
+                .readRecords(10L)
+                .snapshotRecords(10L)
+                .committedRecords(8L)
+                .metricsState("AVAILABLE")
+                .collectedAt(200L)
+                .tables(Collections.singletonList(availableTable))
+                .build();
+        TableMetrics partialTable = TableMetrics.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
+                .metricsState("PARTIAL")
+                .readRecords(12L)
+                .build();
+        ExecutionSnapshot partial = ExecutionSnapshot.builder()
+                .readRecords(12L)
+                .snapshotRecords(12L)
+                .metricsState("PARTIAL")
+                .collectedAt(300L)
+                .tables(Collections.singletonList(partialTable))
+                .build();
+
+        when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
+                .thenReturn(handle);
+        when(executionService.queryState(handle))
+                .thenReturn(ExecutionState.RUNNING, ExecutionState.FINISHED);
+        when(metricsCollector.collect(handle)).thenReturn(available, partial);
+        when(reportPublisher.publish(any()))
+                .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
+
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsCollector, reportPublisher);
+        coordinator.execute(pipeline, Collections.emptyList(), null, null, ExecutionMode.BATCH);
+
+        ArgumentCaptor<DataSyncReportRequest> reports =
+                ArgumentCaptor.forClass(DataSyncReportRequest.class);
+        verify(reportPublisher, times(2)).publish(reports.capture());
+        DataSyncReportRequest finalReport = reports.getAllValues().get(1);
+
+        assertEquals("PARTIAL", finalReport.getMetricsState());
+        assertEquals(12L, finalReport.getSummary().getReadRecords());
+        assertEquals(8L, finalReport.getSummary().getCommittedRecords());
+        assertEquals(12L, finalReport.getTables().get(0).getReadRecords());
+        assertEquals(8L, finalReport.getTables().get(0).getCommittedRecords());
+        assertEquals("PARTIAL", finalReport.getTables().get(0).getMetricsState());
+    }
+
     @Test
     void unexpectedExternalCancellationIsNotConfirmedAsUserCancellation() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
