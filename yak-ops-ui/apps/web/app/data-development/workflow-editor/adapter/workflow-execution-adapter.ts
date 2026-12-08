@@ -222,6 +222,7 @@ export function workflowGraphWithExecution(
       ...edge,
       data: {
         ...edge.data,
+        backend: edge.data?.backend ?? false,
         executionMode: true,
         executionState,
       },
