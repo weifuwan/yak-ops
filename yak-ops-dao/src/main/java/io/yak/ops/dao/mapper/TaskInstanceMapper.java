@@ -28,6 +28,7 @@ public interface TaskInstanceMapper extends BaseMapper<TaskInstance> {
             + "SELECT MAX(latest_attempt.id) FROM t_yak_ops_task_instance latest_attempt "
             + "WHERE latest_attempt.project_code = t.project_code "
             + "AND latest_attempt.task_type = t.task_type "
+            + "AND latest_attempt.workflow_instance_id = t.workflow_instance_id "
             + "AND latest_attempt.task_code = t.task_code "
             + "AND latest_attempt.flag = 1) THEN TRUE ELSE FALSE END AS current_attempt "
             + "FROM t_yak_ops_task_instance t WHERE t.id = #{taskInstanceId} FOR UPDATE")
