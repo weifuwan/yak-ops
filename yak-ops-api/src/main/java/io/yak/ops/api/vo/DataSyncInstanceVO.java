@@ -25,6 +25,7 @@ public class DataSyncInstanceVO {
     private TaskExecutionStatus status;
     private WorkflowExecutionStatus workflowStatus;
     private List<DataSyncInstanceAction> availableActions;
+    private boolean currentAttempt;
     private boolean recoveryPointAvailable;
     private Date recoveryPointTime;
     private Integer recoveryPointUsedByWorkflowInstanceId;
