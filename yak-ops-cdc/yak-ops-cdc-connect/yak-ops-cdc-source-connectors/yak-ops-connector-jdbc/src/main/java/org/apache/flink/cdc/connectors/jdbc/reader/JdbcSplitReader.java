@@ -347,7 +347,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 }
                 Object value = resultSet.getObject(i + 1);
                 row.setField(i, value == null ? null : convertValue(value, columnType));
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 throw new SQLException(
                         "Failed to convert JDBC column " + columnName + " to " + columnType, e);
             }
