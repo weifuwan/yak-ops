@@ -30,7 +30,7 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
         registerJobClassLoader(
                 Thread.currentThread().getContextClassLoader(),
                 context.getJobInfo());
-        return super.createWriter(context);
+        return new DorisBatchMetricsSinkWriter<>(super.createWriter(context), context.metricGroup());
     }
 
     @Override
@@ -38,7 +38,7 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
         registerJobClassLoader(
                 context.getUserCodeClassLoader().asClassLoader(),
                 context == null ? null : context.getJobInfo());
-        return super.createWriter(context);
+        return new DorisBatchMetricsSinkWriter<>(super.createWriter(context), context.metricGroup());
     }
 
     private static void registerJobClassLoader(ClassLoader classLoader, JobInfo jobInfo) {
