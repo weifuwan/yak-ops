@@ -8,10 +8,10 @@ export interface ExecutionRange {
 }
 
 export const EXECUTION_METRICS = [
-  { key: "executionCount", label: "执行次数" },
-  { key: "succeededCount", label: "成功次数" },
-  { key: "failedCount", label: "失败次数" },
-  { key: "stoppedCount", label: "停止次数" },
+  { key: "executionCount", label: "执行尝试" },
+  { key: "succeededCount", label: "成功尝试" },
+  { key: "failedCount", label: "失败尝试" },
+  { key: "stoppedCount", label: "停止尝试" },
   { key: "runningCount", label: "运行中" },
   { key: "queuedCount", label: "排队中" },
   { key: "pausedCount", label: "已暂停" },
