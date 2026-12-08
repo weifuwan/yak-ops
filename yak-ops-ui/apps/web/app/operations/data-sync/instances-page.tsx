@@ -111,8 +111,13 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
           >
             {r.taskName || `同步任务 #${r.taskId}`}
           </Link>
-          <div className="truncate text-xs leading-4 text-[var(--yak-components-muted-text)]">
-            实例 #{r.id}
+          <div className="flex items-center gap-2 text-xs leading-4 text-[var(--yak-components-muted-text)]">
+            <span>实例 #{r.id}</span>
+            {r.currentAttempt === false ? (
+              <span className="rounded border border-[var(--yak-components-panel-border)] px-1.5 py-0.5 text-[10px]">
+                历史尝试
+              </span>
+            ) : null}
           </div>
         </div>
       ),
