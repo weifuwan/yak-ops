@@ -233,8 +233,8 @@ class DataSyncExecutionCoordinatorTest {
                 org.mockito.ArgumentMatchers.eq("file:///checkpoints/chk-12"));
     }
 
-    @Test
-    void marksReusedTableMetricsStaleAndPreservesTheirCollectionTime() throws Exception {
+        @Test
+    void offlineMetricsDoNotReusePreviousSnapshotWhenCurrentSampleIsUnavailable() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
@@ -244,9 +244,9 @@ class DataSyncExecutionCoordinatorTest {
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
         ExecutionHandle handle = ExecutionHandle.builder()
-                .executionId("execution-stale")
+                .executionId("execution-offline-unavailable")
                 .taskInstanceId(42)
-                .jobId("job-stale")
+                .jobId("job-offline-unavailable")
                 .deploymentMode("LOCAL_MINICLUSTER")
                 .submittedAt(100L)
                 .build();
@@ -257,7 +257,73 @@ class DataSyncExecutionCoordinatorTest {
                 .collectedAt(200L)
                 .tables(Collections.singletonList(TableMetrics.builder()
                         .sourceTable("db.orders")
-                        .sinkTable("db.orders")
+                        .sinkTable("target.orders")
+                        .metricsState("AVAILABLE")
+                        .readRecords(10L)
+                        .committedRecords(8L)
+                        .build()))
+                .build();
+        ExecutionSnapshot unavailable = ExecutionSnapshot.builder()
+                .metricsState("UNAVAILABLE")
+                .errorMessage("REST temporarily unavailable")
+                .collectedAt(300L)
+                .build();
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("db.orders")
+                .sinkTable("target.orders")
+                .build();
+
+        when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
+                .thenReturn(handle);
+        when(executionService.queryState(handle))
+                .thenReturn(ExecutionState.RUNNING, ExecutionState.FINISHED);
+        when(metricsCollector.collect(handle)).thenReturn(available, unavailable);
+        when(reportPublisher.publish(any()))
+                .thenReturn(DataSyncReportAck.accepted("ACCEPTED", 1L));
+
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsCollector, reportPublisher);
+        coordinator.execute(pipeline, Collections.singletonList(mapping), null, null, ExecutionMode.BATCH);
+
+        ArgumentCaptor<DataSyncReportRequest> reports =
+                ArgumentCaptor.forClass(DataSyncReportRequest.class);
+        verify(reportPublisher, times(2)).publish(reports.capture());
+        DataSyncReportRequest finalReport = reports.getAllValues().get(1);
+
+        assertEquals("UNAVAILABLE", finalReport.getMetricsState());
+        assertEquals(300L, finalReport.getCollectedAt());
+        assertTrue(finalReport.getTables().isEmpty());
+        assertEquals(1, finalReport.getSummary().getBatchReport().getTables().size());
+        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getReadRows());
+        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
+        verify(executionService).release(handle);
+    }
+
+    @Test
+    void realtimeMetricsKeepLastKnownSnapshotAsStaleWhenCurrentSampleIsUnavailable() throws Exception {
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+
+        ExecutionService executionService = mock(ExecutionService.class);
+        ExecutionMetricsCollector metricsCollector = mock(ExecutionMetricsCollector.class);
+        ReportPublisher reportPublisher = mock(ReportPublisher.class);
+        FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
+
+        ExecutionHandle handle = ExecutionHandle.builder()
+                .executionId("execution-realtime-stale")
+                .taskInstanceId(42)
+                .jobId("job-realtime-stale")
+                .deploymentMode("LOCAL_MINICLUSTER")
+                .submittedAt(100L)
+                .build();
+        ExecutionSnapshot available = ExecutionSnapshot.builder()
+                .readRecords(10L)
+                .committedRecords(8L)
+                .metricsState("AVAILABLE")
+                .collectedAt(200L)
+                .tables(Collections.singletonList(TableMetrics.builder()
+                        .sourceTable("db.orders")
+                        .sinkTable("target.orders")
                         .metricsState("AVAILABLE")
                         .readRecords(10L)
                         .committedRecords(8L)
@@ -279,7 +345,7 @@ class DataSyncExecutionCoordinatorTest {
 
         ExecutionCoordinator coordinator = new ExecutionCoordinator(
                 context, executionService, metricsCollector, reportPublisher);
-        coordinator.execute(pipeline, Collections.emptyList(), null, null, ExecutionMode.BATCH);
+        coordinator.execute(pipeline, Collections.emptyList(), null, null, ExecutionMode.STREAMING);
 
         ArgumentCaptor<DataSyncReportRequest> reports =
                 ArgumentCaptor.forClass(DataSyncReportRequest.class);
@@ -288,14 +354,14 @@ class DataSyncExecutionCoordinatorTest {
 
         assertEquals("STALE", finalReport.getMetricsState());
         assertEquals(200L, finalReport.getCollectedAt());
-        assertEquals(1, finalReport.getTables().size());
-        assertEquals("STALE", finalReport.getTables().get(0).getMetricsState());
+        assertEquals(10L, finalReport.getTables().get(0).getReadRecords());
+        assertEquals(8L, finalReport.getTables().get(0).getCommittedRecords());
         verify(executionService).release(handle);
     }
 
 
-    @Test
-    void preservesLastCommittedRowsWhenBatchMetricSampleIsPartial() throws Exception {
+        @Test
+    void offlinePartialMetricsDoNotBorrowPreviousCommittedRows() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
 
@@ -305,18 +371,11 @@ class DataSyncExecutionCoordinatorTest {
         FlinkPipelineExecution pipeline = mock(FlinkPipelineExecution.class);
 
         ExecutionHandle handle = ExecutionHandle.builder()
-                .executionId("execution-partial-batch")
+                .executionId("execution-offline-partial")
                 .taskInstanceId(42)
-                .jobId("job-partial-batch")
+                .jobId("job-offline-partial")
                 .deploymentMode("LOCAL_MINICLUSTER")
                 .submittedAt(100L)
-                .build();
-        TableMetrics availableTable = TableMetrics.builder()
-                .sourceTable("source_db.orders")
-                .sinkTable("target_db.orders_target")
-                .metricsState("AVAILABLE")
-                .readRecords(10L)
-                .committedRecords(8L)
                 .build();
         ExecutionSnapshot available = ExecutionSnapshot.builder()
                 .readRecords(10L)
@@ -324,20 +383,29 @@ class DataSyncExecutionCoordinatorTest {
                 .committedRecords(8L)
                 .metricsState("AVAILABLE")
                 .collectedAt(200L)
-                .tables(Collections.singletonList(availableTable))
-                .build();
-        TableMetrics partialTable = TableMetrics.builder()
-                .sourceTable("source_db.orders")
-                .sinkTable("target_db.orders_target")
-                .metricsState("PARTIAL")
-                .readRecords(12L)
+                .tables(Collections.singletonList(TableMetrics.builder()
+                        .sourceTable("source_db.orders")
+                        .sinkTable("target_db.orders_target")
+                        .metricsState("AVAILABLE")
+                        .readRecords(10L)
+                        .committedRecords(8L)
+                        .build()))
                 .build();
         ExecutionSnapshot partial = ExecutionSnapshot.builder()
                 .readRecords(12L)
                 .snapshotRecords(12L)
                 .metricsState("PARTIAL")
                 .collectedAt(300L)
-                .tables(Collections.singletonList(partialTable))
+                .tables(Collections.singletonList(TableMetrics.builder()
+                        .sourceTable("source_db.orders")
+                        .sinkTable("target_db.orders_target")
+                        .metricsState("PARTIAL")
+                        .readRecords(12L)
+                        .build()))
+                .build();
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("source_db.orders")
+                .sinkTable("target_db.orders_target")
                 .build();
 
         when(executionService.submit(any(), any(), org.mockito.ArgumentMatchers.eq(42), isNull()))
@@ -350,7 +418,7 @@ class DataSyncExecutionCoordinatorTest {
 
         ExecutionCoordinator coordinator = new ExecutionCoordinator(
                 context, executionService, metricsCollector, reportPublisher);
-        coordinator.execute(pipeline, Collections.emptyList(), null, null, ExecutionMode.BATCH);
+        coordinator.execute(pipeline, Collections.singletonList(mapping), null, null, ExecutionMode.BATCH);
 
         ArgumentCaptor<DataSyncReportRequest> reports =
                 ArgumentCaptor.forClass(DataSyncReportRequest.class);
@@ -359,10 +427,10 @@ class DataSyncExecutionCoordinatorTest {
 
         assertEquals("PARTIAL", finalReport.getMetricsState());
         assertEquals(12L, finalReport.getSummary().getReadRecords());
-        assertEquals(8L, finalReport.getSummary().getCommittedRecords());
-        assertEquals(12L, finalReport.getTables().get(0).getReadRecords());
-        assertEquals(8L, finalReport.getTables().get(0).getCommittedRecords());
-        assertEquals("PARTIAL", finalReport.getTables().get(0).getMetricsState());
+        assertEquals(null, finalReport.getSummary().getCommittedRecords());
+        assertEquals(12L, finalReport.getSummary().getBatchReport().getTables().get(0).getReadRows());
+        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
+        assertEquals(null, finalReport.getTables().get(0).getCommittedRecords());
     }
 
     @Test
