@@ -144,6 +144,14 @@ function ExecutionStatusIcon({ tone }: { tone: WorkflowNodeExecutionTone }) {
   return <CircleMinus size={13} className={className + " text-[#98A2B3]"} />;
 }
 
+function executionDurationLabel(
+  execution: NonNullable<WorkflowNodeData["execution"]>,
+): string {
+  const duration = execution.duration?.trim();
+  if (duration) return duration;
+  return execution.state === "RUNNING_EXECUTION" ? "执行中" : "—";
+}
+
 export function WorkflowTaskNode({
   id,
   data,
@@ -380,7 +388,7 @@ export function WorkflowTaskNode({
             <div className="flex items-center justify-between border-t border-[#f0f1f3] px-3 py-1.5 text-[10px] text-[#8b93a1]">
               <span className="inline-flex items-center gap-1">
                 <Clock3 size={11} />
-                {data.execution.duration || (data.execution.state === "NOT_STARTED" || data.execution.state === "SKIPPED" ? "—" : "执行中")}
+                {executionDurationLabel(data.execution)}
               </span>
               {data.execution.retryTimes ? <span>重试 {data.execution.retryTimes} 次</span> : null}
             </div>
