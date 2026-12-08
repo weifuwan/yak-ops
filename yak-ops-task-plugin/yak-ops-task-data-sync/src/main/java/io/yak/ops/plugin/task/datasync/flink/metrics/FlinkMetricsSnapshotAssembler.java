@@ -116,7 +116,7 @@ final class FlinkMetricsSnapshotAssembler {
                 summary.value(ERRORS), sumTableValues(sourceCounters, ERRORS));
 
         List<TableMetrics> tables =
-                buildTableMetrics(sourceCounters, sinkCounters, mappings);
+                buildTableMetrics(sourceCounters, sinkCounters, mappings, summary);
         List<TableSplitMetrics> tableSplits = buildTableSplitMetrics(splitCounters);
         Integer sourceTablesTotal = sourceTablesSnapshotted == null || sourceTablesRemaining == null
                 ? null
@@ -124,7 +124,10 @@ final class FlinkMetricsSnapshotAssembler {
         Integer schemaTablesPrepared = schemaTablesPreparedMetric == null
                 ? schemaPreparedTables.size()
                 : safeCount(schemaTablesPreparedMetric);
-        String state = snapshotRecords == null || committedRecords == null
+        boolean tableMetricsIncomplete = !mappings.isEmpty()
+                && (tables.isEmpty()
+                        || tables.stream().anyMatch(table -> !"AVAILABLE".equals(table.getMetricsState())));
+        String state = snapshotRecords == null || committedRecords == null || tableMetricsIncomplete
                 ? "PARTIAL"
                 : "AVAILABLE";
         if (metrics.isEmpty()) {
@@ -154,18 +157,22 @@ final class FlinkMetricsSnapshotAssembler {
     }
 
     private static List<TableMetrics> buildTableMetrics(
-                                                                Map<String, CounterSet> sourceCounters,
-                                                                Map<String, CounterSet> sinkCounters,
-                                                                List<TableMapping> mappings) {
+            Map<String, CounterSet> sourceCounters,
+            Map<String, CounterSet> sinkCounters,
+            List<TableMapping> mappings,
+            CounterSet summary) {
         List<TableMetrics> tables = new ArrayList<>();
         if (!mappings.isEmpty()) {
             for (TableMapping mapping : mappings) {
                 if (!mapping.isDatabaseScope()) {
+                    CounterSet source = findCounters(sourceCounters, mapping.getSourceTable());
+                    CounterSet sink = findCounters(sinkCounters, mapping.getSinkTable());
+                    if (mappings.size() == 1) {
+                        source = mergeMissing(source, summary);
+                        sink = mergeMissing(sink, summary);
+                    }
                     tables.add(toTableMetrics(
-                            mapping.getSourceTable(),
-                            mapping.getSinkTable(),
-                            findCounters(sourceCounters, mapping.getSourceTable()),
-                            findCounters(sinkCounters, mapping.getSinkTable())));
+                            mapping.getSourceTable(), mapping.getSinkTable(), source, sink));
                     continue;
                 }
 
@@ -240,6 +247,16 @@ final class FlinkMetricsSnapshotAssembler {
                 .committedRecords(tableCommitted)
                 .ddlEvents(tableDdl)
                 .build();
+    }
+
+    private static CounterSet mergeMissing(CounterSet primary, CounterSet fallback) {
+        if (primary == null) {
+            return fallback;
+        }
+        if (fallback == null) {
+            return primary;
+        }
+        return primary.withMissing(fallback);
     }
 
     private static CounterSet findCounters(Map<String, CounterSet> counters, String table) {
@@ -392,6 +409,13 @@ final class FlinkMetricsSnapshotAssembler {
 
         private void add(String name, Long value) {
             values.merge(name, value, Long::sum);
+        }
+
+        private CounterSet withMissing(CounterSet fallback) {
+            CounterSet merged = new CounterSet();
+            merged.values.putAll(values);
+            fallback.values.forEach(merged.values::putIfAbsent);
+            return merged;
         }
 
         private Long value(String name) {
