@@ -160,7 +160,7 @@ export function WorkflowTaskExecutionPanel({
   return (
     <>
       <section className="flex h-full min-h-0 flex-1 flex-col bg-white">
-      <header className="flex shrink-0 items-center gap-2 border-b border-[#e8ebf0] px-4 py-3">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[#e8ebf0] px-4">
         <button
           type="button"
           onClick={onBack}
