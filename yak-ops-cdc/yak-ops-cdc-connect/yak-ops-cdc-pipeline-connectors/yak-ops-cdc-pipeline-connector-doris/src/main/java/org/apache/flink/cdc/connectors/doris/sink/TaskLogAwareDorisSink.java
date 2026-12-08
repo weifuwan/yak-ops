@@ -6,7 +6,7 @@ import org.apache.doris.flink.cfg.DorisExecutionOptions;
 import org.apache.doris.flink.cfg.DorisOptions;
 import org.apache.doris.flink.cfg.DorisReadOptions;
 import org.apache.doris.flink.sink.DorisSink;
-import org.apache.doris.flink.sink.writer.DorisWriter;
+import org.apache.doris.flink.sink.writer.DorisAbstractWriter;
 import org.apache.doris.flink.sink.writer.DorisWriterState;
 import org.apache.doris.flink.sink.writer.serializer.DorisRecordSerializer;
 import org.apache.flink.api.connector.sink2.InitContext;
@@ -26,13 +26,13 @@ public final class TaskLogAwareDorisSink<IN> extends DorisSink<IN> {
     }
 
     @Override
-    public DorisWriter<IN> createWriter(InitContext context) throws IOException {
+    public DorisAbstractWriter createWriter(InitContext context) throws IOException {
         registerJobClassLoader(context);
         return super.createWriter(context);
     }
 
     @Override
-    public DorisWriter<IN> restoreWriter(
+    public DorisAbstractWriter restoreWriter(
             InitContext context, Collection<DorisWriterState> recoveredState) throws IOException {
         registerJobClassLoader(context);
         return super.restoreWriter(context, recoveredState);
