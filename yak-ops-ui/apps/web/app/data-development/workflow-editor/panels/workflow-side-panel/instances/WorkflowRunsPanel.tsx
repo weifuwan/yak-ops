@@ -1,4 +1,15 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  CircleMinus,
+  LoaderCircle,
+  PauseCircle,
+  Search,
+  Server,
+} from "lucide-react";
 
 import {
   EmptyState,
@@ -12,6 +23,7 @@ import {
   statusLabel,
 } from "../shared/utils";
 import type { WorkflowSidePanelController } from "../hooks/useWorkflowSidePanelController";
+import { TaskTypeBadgeIcon } from "../../../components/task-type-badge-icon";
 import { WorkflowTaskExecutionPanel } from "./WorkflowTaskExecutionPanel";
 
 const HISTORY_STATE_OPTIONS = [
@@ -24,13 +36,31 @@ const HISTORY_STATE_OPTIONS = [
 ];
 
 function StateBadge({ state }: { state?: string | null }) {
+  const iconClass = "size-[13px] shrink-0";
+  const icon =
+    state === "SUCCESS" || state === "FORCED_SUCCESS" ? (
+      <CheckCircle2 className={iconClass + " text-[#25834b]"} />
+    ) : state === "FAILURE" ? (
+      <CircleAlert className={iconClass + " text-[#cf4a43]"} />
+    ) : state === "PAUSE" ||
+      state === "READY_PAUSE" ||
+      state === "READY_STOP" ||
+      state === "NEED_FAULT_TOLERANCE" ? (
+      <PauseCircle className={iconClass + " text-[#a56b12]"} />
+    ) : isExecutionActiveState(state) ? (
+      <LoaderCircle className={iconClass + " animate-spin text-[#3568c8]"} />
+    ) : (
+      <CircleMinus className={iconClass + " text-[#687282]"} />
+    );
+
   return (
     <span
       className={
-        "inline-flex shrink-0 items-center rounded-md px-2 py-1 text-[11px] font-medium leading-4 " +
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium leading-4 " +
         statusClass(state)
       }
     >
+      {icon}
       {statusLabel(state)}
     </span>
   );
@@ -381,29 +411,95 @@ export function WorkflowRunsPanel({
               <EmptyState title="暂无节点执行记录" description="当前实例没有可展示的节点执行信息。" />
             </div>
           ) : (
-            <div className="divide-y divide-[#edf0f3]">
+            <div className="grid gap-2.5 p-3">
               {tasks.map((task) => (
                 <button
                   key={task.id}
                   type="button"
                   onClick={() => onExecutionTaskSelect(task.id)}
-                  className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#f7f9fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0033ff]/35"
+                  className="group w-full cursor-pointer rounded-xl border border-[#e5e9f0] bg-white p-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all hover:border-[#cbd5e1] hover:shadow-[0_3px_10px_rgba(16,24,40,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0033ff]/30"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium leading-5 text-[#303846] group-hover:text-[#0033ff]">
-                      {task.name}
+                  <div className="flex min-w-0 items-start gap-3">
+                    <TaskTypeBadgeIcon taskType={task.taskType} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span
+                          className="min-w-0 truncate text-[13px] font-semibold leading-5 text-[#252a32] group-hover:text-[#0033ff]"
+                          title={task.name}
+                        >
+                          {task.name}
+                        </span>
+                        <StateBadge state={task.state} />
+                      </div>
+                      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-[#8b93a1]">
+                        <span>{task.taskType}</span>
+                        <span className="text-[#c5cad2]">·</span>
+                        <span>任务实例 #{task.id}</span>
+                        {task.taskDefinitionVersion ? (
+                          <>
+                            <span className="text-[#c5cad2]">·</span>
+                            <span>V{task.taskDefinitionVersion}</span>
+                          </>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] leading-4 text-[#8b93a1]">
-                      {task.taskType} · #{task.id} ·{" "}
-                      {formatDuration(
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg bg-[#f8f9fb] px-3 py-3">
+                    <InfoItem
+                      label="运行耗时"
+                      value={formatDuration(
                         task.duration,
                         task.startTime,
                         task.endTime,
                         isExecutionActiveState(task.state),
                       )}
+                    />
+                    <InfoItem
+                      label="重试次数"
+                      value={
+                        String(task.retryTimes ?? 0) +
+                        (task.maxRetryTimes ? " / " + task.maxRetryTimes : "") +
+                        " 次"
+                      }
+                    />
+                    <InfoItem label="开始时间" value={formatTime(task.startTime)} />
+                    <InfoItem label="结束时间" value={formatTime(task.endTime)} />
+                  </div>
+
+                  <div className="mt-2.5 rounded-lg border border-[#edf0f3] bg-white px-3 py-2.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737d8b]">
+                      <Server size={13} />
+                      执行环境
+                    </div>
+                    <div className="mt-2 flex min-w-0 items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] leading-4 text-[#9aa1ab]">执行器地址</div>
+                        <div
+                          className="mt-0.5 break-all font-mono text-[11px] leading-4 text-[#303846]"
+                          title={task.host || "尚未分配执行器"}
+                        >
+                          {task.host || "尚未分配执行器"}
+                        </div>
+                      </div>
+                      {task.workerGroup ? (
+                        <div className="max-w-[42%] shrink-0 text-right">
+                          <div className="text-[10px] leading-4 text-[#9aa1ab]">Worker Group</div>
+                          <div
+                            className="mt-0.5 truncate text-[11px] leading-4 text-[#303846]"
+                            title={task.workerGroup}
+                          >
+                            {task.workerGroup}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
-                  <StateBadge state={task.state} />
+
+                  <div className="mt-2 flex items-center justify-end gap-1 text-[11px] font-medium text-[#7a8492] transition-colors group-hover:text-[#0033ff]">
+                    查看节点详情
+                    <ChevronRight size={13} />
+                  </div>
                 </button>
               ))}
             </div>
