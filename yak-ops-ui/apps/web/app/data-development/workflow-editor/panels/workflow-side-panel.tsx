@@ -4,7 +4,6 @@ import { RefreshCw, X } from "lucide-react";
 import { PanelResizer } from "../../layout/panel-resizer";
 import { PANEL_ITEMS } from "./workflow-side-panel/shared/constants";
 import type { PanelKey } from "./workflow-side-panel/shared/types";
-import type { WorkflowDagRecord } from "@/service/workflow/definition";
 import type { WorkflowSidePanelController } from "./workflow-side-panel/hooks/useWorkflowSidePanelController";
 import { PropertiesPanel } from "./workflow-side-panel/properties/PropertiesPanel";
 import { GlobalParametersPanel } from "./workflow-side-panel/properties/GlobalParametersPanel";
@@ -37,7 +36,6 @@ const readStoredPanelWidth = () => {
 };
 
 export function WorkflowSidePanel({
-  dag,
   activePanel,
   onActivePanelChange,
   controller,
@@ -46,9 +44,6 @@ export function WorkflowSidePanel({
   onExecutionTaskBack,
   isExecutionMode,
 }: {
-  workflowCode: number;
-  dag: WorkflowDagRecord;
-  onVersionSwitched: () => void;
   activePanel: PanelKey | null;
   onActivePanelChange: (panel: PanelKey | null) => void;
   controller: WorkflowSidePanelController;
