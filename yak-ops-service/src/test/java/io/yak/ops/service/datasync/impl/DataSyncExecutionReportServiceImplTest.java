@@ -65,6 +65,32 @@ class DataSyncExecutionReportServiceImplTest {
     }
 
     @Test
+    void ignoresCheckpointReportsForBatchTaskInstances() {
+        when(taskInstanceDao.queryByIdForUpdate(42))
+                .thenReturn(TaskInstance.builder()
+                        .id(42)
+                        .taskType("DATA_SYNC")
+                        .taskExecuteType(TaskExecuteType.BATCH)
+                        .build());
+        when(executionReportDao.queryByExecutionId("execution-1")).thenReturn(null);
+
+        DataSyncReportRequest request = request(1L, "FINAL").toBuilder()
+                .recoveryPoint(DataSyncRecoveryPointReport.builder()
+                        .recoveryPointId("execution-1:checkpoint:7")
+                        .checkpointId("7")
+                        .recoveryType("CHECKPOINT")
+                        .restorePath("file:///checkpoints/chk-7")
+                        .completedAt(300L)
+                        .build())
+                .build();
+
+        DataSyncReportAck ack = service.acceptReport(request);
+
+        assertTrue(ack.isAccepted());
+        verify(recoveryPointDao, never()).saveCheckpointIfAbsent(any());
+    }
+
+    @Test
     void persistsNormalizedOffsetSamplesOnlyForStreamingInstances() {
         when(taskInstanceDao.queryByIdForUpdate(42))
                 .thenReturn(TaskInstance.builder()
