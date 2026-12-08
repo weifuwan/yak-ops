@@ -744,7 +744,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
                 instanceActions(task, workflow, ReleaseState.ONLINE, true));
     }
 
-        @Test
+    @Test
     void offlineBatchFailedInstanceOnlyOffersRerun() {
         TaskInstance task = taskInstance(42);
         task.setTaskExecuteType(TaskExecuteType.BATCH);
