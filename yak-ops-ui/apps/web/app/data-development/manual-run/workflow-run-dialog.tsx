@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
   Input,
   Modal,
+  PasswordInput,
+  Textarea,
   Select,
   SelectContent,
   SelectItem,
@@ -40,10 +41,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
-type RunParameter = GlobalParameter & {
-  id: string;
-  isGlobal: boolean;
-};
+
 
 const FAILURE_STRATEGIES: Record<WorkflowFailureStrategy, string> = {
   END: "失败即结束",
@@ -65,14 +63,136 @@ const WARNING_TYPES: Record<WorkflowWarningType, string> = {
   ALL: "成功或失败都通知",
 };
 
-function createGlobalRunParameters(value?: string | null): RunParameter[] {
-  return parseGlobalParameters(value)
-    .filter((parameter) => parameter.direct === "IN")
-    .map((parameter, index) => ({
-      ...parameter,
-      id: "global-" + index + "-" + parameter.prop,
-      isGlobal: true,
-    }));
+function createGlobalRunParameters(value?: string | null): GlobalParameter[] {
+  return parseGlobalParameters(value).filter(
+    (parameter) => parameter.direct === "IN",
+  );
+}
+
+function RunParameterValueInput({
+  parameter,
+  disabled,
+  onChange,
+}: {
+  parameter: GlobalParameter;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const label = parameter.prop || "运行参数";
+
+  if (parameter.sensitive) {
+    return (
+      <PasswordInput
+        size="small"
+        variant="outlined"
+        value={parameter.value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="请输入本次运行值"
+        aria-label={label}
+      />
+    );
+  }
+
+  if (parameter.type === "BOOLEAN") {
+    return (
+      <Select<string>
+        size="small"
+        items={{ true: "true", false: "false" }}
+        value={
+          parameter.value === "true" || parameter.value === "false"
+            ? parameter.value
+            : null
+        }
+        disabled={disabled}
+        onValueChange={(value) => {
+          if (value === "true" || value === "false") onChange(value);
+        }}
+      >
+        <SelectTrigger variant="outlined" aria-label={label}>
+          <SelectValue placeholder="请选择 true / false" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="true">
+            <SelectItemText>true</SelectItemText>
+            <SelectItemIndicator />
+          </SelectItem>
+          <SelectItem value="false">
+            <SelectItemText>false</SelectItemText>
+            <SelectItemIndicator />
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  if (parameter.type === "LIST") {
+    return (
+      <Textarea
+        size="small"
+        variant="outlined"
+        rows={2}
+        className="min-h-[56px] w-full"
+        value={parameter.value}
+        disabled={disabled}
+        onValueChange={(value) => onChange(String(value ?? ""))}
+        placeholder='JSON 数组，例如 ["a","b"]'
+        aria-label={label}
+      />
+    );
+  }
+
+  const inputType =
+    parameter.type === "INTEGER" || parameter.type === "LONG" ||
+    parameter.type === "FLOAT" || parameter.type === "DOUBLE"
+      ? "number"
+      : parameter.type === "DATE"
+        ? "date"
+        : parameter.type === "TIME"
+          ? "time"
+          : parameter.type === "TIMESTAMP"
+            ? "datetime-local"
+            : "text";
+  const placeholder =
+    parameter.type === "INTEGER"
+      ? "请输入整数"
+      : parameter.type === "LONG"
+        ? "请输入长整数"
+        : parameter.type === "FLOAT" || parameter.type === "DOUBLE"
+          ? "请输入数字"
+          : parameter.type === "TIMESTAMP"
+            ? "请选择日期和时间"
+            : parameter.type === "FILE"
+              ? "请输入文件路径"
+              : "请输入本次运行值";
+  const inputValue =
+    parameter.type === "TIMESTAMP"
+      ? parameter.value.replace(" ", "T")
+      : parameter.value;
+
+  return (
+    <Input
+      size="small"
+      variant="outlined"
+      type={inputType}
+      step={
+        parameter.type === "INTEGER" || parameter.type === "LONG" ||
+        parameter.type === "TIME" || parameter.type === "TIMESTAMP"
+          ? 1
+          : "any"
+      }
+      value={inputValue}
+      disabled={disabled}
+      onChange={(event) => {
+        const value = event.target.value;
+        onChange(
+          parameter.type === "TIMESTAMP" ? value.replace("T", " ") : value,
+        );
+      }}
+      placeholder={placeholder}
+      aria-label={label}
+    />
+  );
 }
 
 export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
@@ -86,10 +206,9 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
   const [priority, setPriority] = useState<WorkflowPriority>("MEDIUM");
   const [warningType, setWarningType] = useState<WorkflowWarningType>("NONE");
   const [warningGroupId, setWarningGroupId] = useState<number | undefined>();
-  const [parameters, setParameters] = useState<RunParameter[]>([]);
+  const [parameters, setParameters] = useState<GlobalParameter[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nextParameterId = useRef(0);
   const tenantInitialized = useRef(false);
 
   const initialParameters = useMemo(
@@ -168,7 +287,6 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
       return;
     }
     tenantInitialized.current = false;
-    nextParameterId.current = 0;
     setWorkerGroup("default");
     setTenantCode("default");
     setEnvironmentCode("-1");
@@ -212,35 +330,13 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
     }
   }, [availableEnvironments, environmentCode]);
 
-  const updateParameter = (id: string, patch: Partial<RunParameter>) => {
+  const updateParameter = (index: number, value: string) => {
     setParameters((current) =>
-      current.map((parameter) =>
-        parameter.id === id ? { ...parameter, ...patch } : parameter,
+      current.map((parameter, parameterIndex) =>
+        parameterIndex === index ? { ...parameter, value } : parameter,
       ),
     );
     setError(null);
-  };
-
-  const addParameter = () => {
-    nextParameterId.current += 1;
-    setParameters((current) => [
-      ...current,
-      {
-        id: "custom-" + nextParameterId.current,
-        prop: "",
-        direct: "IN",
-        type: "VARCHAR",
-        value: "",
-        sensitive: false,
-        isGlobal: false,
-      },
-    ]);
-  };
-
-  const removeParameter = (id: string) => {
-    setParameters((current) =>
-      current.filter((parameter) => parameter.id !== id),
-    );
   };
 
   const run = async () => {
@@ -572,89 +668,47 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
           ) : null}
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="w-fit text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">运行参数</div>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={addParameter}
-                isDisabled={running}
-              >
-                <Plus size={13} />
-                添加参数
-              </Button>
+            <div className="text-[13px] font-medium leading-5 text-[var(--yak-components-field-label)]">
+              运行参数
             </div>
 
             {parameters.length === 0 ? (
-              <div className="py-3 text-center text-xs text-[#98a2b3]">
-                暂无输入参数
+              <div className="rounded-md border border-dashed border-[#e5e7eb] px-3 py-5 text-center">
+                <div className="text-xs text-[#667085]">暂无输入参数</div>
+                <div className="mt-1 text-[11px] text-[#98a2b3]">
+                  请先在全局参数中添加 IN 参数
+                </div>
               </div>
             ) : (
-              <div className="space-y-2">
-                {parameters.map((parameter) => (
-                  <div
-                    key={parameter.id}
-                    className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_28px] items-center gap-2"
-                  >
-                    <div className="min-w-0">
-                      {parameter.isGlobal ? (
-                        <div className="flex h-8 items-center truncate rounded-md border border-[#e5e7eb] bg-[#f8f9fb] px-2 text-xs text-[#344054]">
-                          {parameter.prop}
-                        </div>
-                      ) : (
-                        <Input
-                          size="small"
-                          variant="outlined"
-                          value={parameter.prop}
-                          placeholder="参数名"
-                          disabled={running}
-                          onChange={(event) =>
-                            updateParameter(parameter.id, {
-                              prop: event.target.value,
-                            })
-                          }
-                        />
-                      )}
-                      <div className="mt-1 text-[10px] leading-4 text-[#98a2b3]">
-                        {parameter.type}
-                        {parameter.sensitive ? " · 敏感" : ""}
-                      </div>
-                    </div>
-
-                    <Input
-                      size="small"
-                      variant="outlined"
-                      type={parameter.sensitive ? "password" : "text"}
-                      value={parameter.value}
-                      placeholder="参数值"
-                      disabled={running}
-                      onFocus={(event) => {
-                        if (parameter.sensitive) event.currentTarget.select();
-                      }}
-                      onChange={(event) =>
-                        updateParameter(parameter.id, {
-                          value: event.target.value,
-                        })
-                      }
-                    />
-
-                    {parameter.isGlobal ? (
-                      <span />
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="!px-1"
-                        title="删除参数"
-                        aria-label="删除参数"
-                        isDisabled={running}
-                        onClick={() => removeParameter(parameter.id)}
+              <div className="overflow-hidden rounded-md border border-[#e5e7eb]">
+                <div className="grid grid-cols-[minmax(0,1fr)_64px_minmax(0,1.2fr)] items-center gap-2 bg-[#f8f9fb] px-3 py-2 text-[11px] font-medium text-[#7c8796]">
+                  <span>参数名</span>
+                  <span>类型</span>
+                  <span>本次运行值</span>
+                </div>
+                <div className="divide-y divide-[#edf0f3]">
+                  {parameters.map((parameter, index) => (
+                    <div
+                      key={parameter.prop + "-" + index}
+                      className="grid grid-cols-[minmax(0,1fr)_64px_minmax(0,1.2fr)] items-center gap-2 px-3 py-2"
+                    >
+                      <div
+                        className="min-w-0 truncate text-xs font-medium text-[#344054]"
+                        title={parameter.prop}
                       >
-                        <Trash2 size={14} />
-                      </Button>
-                    )}
-                  </div>
-                ))}
+                        {parameter.prop || "-"}
+                      </div>
+                      <span className="inline-flex h-5 w-fit items-center rounded bg-[#f2f4f7] px-1.5 text-[10px] text-[#667085]">
+                        {parameter.type}
+                      </span>
+                      <RunParameterValueInput
+                        parameter={parameter}
+                        disabled={running}
+                        onChange={(value) => updateParameter(index, value)}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
