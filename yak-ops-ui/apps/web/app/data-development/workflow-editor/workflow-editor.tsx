@@ -212,13 +212,13 @@ function WorkflowEditorShell({
     (state) => state.state === "FAILURE",
   ).length;
   const executionRunningCount = executionNodeStates.filter(
-    (state) => ["SUBMITTED_SUCCESS", "RUNNING_EXECUTION", "DISPATCH", "DELAY_EXECUTION"].includes(state.state),
+    (state) => ["SUBMITTED_SUCCESS", "RUNNING_EXECUTION", "DISPATCH", "DELAY_EXECUTION", "WAITING_THREAD"].includes(state.state),
   ).length;
   const executionPausedCount = executionNodeStates.filter(
-    (state) => state.state === "PAUSE",
+    (state) => state.state === "PAUSE" || state.state === "READY_PAUSE",
   ).length;
   const executionStoppedCount = executionNodeStates.filter(
-    (state) => state.state === "KILL" || state.state === "STOP",
+    (state) => state.state === "KILL" || state.state === "STOP" || state.state === "READY_STOP",
   ).length;
   const executionSkippedCount = executionNodeStates.filter(
     (state) => state.state === "SKIPPED",
@@ -414,7 +414,7 @@ function WorkflowEditorShell({
             <div className="hidden items-center gap-2 text-[10px] lg:flex 2xl:gap-3 2xl:text-[11px]">
               <span className="text-[#25834b]">成功 {executionSuccessCount}</span>
               <span className="text-[#cf4a43]">失败 {executionFailureCount}</span>
-              <span className="text-[#3568c8]">运行中 {executionRunningCount}</span>
+              <span className="text-[#3568c8]">进行中 {executionRunningCount}</span>
               <span className="text-[#a56b12]">已暂停 {executionPausedCount}</span>
               <span className="text-[#8b93a1]">已停止 {executionStoppedCount}</span>
               <span className="text-[#8b93a1]">已跳过 {executionSkippedCount}</span>
