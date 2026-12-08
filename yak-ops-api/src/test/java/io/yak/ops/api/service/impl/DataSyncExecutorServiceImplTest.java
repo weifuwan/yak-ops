@@ -77,7 +77,7 @@ class DataSyncExecutorServiceImplTest {
         verify(executorService, never()).controlWorkflowInstance(any(), anyInt(), any());
     }
 
-        @Test
+    @Test
     void offlineResumeIsRejected() {
         ServiceException error = assertThrows(ServiceException.class,
                 () -> executor.execute(new User(), offlineInstance(), workflow(34), null,
