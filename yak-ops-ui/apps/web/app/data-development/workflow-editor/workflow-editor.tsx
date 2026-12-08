@@ -34,7 +34,12 @@ import {
 } from "./store/workflow-store";
 import type { WorkflowCanvasEdge, WorkflowCanvasNode } from "./types";
 import type { PanelKey } from "./panels/workflow-side-panel/shared/types";
-import { formatDuration, statusClass, statusLabel } from "./panels/workflow-side-panel/shared/utils";
+import {
+  formatDuration,
+  isExecutionActiveState,
+  statusClass,
+  statusLabel,
+} from "./panels/workflow-side-panel/shared/utils";
 import { useWorkflowSidePanelController } from "./panels/workflow-side-panel/hooks/useWorkflowSidePanelController";
 import { WorkflowToolbar } from "./toolbar/workflow-toolbar";
 import { WorkflowSidePanel } from "./panels/workflow-side-panel";
@@ -422,6 +427,7 @@ function WorkflowEditorShell({
                 executionInstance?.duration,
                 executionInstance?.startTime,
                 executionInstance?.endTime,
+                isExecutionActiveState(executionInstance?.state),
               )}
             </div>
           </div>
