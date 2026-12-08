@@ -130,7 +130,7 @@ public final class JdbcSplitEnumerator
             JdbcSourceSplit split = pollPending(reader);
             if (split == null) {
                 if (!enumerationCompleted) {
-                    return;
+                    continue;
                 }
                 readers.remove();
                 if (noMoreSplitsReaders.add(reader)) {
