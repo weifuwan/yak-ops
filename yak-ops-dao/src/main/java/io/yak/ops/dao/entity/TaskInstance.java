@@ -84,6 +84,9 @@ public class TaskInstance implements Serializable {
     private Flag flag;
 
     @TableField(exist = false)
+    private Boolean currentAttempt;
+
+    @TableField(exist = false)
     private String duration;
 
     private int maxRetryTimes;
