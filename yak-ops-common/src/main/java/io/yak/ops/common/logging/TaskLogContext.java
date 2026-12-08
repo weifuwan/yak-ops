@@ -22,7 +22,6 @@ public final class TaskLogContext {
 
     public static Scope openTask(Integer workflowInstanceId, int taskInstanceId, String logPath) {
         Map<String, String> context = capture();
-        context.remove(WORKFLOW_INSTANCE_ID);
         context.remove(TASK_INSTANCE_ID);
         context.remove(TASK_INSTANCE_LOG_FULL_PATH);
         context.remove(FLINK_JOB_ID);
