@@ -418,6 +418,7 @@ public class ExecutionCoordinator {
                         current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), firstFailure);
             }
         } finally {
+            DataSyncExecutionMetricsRegistry.remove(current.getJobId());
             handle = null;
         }
     }

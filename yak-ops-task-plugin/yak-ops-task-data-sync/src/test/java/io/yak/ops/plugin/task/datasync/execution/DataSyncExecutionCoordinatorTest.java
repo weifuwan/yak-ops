@@ -521,20 +521,6 @@ class DataSyncExecutionCoordinatorTest {
                 .sinkTable("target_db.orders_target")
                 .build();
 
-        TableMetrics partialTable = TableMetrics.builder()
-                .sourceTable("source_db.orders")
-                .sinkTable("target_db.orders_target")
-                .metricsState("PARTIAL")
-                .readRecords(0L)
-                .committedRecords(0L)
-                .build();
-        ExecutionSnapshot partial = ExecutionSnapshot.builder()
-                .readRecords(0L)
-                .committedRecords(0L)
-                .metricsState("PARTIAL")
-                .collectedAt(200L)
-                .tables(Collections.singletonList(partialTable))
-                .build();
         TableMetrics availableTable = TableMetrics.builder()
                 .sourceTable("source_db.orders")
                 .sinkTable("target_db.orders_target")
