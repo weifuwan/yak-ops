@@ -99,6 +99,14 @@ public interface TaskInstanceMapper extends BaseMapper<TaskInstance> {
                                                   @Param("states") int[] states,
                                                   @Param("taskExecuteType") TaskExecuteType taskExecuteType);
 
+    IPage<TaskInstance> queryDataSyncExecutionAttempts(
+            IPage<TaskInstance> page,
+            @Param("projectCode") long projectCode,
+            @Param("taskType") String taskType,
+            @Param("taskCode") Long taskCode,
+            @Param("states") int[] states,
+            @Param("taskExecuteType") TaskExecuteType taskExecuteType);
+
     IPage<TaskInstance> queryTaskInstanceListPaging(IPage<TaskInstance> page,
                                                     @Param("projectCode") Long projectCode,
                                                     @Param("workflowInstanceId") Integer workflowInstanceId,
