@@ -279,10 +279,10 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     @Override
     public DataSyncInstanceVO getInstance(User user, long projectCode, int instanceId) {
         TaskInstance instance = requireInstance(user, projectCode, instanceId);
-        List<TaskInstance> latestAttempts = taskInstanceDao.queryLatestByTaskCodes(
-                projectCode, TASK_TYPE, Collections.singletonList(instance.getTaskCode()), null);
-        instance.setCurrentAttempt(!latestAttempts.isEmpty()
-                && Objects.equals(latestAttempts.get(0).getId(), instance.getId()));
+        TaskInstance latestAttempt = taskInstanceDao.queryByWorkflowInstanceIdAndTaskCode(
+                instance.getWorkflowInstanceId(), instance.getTaskCode());
+        instance.setCurrentAttempt(latestAttempt != null
+                && Objects.equals(latestAttempt.getId(), instance.getId()));
         return toInstanceVOs(Collections.singletonList(instance)).get(0);
     }
 
