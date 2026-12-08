@@ -7,6 +7,7 @@ import io.yak.ops.dao.BaseDaoTest;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.entity.WorkflowInstance;
+import io.yak.ops.dao.model.DataSyncExecutionDailyRow;
 import io.yak.ops.dao.model.TaskInstanceStatusCountDto;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 
