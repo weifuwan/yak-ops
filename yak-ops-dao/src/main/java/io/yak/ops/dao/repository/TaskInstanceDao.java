@@ -111,6 +111,10 @@ public interface TaskInstanceDao extends IDao<TaskInstance> {
                                                   String taskType, Long taskCode, int[] states,
                                                   TaskExecuteType taskExecuteType);
 
+    IPage<TaskInstance> queryDataSyncExecutionAttempts(IPage<TaskInstance> page, long projectCode,
+                                                        String taskType, Long taskCode, int[] states,
+                                                        TaskExecuteType taskExecuteType);
+
     IPage<TaskInstance> queryTaskInstanceListPaging(IPage<TaskInstance> page,
                                                     Long projectCode,
                                                     Integer workflowInstanceId,
