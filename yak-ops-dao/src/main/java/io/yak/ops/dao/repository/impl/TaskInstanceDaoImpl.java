@@ -209,6 +209,14 @@ public class TaskInstanceDaoImpl extends BaseDao<TaskInstance, TaskInstanceMappe
     }
 
     @Override
+    public IPage<TaskInstance> queryDataSyncExecutionAttempts(
+            IPage<TaskInstance> page, long projectCode, String taskType, Long taskCode,
+            int[] states, TaskExecuteType taskExecuteType) {
+        return mybatisMapper.queryDataSyncExecutionAttempts(
+                page, projectCode, taskType, taskCode, states, taskExecuteType);
+    }
+
+    @Override
     public IPage<TaskInstance> queryTaskInstanceListPaging(IPage<TaskInstance> page,
                                                            Long projectCode,
                                                            Integer workflowInstanceId,
