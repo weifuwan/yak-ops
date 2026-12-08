@@ -212,13 +212,20 @@ function WorkflowEditorShell({
     (state) => state.state === "FAILURE",
   ).length;
   const executionRunningCount = executionNodeStates.filter(
-    (state) => ["SUBMITTED_SUCCESS", "RUNNING_EXECUTION", "DISPATCH", "DELAY_EXECUTION", "WAITING_THREAD"].includes(state.state),
+    (state) =>
+      [
+        "SUBMITTED_SUCCESS",
+        "RUNNING_EXECUTION",
+        "DISPATCH",
+        "DELAY_EXECUTION",
+        "WAITING_THREAD",
+      ].includes(state.state),
   ).length;
   const executionPausedCount = executionNodeStates.filter(
-    (state) => state.state === "PAUSE" || state.state === "READY_PAUSE",
+    (state) => ["PAUSE", "READY_PAUSE"].includes(state.state),
   ).length;
   const executionStoppedCount = executionNodeStates.filter(
-    (state) => state.state === "KILL" || state.state === "STOP" || state.state === "READY_STOP",
+    (state) => ["KILL", "STOP", "READY_STOP"].includes(state.state),
   ).length;
   const executionSkippedCount = executionNodeStates.filter(
     (state) => state.state === "SKIPPED",
