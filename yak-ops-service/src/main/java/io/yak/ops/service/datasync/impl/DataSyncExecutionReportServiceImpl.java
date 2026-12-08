@@ -65,15 +65,49 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
     public DataSyncReportAck acceptReport(DataSyncReportRequest request) {
         String validationError = validate(request);
         if (validationError != null) {
+            log.warn(
+                    "Rejected invalid data sync report, executionId={}, taskInstanceId={}, sequence={}, reason={}",
+                    request == null ? null : request.getExecutionId(),
+                    request == null ? null : request.getTaskInstanceId(),
+                    request == null ? null : request.getSequence(),
+                    validationError);
             return DataSyncReportAck.rejected("REJECTED", 0L, validationError);
         }
+        log.info(
+                "Received data sync report for persistence, executionId={}, taskInstanceId={}, jobId={}, sequence={}, reportType={}, executionState={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tableCount={}, tables={}",
+                request.getExecutionId(),
+                request.getTaskInstanceId(),
+                request.getJobId(),
+                request.getSequence(),
+                request.getReportType(),
+                request.getExecutionState(),
+                request.getMetricsState(),
+                request.getSummary().getReadRecords(),
+                request.getSummary().getSnapshotRecords(),
+                request.getSummary().getIncrementalRecords(),
+                request.getSummary().getCommittedRecords(),
+                request.getTables() == null ? 0 : request.getTables().size(),
+                request.getTables());
 
         TaskInstance taskInstance = taskInstanceDao.queryByIdForUpdate(request.getTaskInstanceId());
         if (taskInstance == null || !TASK_TYPE.equals(taskInstance.getTaskType())) {
             return DataSyncReportAck.rejected("REJECTED", 0L, "Task instance is not a DATA_SYNC task");
         }
 
+        log.info(
+                "Loaded task instance for data sync report, taskInstanceId={}, taskType={}, executeType={}, projectCode={}",
+                taskInstance.getId(),
+                taskInstance.getTaskType(),
+                taskInstance.getTaskExecuteType(),
+                taskInstance.getProjectCode());
         DataSyncExecutionReport report = executionReportDao.queryByExecutionId(request.getExecutionId());
+        log.info(
+                "Loaded existing data sync report row, executionId={}, rowFound={}, rowId={}, latestSequence={}, finalized={}",
+                request.getExecutionId(),
+                report != null,
+                report == null ? null : report.getId(),
+                report == null ? null : report.getLatestSequence(),
+                report == null ? null : report.getFinalized());
         if (report != null
                 && (!Objects.equals(report.getTaskInstanceId(), request.getTaskInstanceId())
                         || !Objects.equals(report.getJobId(), request.getJobId()))) {
@@ -127,11 +161,26 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             report.setFinalized(false);
         }
 
+        int reportAffectedRows;
+        String reportWriteOperation;
         if (report.getId() == null) {
-            executionReportDao.insert(report);
+            reportAffectedRows = executionReportDao.insert(report);
+            reportWriteOperation = "INSERT";
         } else {
-            executionReportDao.updateById(report);
+            reportAffectedRows = executionReportDao.updateById(report);
+            reportWriteOperation = "UPDATE";
         }
+        log.info(
+                "Wrote data sync execution report row, operation={}, affectedRows={}, rowId={}, executionId={}, taskInstanceId={}, sequence={}, reportType={}, metricsState={}, summaryJsonLength={}",
+                reportWriteOperation,
+                reportAffectedRows,
+                report.getId(),
+                request.getExecutionId(),
+                request.getTaskInstanceId(),
+                incomingSequence,
+                request.getReportType(),
+                request.getMetricsState(),
+                summaryJson.length());
 
         upsertTableReports(request, collectedAt, now, finalReport);
         if (incomingSequence > latestSequence) {
@@ -139,6 +188,23 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         }
         persistRecoveryPoint(request, taskInstance, now);
         linkRecoveredExecution(request, taskInstance);
+        if (finalReport) {
+            DataSyncExecutionReport persisted = executionReportDao.queryByExecutionId(request.getExecutionId());
+            List<DataSyncTableReport> persistedTables =
+                    tableReportDao.queryByExecutionId(request.getExecutionId());
+            DataSyncExecutionMetrics persistedSummary = persisted == null
+                    ? null
+                    : JSONUtils.parseObject(persisted.getFinalSnapshotJson(), DataSyncExecutionMetrics.class);
+            log.info(
+                    "Verified final data sync report in database, executionId={}, rowFound={}, rowId={}, finalized={}, finalSequence={}, persistedSummary={}, tableRows={}",
+                    request.getExecutionId(),
+                    persisted != null,
+                    persisted == null ? null : persisted.getId(),
+                    persisted == null ? null : persisted.getFinalized(),
+                    persisted == null ? null : persisted.getFinalSequence(),
+                    persistedSummary,
+                    persistedTables == null ? 0 : persistedTables.size());
+        }
         return DataSyncReportAck.accepted("ACCEPTED", incomingSequence);
     }
 
@@ -146,27 +212,75 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
     public DataSyncExecutionReportDetail getLatestReport(int taskInstanceId) {
         DataSyncExecutionReport report = executionReportDao.queryLatestByTaskInstanceId(taskInstanceId);
         if (report == null) {
+            log.info("No persisted data sync execution report found, taskInstanceId={}", taskInstanceId);
             return null;
         }
 
+        boolean finalized = Boolean.TRUE.equals(report.getFinalized());
+        DataSyncExecutionMetrics latestSnapshot = JSONUtils.parseObject(
+                report.getLatestSnapshotJson(), DataSyncExecutionMetrics.class);
+        DataSyncExecutionMetrics finalSnapshot = JSONUtils.parseObject(
+                report.getFinalSnapshotJson(), DataSyncExecutionMetrics.class);
+        log.info(
+                "Read data sync execution report from database, taskInstanceId={}, executionId={}, rowId={}, executionState={}, metricsState={}, latestSequence={}, finalSequence={}, finalized={}, latestSnapshot={}, finalSnapshot={}",
+                taskInstanceId,
+                report.getExecutionId(),
+                report.getId(),
+                report.getExecutionState(),
+                report.getMetricsState(),
+                report.getLatestSequence(),
+                report.getFinalSequence(),
+                finalized,
+                latestSnapshot,
+                finalSnapshot);
+
         List<DataSyncTableMetrics> tables = new ArrayList<>();
+        List<DataSyncTableReport> persistedTableRows =
+                tableReportDao.queryByExecutionId(report.getExecutionId());
+        log.info(
+                "Read data sync table report rows from database, taskInstanceId={}, executionId={}, rowCount={}, selectedMetrics={}",
+                taskInstanceId,
+                report.getExecutionId(),
+                persistedTableRows == null ? 0 : persistedTableRows.size(),
+                finalized ? "FINAL" : "LATEST");
         List<DataSyncOffsetPoint> latestOffsetPoints =
                 offsetPointDao.queryLatestByExecutionId(report.getExecutionId(), 300);
         List<DataSyncOffsetPoint> offsetPoints = latestOffsetPoints == null
                 ? new ArrayList<>()
                 : new ArrayList<>(latestOffsetPoints);
         Collections.reverse(offsetPoints);
-        boolean finalized = Boolean.TRUE.equals(report.getFinalized());
-        for (DataSyncTableReport tableReport : tableReportDao.queryByExecutionId(report.getExecutionId())) {
+        log.info(
+                "Read data sync offset points from database, executionId={}, pointCount={}",
+                report.getExecutionId(),
+                offsetPoints.size());
+        for (DataSyncTableReport tableReport : persistedTableRows) {
             String metricsJson = finalized
                     ? tableReport.getFinalMetricsJson()
                     : tableReport.getLatestMetricsJson();
             if (StringUtils.isBlank(metricsJson)) {
+                log.warn(
+                        "Data sync table report row has no selected metrics JSON, executionId={}, rowId={}, tableKey={}, selectedMetrics={}",
+                        report.getExecutionId(),
+                        tableReport.getId(),
+                        tableReport.getTableKey(),
+                        finalized ? "FINAL" : "LATEST");
                 continue;
             }
             DataSyncTableMetrics metrics = JSONUtils.parseObject(metricsJson, DataSyncTableMetrics.class);
             if (metrics != null) {
                 tables.add(metrics);
+                log.info(
+                        "Read data sync table metrics from database, executionId={}, rowId={}, sourceTable={}, sinkTable={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, selectedMetrics={}",
+                        report.getExecutionId(),
+                        tableReport.getId(),
+                        metrics.getSourceTable(),
+                        metrics.getSinkTable(),
+                        metrics.getMetricsState(),
+                        metrics.getReadRecords(),
+                        metrics.getSnapshotRecords(),
+                        metrics.getIncrementalRecords(),
+                        metrics.getCommittedRecords(),
+                        finalized ? "FINAL" : "LATEST");
             }
         }
 
@@ -392,6 +506,12 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
             DataSyncReportRequest request, long collectedAt, Date now, boolean finalReport) {
         List<DataSyncTableReport> existingReports =
                 tableReportDao.queryByExecutionId(request.getExecutionId());
+        log.info(
+                "Loaded existing table report rows before persistence, executionId={}, sequence={}, existingRows={}, incomingRows={}",
+                request.getExecutionId(),
+                request.getSequence(),
+                existingReports == null ? 0 : existingReports.size(),
+                request.getTables() == null ? 0 : request.getTables().size());
         int clearedCount = 0;
         for (DataSyncTableReport existing : existingReports) {
             clearedCount += tableReportDao.clearSnapshotFields(
@@ -436,11 +556,30 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
                     report.setFinalMetricsJson(JSONUtils.toJsonString(metrics));
                     report.setFinalCollectedAt(collectedAt);
                 }
+                int affectedRows;
+                String operation;
                 if (report.getId() == null) {
-                    tableReportDao.insert(report);
+                    affectedRows = tableReportDao.insert(report);
+                    operation = "INSERT";
                 } else {
-                    tableReportDao.updateById(report);
+                    affectedRows = tableReportDao.updateById(report);
+                    operation = "UPDATE";
                 }
+                log.info(
+                        "Wrote data sync table metrics row, operation={}, affectedRows={}, rowId={}, executionId={}, sequence={}, reportType={}, sourceTable={}, sinkTable={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}",
+                        operation,
+                        affectedRows,
+                        report.getId(),
+                        request.getExecutionId(),
+                        request.getSequence(),
+                        request.getReportType(),
+                        metrics.getSourceTable(),
+                        metrics.getSinkTable(),
+                        metrics.getMetricsState(),
+                        metrics.getReadRecords(),
+                        metrics.getSnapshotRecords(),
+                        metrics.getIncrementalRecords(),
+                        metrics.getCommittedRecords());
                 upsertedCount++;
             }
         }

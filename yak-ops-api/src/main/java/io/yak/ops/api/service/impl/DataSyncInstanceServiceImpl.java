@@ -70,7 +70,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
@@ -349,7 +351,26 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     public DataSyncExecutionReportVO getInstanceReport(User user, long projectCode, int instanceId) {
         requireInstance(user, projectCode, instanceId);
         DataSyncExecutionReportDetail report = dataSyncExecutionReportService.getLatestReport(instanceId);
-        return toExecutionReportVO(report);
+        log.info(
+                "Loaded data sync instance report for API response, projectCode={}, taskInstanceId={}, reportFound={}, executionId={}, metricsState={}, finalized={}, tableCount={}, tables={}",
+                projectCode,
+                instanceId,
+                report != null,
+                report == null ? null : report.getExecutionId(),
+                report == null ? null : report.getMetricsState(),
+                report == null ? null : report.isFinalized(),
+                report == null || report.getTables() == null ? 0 : report.getTables().size(),
+                report == null ? null : report.getTables());
+        DataSyncExecutionReportVO result = toExecutionReportVO(report);
+        log.info(
+                "Mapped data sync instance report to API VO, taskInstanceId={}, reportFound={}, metricsState={}, finalSnapshot={}, tableCount={}, tables={}",
+                instanceId,
+                result != null,
+                result == null ? null : result.getMetricsState(),
+                result == null ? null : result.getFinalSnapshot(),
+                result == null || result.getTables() == null ? 0 : result.getTables().size(),
+                result == null ? null : result.getTables());
+        return result;
     }
 
     private static DataSyncExecutionReportVO toExecutionReportVO(DataSyncExecutionReportDetail report) {
