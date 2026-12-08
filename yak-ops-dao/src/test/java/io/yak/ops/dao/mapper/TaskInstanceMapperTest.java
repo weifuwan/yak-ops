@@ -156,6 +156,32 @@ public class TaskInstanceMapperTest extends BaseDaoTest {
         }
     }
 
+    @Test
+    public void testQueryDataSyncExecutionAttemptsIncludesSupersededAttempt() {
+        WorkflowInstance workflowInstance = insertProcessInstance();
+        long taskCode = 990003L;
+        TaskInstance previousAttempt = insertDataSyncTaskInstance(
+                workflowInstance.getId(), taskCode, TaskExecutionStatus.KILL, Flag.NO);
+        TaskInstance currentAttempt = insertDataSyncTaskInstance(
+                workflowInstance.getId(), taskCode, TaskExecutionStatus.SUCCESS, Flag.YES);
+
+        try {
+            IPage<TaskInstance> page = taskInstanceMapper.queryDataSyncExecutionAttempts(
+                    new Page<>(1, 10), 1L, "DATA_SYNC", taskCode, null, null);
+
+            Assertions.assertEquals(2, page.getTotal());
+            Assertions.assertEquals(2, page.getRecords().size());
+            Assertions.assertEquals(currentAttempt.getId(), page.getRecords().get(0).getId());
+            Assertions.assertEquals(Flag.YES, page.getRecords().get(0).getFlag());
+            Assertions.assertEquals(previousAttempt.getId(), page.getRecords().get(1).getId());
+            Assertions.assertEquals(Flag.NO, page.getRecords().get(1).getFlag());
+        } finally {
+            taskInstanceMapper.deleteById(currentAttempt.getId());
+            taskInstanceMapper.deleteById(previousAttempt.getId());
+            workflowInstanceMapper.deleteById(workflowInstance.getId());
+        }
+    }
+
     /**
      * test update
      */
