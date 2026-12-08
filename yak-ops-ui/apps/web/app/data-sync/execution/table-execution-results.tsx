@@ -268,7 +268,10 @@ export function TableExecutionResults({
     },
   );
 
-  if (rows.some((row) => row.schema?.failureCode || row.full?.failureCode || row.incremental?.failureCode)) {
+  const hasFailure = rows.some(
+    (row) => row.schema?.failureCode || row.full?.failureCode || row.incremental?.failureCode,
+  );
+  if (hasFailure) {
     columns.push({
       key: "failure",
       title: "失败原因",
@@ -293,26 +296,28 @@ export function TableExecutionResults({
     });
   }
 
-  columns.push(
-    {
-      key: "startTime",
-      title: "开始时间",
-      width: 160,
-      render: () => record.startTime || "—",
-    },
-    {
-      key: "finishTime",
-      title: "完成时间",
-      width: 160,
-      render: () => record.finishTime || "—",
-    },
-    {
-      key: "duration",
-      title: "耗时",
-      width: 80,
-      render: () => duration,
-    },
-  );
+  if (realtime) {
+    columns.push(
+      {
+        key: "startTime",
+        title: "开始时间",
+        width: 160,
+        render: () => record.startTime || "—",
+      },
+      {
+        key: "finishTime",
+        title: "完成时间",
+        width: 160,
+        render: () => record.finishTime || "—",
+      },
+      {
+        key: "duration",
+        title: "耗时",
+        width: 80,
+        render: () => duration,
+      },
+    );
+  }
 
   return (
     <Table
@@ -322,7 +327,8 @@ export function TableExecutionResults({
       size="small"
       scroll={{
         x:
-          (showCdcMetrics ? 1600 : 1180) +
+          (showCdcMetrics ? 1600 : realtime ? 1180 : 560) +
+          (hasFailure ? 120 : 0) +
           (hasSchema ? 150 : 0) +
           (hasFull ? 150 : 0) +
           (hasIncremental ? 150 : 0),
