@@ -24,6 +24,27 @@ class BatchReportBuilderTest {
     private final BatchReportBuilder builder = new BatchReportBuilder();
 
     @Test
+    void reportsReadAndCommittedRowsForOfflineTable() {
+        TableMapping mapping = mapping();
+        ExecutionSnapshot snapshot = ExecutionSnapshot.builder()
+                .tables(List.of(TableMetrics.builder()
+                        .sourceTable(mapping.getSourceTable())
+                        .sinkTable(mapping.getSinkTable())
+                        .readRecords(2006L)
+                        .snapshotRecords(2006L)
+                        .committedRecords(2006L)
+                        .metricsState("AVAILABLE")
+                        .build()))
+                .build();
+
+        DataSyncBatchReport report = builder.build(
+                List.of(mapping), snapshot, ExecutionState.FINISHED);
+
+        assertEquals(Long.valueOf(2006L), report.getTables().get(0).getReadRows());
+        assertEquals(Long.valueOf(2006L), report.getTables().get(0).getCommittedRows());
+    }
+
+    @Test
     void keepsCommittedRowsUnknownWhenCommitAndReadMetricsAreMissing() {
         TableMapping mapping = mapping();
         ExecutionSnapshot snapshot = ExecutionSnapshot.builder()
