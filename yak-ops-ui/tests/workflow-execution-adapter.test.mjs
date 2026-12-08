@@ -170,3 +170,37 @@ test("a node is skipped only when all of its predecessors are skipped", () => {
   const joinNode = result.nodes.find((node) => node.data.taskCode === 4);
   assert.equal(joinNode.data.execution.state, "NOT_STARTED");
 });
+
+test("execution node states keep pause, stop and waiting labels distinct", () => {
+  const states = [
+    ["SUCCESS", "成功", "success"],
+    ["FORCED_SUCCESS", "强制成功", "success"],
+    ["READY_PAUSE", "暂停中", "warning"],
+    ["PAUSE", "已暂停", "warning"],
+    ["READY_STOP", "停止中", "warning"],
+    ["STOP", "已停止", "muted"],
+    ["KILL", "已停止", "muted"],
+    ["WAITING_THREAD", "等待线程", "muted"],
+  ];
+  const graph = {
+    nodes: states.map((_, index) => makeNode(index + 1)),
+    edges: [],
+  };
+  const tasks = states.map(([state], index) => ({
+    id: 400 + index,
+    taskCode: index + 1,
+    name: "task-" + (index + 1),
+    taskType: "SHELL",
+    state,
+  }));
+
+  const result = workflowGraphWithExecution(graph, tasks);
+  const byCode = new Map(result.nodes.map((node) => [node.data.taskCode, node]));
+
+  states.forEach(([state, label, tone], index) => {
+    const execution = byCode.get(index + 1).data.execution;
+    assert.equal(execution.state, state);
+    assert.equal(execution.label, label);
+    assert.equal(execution.tone, tone);
+  });
+});
