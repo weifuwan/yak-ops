@@ -34,7 +34,7 @@ import {
 } from "./store/workflow-store";
 import type { WorkflowCanvasEdge, WorkflowCanvasNode } from "./types";
 import type { PanelKey } from "./panels/workflow-side-panel/shared/types";
-import { statusLabel } from "./panels/workflow-side-panel/shared/utils";
+import { formatDuration, statusClass, statusLabel } from "./panels/workflow-side-panel/shared/utils";
 import { useWorkflowSidePanelController } from "./panels/workflow-side-panel/hooks/useWorkflowSidePanelController";
 import { WorkflowToolbar } from "./toolbar/workflow-toolbar";
 import { WorkflowSidePanel } from "./panels/workflow-side-panel";
@@ -403,33 +403,56 @@ function WorkflowEditorShell({
       {isExecutionMode ? (
         <div className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-[#e5e7eb] bg-white px-4 py-2.5">
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-[#303846]">
-              {executionInstance?.name || dag.workflowDefinition.name} · 历史执行
+            <div className="truncate text-[14px] font-semibold leading-5 text-[#252a32]">
+              {executionInstance?.name || dag.workflowDefinition.name}
             </div>
-            <div className="mt-1 text-[11px] text-[#8b93a1]">
+            <div className="mt-0.5 text-[11px] leading-4 text-[#8b93a1]">
               实例 #{selectedExecutionInstanceId}
               {executionInstance?.workflowDefinitionVersion
                 ? " · V" + executionInstance.workflowDefinitionVersion
                 : ""}
-              {" · "}
-              {executionInstance?.state ? statusLabel(executionInstance.state) : "加载中"}
-              {" · "}
-              {executionInstance?.duration || "-"}
+              {" · 历史执行 · "}
+              {formatDuration(
+                executionInstance?.duration,
+                executionInstance?.startTime,
+                executionInstance?.endTime,
+              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <div className="hidden items-center gap-2 text-[10px] lg:flex 2xl:gap-3 2xl:text-[11px]">
-              <span className="text-[#25834b]">成功 {executionSuccessCount}</span>
-              <span className="text-[#cf4a43]">失败 {executionFailureCount}</span>
-              <span className="text-[#3568c8]">进行中 {executionRunningCount}</span>
-              <span className="text-[#a56b12]">已暂停 {executionPausedCount}</span>
-              <span className="text-[#8b93a1]">已停止 {executionStoppedCount}</span>
-              <span className="text-[#8b93a1]">已跳过 {executionSkippedCount}</span>
+            <span
+              className={
+                "hidden rounded-md px-2 py-1 text-[11px] font-medium lg:inline-flex " +
+                statusClass(executionInstance?.state)
+              }
+            >
+              {executionInstance?.state ? statusLabel(executionInstance.state) : "加载中"}
+            </span>
+            <div className="hidden items-center gap-2 text-[11px] xl:flex">
+              <span className="text-[#8b93a1]">共 {executionNodeStates.length} 个节点</span>
+              {executionSuccessCount > 0 ? (
+                <span className="text-[#25834b]">成功 {executionSuccessCount}</span>
+              ) : null}
+              {executionFailureCount > 0 ? (
+                <span className="text-[#cf4a43]">失败 {executionFailureCount}</span>
+              ) : null}
+              {executionRunningCount > 0 ? (
+                <span className="text-[#315efb]">进行中 {executionRunningCount}</span>
+              ) : null}
+              {executionPausedCount > 0 ? (
+                <span className="text-[#a56b12]">已暂停 {executionPausedCount}</span>
+              ) : null}
+              {executionStoppedCount > 0 ? (
+                <span className="text-[#8b93a1]">已停止 {executionStoppedCount}</span>
+              ) : null}
+              {executionSkippedCount > 0 ? (
+                <span className="text-[#8b93a1]">已跳过 {executionSkippedCount}</span>
+              ) : null}
             </div>
             <button
               type="button"
               onClick={handleExitExecution}
-              className="shrink-0 rounded-md border border-[#dfe3e8] bg-white px-3 py-1.5 text-xs font-medium text-[#475467] transition-colors hover:bg-[#f7f9fc] hover:text-[#303846]"
+              className="shrink-0 cursor-pointer rounded-md border border-[#dfe3e8] bg-white px-3 py-1.5 text-xs font-medium text-[#475467] transition-colors hover:border-[#cbd2dc] hover:bg-[#f7f9fc] hover:text-[#303846]"
             >
               返回设计
             </button>
