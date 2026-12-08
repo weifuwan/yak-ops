@@ -80,7 +80,7 @@ export function useWorkflowSidePanelController({
       await schedule.scheduleQuery.refetch();
       return;
     }
-    if (activePanel === "history" || activePanel === "ops") {
+    if (activePanel === "history") {
       await Promise.all([
         instances.instancesQuery.refetch(),
         instances.selectedInstanceQuery.refetch(),
