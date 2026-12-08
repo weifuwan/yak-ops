@@ -108,7 +108,9 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDB
       "datasource-id": "2",
       "tables": "public.orders,public.customers",
       "scan.fetch-size": 1000,
-      "scan.split-size": 100000
+      "scan.batch-size": 1024,
+      "scan.split-size": 100000,
+      "scan.query-timeout": 0
     },
     "sink": {
       "type": "jdbc",
@@ -136,7 +138,7 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDB
 }
 ```
 
-- JDBC Source 使用 `scan.fetch-size`（默认 1000）和 `scan.split-size`（默认 100000）。
+- JDBC Source 使用 `scan.fetch-size`（默认 1000，JDBC Driver 抓取提示）、`scan.batch-size`（默认 1024，Flink Reader 输出批次）、`scan.split-size`（默认 100000）和 `scan.query-timeout`（秒，默认 0 表示不限制）。
 - 单列数值型主键自动范围分片；无主键、复合主键或非数值主键退化为单 Split。
 - 字段增减、过滤、主键声明全部复用现有 `transform.projection` / `transform.filter` / `transform.primary-keys`，不要在 Source 配置中重复声明字段映射。
 - JDBC Source 是 Bounded Source，不得配置 `scan.startup.mode`、CDC chunk key 或 Streaming runtime mode。
