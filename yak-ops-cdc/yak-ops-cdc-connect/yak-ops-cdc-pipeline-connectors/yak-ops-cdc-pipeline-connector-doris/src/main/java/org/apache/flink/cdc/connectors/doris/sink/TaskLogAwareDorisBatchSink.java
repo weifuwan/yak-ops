@@ -42,6 +42,8 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
         if (context == null || context.getJobInfo() == null || context.getJobInfo().getJobId() == null) {
             return;
         }
-        TaskLogRegistry.registerClassLoader(classLoader, context.getJobInfo().getJobId().toHexString());
+        String jobId = context.getJobInfo().getJobId().toHexString();
+        TaskLogRegistry.registerClassLoader(classLoader, jobId);
+        TaskLogRegistry.registerClassLoader(Thread.currentThread().getContextClassLoader(), jobId);
     }
 }
