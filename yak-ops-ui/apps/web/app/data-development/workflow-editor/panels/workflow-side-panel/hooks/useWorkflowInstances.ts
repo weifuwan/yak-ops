@@ -81,6 +81,11 @@ export function useWorkflowInstances({
     enabled: Boolean(
       workspaceId && (activePanel === "history" || activePanel === "ops"),
     ),
+    refetchInterval: () =>
+      isPageVisible && (activePanel === "history" || activePanel === "ops")
+        ? 5000
+        : false,
+    refetchIntervalInBackground: false,
   });
 
   const selectedInstanceQuery = useQuery({
