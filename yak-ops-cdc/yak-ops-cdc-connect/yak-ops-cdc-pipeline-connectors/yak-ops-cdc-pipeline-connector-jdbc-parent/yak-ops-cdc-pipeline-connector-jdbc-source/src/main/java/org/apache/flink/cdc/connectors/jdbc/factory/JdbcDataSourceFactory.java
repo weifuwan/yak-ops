@@ -37,7 +37,9 @@ public final class JdbcDataSourceFactory implements DataSourceFactory {
                         JdbcSourceOptions.USERNAME,
                         JdbcSourceOptions.PASSWORD,
                         JdbcSourceOptions.FETCH_SIZE,
-                        JdbcSourceOptions.SPLIT_SIZE));
+                        JdbcSourceOptions.BATCH_SIZE,
+                        JdbcSourceOptions.SPLIT_SIZE,
+                        JdbcSourceOptions.QUERY_TIMEOUT));
     }
 
     @Override
@@ -70,7 +72,9 @@ public final class JdbcDataSourceFactory implements DataSourceFactory {
                         source.get(JdbcSourceOptions.PASSWORD),
                         selectedTables,
                         source.get(JdbcSourceOptions.FETCH_SIZE),
+                        source.get(JdbcSourceOptions.BATCH_SIZE),
                         source.get(JdbcSourceOptions.SPLIT_SIZE),
+                        source.get(JdbcSourceOptions.QUERY_TIMEOUT),
                         parallelism);
         return new JdbcDataSource(config);
     }
