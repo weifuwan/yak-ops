@@ -3,7 +3,7 @@ package io.yak.ops.plugin.task.datasync.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 
 import java.util.Map;
 

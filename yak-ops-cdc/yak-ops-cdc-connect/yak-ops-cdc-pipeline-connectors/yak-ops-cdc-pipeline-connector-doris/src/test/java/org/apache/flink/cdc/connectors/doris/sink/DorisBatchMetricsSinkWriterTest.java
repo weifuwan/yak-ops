@@ -3,7 +3,7 @@ package org.apache.flink.cdc.connectors.doris.sink;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.data.GenericRecordData;
 import org.apache.flink.cdc.common.event.DataChangeEvent;
