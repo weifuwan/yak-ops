@@ -105,6 +105,5 @@ export const PANEL_ITEMS: Array<{
   { key: "schedule", label: "调度配置" },
   { key: "history", label: "运行历史" },
   { key: "versions", label: "版本" },
-  { key: "ops", label: "运维" },
 ];
 
