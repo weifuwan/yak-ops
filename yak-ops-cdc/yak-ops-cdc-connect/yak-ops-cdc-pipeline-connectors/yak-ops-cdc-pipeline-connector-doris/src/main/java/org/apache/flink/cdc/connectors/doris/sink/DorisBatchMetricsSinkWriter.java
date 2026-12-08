@@ -12,8 +12,12 @@ import org.apache.flink.metrics.MetricGroup;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+
+import lombok.extern.slf4j.Slf4j;
 
 /** Adds table-level committed-row metrics after the Doris batch writer flushes successfully. */
+@Slf4j
 final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
 
     private static final String COMMITTED_RECORDS = "numCommittedRecords";
@@ -23,53 +27,113 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     private final Counter executionCommittedRecords;
     private final Map<TableId, Counter> tableCommittedRecords = new LinkedHashMap<>();
     private final Map<TableId, Long> pendingRows = new LinkedHashMap<>();
+    private final AtomicLong dataChangeEvents = new AtomicLong();
+    private final AtomicLong nonEventElements = new AtomicLong();
+    private final AtomicLong totalCommittedRows = new AtomicLong();
 
     DorisBatchMetricsSinkWriter(SinkWriter<IN> delegate, MetricGroup metricGroup) {
         this.delegate = delegate;
         this.metricGroup = metricGroup;
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
+        if (metricGroup == null) {
+            log.warn("Doris batch metrics writer created without a Flink metric group");
+        } else {
+            log.info("Doris batch metrics writer initialized, metricGroup={}", metricGroup);
+        }
     }
 
     @Override
     public void write(IN element, Context context) throws IOException, InterruptedException {
         delegate.write(element, context);
-        if (executionCommittedRecords == null || !(element instanceof Event)) {
+        if (!(element instanceof Event)) {
+            long count = nonEventElements.incrementAndGet();
+            if (count == 1L || count % 1_000L == 0L) {
+                log.warn(
+                        "Doris batch sink received a non-CDC element, elementType={}, count={}, metricsEnabled={}",
+                        element == null ? null : element.getClass().getName(),
+                        count,
+                        executionCommittedRecords != null);
+            }
+            return;
+        }
+        if (executionCommittedRecords == null) {
             return;
         }
 
         Event event = (Event) element;
-        TableId tableId = null;
         if (event instanceof DataChangeEvent) {
-            tableId = ((DataChangeEvent) event).tableId();
-            pendingRows.merge(tableId, 1L, Long::sum);
-        } else if (event instanceof SchemaChangeEvent) {
-            tableId = ((SchemaChangeEvent) event).tableId();
-        }
-        if (tableId != null) {
+            TableId tableId = ((DataChangeEvent) event).tableId();
+            if (tableId == null) {
+                log.warn("Doris batch sink received a data change event without a table id");
+                return;
+            }
+            long tablePending = pendingRows.merge(tableId, 1L, Long::sum);
+            long total = dataChangeEvents.incrementAndGet();
             tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+            if (total == 1L || total % 1_000L == 0L) {
+                log.info(
+                        "Doris batch sink received CDC row, tableId={}, totalDataChangeEvents={}, pendingRowsForTable={}",
+                        tableId,
+                        total,
+                        tablePending);
+            }
+        } else if (event instanceof SchemaChangeEvent) {
+            TableId tableId = ((SchemaChangeEvent) event).tableId();
+            if (tableId != null) {
+                tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+            }
+            log.info("Doris batch sink received schema event, eventType={}, tableId={}",
+                    event.getClass().getSimpleName(), tableId);
+        } else {
+            log.debug("Doris batch sink received unsupported CDC event type={}",
+                    event.getClass().getName());
         }
     }
 
     @Override
     public void flush(boolean endOfInput) throws IOException, InterruptedException {
-        delegate.flush(endOfInput);
-        if (executionCommittedRecords == null || pendingRows.isEmpty()) {
-            return;
+        long pendingBeforeFlush = pendingRows.values().stream().mapToLong(Long::longValue).sum();
+        log.info(
+                "Doris batch sink flush started, endOfInput={}, pendingRows={}, totalDataChangeEvents={}",
+                endOfInput,
+                pendingRows,
+                dataChangeEvents.get());
+        try {
+            delegate.flush(endOfInput);
+        } catch (IOException | InterruptedException exception) {
+            log.error(
+                    "Doris batch sink flush failed, endOfInput={}, pendingRows={}, totalDataChangeEvents={}",
+                    endOfInput,
+                    pendingRows,
+                    dataChangeEvents.get(),
+                    exception);
+            throw exception;
         }
 
         long committedRows = 0L;
-        for (Map.Entry<TableId, Long> entry : pendingRows.entrySet()) {
-            Counter tableCounter = tableCommittedRecords.get(entry.getKey());
-            if (tableCounter != null) {
-                tableCounter.inc(entry.getValue());
-                committedRows += entry.getValue();
+        if (executionCommittedRecords != null) {
+            for (Map.Entry<TableId, Long> entry : pendingRows.entrySet()) {
+                Counter tableCounter = tableCommittedRecords.get(entry.getKey());
+                if (tableCounter != null) {
+                    tableCounter.inc(entry.getValue());
+                    committedRows += entry.getValue();
+                }
+            }
+            if (committedRows > 0L) {
+                executionCommittedRecords.inc(committedRows);
             }
         }
-        if (committedRows > 0L) {
-            executionCommittedRecords.inc(committedRows);
-        }
         pendingRows.clear();
+        long totalCommitted = totalCommittedRows.addAndGet(committedRows);
+        log.info(
+                "Doris batch sink flush succeeded, endOfInput={}, pendingRowsBeforeFlush={}, committedRows={}, totalCommittedRows={}, totalDataChangeEvents={}, metricsEnabled={}",
+                endOfInput,
+                pendingBeforeFlush,
+                committedRows,
+                totalCommitted,
+                dataChangeEvents.get(),
+                executionCommittedRecords != null);
     }
 
     @Override
@@ -79,7 +143,29 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
 
     @Override
     public void close() throws Exception {
-        delegate.close();
+        long pending = pendingRows.values().stream().mapToLong(Long::longValue).sum();
+        log.info(
+                "Closing Doris batch metrics writer, pendingRows={}, totalDataChangeEvents={}, totalCommittedRows={}",
+                pendingRows,
+                dataChangeEvents.get(),
+                totalCommittedRows.get());
+        try {
+            delegate.close();
+            if (pending > 0L) {
+                log.warn(
+                        "Doris batch metrics writer closed with rows not counted by a successful wrapper flush, pendingRows={}, pendingTotal={}",
+                        pendingRows,
+                        pending);
+            } else {
+                log.info(
+                        "Doris batch metrics writer closed, totalDataChangeEvents={}, totalCommittedRows={}",
+                        dataChangeEvents.get(),
+                        totalCommittedRows.get());
+            }
+        } catch (Exception exception) {
+            log.error("Doris batch metrics writer close failed, pendingRows={}", pendingRows, exception);
+            throw exception;
+        }
     }
 
     private Counter registerTableCounter(TableId tableId) {

@@ -42,7 +42,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 
+import lombok.extern.slf4j.Slf4j;
+
 /** Executes one JDBC split at a time and returns bounded batches to Flink's split fetcher. */
+@Slf4j
 public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSourceSplit> {
 
     private static final int CONNECTION_CHECK_TIMEOUT_SECONDS = 5;
@@ -57,6 +60,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
     private ResultSet resultSet;
     private boolean cursorTransaction;
     private boolean schemaEmitted;
+    private long currentSplitReadRows;
     private int keyIndex = -1;
     private volatile boolean closed;
     private volatile boolean wakeupRequested;
@@ -106,6 +110,15 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 batchRecords++;
             }
 
+            if (batchRecords > 0) {
+                currentSplitReadRows += batchRecords;
+                log.info(
+                        "JDBC source split fetched rows, table={}, splitId={}, batchRows={}, totalSplitRows={}",
+                        currentSplit.getTableId(),
+                        currentSplit.splitId(),
+                        batchRecords,
+                        currentSplitReadRows);
+            }
             if (!records.isEmpty()) {
                 return JdbcRecords.forRecords(currentSplit.splitId(), records);
             }
@@ -127,6 +140,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
     }
 
     private void openSplit(JdbcSourceSplit split) throws SQLException {
+        currentSplitReadRows = 0L;
         if (connection == null || !isConnectionValid(connection)) {
             closeConnection();
             connection = JdbcSourceConnectionFactory.openConnection(config);
@@ -193,7 +207,21 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
         for (int i = 0; i < parameters.size(); i++) {
             statement.setBigDecimal(i + 1, parameters.get(i));
         }
+        log.info(
+                "Opening JDBC source split, table={}, splitId={}, fetchSize={}, splitColumn={}, lowerBound={}, upperBound={}, lastReadValue={}, sql={}",
+                split.getTableId(),
+                split.splitId(),
+                config.getFetchSize(),
+                split.getSplitColumn(),
+                split.getLowerBound(),
+                split.getUpperBound(),
+                split.getLastReadValue(),
+                sql);
         resultSet = statement.executeQuery();
+        log.info(
+                "Opened JDBC source split, table={}, splitId={}",
+                split.getTableId(),
+                split.splitId());
         keyIndex =
                 split.getSplitColumn() == null
                         ? -1
@@ -233,6 +261,8 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
     }
 
     private void closeCurrentSplit(boolean commit) throws SQLException {
+        JdbcSourceSplit finishedSplit = currentSplit;
+        long splitReadRows = currentSplitReadRows;
         SQLException failure = null;
         if (resultSet != null) {
             try {
@@ -283,9 +313,28 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
             dialect = null;
         }
 
+        if (finishedSplit != null) {
+            if (commit && failure == null) {
+                log.info(
+                        "JDBC source split completed, table={}, splitId={}, readRows={}",
+                        finishedSplit.getTableId(),
+                        finishedSplit.splitId(),
+                        splitReadRows);
+            } else {
+                log.warn(
+                        "JDBC source split closed before successful completion, table={}, splitId={}, readRows={}, commitRequested={}",
+                        finishedSplit.getTableId(),
+                        finishedSplit.splitId(),
+                        splitReadRows,
+                        commit,
+                        failure);
+            }
+        }
+
         resultSet = null;
         statement = null;
         currentSplit = null;
+        currentSplitReadRows = 0L;
         cursorTransaction = false;
         schemaEmitted = false;
         keyIndex = -1;
