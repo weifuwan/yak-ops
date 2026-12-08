@@ -114,7 +114,8 @@ public final class JdbcSplitEnumerator
                                 tableId,
                                 schema,
                                 config.getSplitSize(),
-                                config.getParallelism()));
+                                config.getParallelism(),
+                                config.getQueryTimeoutSeconds()));
             }
         }
         return splits;
