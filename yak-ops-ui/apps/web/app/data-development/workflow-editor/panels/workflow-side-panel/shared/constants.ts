@@ -55,6 +55,7 @@ export const WORKFLOW_STATES: Record<string, string> = {
 
 export const TASK_STATES: Record<string, string> = {
   SUBMITTED_SUCCESS: "已提交",
+  DISPATCH: "待调度",
   RUNNING_EXECUTION: "运行中",
   DELAY_EXECUTION: "等待执行",
   READY_PAUSE: "暂停中",
@@ -63,7 +64,8 @@ export const TASK_STATES: Record<string, string> = {
   STOP: "已停止",
   FAILURE: "运行失败",
   SUCCESS: "已完成",
-  NEED_FAULT_TOLERANCE: "容错中",
+  FORCED_SUCCESS: "强制成功",
+  NEED_FAULT_TOLERANCE: "待容错",
   KILL: "已终止",
   WAITING_THREAD: "等待线程",
 };
