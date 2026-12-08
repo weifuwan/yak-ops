@@ -145,7 +145,19 @@ export function formatDuration(
   endTime?: string | null,
   isRunning = false,
 ): string {
-  if (duration?.trim()) return duration;
+  if (duration?.trim()) {
+    const raw = duration.trim();
+    const matched = /^(?:(\\d+)\\s*d)?\\s*(?:(\\d+)\\s*h)?\\s*(?:(\\d+)\\s*m)?\\s*(?:(\\d+)\\s*s)?$/i.exec(raw);
+    if (!matched || !matched.slice(1).some((part) => part !== undefined)) return raw;
+
+    const [days, hours, minutes, seconds] = matched.slice(1).map((part) => Number(part || 0));
+    const parts: string[] = [];
+    if (days > 0) parts.push(days + "天");
+    if (hours > 0) parts.push(hours + "小时");
+    if (minutes > 0) parts.push(minutes + "分");
+    if (seconds > 0 || parts.length === 0) parts.push(seconds + "秒");
+    return parts.join("");
+  }
   if (!startTime || (!endTime && !isRunning)) return "-";
 
   const start = Date.parse(startTime);

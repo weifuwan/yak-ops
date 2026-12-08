@@ -97,14 +97,13 @@ export function WorkflowTaskExecutionPanel({
         >
           <ArrowLeft size={16} />
         </button>
-        <TaskTypeBadgeIcon taskType={task.taskType} size={30} />
+        <TaskTypeBadgeIcon taskType={task.taskType} size={22} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold leading-5 text-[#252a32]">
             {task.name}
           </div>
           <div className="mt-0.5 truncate text-[11px] leading-4 text-[#8b93a1]">
-            {task.taskType} · 任务实例 #{task.id}
-            {task.taskDefinitionVersion ? " · V" + task.taskDefinitionVersion : ""}
+            {task.taskType}
           </div>
         </div>
         <span
