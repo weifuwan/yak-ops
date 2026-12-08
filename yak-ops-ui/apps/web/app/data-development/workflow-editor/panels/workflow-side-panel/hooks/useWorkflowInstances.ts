@@ -7,20 +7,9 @@ import {
   listWorkflowInstances,
 } from "@/service/workflow/management";
 import type { PanelKey } from "../shared/types";
+import { isExecutionActiveState } from "../shared/utils";
 
 const HISTORY_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-const ACTIVE_WORKFLOW_STATES = new Set([
-  "SUBMITTED_SUCCESS",
-  "RUNNING_EXECUTION",
-  "READY_PAUSE",
-  "READY_STOP",
-  "SERIAL_WAIT",
-  "FAILOVER",
-]);
-
-function isWorkflowActive(state?: string | null) {
-  return Boolean(state && ACTIVE_WORKFLOW_STATES.has(state));
-}
 
 interface UseWorkflowInstancesOptions {
   workflowCode: number;
@@ -120,7 +109,7 @@ export function useWorkflowInstances({
       workspaceId && activePanel === "history" && selectedInstanceId !== null,
     ),
     refetchInterval: (query) =>
-      isPageVisible && isWorkflowActive(query.state.data?.state) ? 3000 : false,
+      isPageVisible && isExecutionActiveState(query.state.data?.state) ? 3000 : false,
     refetchIntervalInBackground: false,
   });
 
@@ -136,7 +125,7 @@ export function useWorkflowInstances({
       workspaceId && activePanel === "history" && selectedInstanceId !== null,
     ),
     refetchInterval: () =>
-      isPageVisible && isWorkflowActive(selectedInstanceQuery.data?.state)
+      isPageVisible && isExecutionActiveState(selectedInstanceQuery.data?.state)
         ? 3000
         : false,
     refetchIntervalInBackground: false,
