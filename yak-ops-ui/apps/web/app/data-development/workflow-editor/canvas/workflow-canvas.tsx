@@ -391,7 +391,7 @@ export function WorkflowCanvas({
       maxZoom: 1.15,
       duration: 260,
     });
-  }, [instance, executionMode, selectedExecutionTaskCode]);
+  }, [instance, executionMode, executionGraphNodeCount, selectedExecutionTaskCode]);
 
   const handleLocateNode = (nodeId: string) => {
     if (!instance) return;
