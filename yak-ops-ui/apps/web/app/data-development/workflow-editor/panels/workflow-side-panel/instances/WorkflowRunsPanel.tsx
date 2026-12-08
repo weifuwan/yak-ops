@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import type { WorkflowInstanceTask } from "@/service/workflow/management";
+
 import {
   ArrowLeft,
   CheckCircle2,
@@ -76,6 +79,11 @@ export function WorkflowRunsPanel({
   onExecutionTaskSelect: (taskInstanceId: number) => void;
   onExecutionTaskBack: () => void;
 }) {
+  const [displayedTask, setDisplayedTask] = useState<WorkflowInstanceTask | null>(null);
+  const [isTaskDetailVisible, setIsTaskDetailVisible] = useState(false);
+  const overviewRef = useRef<HTMLDivElement>(null);
+  const taskDetailRef = useRef<HTMLDivElement>(null);
+
   const {
     selectedInstanceId,
     setSelectedInstanceId,
@@ -95,6 +103,30 @@ export function WorkflowRunsPanel({
     historyPageSizeOptions,
     onHistoryPageChange,
   } = controller;
+
+  useEffect(() => {
+    if (selectedExecutionTaskId !== null) {
+      const task = tasks.find((item) => item.id === selectedExecutionTaskId);
+      if (task) {
+        if (task !== displayedTask) setDisplayedTask(task);
+      } else if (displayedTask?.id !== selectedExecutionTaskId) {
+        setDisplayedTask(null);
+      }
+      setIsTaskDetailVisible(true);
+      return;
+    }
+
+    setIsTaskDetailVisible(false);
+    if (!displayedTask) return;
+
+    const timeoutId = window.setTimeout(() => setDisplayedTask(null), 220);
+    return () => window.clearTimeout(timeoutId);
+  }, [selectedExecutionTaskId, tasks, displayedTask]);
+
+  useEffect(() => {
+    if (overviewRef.current) overviewRef.current.inert = isTaskDetailVisible;
+    if (taskDetailRef.current) taskDetailRef.current.inert = !isTaskDetailVisible;
+  }, [isTaskDetailVisible]);
 
   const renderHistory = () => {
     const pageCount = Math.max(1, Math.ceil(historyTotal / historyPageSize));
@@ -258,10 +290,56 @@ export function WorkflowRunsPanel({
     );
   };
 
-  const renderInstanceDetail = () => {
+  const renderTaskDetail = () => {
+    if (displayedTask) {
+      return (
+        <WorkflowTaskExecutionPanel
+          key={displayedTask.id}
+          task={displayedTask}
+          onBack={onExecutionTaskBack}
+        />
+      );
+    }
+
+    if (selectedExecutionTaskId === null) return null;
+
+    if (instanceTasksQuery.isPending) {
+      return (
+        <div className="flex h-full min-h-0 items-center justify-center px-4 text-[12px] text-[#8b93a1]">
+          正在加载节点执行详情...
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3 p-4">
+        <button
+          type="button"
+          onClick={onExecutionTaskBack}
+          className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[#687385] hover:text-[#0033ff]"
+        >
+          <ArrowLeft size={14} />
+          返回实例详情
+        </button>
+        <PanelNotice tone="warning">
+          {instanceTasksQuery.isError ? "节点执行记录加载失败，请刷新后重试。" : "没有找到对应的节点执行记录。"}
+        </PanelNotice>
+        {instanceTasksQuery.isError ? (
+          <button
+            type="button"
+            onClick={() => void instanceTasksQuery.refetch()}
+            className="cursor-pointer text-[12px] font-medium text-[#0033ff] hover:underline"
+          >
+            重试
+          </button>
+        ) : null}
+      </div>
+    );
+  };
+
+  const renderInstanceOverview = () => {
     const detail = selectedInstanceQuery.data;
     const state = detail?.state || selectedInstance?.state;
-    const selectedTask = tasks.find((task) => task.id === selectedExecutionTaskId);
     const startTime = detail?.startTime || selectedInstance?.startTime;
     const endTime = detail?.endTime || selectedInstance?.endTime;
     const duration = formatDuration(
@@ -270,51 +348,6 @@ export function WorkflowRunsPanel({
       endTime,
       isExecutionActiveState(state),
     );
-
-    if (selectedExecutionTaskId !== null) {
-      if (selectedTask) {
-        return (
-          <WorkflowTaskExecutionPanel
-            key={selectedTask.id}
-            task={selectedTask}
-            onBack={onExecutionTaskBack}
-          />
-        );
-      }
-
-      if (instanceTasksQuery.isPending) {
-        return (
-          <div className="flex min-h-0 flex-1 items-center justify-center px-4 text-[12px] text-[#8b93a1]">
-            正在加载节点执行详情...
-          </div>
-        );
-      }
-
-      return (
-        <div className="space-y-3 p-4">
-          <button
-            type="button"
-            onClick={onExecutionTaskBack}
-            className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[#687385] hover:text-[#0033ff]"
-          >
-            <ArrowLeft size={14} />
-            返回实例详情
-          </button>
-          <PanelNotice tone="warning">
-            {instanceTasksQuery.isError ? "节点执行记录加载失败，请刷新后重试。" : "没有找到对应的节点执行记录。"}
-          </PanelNotice>
-          {instanceTasksQuery.isError ? (
-            <button
-              type="button"
-              onClick={() => void instanceTasksQuery.refetch()}
-              className="cursor-pointer text-[12px] font-medium text-[#0033ff] hover:underline"
-            >
-              重试
-            </button>
-          ) : null}
-        </div>
-      );
-    }
 
     return (
       <section className="flex h-full min-h-0 flex-col bg-white">
@@ -452,6 +485,35 @@ export function WorkflowRunsPanel({
       </section>
     );
   };
+
+  const renderInstanceDetail = () => (
+    <div className="relative h-full min-h-0 overflow-hidden bg-white">
+      <div
+        ref={overviewRef}
+        aria-hidden={isTaskDetailVisible}
+        className={[
+          "absolute inset-0 h-full min-h-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none",
+          isTaskDetailVisible
+            ? "pointer-events-none -translate-x-2 opacity-0"
+            : "translate-x-0 opacity-100",
+        ].join(" ")}
+      >
+        {renderInstanceOverview()}
+      </div>
+      <div
+        ref={taskDetailRef}
+        aria-hidden={!isTaskDetailVisible}
+        className={[
+          "absolute inset-0 h-full min-h-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none",
+          isTaskDetailVisible
+            ? "translate-x-0 opacity-100"
+            : "pointer-events-none translate-x-2 opacity-0",
+        ].join(" ")}
+      >
+        {renderTaskDetail()}
+      </div>
+    </div>
+  );
 
   return selectedInstanceId !== null ? renderInstanceDetail() : renderHistory();
 }
