@@ -32,6 +32,14 @@
 - 指标采集或报告发送失败不会改变 CDC 作业本身的成功/失败结果；Worker 会保留最后一次成功快照并记录指标状态。
 - MiniCluster 在最终报告发送尝试完成后释放；远程部署实现可复用 Metrics 和 Report 服务，只替换 Execution 实现。
 
+## 离线执行尝试隔离
+
+- 离线任务只允许停止当前执行和从头重新运行，不提供暂停恢复或失败节点恢复。
+- 离线重新运行使用 Workflow 的 `REPEAT_RUNNING`，重新执行起始节点；每次尝试创建新的 TaskInstance，并由新的单次执行 Coordinator 生成独立 `executionId`。
+- 离线执行不使用 Checkpoint / Savepoint 恢复路径。读取、写入和进度指标从新 Flink Job 的 Counter 起算。
+- 报告按 `executionId` 持久化，并按 `taskInstanceId` 查询；不同执行尝试之间不共享指标快照。
+- Worker 的采样补偿只发生在同一个单次 Coordinator / Flink Job 内：完整快照可在后续采样暂时不可用时标记为 `STALE`，部分快照可在缺失字段时标记为 `PARTIAL`。这不是跨执行尝试累计。
+
 ## FINAL 报告补偿
 
 Worker 在 FINAL 报告连续 RPC 失败后，会将报告和目标 Master 地址写入本地 Outbox，再由后台线程每 30 秒重试，直到 Master 返回已接受的 ACK。默认目录为 `~/.yak-ops/data-sync-report-outbox`，可通过 JVM 参数 `-Dyak.ops.data-sync.report.outbox-dir=/持久化目录` 修改。
