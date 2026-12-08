@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, RefreshCw, Server } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  Server,
+} from "lucide-react";
 import { toast } from "@yak-ops/yak-ui";
 
 import {
@@ -27,6 +35,7 @@ export function WorkflowTaskExecutionPanel({
   onBack: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<ExecutionTab>("log");
+  const [isLogFullscreen, setIsLogFullscreen] = useState(false);
   const [isPageVisible, setIsPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState === "visible",
   );
@@ -38,6 +47,25 @@ export function WorkflowTaskExecutionPanel({
     document.addEventListener("visibilitychange", updateVisibility);
     return () => document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
+
+  useEffect(() => {
+    if (!isLogFullscreen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsLogFullscreen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isLogFullscreen]);
 
   const logQuery = useQuery({
     queryKey: ["workflow-management", "task-instance-log", task.id],
@@ -85,8 +113,53 @@ export function WorkflowTaskExecutionPanel({
     }
   };
 
+  const renderLogContent = (fullscreen = false) => {
+    if (logQuery.isPending) {
+      return (
+        <div
+          className={
+            fullscreen
+              ? "flex h-full min-h-48 items-center justify-center text-[13px] text-[#8b93a1]"
+              : "flex h-32 items-center justify-center text-[12px] text-[#8b93a1]"
+          }
+        >
+          正在加载日志...
+        </div>
+      );
+    }
+
+    if (logQuery.isError) {
+      return (
+        <div className="flex h-32 flex-col items-center justify-center gap-2 text-[12px] text-[#b34d47]">
+          <span>日志加载失败</span>
+          <button
+            type="button"
+            onClick={() => void logQuery.refetch()}
+            className="cursor-pointer font-medium text-[#0033ff] hover:underline"
+          >
+            重试
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <pre
+        className={[
+          "min-h-full whitespace-pre-wrap break-words rounded-lg bg-[#151719] font-mono text-[#e1e5eb]",
+          fullscreen
+            ? "w-full p-5 text-[13px] leading-[1.75]"
+            : "p-4 text-[12px] leading-[1.65]",
+        ].join(" ")}
+      >
+        {logQuery.data?.message || "暂无日志"}
+      </pre>
+    );
+  };
+
   return (
-    <section className="flex h-full min-h-0 flex-1 flex-col bg-white">
+    <>
+      <section className="flex h-full min-h-0 flex-1 flex-col bg-white">
       <header className="flex shrink-0 items-center gap-2 border-b border-[#e8ebf0] px-4 py-3">
         <button
           type="button"
@@ -220,6 +293,15 @@ export function WorkflowTaskExecutionPanel({
           <div className="flex items-center gap-1">
             <button
               type="button"
+              title="全屏查看日志"
+              aria-label="全屏查看日志"
+              onClick={() => setIsLogFullscreen(true)}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#737d8b] transition-colors hover:bg-[#f1f3f6] hover:text-[#0033ff]"
+            >
+              <Maximize2 size={14} />
+            </button>
+            <button
+              type="button"
               title="刷新日志"
               aria-label="刷新日志"
               onClick={() => void logQuery.refetch()}
@@ -243,26 +325,7 @@ export function WorkflowTaskExecutionPanel({
 
       <div className="min-h-0 flex-1 overflow-auto p-3">
         {activeTab === "log" ? (
-          logQuery.isPending ? (
-            <div className="flex h-32 items-center justify-center text-[12px] text-[#8b93a1]">
-              正在加载日志...
-            </div>
-          ) : logQuery.isError ? (
-            <div className="flex h-32 flex-col items-center justify-center gap-2 text-[12px] text-[#b34d47]">
-              <span>日志加载失败</span>
-              <button
-                type="button"
-                onClick={() => void logQuery.refetch()}
-                className="cursor-pointer font-medium text-[#0033ff] hover:underline"
-              >
-                重试
-              </button>
-            </div>
-          ) : (
-            <pre className="min-h-full whitespace-pre-wrap break-words rounded-lg bg-[#151719] p-4 font-mono text-[12px] leading-[1.65] text-[#e1e5eb]">
-              {logQuery.data?.message || "暂无日志"}
-            </pre>
-          )
+          isLogFullscreen ? <div className="h-full" /> : renderLogContent()
         ) : null}
 
         {activeTab === "result" && contextText ? (
@@ -271,6 +334,72 @@ export function WorkflowTaskExecutionPanel({
           </pre>
         ) : null}
       </div>
-    </section>
+      </section>
+      {isLogFullscreen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[1000] flex h-[100dvh] min-h-0 flex-col bg-white text-[#252a32]"
+              role="dialog"
+              aria-modal="true"
+              aria-label={task.name + "日志全屏查看"}
+            >
+              <header className="flex h-12 shrink-0 items-center justify-between border-b border-[#e8ebf0] bg-white px-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="shrink-0 text-[13px] font-semibold">执行日志</span>
+                  <span className="text-[#d0d5dd]">/</span>
+                  <span className="truncate text-[12px] text-[#667085]" title={task.name}>
+                    {task.name}
+                  </span>
+                  <span
+                    className={
+                      "hidden shrink-0 items-center rounded-md px-2 py-1 text-[11px] font-medium sm:inline-flex " +
+                      statusClass(task.state)
+                    }
+                  >
+                    {statusLabel(task.state)}
+                  </span>
+                </div>
+                <div className="ml-3 flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    title="刷新日志"
+                    aria-label="刷新日志"
+                    onClick={() => void logQuery.refetch()}
+                    disabled={logQuery.isFetching}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#737d8b] transition-colors hover:bg-[#f1f3f6] hover:text-[#0033ff] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <RefreshCw size={15} className={logQuery.isFetching ? "animate-spin" : ""} />
+                  </button>
+                  <button
+                    type="button"
+                    title="下载日志"
+                    aria-label="下载日志"
+                    onClick={() => void handleDownload()}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#737d8b] transition-colors hover:bg-[#f1f3f6] hover:text-[#0033ff]"
+                  >
+                    <Download size={15} />
+                  </button>
+                  <div className="mx-1 h-5 w-px bg-[#e8ebf0]" />
+                  <button
+                    type="button"
+                    title="退出全屏 (Esc)"
+                    aria-label="退出全屏"
+                    onClick={() => setIsLogFullscreen(false)}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#737d8b] transition-colors hover:bg-[#f1f3f6] hover:text-[#0033ff]"
+                  >
+                    <Minimize2 size={15} />
+                  </button>
+                </div>
+              </header>
+              <div className="min-h-0 flex-1 overflow-auto bg-[#f5f6f8] p-3 sm:p-5">
+                <div className="min-h-full w-full">
+                  {renderLogContent(true)}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
