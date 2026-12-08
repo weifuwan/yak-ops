@@ -288,6 +288,7 @@ def _parse_form(
     if not isinstance(raw_fields, dict) or not raw_fields:
         raise error_type(f"{registry_path}: page {page!r} form needs fields")
     fields: list[FormField] = []
+    seen_pointers: set[str] = set()
     for pointer, value_type in raw_fields.items():
         pointer = str(pointer)
         value_type = str(value_type)
@@ -295,6 +296,9 @@ def _parse_form(
             raise error_type(
                 f"{registry_path}: page {page!r} form field {pointer!r} is not a valid pointer"
             )
+        if pointer in seen_pointers:
+            raise error_type(f"{registry_path}: page {page!r} duplicate form field {pointer!r}")
+        seen_pointers.add(pointer)
         if value_type not in _FIELD_TYPES:
             raise error_type(
                 f"{registry_path}: page {page!r} field {pointer!r} has unsupported type {value_type!r}"

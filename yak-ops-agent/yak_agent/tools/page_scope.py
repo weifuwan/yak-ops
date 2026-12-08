@@ -36,6 +36,8 @@ class PageToolGuard:
             self._datasource_detail(op_id, values)
         elif self._context.page in ("data-sync.task.detail", "data-sync.task.editor"):
             await self._task_detail(op_id, values)
+        else:
+            raise PageScopeViolation(f"no object scope guard for page {self._context.page!r}")
         return values
 
     def _datasource_detail(self, op_id: str, values: dict[str, Any]) -> None:
