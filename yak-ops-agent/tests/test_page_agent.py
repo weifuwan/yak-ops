@@ -95,6 +95,34 @@ class PageAgentTests(unittest.TestCase):
         self.assertIn("同步任务编辑页助手", prompt)
         self.assertEqual(proposals, [])
 
+    def test_page_agent_disables_workspace_memory(self) -> None:
+        class FakeMemory:
+            def profile(self) -> str:
+                return "WORKSPACE_MEMORY_MARKER"
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        agent = build_agent(
+            _settings(),
+            workspace=SessionWorkspace(Path(tmp.name) / "workspace"),
+            auth=YakAuth(base_url="http://yak.example", token="test-token"),
+            project_code=1,
+            memory=FakeMemory(),
+            page_context=PageContext(
+                page="datasource.detail",
+                objectType="datasource",
+                objectId="12",
+                tab="tables",
+            ),
+        )
+
+        schemas = asyncio.run(agent._prepare_model_input())["tools"]
+        names = {schema["function"]["name"] for schema in schemas}
+        prompt = asyncio.run(agent._get_system_prompt())
+
+        self.assertNotIn("memory_search", names)
+        self.assertNotIn("WORKSPACE_MEMORY_MARKER", prompt)
+
     def test_page_prompt_and_escaped_context_are_injected(self) -> None:
         agent = self._build(
             PageContext(

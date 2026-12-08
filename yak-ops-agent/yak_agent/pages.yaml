@@ -49,7 +49,21 @@ pages:
       id: data-sync-task-editor
       mode: update
       version: 1
-      patchable_paths: [/source, /sink, /route, /pipeline, /transform]
+      fields:
+        /source/type: string
+        /source/datasource-id: string
+        /source/tables: string
+        /source/scan.startup.mode: string
+        /sink/type: string
+        /sink/datasource-id: string
+        /sink/table: string
+        /route/*/source-table: string
+        /route/*/sink-table: string
+        /pipeline/execution.runtime-mode: string
+        /pipeline/parallelism: integer
+        /transform/*/projection: string
+        /transform/*/filter: string
+        /transform/*/primary-keys: string
       sensitive_paths: [/source/password, /sink/password]
       max_patch_bytes: 16384
       max_items: 100

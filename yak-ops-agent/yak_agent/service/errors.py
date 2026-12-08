@@ -62,3 +62,15 @@ class ToolConfigurationExceeded(AgentSessionError):
 
 class InvalidPageContext(AgentSessionError):
     default_message = "页面上下文无效，请检查 page/object 参数"
+
+
+class ProposalNotFound(AgentSessionError):
+    default_message = "建议不存在或不属于当前会话"
+
+
+class ProposalExpired(AgentSessionError):
+    default_message = "建议已过期，请重新生成"
+
+
+class ProposalStateConflict(AgentSessionError):
+    default_message = "建议状态已变化，无法执行该操作"

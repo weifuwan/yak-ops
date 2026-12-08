@@ -48,7 +48,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import uvicorn
 from agentscope.state import AgentState
@@ -92,12 +92,14 @@ from yak_agent.service.session import (
     Turn,
     cancel_queued_message,
     enqueue_message,
+    expire_proposals,
     load_session,
     mark_deleting,
     queue_position,
     refresh_session_auth,
     remove_session,
     resolve_page_session,
+    resolve_proposal,
     session_eviction_loop,
     unmark_deleting,
 )
@@ -160,6 +162,12 @@ class CreateSessionBody(BaseModel):
     objectId: str | None = None
     objectName: str | None = None
     tab: str | None = None
+
+
+class ProposalStatusBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["applied", "dismissed"]
 
 
 def _get_settings() -> Settings:
@@ -701,6 +709,22 @@ async def confirm(sid: str, body: ConfirmBody, request: Request) -> dict[str, bo
     return {"accepted": True}
 
 
+@app.post("/agent/sessions/{sid}/proposals/{proposal_id}")
+async def resolve_proposal_status(
+    sid: str,
+    proposal_id: str,
+    body: ProposalStatusBody,
+    request: Request,
+) -> dict[str, Any]:
+    """Mark a form proposal applied or dismissed; never touches the platform."""
+    settings = _get_settings()
+    identity = await _identify(request, settings)
+    session = load_session(sid, identity, settings)
+    refresh_session_auth(session, identity.auth)
+    proposal = resolve_proposal(session, proposal_id, body.status)
+    return {"proposal": proposal}
+
+
 def _iso(timestamp: float | None) -> str | None:
     if not timestamp:
         return None
@@ -784,7 +808,7 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
                 if session.page_context is not None
                 else None
             ),
-            "proposals": session.proposals,
+            "proposals": expire_proposals(session.proposals),
             "updatedAt": _updated_at(sid),
             "usage": session.usage,
             "context": context,
@@ -806,7 +830,7 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
         "title": meta.get("title", ""),
         "preview": meta.get("preview", ""),
         "pageContext": meta.get("pageContext"),
-        "proposals": meta.get("proposals", []),
+        "proposals": expire_proposals(list(meta.get("proposals") or [])),
         "updatedAt": _updated_at(sid),
         "usage": meta.get("usage", {}),
         "context": _context_from_meta(meta, settings),

@@ -24,6 +24,7 @@ _PROMPT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _OBJECT_TYPE = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,31}$")
 _OBJECT_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+_FIELD_TYPES = frozenset({"string", "integer", "number", "boolean", "object", "array", "null"})
 _PAGE_DIR = Path(__file__).resolve().parent
 _REGISTRY_PATH = _PAGE_DIR / "pages.yaml"
 _PROMPT_DIR = _PAGE_DIR / "prompts" / "pages"
@@ -90,14 +91,34 @@ class PageContext(BaseModel):
 
 
 @dataclass(frozen=True)
+class FormField:
+    pointer: str
+    value_type: str
+
+
+@dataclass(frozen=True)
 class FormSpec:
     id: str
     mode: str
     version: int
-    patchable_paths: tuple[str, ...]
+    fields: tuple[FormField, ...]
     sensitive_paths: tuple[str, ...]
     max_patch_bytes: int
     max_items: int
+
+    def match_field(self, path: str) -> FormField | None:
+        segments = _pointer_segments(path)
+        if segments is None or any(segment == "*" for segment in segments):
+            return None
+        for field in self.fields:
+            pattern = _pointer_segments(field.pointer)
+            if pattern is None or len(pattern) != len(segments):
+                continue
+            if all(
+                left == "*" or left == right for left, right in zip(pattern, segments, strict=True)
+            ):
+                return field
+        return None
 
 
 @dataclass(frozen=True)
@@ -263,31 +284,56 @@ def _parse_form(
         raise error_type(f"{registry_path}: page {page!r} form numbers are invalid") from ex
     if version < 1 or max_patch_bytes < 1 or max_items < 1:
         raise error_type(f"{registry_path}: page {page!r} form limits must be positive")
-    patchable = tuple(str(value) for value in raw.get("patchable_paths") or ())
-    sensitive = tuple(str(value) for value in raw.get("sensitive_paths") or ())
-    if not patchable:
-        raise error_type(f"{registry_path}: page {page!r} form needs patchable_paths")
-    for path in patchable:
-        if not path.startswith("/"):
-            raise error_type(f"{registry_path}: page {page!r} form path must start with /")
-    for path in sensitive:
-        if not path.startswith("/"):
-            raise error_type(f"{registry_path}: page {page!r} sensitive path must start with /")
-        # A sensitive descendant (e.g. /source/password under /source) is fine;
-        # a sensitive ancestor would make the whole patchable branch unusable.
-        if any(path == allowed or allowed.startswith(path + "/") for allowed in patchable):
+    raw_fields = raw.get("fields")
+    if not isinstance(raw_fields, dict) or not raw_fields:
+        raise error_type(f"{registry_path}: page {page!r} form needs fields")
+    fields: list[FormField] = []
+    for pointer, value_type in raw_fields.items():
+        pointer = str(pointer)
+        value_type = str(value_type)
+        if _pointer_segments(pointer) is None:
             raise error_type(
-                f"{registry_path}: page {page!r} sensitive path {path!r} overlaps patchable paths"
+                f"{registry_path}: page {page!r} form field {pointer!r} is not a valid pointer"
+            )
+        if value_type not in _FIELD_TYPES:
+            raise error_type(
+                f"{registry_path}: page {page!r} field {pointer!r} has unsupported type {value_type!r}"
+            )
+        fields.append(FormField(pointer=pointer, value_type=value_type))
+    sensitive = tuple(str(value) for value in raw.get("sensitive_paths") or ())
+    for path in sensitive:
+        if _pointer_segments(path) is None:
+            raise error_type(f"{registry_path}: page {page!r} sensitive path must be a pointer")
+        if any(_sensitive_conflicts(field.pointer, path) for field in fields):
+            raise error_type(
+                f"{registry_path}: page {page!r} sensitive path {path!r} overlaps form fields"
             )
     return FormSpec(
         id=form_id,
         mode=mode,
         version=version,
-        patchable_paths=patchable,
+        fields=tuple(fields),
         sensitive_paths=sensitive,
         max_patch_bytes=max_patch_bytes,
         max_items=max_items,
     )
+
+
+def _sensitive_conflicts(field_pointer: str, sensitive_path: str) -> bool:
+    field = _pointer_segments(field_pointer)
+    sensitive = _pointer_segments(sensitive_path)
+    if field is None or sensitive is None:
+        return False
+    if len(field) == len(sensitive):
+        return all(
+            left == "*" or left == right for left, right in zip(field, sensitive, strict=True)
+        )
+    if len(sensitive) < len(field):
+        return all(
+            left == "*" or left == right
+            for left, right in zip(field[: len(sensitive)], sensitive, strict=True)
+        )
+    return False
 
 
 @lru_cache(maxsize=1)
@@ -298,6 +344,13 @@ def get_page_registry() -> PageRegistry:
 
 def context_key(context: PageContext) -> str:
     return "|".join((context.page, context.object_type or "", context.object_id or ""))
+
+
+def _pointer_segments(path: str) -> tuple[str, ...] | None:
+    if not isinstance(path, str) or not path.startswith("/") or path == "/":
+        return None
+    segments = tuple(path.split("/")[1:])
+    return segments if all(segments) else None
 
 
 def render_page_context(context: PageContext) -> str:

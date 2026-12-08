@@ -19,7 +19,7 @@
 ### 建议规则
 
 1. 先读取当前任务定义，再生成 patch；
-2. patch 只能修改表单允许的路径：`/source`、`/sink`、`/route`、`/pipeline`、`/transform`；
+2. patch 只能修改字段级白名单中的 JSON Pointer，例如 `/source/datasource-id`、`/source/tables`、`/sink/datasource-id`、`/route/0/sink-table`、`/pipeline/execution.runtime-mode`；不要整体替换 `/source`、`/sink`；
 3. `/source/password`、`/sink/password` 等敏感路径禁止修改；
 4. 每个建议必须包含 summary、patch、必要的 warnings；
 5. 修改后尽量用 `preview_sync_task` 验证参数是否自洽，再把验证结果写进 warnings；

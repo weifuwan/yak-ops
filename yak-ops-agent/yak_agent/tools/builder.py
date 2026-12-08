@@ -21,7 +21,8 @@ from agentscope.message import TextBlock, ToolResultState
 from agentscope.tool import FunctionTool, ToolChunk
 
 from yak_agent.config import Settings
-from yak_agent.page_context import PageSpec
+from yak_agent.page_context import PageContext, PageSpec
+from yak_agent.tools.page_scope import PageToolGuard
 from yak_agent.tools.proposal_tools import ProposalSink, build_proposal_tool
 from yak_agent.tools.registry import is_read_only, load_allowlist, load_operations
 from yak_agent.tools.runtime import execute
@@ -49,6 +50,7 @@ def build_tools(
     workspace: Any | None = None,
     project_code: int | None = None,
     page_spec: PageSpec | None = None,
+    page_context: PageContext | None = None,
     proposal_sink: ProposalSink | None = None,
     include_workspace_tools: bool = True,
     include_ptc: bool = True,
@@ -66,6 +68,13 @@ def build_tools(
     auth = auth or build_auth(settings)
 
     allowed = set(page_spec.tools) if page_spec is not None else None
+    guard = None
+    if page_spec is not None:
+        if page_context is None:
+            raise ToolConfigurationError(
+                f"page {page_spec.id!r} requires a page context for object scoping"
+            )
+        guard = PageToolGuard(page_context, auth, project_code)
     tools: list[FunctionTool] = []
     allowlisted = load_allowlist()
     for op in load_operations():
@@ -83,6 +92,8 @@ def build_tools(
             # yak_client is synchronous (it is also used inside analysis
             # scripts); run it off the API event loop so one slow API call
             # cannot freeze every session.
+            if guard is not None:
+                kwargs = await guard.validate(_op["id"], kwargs)
             return await asyncio.to_thread(execute, _op, auth, kwargs, project_code)
 
         tools.append(

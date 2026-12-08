@@ -79,6 +79,7 @@ class PageSessionTests(unittest.TestCase):
         self.assertEqual(first.sid, second.sid)
         self.assertEqual(second.title, "数据源详情 · mysql_prod")
         self.assertIn("pageContext", persistence.read_meta(first.sid))
+        self.assertEqual(session_service._CONTEXT_LOCKS, {})
 
     def test_new_object_gets_a_new_session(self) -> None:
         identity = _identity()

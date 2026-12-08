@@ -86,6 +86,10 @@ def build_agent(
         context_size=settings.llm_context_size,
     )
     page_spec = get_page_registry().validate_context(page_context) if page_context else None
+    # Page sessions are strictly page/object scoped: no workspace memory tool
+    # and no workspace-level memory injection.
+    if page_context is not None:
+        memory = None
     include_skills = page_context is None
     tools = build_tools(
         settings,
@@ -93,6 +97,7 @@ def build_agent(
         workspace=workspace,
         project_code=project_code,
         page_spec=page_spec,
+        page_context=page_context,
         proposal_sink=proposal_sink,
         include_workspace_tools=page_context is None,
         include_ptc=page_context is None,

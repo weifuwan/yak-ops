@@ -8,6 +8,7 @@ import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from agentscope.event import RequireUserConfirmEvent
@@ -22,6 +23,9 @@ from yak_agent.page_context import context_key as build_context_key
 from yak_agent.service import persistence
 from yak_agent.service.errors import (
     ContextBudgetExceeded,
+    ProposalExpired,
+    ProposalNotFound,
+    ProposalStateConflict,
     QueueItemNotFound,
     QueueItemStarted,
     SessionBusy,
@@ -132,9 +136,33 @@ SESSIONS: dict[str, Session] = {}
 # memory flush/SSE close), so this marker is what stops a concurrent request
 # from loading the on-disk state and starting a turn that would resurrect it.
 _DELETING: set[str] = set()
-# One lock per page/object key so concurrent page opens cannot create duplicates.
-_CONTEXT_LOCKS: dict[str, asyncio.Lock] = {}
+# Keyed locks are reference-counted and released when no page-open is waiting.
+_CONTEXT_LOCKS: dict[tuple[str, str, str], _ContextLock] = {}
 _MAX_PROPOSALS = 50
+
+
+@dataclass
+class _ContextLock:
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    refs: int = 0
+
+
+def _acquire_context_lock(key: tuple[str, str, str]) -> asyncio.Lock:
+    entry = _CONTEXT_LOCKS.get(key)
+    if entry is None:
+        entry = _ContextLock()
+        _CONTEXT_LOCKS[key] = entry
+    entry.refs += 1
+    return entry.lock
+
+
+def _release_context_lock(key: tuple[str, str, str]) -> None:
+    entry = _CONTEXT_LOCKS.get(key)
+    if entry is None:
+        return
+    entry.refs -= 1
+    if entry.refs <= 0:
+        _CONTEXT_LOCKS.pop(key, None)
 
 
 def _proposal_sink(proposals: list[dict[str, Any]]):
@@ -144,6 +172,60 @@ def _proposal_sink(proposals: list[dict[str, Any]]):
             del proposals[:-_MAX_PROPOSALS]
 
     return add
+
+
+def expire_proposals(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Mark pending proposals whose expiresAt has passed."""
+    now = datetime.now(UTC)
+    for proposal in proposals:
+        if not isinstance(proposal, dict):
+            continue
+        status = str(proposal.get("status") or "pending")
+        proposal["status"] = status
+        if status != "pending":
+            continue
+        expires_at = proposal.get("expiresAt")
+        if not expires_at:
+            continue
+        try:
+            expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if expiry <= now:
+            proposal["status"] = "expired"
+            proposal["resolvedAt"] = now.isoformat()
+    return proposals
+
+
+def resolve_proposal(
+    session: Session,
+    proposal_id: str,
+    status: str,
+) -> dict[str, Any]:
+    if status not in ("applied", "dismissed"):
+        raise ProposalStateConflict("proposal status must be applied or dismissed")
+    expire_proposals(session.proposals)
+    proposal = next(
+        (
+            item
+            for item in session.proposals
+            if isinstance(item, dict) and item.get("proposalId") == proposal_id
+        ),
+        None,
+    )
+    if proposal is None:
+        raise ProposalNotFound()
+    if proposal.get("status") == "expired":
+        raise ProposalExpired()
+    current = str(proposal.get("status") or "pending")
+    if current in ("applied", "dismissed"):
+        if current == status:
+            return proposal
+        raise ProposalStateConflict(f"proposal is already {current}; cannot change it to {status}")
+    proposal["status"] = status
+    proposal["resolvedAt"] = datetime.now(UTC).isoformat()
+    persistence.persist(session)
+    return proposal
 
 
 def mark_deleting(sid: str) -> None:
@@ -184,7 +266,7 @@ def create_session(
     workspace = SessionWorkspace(persistence.SESSION_DIR / sid / "workspace")
     memory = (
         get_memory(identity.owner, identity.workspace_id, settings, _memory_scope_in_use)
-        if identity.persistent
+        if identity.persistent and page_context is None
         else None
     )
     proposals: list[dict[str, Any]] = []
@@ -257,7 +339,7 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
         raise SessionStateInvalid()
     memory = (
         get_memory(identity.owner, identity.workspace_id, settings, _memory_scope_in_use)
-        if identity.persistent and settings is not None
+        if identity.persistent and settings is not None and page_context is None
         else None
     )
     proposals = [
@@ -389,30 +471,33 @@ async def resolve_page_session(
         spec = get_page_registry().validate_context(page_context)
     except ToolConfigurationError as ex:
         raise ToolConfigurationExceeded(str(ex)) from ex
-    key = build_context_key(page_context)
-    lock = _CONTEXT_LOCKS.setdefault(key, asyncio.Lock())
-    async with lock:
-        sid = find_page_session(identity, page_context)
-        if sid is not None:
-            session = load_session(sid, identity, settings)
-            if not session.title:
-                label = page_context.object_name or page_context.object_id or ""
-                session.title = f"{spec.title} · {label}".strip(" ·")
-            if session.page_context != page_context:
-                if session.busy or session.pending_event is not None or session.queue:
-                    raise SessionBusy(
-                        "会话正在处理、排队或等待确认，无法更新页面上下文，请稍后重试"
-                    )
-                _rebuild_page_agent(session, settings, page_context)
-            persistence.persist(session)
-            return session, False
+    key = (identity.owner, identity.workspace_id, build_context_key(page_context))
+    lock = _acquire_context_lock(key)
+    try:
+        async with lock:
+            sid = find_page_session(identity, page_context)
+            if sid is not None:
+                session = load_session(sid, identity, settings)
+                if not session.title:
+                    label = page_context.object_name or page_context.object_id or ""
+                    session.title = f"{spec.title} · {label}".strip(" ·")
+                if session.page_context != page_context:
+                    if session.busy or session.pending_event is not None or session.queue:
+                        raise SessionBusy(
+                            "会话正在处理、排队或等待确认，无法更新页面上下文，请稍后重试"
+                        )
+                    _rebuild_page_agent(session, settings, page_context)
+                persistence.persist(session)
+                return session, False
 
-        sid = uuid.uuid4().hex
-        session = create_session(sid, identity, settings, page_context)
-        label = page_context.object_name or page_context.object_id or ""
-        session.title = f"{spec.title} · {label}".strip(" ·")
-        persistence.persist(session)
-        return session, True
+            sid = uuid.uuid4().hex
+            session = create_session(sid, identity, settings, page_context)
+            label = page_context.object_name or page_context.object_id or ""
+            session.title = f"{spec.title} · {label}".strip(" ·")
+            persistence.persist(session)
+            return session, True
+    finally:
+        _release_context_lock(key)
 
 
 def queue_position(session: Session, queue_id: str) -> int:

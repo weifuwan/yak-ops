@@ -34,7 +34,7 @@ class FormProposalTests(unittest.TestCase):
         self.assertEqual(len(self.proposals), 1)
         self.assertEqual(self.proposals[0]["proposalId"], proposal["proposalId"])
 
-    def test_rejects_sensitive_and_unknown_paths(self) -> None:
+    def test_rejects_sensitive_unknown_and_parent_paths(self) -> None:
         sensitive = asyncio.run(
             self.tool.call(
                 summary="bad",
@@ -44,13 +44,42 @@ class FormProposalTests(unittest.TestCase):
         unknown = asyncio.run(
             self.tool.call(
                 summary="bad",
-                patch=[{"path": "/not/allowed", "value": "x"}],
+                patch=[{"path": "/sink/notExistField", "value": "x"}],
+            )
+        )
+        parent = asyncio.run(
+            self.tool.call(
+                summary="bad",
+                patch=[{"path": "/sink", "value": {"table": "x"}}],
             )
         )
 
         self.assertEqual(sensitive.state, ToolResultState.ERROR)
         self.assertEqual(unknown.state, ToolResultState.ERROR)
+        self.assertEqual(parent.state, ToolResultState.ERROR)
         self.assertEqual(self.proposals, [])
+
+    def test_rejects_wrong_value_type(self) -> None:
+        chunk = asyncio.run(
+            self.tool.call(
+                summary="bad",
+                patch=[{"path": "/pipeline/parallelism", "value": "many"}],
+            )
+        )
+
+        self.assertEqual(chunk.state, ToolResultState.ERROR)
+        self.assertEqual(self.proposals, [])
+
+    def test_accepts_wildcard_array_field(self) -> None:
+        chunk = asyncio.run(
+            self.tool.call(
+                summary="route",
+                patch=[{"path": "/route/0/sink-table", "value": "dst_db.orders"}],
+            )
+        )
+
+        self.assertNotEqual(chunk.state, ToolResultState.ERROR)
+        self.assertEqual(len(self.proposals), 1)
 
     def test_rejects_too_large_patch(self) -> None:
         chunk = asyncio.run(

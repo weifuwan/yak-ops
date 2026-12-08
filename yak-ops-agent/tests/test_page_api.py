@@ -93,6 +93,40 @@ class PageSessionApiTests(unittest.TestCase):
         self.assertEqual(status["pageContext"]["page"], "data-sync.task.detail")
         self.assertEqual(status["pageContext"]["objectId"], "42")
 
+    def test_resolve_proposal_marks_it_applied(self) -> None:
+        body = server.CreateSessionBody(
+            page="data-sync.task.editor",
+            objectType="data-sync-task",
+            objectId="42",
+            objectName="orders_sync",
+            tab="sink",
+        )
+        created = self._call(body)
+        session = SESSIONS[created["sessionId"]]
+        session.proposals.append(
+            {
+                "proposalId": "p1",
+                "status": "pending",
+                "expiresAt": "2999-01-01T00:00:00+00:00",
+                "patch": [],
+            }
+        )
+
+        with (
+            patch.object(server, "_get_settings", return_value=_settings()),
+            patch.object(server, "request_identity", return_value=_identity()),
+        ):
+            result = asyncio.run(
+                server.resolve_proposal_status(
+                    created["sessionId"],
+                    "p1",
+                    server.ProposalStatusBody(status="applied"),
+                    None,
+                )
+            )
+
+        self.assertEqual(result["proposal"]["status"], "applied")
+
     def test_object_context_without_page_is_rejected(self) -> None:
         body = server.CreateSessionBody(objectType="datasource", objectId="12")
 

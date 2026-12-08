@@ -50,6 +50,8 @@ def build_proposal_tool(page: PageSpec, form: FormSpec, sink: ProposalSink) -> F
             "summary": summary.strip(),
             "patch": patch,
             "warnings": [str(value) for value in warnings or ()],
+            "status": "pending",
+            "resolvedAt": None,
             "createdAt": created.isoformat(),
             "expiresAt": (created + timedelta(minutes=30)).isoformat(),
         }
@@ -59,7 +61,7 @@ def build_proposal_tool(page: PageSpec, form: FormSpec, sink: ProposalSink) -> F
             metadata={"form_proposal": proposal},
         )
 
-    allowed = ", ".join(form.patchable_paths)
+    allowed = ", ".join(f"{field.pointer}:{field.value_type}" for field in form.fields)
     return FunctionTool(
         propose_form_patch,
         name="propose_form_patch",
@@ -120,12 +122,15 @@ def _validate_patch(
         path = item.get("path")
         if not isinstance(path, str) or not path.startswith("/"):
             return "each patch item needs a JSON Pointer path"
+        field = form.match_field(path)
+        if field is None:
+            return f"path {path!r} is not a known form field"
         if any(_path_overlaps(path, blocked) for blocked in form.sensitive_paths):
             return f"refusing to patch sensitive path {path!r}"
-        if not any(_path_allowed(path, allowed) for allowed in form.patchable_paths):
-            return f"path {path!r} is not patchable for this form"
         if "value" not in item:
             return f"patch item {path!r} needs a value"
+        if not _value_matches(item["value"], field.value_type):
+            return f"path {path!r} expects {field.value_type}"
     try:
         encoded = json.dumps(patch, ensure_ascii=False, default=str).encode("utf-8")
     except (TypeError, ValueError):
@@ -142,8 +147,22 @@ def _validate_patch(
     return None
 
 
-def _path_allowed(path: str, allowed: str) -> bool:
-    return path == allowed or path.startswith(allowed + "/")
+def _value_matches(value: Any, value_type: str) -> bool:
+    if value_type == "string":
+        return isinstance(value, str)
+    if value_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if value_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if value_type == "boolean":
+        return isinstance(value, bool)
+    if value_type == "object":
+        return isinstance(value, dict)
+    if value_type == "array":
+        return isinstance(value, list)
+    if value_type == "null":
+        return value is None
+    return False
 
 
 def _path_overlaps(path: str, other: str) -> bool:
