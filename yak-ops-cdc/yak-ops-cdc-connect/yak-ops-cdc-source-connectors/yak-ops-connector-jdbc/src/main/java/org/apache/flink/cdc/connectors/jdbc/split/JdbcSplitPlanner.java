@@ -30,6 +30,18 @@ public final class JdbcSplitPlanner {
             int splitSize,
             int parallelism)
             throws SQLException {
+        return plan(connection, dialect, tableId, schema, splitSize, parallelism, 0);
+    }
+
+    public static List<JdbcSourceSplit> plan(
+            Connection connection,
+            JdbcSourceDialect dialect,
+            TableId tableId,
+            Schema schema,
+            int splitSize,
+            int parallelism,
+            int queryTimeoutSeconds)
+            throws SQLException {
         if (schema.primaryKeys().size() != 1) {
             return singleSplit(tableId, schema);
         }
@@ -55,9 +67,12 @@ public final class JdbcSplitPlanner {
                         + dialect.quoteIdentifier(key)
                         + "), COUNT(*) FROM "
                         + table;
-        try (PreparedStatement statement = connection.prepareStatement(sql);
-                ResultSet resultSet = statement.executeQuery()) {
-            if (!resultSet.next()) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (queryTimeoutSeconds > 0) {
+                statement.setQueryTimeout(queryTimeoutSeconds);
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
                 return singleSplit(tableId, schema);
             }
             BigDecimal min = resultSet.getBigDecimal(1);
@@ -75,8 +90,9 @@ public final class JdbcSplitPlanner {
                                 false,
                                 null));
             }
-            return createRangeSplits(
-                    tableId, schema, key, min, max, count, splitSize, parallelism);
+                return createRangeSplits(
+                        tableId, schema, key, min, max, count, splitSize, parallelism);
+            }
         }
     }
 
