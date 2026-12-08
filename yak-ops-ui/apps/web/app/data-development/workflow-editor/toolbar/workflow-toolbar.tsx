@@ -9,7 +9,6 @@ import {
   Send,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "@yak-ops/yak-ui";
 
 import { useWorkflowStore } from "../store/workflow-store";
 import type { CanvasPanelKey } from "../canvas/canvas-side-panel";
@@ -20,17 +19,20 @@ function ToolbarButton({
   icon,
   onClick,
   active = false,
+  title,
 }: {
   label: string;
   disabled?: boolean;
   icon: React.ReactNode;
   onClick: () => void;
   active?: boolean;
+  title?: string;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
+      title={title}
       onClick={onClick}
       aria-pressed={active}
       className={[
@@ -49,6 +51,8 @@ function ToolbarButton({
 export function WorkflowToolbar({
   activePanel,
   onTogglePanel,
+  onRun,
+  runDisabled,
   onSave,
   onPublish,
   saving,
@@ -57,6 +61,8 @@ export function WorkflowToolbar({
 }: {
   activePanel: CanvasPanelKey | null;
   onTogglePanel: (panel: CanvasPanelKey) => void;
+  onRun: () => void;
+  runDisabled: boolean;
   onSave: () => void;
   onPublish: () => void;
   saving: boolean;
@@ -78,11 +84,9 @@ export function WorkflowToolbar({
       <ToolbarButton
         label="运行"
         icon={<PlayCircle size={14} />}
-        onClick={() =>
-          toast.info("运行", {
-            description: "运行功能将在后续接入工作流执行接口。",
-          })
-        }
+        disabled={runDisabled}
+        title={!workflowIsOnline ? "请先发布工作流" : undefined}
+        onClick={onRun}
       />
       <ToolbarButton
         label={saving ? "保存中" : "保存"}

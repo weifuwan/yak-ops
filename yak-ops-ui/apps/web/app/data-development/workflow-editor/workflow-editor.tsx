@@ -34,6 +34,7 @@ import {
 import type { WorkflowCanvasEdge, WorkflowCanvasNode } from "./types";
 import { WorkflowToolbar } from "./toolbar/workflow-toolbar";
 import { WorkflowSidePanel } from "./panels/workflow-side-panel";
+import { WorkflowRunDialog } from "../manual-run/workflow-run-dialog";
 
 type WorkflowEditorProps = {
   workflowCode: number;
@@ -150,6 +151,7 @@ function WorkflowEditorShell({
   const [activeCanvasPanel, setActiveCanvasPanel] = useState<CanvasPanelKey | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [runDialogOpen, setRunDialogOpen] = useState(false);
   const workflowIsOnline = workflowReleaseState.toUpperCase() === "ONLINE";
 
   useEffect(
@@ -303,6 +305,8 @@ function WorkflowEditorShell({
       <WorkflowToolbar
         activePanel={activeCanvasPanel}
         onTogglePanel={toggleCanvasPanel}
+        onRun={() => setRunDialogOpen(true)}
+        runDisabled={!workflowIsOnline || saving || publishing}
         onSave={() => void saveWorkflow()}
         onPublish={() => void handlePublish()}
         saving={saving}
@@ -326,6 +330,11 @@ function WorkflowEditorShell({
           workflowCode={workflowCode}
           dag={dag}
           onVersionSwitched={onVersionSwitched}
+        />
+        <WorkflowRunDialog
+          workflow={dag.workflowDefinition}
+          open={runDialogOpen}
+          onOpenChange={setRunDialogOpen}
         />
       </div>
     </div>
