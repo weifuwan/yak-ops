@@ -1,5 +1,8 @@
 package org.apache.flink.cdc.runtime.operators.schema.regular;
 
+import io.yak.ops.common.logging.TaskLogContext;
+import io.yak.ops.common.logging.TaskLogRegistry;
+
 import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.cdc.common.event.CreateTableEvent;
 import org.apache.flink.cdc.common.event.SchemaChangeEvent;
@@ -18,6 +21,7 @@ import org.apache.flink.cdc.common.utils.SchemaUtils;
 import org.apache.flink.cdc.runtime.operators.schema.common.SchemaDerivator;
 import org.apache.flink.cdc.runtime.operators.schema.common.SchemaManager;
 import org.apache.flink.cdc.runtime.operators.schema.common.SchemaRegistry;
+import org.apache.flink.cdc.runtime.operators.schema.common.CoordinatorExecutorThreadFactory;
 import org.apache.flink.cdc.runtime.operators.schema.common.event.FlushSuccessEvent;
 import org.apache.flink.cdc.runtime.operators.schema.regular.event.SchemaChangeRequest;
 import org.apache.flink.cdc.runtime.operators.schema.regular.event.SchemaChangeResponse;
@@ -30,6 +34,7 @@ import org.apache.flink.util.FlinkRuntimeException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -121,7 +126,19 @@ public class SchemaCoordinator extends SchemaRegistry {
                 schemaChangeBehavior,
                 existingTableSchemaExpansionMode,
                 rpcTimeout);
-        this.schemaChangeThreadPool = Executors.newSingleThreadExecutor();
+        this.schemaChangeThreadPool = newSchemaChangeThreadPool();
+    }
+
+    private ExecutorService newSchemaChangeThreadPool() {
+        String jobId = TaskLogRegistry.jobIdFromMetricVariables(
+                context.metricGroup() == null ? null : context.metricGroup().getAllVariables());
+        if (jobId == null) {
+            jobId = MDC.get(TaskLogContext.FLINK_JOB_ID);
+        }
+        TaskLogRegistry.registerClassLoader(context.getUserCodeClassloader(), jobId);
+        return Executors.newSingleThreadExecutor(
+                new CoordinatorExecutorThreadFactory(
+                        "schema-change-evolution", context.getUserCodeClassloader(), jobId));
     }
 
     @Override
@@ -136,7 +153,7 @@ public class SchemaCoordinator extends SchemaRegistry {
         this.flushedSinkWriters = new ConcurrentHashMap<>();
         this.pendingRequests = new ConcurrentHashMap<>();
         if (schemaChangeThreadPool == null || schemaChangeThreadPool.isShutdown()) {
-            schemaChangeThreadPool = Executors.newSingleThreadExecutor();
+            schemaChangeThreadPool = newSchemaChangeThreadPool();
         }
     }
 

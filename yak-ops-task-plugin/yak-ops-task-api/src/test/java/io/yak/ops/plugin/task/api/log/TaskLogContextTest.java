@@ -28,6 +28,7 @@ class TaskLogContextTest {
         assertEquals("outer", MDC.get("requestId"));
         assertNull(MDC.get(TaskLogContext.TASK_INSTANCE_ID));
         MDC.clear();
+        MDC.clear();
     }
 
     @Test
