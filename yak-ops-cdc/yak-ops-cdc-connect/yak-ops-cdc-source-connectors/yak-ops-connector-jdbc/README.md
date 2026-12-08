@@ -29,6 +29,7 @@ Yak Ops task definitions do not persist inline connection credentials. The data-
 - Reads explicit one-table or multi-table selections.
 - Uses JDBC DatabaseMetaData for columns, primary keys and table discovery.
 - A single numeric primary key is range-split using MIN/MAX/COUNT. The maximum number of splits is bounded by four times the configured Pipeline parallelism.
+- Range planning uses an exact `COUNT(*)` to honor the target split size; `scan.query-timeout` also bounds this query. Very large tables can still incur count-query cost.
 - Tables without a single numeric primary key use one split.
 - `scan.fetch-size` defaults to 1000 and controls the JDBC driver's fetch hint; `scan.batch-size` defaults to 1024 and controls records returned to Flink; `scan.split-size` defaults to 100000.
 - `scan.query-timeout` is measured in seconds and applies to split-discovery and split-read SQL; 0 (default) disables the per-query timeout.
@@ -38,6 +39,8 @@ Yak Ops task definitions do not persist inline connection credentials. The data-
 ## Recovery and consistency
 
 The reader uses Flink's `SingleThreadMultiplexSourceReaderBase` and connector-base split fetcher. Readers request one split at a time and request another after the current split finishes, allowing faster readers to take more work. JDBC I/O runs on the fetcher thread, while the mailbox thread emits bounded batches and advances the active split's last emitted numeric key only after the event is accepted by the output. Each reader reuses its JDBC connection across successful splits and closes it when the reader shuts down or a split fails. Reader checkpoints include active and queued splits; enumerator checkpoints include unassigned and returned splits plus split-discovery completion state.
+
+A failed split is not retried indefinitely inside the reader: its JDBC resources are closed and the failure is surfaced to Flink's restart strategy. Reused connections are checked before the next split and re-established when invalid. JDBC has no portable connection-establishment timeout, so driver-specific connect-timeout properties remain part of the JDBC URL or driver configuration.
 
 New checkpoints use explicit version-2 serializers for splits and enumerator state. Version-1 Java-serialized split and enumerator payloads are still readable, so existing savepoints can be restored after the package refactor.
 
