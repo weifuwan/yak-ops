@@ -53,6 +53,29 @@ class JdbcSplitPlannerTest {
     }
 
     @Test
+    void capsSplitCountWithoutOverflowForVeryLargeTables() {
+        TableId tableId = TableId.tableId("orders_db", "orders");
+        Schema schema =
+                Schema.newBuilder()
+                        .physicalColumn("id", DataTypes.BIGINT())
+                        .primaryKey(Collections.singletonList("id"))
+                        .build();
+
+        List<JdbcSourceSplit> splits =
+                JdbcSplitPlanner.createRangeSplits(
+                        tableId,
+                        schema,
+                        "id",
+                        BigDecimal.ONE,
+                        BigDecimal.valueOf(100),
+                        Long.MAX_VALUE,
+                        1000,
+                        2);
+
+        assertEquals(8, splits.size());
+    }
+
+    @Test
     void emptyAndSingleValueTablesProduceOneSafeSplit() {
         TableId tableId = TableId.tableId("orders_db", "orders");
         Schema schema =
