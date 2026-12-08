@@ -134,8 +134,8 @@ public class ExecutionCoordinator {
 
                 long now = System.currentTimeMillis();
                 if (state.isTerminal()) {
-                    // Collect once at termination and publish only FINAL. Do not emit a
-                    // terminal SNAPSHOT followed by a second, potentially different sample.
+                    // Give the asynchronous REST metric cache a bounded finalization window before
+                    // releasing the MiniCluster. Publish only FINAL, not a terminal SNAPSHOT.
                     latestSnapshot = realtime
                             ? collectOrReuse(handle, latestSnapshot, false)
                             : collectFinalBatchSnapshot(handle, latestSnapshot);

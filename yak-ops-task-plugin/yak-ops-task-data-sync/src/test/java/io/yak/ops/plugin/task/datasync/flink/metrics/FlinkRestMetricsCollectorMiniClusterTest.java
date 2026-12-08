@@ -9,12 +9,12 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionCoordinator;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
-import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
-import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
-import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
-import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
 import io.yak.ops.plugin.task.datasync.execution.MiniClusterExecutionService;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
+import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
+import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
 import org.apache.flink.cdc.connectors.mysql.source.metrics.MySqlSourceReaderMetrics;
