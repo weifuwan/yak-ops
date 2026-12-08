@@ -295,8 +295,8 @@ class DataSyncExecutionCoordinatorTest {
         assertEquals(300L, finalReport.getCollectedAt());
         assertTrue(finalReport.getTables().isEmpty());
         assertEquals(1, finalReport.getSummary().getBatchReport().getTables().size());
-        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getReadRows());
-        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
+        assertNull(finalReport.getSummary().getBatchReport().getTables().get(0).getReadRows());
+        assertNull(finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
         verify(executionService).release(handle);
     }
 
@@ -428,10 +428,10 @@ class DataSyncExecutionCoordinatorTest {
 
         assertEquals("PARTIAL", finalReport.getMetricsState());
         assertEquals(12L, finalReport.getSummary().getReadRecords());
-        assertEquals(null, finalReport.getSummary().getCommittedRecords());
+        assertNull(finalReport.getSummary().getCommittedRecords());
         assertEquals(12L, finalReport.getSummary().getBatchReport().getTables().get(0).getReadRows());
-        assertEquals(null, finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
-        assertEquals(null, finalReport.getTables().get(0).getCommittedRecords());
+        assertNull(finalReport.getSummary().getBatchReport().getTables().get(0).getCommittedRows());
+        assertNull(finalReport.getTables().get(0).getCommittedRecords());
     }
 
     @Test
