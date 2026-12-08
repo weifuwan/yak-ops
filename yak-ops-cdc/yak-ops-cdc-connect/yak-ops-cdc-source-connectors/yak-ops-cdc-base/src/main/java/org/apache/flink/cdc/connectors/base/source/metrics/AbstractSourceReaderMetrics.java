@@ -57,6 +57,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         this.jobId = StringUtils.isNotBlank(metricJobId)
                 ? metricJobId
                 : metricVariables == null ? null : metricVariables.get("job_id");
+        DataSyncExecutionMetricsRegistry.registerSource(jobId);
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()

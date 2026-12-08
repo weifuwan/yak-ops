@@ -45,6 +45,7 @@ public class JdbcTableWriter implements AutoCloseable {
                 ? Collections.emptyMap()
                 : parentMetricGroup.getAllVariables();
         this.jobId = resolveJobId(metricVariables);
+        DataSyncExecutionMetricsRegistry.registerSink(jobId);
         this.tableCommittedRecords =
                 parentMetricGroup == null
                         ? null

@@ -45,6 +45,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         this.metricVariables = metricGroup == null ? Collections.emptyMap() : metricGroup.getAllVariables();
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
+        DataSyncExecutionMetricsRegistry.registerSink(jobId);
         if (metricGroup == null) {
             LOG.warn("Doris batch metrics writer created without a Flink metric group");
         } else {
