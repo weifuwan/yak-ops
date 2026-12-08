@@ -34,6 +34,7 @@ import {
 } from "./store/workflow-store";
 import type { WorkflowCanvasEdge, WorkflowCanvasNode } from "./types";
 import type { PanelKey } from "./panels/workflow-side-panel/shared/types";
+import { statusLabel } from "./panels/workflow-side-panel/shared/utils";
 import { useWorkflowSidePanelController } from "./panels/workflow-side-panel/hooks/useWorkflowSidePanelController";
 import { WorkflowToolbar } from "./toolbar/workflow-toolbar";
 import { WorkflowSidePanel } from "./panels/workflow-side-panel";
@@ -201,9 +202,9 @@ function WorkflowEditorShell({
   const selectedExecutionTaskCode = executionTasks.find(
     (task) => task.id === selectedExecutionTaskId,
   )?.taskCode ?? null;
-  const executionNodeStates = executionGraph?.nodes
-    .map((node) => node.data.execution)
-    .filter((state): state is NonNullable<typeof state> => Boolean(state)) ?? [];
+  const executionNodeStates = executionGraph?.nodes.flatMap((node) =>
+    node.data.execution ? [node.data.execution] : [],
+  ) ?? [];
   const executionSuccessCount = executionNodeStates.filter((state) => state.tone === "success").length;
   const executionFailureCount = executionNodeStates.filter((state) => state.tone === "danger").length;
   const executionRunningCount = executionNodeStates.filter((state) => state.tone === "running").length;
@@ -390,7 +391,7 @@ function WorkflowEditorShell({
                 ? " · V" + executionInstance.workflowDefinitionVersion
                 : ""}
               {" · "}
-              {executionInstance?.state || "加载中"}
+              {executionInstance?.state ? statusLabel(executionInstance.state) : "加载中"}
               {" · "}
               {executionInstance?.duration || "-"}
             </div>
@@ -450,9 +451,6 @@ function WorkflowEditorShell({
           onSelectExecutionTask={handleSelectExecutionTaskByCode}
         />
         <WorkflowSidePanel
-          workflowCode={workflowCode}
-          dag={dag}
-          onVersionSwitched={onVersionSwitched}
           activePanel={activeWorkflowPanel}
           onActivePanelChange={setActiveWorkflowPanel}
           controller={sidePanelController}
