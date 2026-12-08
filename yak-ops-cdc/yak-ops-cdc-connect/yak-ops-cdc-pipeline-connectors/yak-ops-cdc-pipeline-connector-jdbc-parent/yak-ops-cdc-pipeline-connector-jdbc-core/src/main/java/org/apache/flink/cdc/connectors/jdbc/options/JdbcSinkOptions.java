@@ -84,7 +84,8 @@ public class JdbcSinkOptions {
                     .intType()
                     .defaultValue(512)
                     .withDescription(
-                            "Maximum records in a writing batch. Tables without primary keys are flushed per record.");
+                            "Maximum records in a writing batch. Set to 0 to disable size-based flushing; "
+                                    + "tables without primary keys are flushed per record.");
 
     public static final ConfigOption<Integer> WRITE_MAX_RETRIES =
             ConfigOptions.key("write.max.retries")
