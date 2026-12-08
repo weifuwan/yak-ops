@@ -158,7 +158,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         if (taskCode != null) {
             requireTask(projectCode, taskCode, true);
         }
-        IPage<TaskInstance> instances = taskInstanceDao.queryByProjectAndTaskType(
+        IPage<TaskInstance> instances = taskInstanceDao.queryDataSyncExecutionAttempts(
                 new Page<>(pageNo, pageSize), projectCode, TASK_TYPE, taskCode,
                 status == null ? null : new int[]{status.getCode()},
                 syncType == null ? null : syncType.toTaskExecuteType());
@@ -295,6 +295,10 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         if (instance == null || instance.getProjectCode() != projectCode
                 || !TASK_TYPE.equals(instance.getTaskType())) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
+        }
+        if (instance.getFlag() == Flag.NO) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "历史执行尝试不能执行操作，请选择当前执行尝试");
         }
         TaskDefinition lockedDefinition = taskDefinitionDao.queryByCodeForUpdate(instance.getTaskCode());
         if (lockedDefinition == null || lockedDefinition.getProjectCode() != projectCode
@@ -548,6 +552,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 instance, workflow, taskReleaseState, recoveryPoint != null && recoveryPoint.isUsable());
         return DataSyncInstanceVO.builder()
                 .id(String.valueOf(instance.getId()))
+                .currentAttempt(instance.getFlag() != Flag.NO)
                 .definitionId(String.valueOf(instance.getTaskCode()))
                 .taskName(instance.getName())
                 .definitionVersion(instance.getTaskDefinitionVersion())
@@ -589,6 +594,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
             ReleaseState taskReleaseState,
             boolean recoveryPointAvailable) {
         if (instance == null || instance.getState() == null
+                || instance.getFlag() == Flag.NO
                 || workflow == null || workflow.getState() == null
                 || workflow.getState() == WorkflowExecutionStatus.FAILOVER) {
             return Collections.emptyList();
