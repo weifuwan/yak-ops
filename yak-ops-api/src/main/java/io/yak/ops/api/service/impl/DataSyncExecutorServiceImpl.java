@@ -73,16 +73,6 @@ public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
             case STOP:
                 executorService.controlWorkflowInstance(user, workflow.getId(), ExecuteType.STOP);
                 return null;
-            case RESUME:
-                ensureNoOtherActiveWorkflow(workflow);
-                executorService.controlWorkflowInstance(
-                        user, workflow.getId(), ExecuteType.RECOVER_SUSPENDED_PROCESS);
-                return null;
-            case RECOVER_FAILURE:
-                ensureNoOtherActiveWorkflow(workflow);
-                executorService.controlWorkflowInstance(
-                        user, workflow.getId(), ExecuteType.START_FAILURE_TASK_PROCESS);
-                return null;
             case RERUN:
                 ensureNoOtherActiveWorkflow(workflow);
                 executorService.controlWorkflowInstance(user, workflow.getId(), ExecuteType.REPEAT_RUNNING);
