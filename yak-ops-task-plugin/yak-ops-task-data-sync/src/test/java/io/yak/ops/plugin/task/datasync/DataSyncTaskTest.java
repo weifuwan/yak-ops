@@ -17,7 +17,7 @@ class DataSyncTaskTest {
     @Test
     void preservesPipelineValidationReasonDuringInitialization() {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
-        ((ObjectNode) parameters.getDefinition().path("source")).put("type", "oracle");
+        ((ObjectNode) parameters.getDefinition().path("source")).put("tables", "invalid-table-path");
 
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskParams(JSONUtils.toJsonString(parameters));
@@ -25,7 +25,7 @@ class DataSyncTaskTest {
         TaskException exception = assertThrows(
                 TaskException.class, () -> new DataSyncTask(context).init());
 
-        assertTrue(exception.getMessage().contains("source.type"));
+        assertTrue(exception.getMessage().contains("source.tables"));
         assertNotNull(exception.getCause());
     }
 }
