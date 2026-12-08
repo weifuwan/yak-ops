@@ -454,6 +454,15 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         projectService.checkHasProjectWritePermissionThrowException(user, projectCode);
     }
 
+    private TaskDefinition requireTask(long projectCode, long taskCode, boolean includeArchived) {
+        TaskDefinition task = taskDefinitionDao.queryByCode(taskCode);
+        if (task == null || task.getProjectCode() != projectCode || !TASK_TYPE.equals(task.getTaskType())
+                || (!includeArchived && task.getFlag() == Flag.NO)) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+        }
+        return task;
+    }
+
     private TaskInstance requireInstance(User user, long projectCode, int instanceId) {
         authorizeRead(user, projectCode);
         TaskInstance instance = taskInstanceDao.queryById(instanceId);
