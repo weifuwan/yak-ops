@@ -11,7 +11,7 @@ import type { DataSyncInstanceAction, DataSyncTaskRecord } from "@/service/data-
 import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
 import { TaskFilters } from "./task-filters";
 import { DataSyncAlertConfigDialog } from "./alert-config-dialog";
-import { RunDataSyncTaskDialog } from "./run-dialog";
+import { RunDataSyncTaskDialog } from "../components/run-task-dialog";
 import { TaskTable } from "./task-table";
 import { useTaskListFilters } from "./use-list-filters";
 import {

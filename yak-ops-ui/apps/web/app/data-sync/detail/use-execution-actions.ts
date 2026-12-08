@@ -9,12 +9,15 @@ import {
   operateDataSyncInstance,
   isWorkflowActive,
   runDataSyncTask,
+  type DataSyncInstanceAction,
   type DataSyncTaskRecord,
   type DataSyncWorkflowInstance,
 } from "@/service/data-sync";
 import { listLatestDataSyncTaskInstances } from "@/service/data-sync";
 import type { TaskInstanceRecord } from "@/service/task-execution/types";
 import { copyTextToClipboard } from "@/utils/clipboard";
+import type { StartWorkflowOptions } from "@/service/workflow/execution";
+import { dataSyncInstanceActionLabel } from "../components/instance-action-dialog";
 
 interface ActionsInput {
   taskId?: string;
@@ -40,6 +43,7 @@ export function useExecutionActions({
 }: ActionsInput) {
   const [running, setRunning] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [instanceActionPending, setInstanceActionPending] = useState(false);
   const [pendingWorkflowInstanceId, setPendingWorkflowInstanceId] = useState<number>();
   useEffect(() => {
     if (pendingWorkflowInstanceId &&
@@ -48,9 +52,11 @@ export function useExecutionActions({
       setPendingWorkflowInstanceId(undefined);
     }
   }, [activeInstance?.workflowInstanceId, workflow, pendingWorkflowInstanceId]);
-  const run = async () => {
-    if (!taskId || running || pendingWorkflowInstanceId || !canStart || task?.configurationError || task?.status !== "ONLINE")
-      return;
+  const run = async (options?: StartWorkflowOptions): Promise<boolean> => {
+    if (!taskId || running || pendingWorkflowInstanceId || !canStart
+        || task?.configurationError || task?.status !== "ONLINE") {
+      return false;
+    }
     setRunning(true);
     try {
       const [latestInstances, latestWorkflow] = await Promise.all([
@@ -61,25 +67,64 @@ export function useExecutionActions({
           (latestWorkflow && isWorkflowActive(latestWorkflow.state))) {
         toast.error("任务正在执行，请先停止");
         await refreshActiveInstances();
-        return;
+        return false;
       }
-      const submitted = await runDataSyncTask(task!.workflowCode);
+
+      const submitted = await runDataSyncTask(task!.workflowCode, options);
       setPendingWorkflowInstanceId(submitted.workflowInstanceId);
       selectWorkflowSubmitted(submitted.workflowInstanceId);
       toast.success("运行请求已提交");
-      await refreshActiveInstances();
-      const latest = await listLatestDataSyncTaskInstances([taskId], false);
-      const launched = latest.find(
-        (instance) =>
-          instance.workflowInstanceId === submitted.workflowInstanceId &&
-          isTaskInstanceActive(instance.status),
-      );
-      if (launched) {
-        selectSubmitted(launched.id);
-        setPendingWorkflowInstanceId(undefined);
+      try {
+        await refreshActiveInstances();
+        const latest = await listLatestDataSyncTaskInstances([taskId], false);
+        const launched = latest.find(
+          (instance) =>
+            instance.workflowInstanceId === submitted.workflowInstanceId &&
+            isTaskInstanceActive(instance.status),
+        );
+        if (launched) {
+          selectSubmitted(launched.id);
+          setPendingWorkflowInstanceId(undefined);
+        }
+      } catch {
+        toast.error("运行请求已提交，但执行状态刷新失败，请稍后手动刷新");
       }
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "运行失败，请刷新状态后重试");
+      return false;
     } finally {
       setRunning(false);
+    }
+  };
+
+  const performInstanceAction = async (
+    instanceId: string,
+    workflowInstanceId: number | undefined,
+    action: DataSyncInstanceAction,
+  ): Promise<boolean> => {
+    if (!task || instanceActionPending) return false;
+    setInstanceActionPending(true);
+    try {
+      const result = await operateDataSyncInstance(instanceId, action);
+      const targetWorkflowInstanceId = result.newWorkflowInstanceId ?? workflowInstanceId;
+      if (targetWorkflowInstanceId) {
+        selectWorkflowSubmitted(targetWorkflowInstanceId);
+      }
+      toast.success(dataSyncInstanceActionLabel(task.syncType, action) + "请求已提交");
+      try {
+        await Promise.all([refreshAfterCancel(), refreshActiveInstances()]);
+      } catch {
+        toast.error("操作请求已提交，但执行状态刷新失败，请稍后手动刷新");
+      }
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error
+        ? error.message
+        : dataSyncInstanceActionLabel(task.syncType, action) + "失败，请刷新状态后重试");
+      return false;
+    } finally {
+      setInstanceActionPending(false);
     }
   };
   const cancel = async (savepoint: boolean): Promise<boolean> => {
@@ -124,5 +169,5 @@ export function useExecutionActions({
       toast.error("复制失败");
     }
   };
-  return { run, cancel, copyTaskId, running, canceling, pendingWorkflowInstanceId };
+  return { run, cancel, performInstanceAction, copyTaskId, running, canceling, instanceActionPending, pendingWorkflowInstanceId };
 }

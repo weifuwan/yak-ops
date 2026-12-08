@@ -20,6 +20,8 @@ import { useExecutionHistory } from "./use-execution-history";
 import { useExecutionActions } from "./use-execution-actions";
 import { dataSyncInstanceStatusMeta } from "../execution/execution-detail";
 import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
+import { RunDataSyncTaskDialog } from "../components/run-task-dialog";
+import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
 export function DataSyncTaskDetailPage() {
   const basePath = "/data-sync";
@@ -31,6 +33,9 @@ export function DataSyncTaskDetailPage() {
   const supportsScheduling = task?.syncType === "OFFLINE" && !task?.archived;
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+  const [runDialogOpen, setRunDialogOpen] = useState(false);
+  const [runAlert, setRunAlert] = useState<WorkflowAlertOptions>({ warningType: "NONE" });
+  const [pendingInstanceAction, setPendingInstanceAction] = useState<DataSyncInstanceAction>();
   const [historyScheduleId, setHistoryScheduleId] = useState<string>();
   const schedules = useTaskSchedules(supportsScheduling && taskId ? [taskId] : []);
   const hasEnabledSchedule = Boolean(taskId && schedules.records.get(taskId)?.enabled);
@@ -79,7 +84,7 @@ export function DataSyncTaskDetailPage() {
   const selectedWorkflow = workflowDetailQuery.data ??
     (workflow && String(workflow.id) === workflowInstanceId ? workflow : undefined);
   const cancelWorkflowInstanceId = getCancelableDataSyncWorkflowInstanceId(workflow, activeInstance);
-  const { run, cancel, copyTaskId, running, canceling, pendingWorkflowInstanceId } = useExecutionActions({
+  const { run, cancel, performInstanceAction, copyTaskId, running, canceling, instanceActionPending, pendingWorkflowInstanceId } = useExecutionActions({
     taskId,
     task,
     canStart,
@@ -136,7 +141,7 @@ export function DataSyncTaskDetailPage() {
                     setScheduleOpen(true);
                   }}
                 >
-                  调度
+                  调度设置
                 </Button>
               ) : null}
               {task.archived ? (
@@ -164,7 +169,7 @@ export function DataSyncTaskDetailPage() {
                     size="sm"
                     isPending={running}
                     isDisabled={!canStart}
-                    onClick={() => void run()}
+                    onClick={() => setRunDialogOpen(true)}
                   >
                     {realtime ? "启动" : "运行"}
                   </Button>
@@ -211,6 +216,10 @@ export function DataSyncTaskDetailPage() {
               onAutoRefreshChange={setAutoRefresh}
               refreshing={refreshing}
               onRefresh={() => void refreshExecution()}
+              activeWorkflowInstanceId={activeWorkflow ? workflow?.id : undefined}
+              taskOnline={task.status === "ONLINE" && !task.archived && !task.configurationError}
+              instanceActionPending={instanceActionPending}
+              onRequestInstanceAction={setPendingInstanceAction}
               onViewScheduleHistory={(id) => {
                 setHistoryScheduleId(id);
                 setScheduleOpen(true);
@@ -232,6 +241,45 @@ export function DataSyncTaskDetailPage() {
           }}
         />
       ) : null}
+      {runDialogOpen ? (
+        <RunDataSyncTaskDialog
+          task={task}
+          initialAlert={runAlert}
+          pending={running}
+          onClose={() => {
+            if (!running) setRunDialogOpen(false);
+          }}
+          onRun={async (options) => {
+            const started = await run(options);
+            if (started) {
+              setRunAlert({
+                warningType: options.warningType ?? "NONE",
+                warningGroupId: options.warningGroupId,
+              });
+              setRunDialogOpen(false);
+            }
+          }}
+        />
+      ) : null}
+      <InstanceActionConfirmDialog
+        open={Boolean(pendingInstanceAction)}
+        syncType={realtime ? "REALTIME" : "OFFLINE"}
+        action={pendingInstanceAction}
+        taskName={task.name}
+        instanceId={selectedInstance?.id}
+        pending={instanceActionPending}
+        onCancel={() => setPendingInstanceAction(undefined)}
+        onConfirm={() => {
+          if (!pendingInstanceAction || !selectedInstance) return;
+          void performInstanceAction(
+            selectedInstance.id,
+            selectedInstance.workflowInstanceId,
+            pendingInstanceAction,
+          ).then((success) => {
+            if (success) setPendingInstanceAction(undefined);
+          });
+        }}
+      />
       <InstanceActionConfirmDialog
         open={stopConfirmOpen}
         syncType={realtime ? "REALTIME" : "OFFLINE"}

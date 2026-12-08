@@ -1,4 +1,5 @@
 import type { DataSyncInstanceStatus, DataSyncScope } from "@/service/data-sync";
+import { dataSyncTriggerText } from "@/service/data-sync/presentation";
 
 export const WORKFLOW_STATE_ITEMS = {
   ALL: "全部状态",
@@ -57,10 +58,7 @@ export function scopeText(scope?: DataSyncScope) {
 }
 
 export function triggerText(value?: string | null) {
-  if (!value) return "-";
-  if (value.includes("SCHEDULER") || value.includes("SCHEDULE")) return "周期调度";
-  if (value.includes("MANUAL") || value.includes("START")) return "手动运行";
-  return value;
+  return dataSyncTriggerText(value);
 }
 
 export function durationText(start?: string | null, end?: string | null) {

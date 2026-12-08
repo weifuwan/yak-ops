@@ -5,6 +5,9 @@ import { formatScheduleTime } from "@/app/schedule/schedule-presentation";
 import { ExecutionStatusIndicator } from "@/app/components/execution-status-indicator";
 import { isTaskInstanceActive } from "@/service/data-sync/execution";
 import type { DataSyncInstanceRecord, DataSyncInstanceStatus } from "@/service/data-sync";
+import { dataSyncTriggerText } from "@/service/data-sync/presentation";
+
+export { dataSyncTriggerText };
 
 import { ExecutionProgressBar } from "./execution-progress-bar";
 import { ExecutionStages } from "./execution-stages";
@@ -59,13 +62,6 @@ export function ExecutionStatusIcon({
     />
   );
 }
-
-export const dataSyncTriggerText = (triggerType?: string) => {
-  if (triggerType === "START_PROCESS") return "手动";
-  if (triggerType === "SCHEDULER") return "调度";
-  if (triggerType === "EXECUTE_TASK") return "工作流";
-  return triggerType || "-";
-};
 
 export const dataSyncDurationText = (
   record: Pick<DataSyncInstanceRecord, "status" | "startTime" | "finishTime">,
@@ -180,7 +176,7 @@ export function DataSyncExecutionDetailContent({
   return (
     <div className="space-y-4">
       {controls ? <div className="flex justify-end">{controls}</div> : null}
-      {record.triggerType === "SCHEDULE" ? (
+      {(record.triggerType === "SCHEDULER" || record.triggerType === "SCHEDULE") ? (
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#667085]">
           {record.scheduledTime ? (
             <span>计划时间：{formatScheduleTime(record.scheduledTime)}</span>
