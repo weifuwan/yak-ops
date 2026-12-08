@@ -252,7 +252,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         page.setRecords(Arrays.asList(currentAttempt, previousAttempt));
         when(taskDefinitionDao.queryByCode(99L)).thenReturn(taskDefinition(99L));
         when(taskInstanceDao.queryDataSyncExecutionAttempts(any(), eq(PROJECT_CODE), eq("DATA_SYNC"),
-                eq(99L), isNull(), isNull())).thenReturn(page);
+                eq(99L), isNull(), eq(TaskExecuteType.BATCH))).thenReturn(page);
         when(workflowInstanceDao.queryByIds(eq(Collections.singleton(34))))
                 .thenReturn(Collections.singletonList(workflow));
         when(workflowDefinitionDao.queryByCodes(eq(Collections.singleton(101L))))
