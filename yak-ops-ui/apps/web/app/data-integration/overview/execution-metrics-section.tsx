@@ -158,7 +158,7 @@ function MetricContent({
 }) {
   const totals = useMemo(() => sumExecutionCounts(stats.days, tab), [stats.days, tab]);
   const points = useMemo(() => executionTrend(stats, tab), [stats, tab]);
-  const label = EXECUTION_METRICS.find((item) => item.key === metric)?.label || "执行次数";
+  const label = EXECUTION_METRICS.find((item) => item.key === metric)?.label || "执行尝试";
   const option: EChartsCoreOption = useMemo(() => ({
     grid: { left: 16, top: 24, right: 24, bottom: 24, containLabel: true },
     tooltip: { trigger: "axis" },
