@@ -147,7 +147,7 @@ export function formatDuration(
 ): string {
   if (duration?.trim()) {
     const raw = duration.trim();
-    const matched = /^(?:(\\d+)\\s*d)?\\s*(?:(\\d+)\\s*h)?\\s*(?:(\\d+)\\s*m)?\\s*(?:(\\d+)\\s*s)?$/i.exec(raw);
+    const matched = /^(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/i.exec(raw);
     if (!matched || !matched.slice(1).some((part) => part !== undefined)) return raw;
 
     const [days, hours, minutes, seconds] = matched.slice(1).map((part) => Number(part || 0));
