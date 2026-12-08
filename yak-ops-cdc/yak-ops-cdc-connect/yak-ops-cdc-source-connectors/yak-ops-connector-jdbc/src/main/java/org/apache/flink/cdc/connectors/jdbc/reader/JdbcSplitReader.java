@@ -68,12 +68,16 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
             return JdbcRecords.empty();
         }
 
+        String activeSplitId = "unknown";
         try {
             if (currentSplit == null) {
                 currentSplit = pendingSplits.poll();
                 if (currentSplit == null) {
                     return JdbcRecords.empty();
                 }
+            }
+            activeSplitId = currentSplit.splitId();
+            if (resultSet == null) {
                 openSplit(currentSplit);
             }
 
@@ -103,12 +107,10 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 return JdbcRecords.forRecords(currentSplit.splitId(), records);
             }
 
-            String finishedSplitId = currentSplit.splitId();
             closeCurrentSplit(true);
-            return JdbcRecords.finished(finishedSplitId);
+            return JdbcRecords.finished(activeSplitId);
         } catch (Exception e) {
-            String failedSplitId =
-                    currentSplit == null ? "unknown" : currentSplit.splitId();
+            String failedSplitId = activeSplitId;
             try {
                 closeCurrentSplit(false);
             } catch (SQLException closeFailure) {
@@ -332,19 +334,25 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
         GenericRecordData row = new GenericRecordData(schema.getColumnCount());
         for (int i = 0; i < schema.getColumnCount(); i++) {
             DataType columnType = schema.getColumnDataTypes().get(i);
-            if (columnType.getTypeRoot() == DataTypeRoot.CHAR
-                    || columnType.getTypeRoot() == DataTypeRoot.VARCHAR) {
-                String value = resultSet.getString(i + 1);
-                row.setField(i, value == null ? null : BinaryStringData.fromString(value));
-                continue;
+            String columnName = schema.getColumnNames().get(i);
+            try {
+                if (columnType.getTypeRoot() == DataTypeRoot.CHAR
+                        || columnType.getTypeRoot() == DataTypeRoot.VARCHAR) {
+                    String value = resultSet.getString(i + 1);
+                    row.setField(i, value == null ? null : BinaryStringData.fromString(value));
+                    continue;
+                }
+                Object value = resultSet.getObject(i + 1);
+                row.setField(i, value == null ? null : convertValue(value, columnType));
+            } catch (SQLException e) {
+                throw new SQLException(
+                        "Failed to convert JDBC column " + columnName + " to " + columnType, e);
             }
-            Object value = resultSet.getObject(i + 1);
-            row.setField(i, value == null ? null : convertValue(value, columnType));
         }
         return row;
     }
 
-    private static Object convertValue(Object value, DataType type) throws SQLException {
+    static Object convertValue(Object value, DataType type) throws SQLException {
         DataTypeRoot root = type.getTypeRoot();
         switch (root) {
             case BOOLEAN:
@@ -423,18 +431,29 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 if (value instanceof Blob) {
                     Blob blob = (Blob) value;
                     try {
-                        return blob.getBytes(1, (int) blob.length());
+                        long length = blob.length();
+                        if (length > Integer.MAX_VALUE) {
+                            throw new SQLException(
+                                    "JDBC BLOB exceeds the maximum supported byte array size: " + length);
+                        }
+                        return blob.getBytes(1, (int) length);
                     } finally {
                         blob.free();
                     }
                 }
-                return value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                throw new SQLException(
+                        "Unsupported JDBC binary value type: " + value.getClass().getName());
             default:
                 if (value instanceof java.sql.Clob) {
                     java.sql.Clob clob = (java.sql.Clob) value;
                     try {
+                        long length = clob.length();
+                        if (length > Integer.MAX_VALUE) {
+                            throw new SQLException(
+                                    "JDBC CLOB exceeds the maximum supported string size: " + length);
+                        }
                         return BinaryStringData.fromString(
-                                clob.getSubString(1, (int) clob.length()));
+                                clob.getSubString(1, (int) length));
                     } finally {
                         clob.free();
                     }
