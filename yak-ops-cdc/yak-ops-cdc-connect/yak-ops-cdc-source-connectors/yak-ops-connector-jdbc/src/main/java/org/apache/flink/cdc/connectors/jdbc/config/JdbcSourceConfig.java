@@ -62,8 +62,9 @@ public final class JdbcSourceConfig implements Serializable {
         if (splitSize < 1) {
             throw new IllegalArgumentException("scan.split-size must be positive");
         }
-        if (queryTimeoutSeconds < 0) {
-            throw new IllegalArgumentException("scan.query-timeout must not be negative");
+        if (queryTimeoutSeconds < 0 || queryTimeoutSeconds > 86400) {
+            throw new IllegalArgumentException(
+                    "scan.query-timeout must be between 0 and 86400 seconds");
         }
         if (parallelism < 1) {
             throw new IllegalArgumentException("pipeline.parallelism must be positive");
