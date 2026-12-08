@@ -19,11 +19,15 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 
-/** Discovers bounded table splits and assigns them to registered source readers. */
+/** Discovers bounded table splits and assigns them to source readers on demand. */
 public final class JdbcSplitEnumerator
         implements SplitEnumerator<JdbcSourceSplit, JdbcEnumeratorState> {
 
@@ -32,8 +36,9 @@ public final class JdbcSplitEnumerator
     private final JdbcEnumeratorState restoredState;
     private final JdbcSourceEnumeratorMetrics metrics;
     private final Queue<JdbcSourceSplit> pending = new ArrayDeque<>();
-    private final java.util.Map<Integer, Queue<JdbcSourceSplit>> pendingByReader =
-            new java.util.HashMap<>();
+    private final Map<Integer, Queue<JdbcSourceSplit>> pendingByReader = new java.util.HashMap<>();
+    private final Set<Integer> waitingReaders = new LinkedHashSet<>();
+    private final Set<Integer> noMoreSplitsReaders = new HashSet<>();
 
     private boolean started;
     private boolean enumerationCompleted;
@@ -61,7 +66,8 @@ public final class JdbcSplitEnumerator
                     (reader, splits) ->
                             pendingByReader.put(reader, new ArrayDeque<>(splits)));
             metrics.registerSplits(new ArrayList<>(pending));
-            pendingByReader.values().forEach(splits -> metrics.registerSplits(new ArrayList<>(splits)));
+            pendingByReader.values().forEach(
+                    splits -> metrics.registerSplits(new ArrayList<>(splits)));
             enumerationCompleted = restoredState.isEnumerationCompleted();
         }
         if (!enumerationCompleted) {
@@ -115,29 +121,53 @@ public final class JdbcSplitEnumerator
     }
 
     private void assignPending() {
-        if (!enumerationCompleted) {
+        if (!started) {
             return;
         }
-        List<Integer> readers = new ArrayList<>(context.registeredReaders().keySet());
-        Collections.sort(readers);
-        if (readers.size() < context.currentParallelism()) {
-            return;
-        }
+        Iterator<Integer> readers = waitingReaders.iterator();
+        while (readers.hasNext()) {
+            int reader = readers.next();
+            JdbcSourceSplit split = pollPending(reader);
+            if (split == null) {
+                if (!enumerationCompleted) {
+                    return;
+                }
+                readers.remove();
+                if (noMoreSplitsReaders.add(reader)) {
+                    context.signalNoMoreSplits(reader);
+                }
+                continue;
+            }
 
-        int index = 0;
-        while (!pending.isEmpty()) {
-            int reader = readers.get(index++ % readers.size());
-            JdbcSourceSplit split = pending.remove();
+            readers.remove();
+            noMoreSplitsReaders.remove(reader);
             metrics.markAssigned(split);
             context.assignSplit(split, reader);
         }
-        for (Integer reader : readers) {
-            context.signalNoMoreSplits(reader);
+    }
+
+    private JdbcSourceSplit pollPending(int reader) {
+        Queue<JdbcSourceSplit> returned = pendingByReader.get(reader);
+        if (returned != null) {
+            JdbcSourceSplit split = returned.poll();
+            if (returned.isEmpty()) {
+                pendingByReader.remove(reader);
+            }
+            if (split != null) {
+                return split;
+            }
         }
+        return pending.poll();
     }
 
     @Override
-    public void handleSplitRequest(int subtaskId, String requesterHostname) {}
+    public void handleSplitRequest(int subtaskId, String requesterHostname) {
+        if (noMoreSplitsReaders.contains(subtaskId)) {
+            return;
+        }
+        waitingReaders.add(subtaskId);
+        assignPending();
+    }
 
     @Override
     public void addSplitsBack(List<JdbcSourceSplit> splits, int subtaskId) {
@@ -148,9 +178,7 @@ public final class JdbcSplitEnumerator
         pendingByReader
                 .computeIfAbsent(subtaskId, ignored -> new ArrayDeque<>())
                 .addAll(splits);
-        if (context.registeredReaders().containsKey(subtaskId)) {
-            assignReturnedSplits(subtaskId);
-        }
+        noMoreSplitsReaders.remove(subtaskId);
         if (started) {
             assignPending();
         }
@@ -158,22 +186,8 @@ public final class JdbcSplitEnumerator
 
     @Override
     public void addReader(int subtaskId) {
-        assignReturnedSplits(subtaskId);
-        if (started) {
-            assignPending();
-        }
-    }
-
-    private void assignReturnedSplits(int subtaskId) {
-        Queue<JdbcSourceSplit> returned = pendingByReader.remove(subtaskId);
-        if (returned == null || returned.isEmpty()) {
-            return;
-        }
-        while (!returned.isEmpty()) {
-            JdbcSourceSplit split = returned.remove();
-            metrics.markAssigned(split);
-            context.assignSplit(split, subtaskId);
-        }
+        waitingReaders.remove(subtaskId);
+        noMoreSplitsReaders.remove(subtaskId);
     }
 
     @Override
@@ -185,7 +199,7 @@ public final class JdbcSplitEnumerator
 
     @Override
     public JdbcEnumeratorState snapshotState(long checkpointId) {
-        java.util.Map<Integer, List<JdbcSourceSplit>> returned = new java.util.HashMap<>();
+        Map<Integer, List<JdbcSourceSplit>> returned = new java.util.HashMap<>();
         pendingByReader.forEach(
                 (reader, splits) -> returned.put(reader, new ArrayList<>(splits)));
         return new JdbcEnumeratorState(
