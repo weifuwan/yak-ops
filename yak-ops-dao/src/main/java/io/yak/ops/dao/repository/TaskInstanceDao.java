@@ -19,7 +19,7 @@ public interface TaskInstanceDao extends IDao<TaskInstance> {
     /** Locks the task instance row for the current transaction. */
     TaskInstance queryByIdForUpdate(int taskInstanceId);
 
-    /** Locks a task instance and resolves whether it is the latest valid attempt for its task. */
+    /** Locks a task instance and resolves whether it is the latest valid attempt within its workflow. */
     TaskInstance queryByIdForUpdateWithAttempt(int taskInstanceId);
 
     List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(long projectCode, Date startTime, Date endTime);
