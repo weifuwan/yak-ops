@@ -8,7 +8,7 @@ import org.apache.doris.flink.cfg.DorisReadOptions;
 import org.apache.doris.flink.sink.batch.DorisBatchSink;
 import org.apache.doris.flink.sink.writer.serializer.DorisRecordSerializer;
 import org.apache.flink.api.common.JobInfo;
-import org.apache.flink.api.connector.sink2.InitContext;
+import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.api.connector.sink2.WriterInitContext;
 
@@ -26,7 +26,7 @@ public final class TaskLogAwareDorisBatchSink<IN> extends DorisBatchSink<IN> {
     }
 
     @Override
-    public SinkWriter<IN> createWriter(InitContext context) throws IOException {
+    public SinkWriter<IN> createWriter(Sink.InitContext context) throws IOException {
         registerJobClassLoader(
                 Thread.currentThread().getContextClassLoader(),
                 context.getJobInfo());
