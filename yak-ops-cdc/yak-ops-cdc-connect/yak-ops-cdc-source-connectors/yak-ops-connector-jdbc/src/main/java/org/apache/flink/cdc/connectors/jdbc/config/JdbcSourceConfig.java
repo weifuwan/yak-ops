@@ -53,21 +53,21 @@ public final class JdbcSourceConfig implements Serializable {
         if (tables == null || tables.isEmpty()) {
             throw new IllegalArgumentException("JDBC source requires at least one table");
         }
-        if (fetchSize < 1) {
-            throw new IllegalArgumentException("scan.fetch-size must be positive");
+        if (fetchSize < 1 || fetchSize > 100000) {
+            throw new IllegalArgumentException("scan.fetch-size must be between 1 and 100000");
         }
-        if (batchSize < 1) {
-            throw new IllegalArgumentException("scan.batch-size must be positive");
+        if (batchSize < 1 || batchSize > 100000) {
+            throw new IllegalArgumentException("scan.batch-size must be between 1 and 100000");
         }
-        if (splitSize < 1) {
-            throw new IllegalArgumentException("scan.split-size must be positive");
+        if (splitSize < 1 || splitSize > 10000000) {
+            throw new IllegalArgumentException("scan.split-size must be between 1 and 10000000");
         }
         if (queryTimeoutSeconds < 0 || queryTimeoutSeconds > 86400) {
             throw new IllegalArgumentException(
                     "scan.query-timeout must be between 0 and 86400 seconds");
         }
-        if (parallelism < 1) {
-            throw new IllegalArgumentException("pipeline.parallelism must be positive");
+        if (parallelism < 1 || parallelism > 128) {
+            throw new IllegalArgumentException("pipeline.parallelism must be between 1 and 128");
         }
         this.url = url.trim();
         this.driverName = driverName.trim();
