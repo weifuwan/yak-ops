@@ -9,11 +9,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Reader-side JDBC snapshot record counters exposed through Flink REST metrics. */
-@Slf4j
 public final class JdbcSourceReaderMetrics {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcSourceReaderMetrics.class);
 
     private final MetricGroup metricGroup;
     private final Counter snapshotRecords;
@@ -29,7 +31,7 @@ public final class JdbcSourceReaderMetrics {
     public void registerTable(TableId tableId) {
         if (tableId != null) {
             tableCounters.computeIfAbsent(tableId, this::createTableCounter);
-            log.info("JDBC source table metric registered, tableId={}", tableId);
+            LOG.info("JDBC source table metric registered, tableId={}", tableId);
         }
     }
 
@@ -43,7 +45,7 @@ public final class JdbcSourceReaderMetrics {
                     .incrementAndGet();
         }
         if (total == 1L || total % 1_000L == 0L) {
-            log.info(
+            LOG.info(
                     "JDBC source row emitted, tableId={}, tableReadRecords={}, totalReadRecords={}",
                     tableId,
                     tableTotal,
@@ -55,7 +57,7 @@ public final class JdbcSourceReaderMetrics {
         Map<String, Long> tableCounts = new LinkedHashMap<>();
         tableReadRecords.forEach((tableId, count) -> tableCounts.put(
                 String.valueOf(tableId), count.get()));
-        log.info(
+        LOG.info(
                 "JDBC source reader metrics summary, totalReadRecords={}, tableReadRecords={}",
                 totalReadRecords.get(),
                 tableCounts);

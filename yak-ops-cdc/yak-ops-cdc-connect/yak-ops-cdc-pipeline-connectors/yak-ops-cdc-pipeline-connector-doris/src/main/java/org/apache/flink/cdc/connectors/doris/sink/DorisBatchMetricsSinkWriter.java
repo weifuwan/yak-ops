@@ -14,11 +14,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Adds table-level committed-row metrics after the Doris batch writer flushes successfully. */
-@Slf4j
 final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DorisBatchMetricsSinkWriter.class);
 
     private static final String COMMITTED_RECORDS = "numCommittedRecords";
 
@@ -37,9 +39,9 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
         if (metricGroup == null) {
-            log.warn("Doris batch metrics writer created without a Flink metric group");
+            LOG.warn("Doris batch metrics writer created without a Flink metric group");
         } else {
-            log.info("Doris batch metrics writer initialized, metricGroup={}", metricGroup);
+            LOG.info("Doris batch metrics writer initialized, metricGroup={}", metricGroup);
         }
     }
 
@@ -49,7 +51,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         if (!(element instanceof Event)) {
             long count = nonEventElements.incrementAndGet();
             if (count == 1L || count % 1_000L == 0L) {
-                log.warn(
+                LOG.warn(
                         "Doris batch sink received a non-CDC element, elementType={}, count={}, metricsEnabled={}",
                         element == null ? null : element.getClass().getName(),
                         count,
@@ -65,14 +67,14 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         if (event instanceof DataChangeEvent) {
             TableId tableId = ((DataChangeEvent) event).tableId();
             if (tableId == null) {
-                log.warn("Doris batch sink received a data change event without a table id");
+                LOG.warn("Doris batch sink received a data change event without a table id");
                 return;
             }
             long tablePending = pendingRows.merge(tableId, 1L, Long::sum);
             long total = dataChangeEvents.incrementAndGet();
             tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
             if (total == 1L || total % 1_000L == 0L) {
-                log.info(
+                LOG.info(
                         "Doris batch sink received CDC row, tableId={}, totalDataChangeEvents={}, pendingRowsForTable={}",
                         tableId,
                         total,
@@ -83,10 +85,10 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             if (tableId != null) {
                 tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
             }
-            log.info("Doris batch sink received schema event, eventType={}, tableId={}",
+            LOG.info("Doris batch sink received schema event, eventType={}, tableId={}",
                     event.getClass().getSimpleName(), tableId);
         } else {
-            log.debug("Doris batch sink received unsupported CDC event type={}",
+            LOG.debug("Doris batch sink received unsupported CDC event type={}",
                     event.getClass().getName());
         }
     }
@@ -94,7 +96,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     @Override
     public void flush(boolean endOfInput) throws IOException, InterruptedException {
         long pendingBeforeFlush = pendingRows.values().stream().mapToLong(Long::longValue).sum();
-        log.info(
+        LOG.info(
                 "Doris batch sink flush started, endOfInput={}, pendingRows={}, totalDataChangeEvents={}",
                 endOfInput,
                 pendingRows,
@@ -102,7 +104,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         try {
             delegate.flush(endOfInput);
         } catch (IOException | InterruptedException exception) {
-            log.error(
+            LOG.error(
                     "Doris batch sink flush failed, endOfInput={}, pendingRows={}, totalDataChangeEvents={}",
                     endOfInput,
                     pendingRows,
@@ -126,7 +128,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         }
         pendingRows.clear();
         long totalCommitted = totalCommittedRows.addAndGet(committedRows);
-        log.info(
+        LOG.info(
                 "Doris batch sink flush succeeded, endOfInput={}, pendingRowsBeforeFlush={}, committedRows={}, totalCommittedRows={}, totalDataChangeEvents={}, metricsEnabled={}",
                 endOfInput,
                 pendingBeforeFlush,
@@ -144,7 +146,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     @Override
     public void close() throws Exception {
         long pending = pendingRows.values().stream().mapToLong(Long::longValue).sum();
-        log.info(
+        LOG.info(
                 "Closing Doris batch metrics writer, pendingRows={}, totalDataChangeEvents={}, totalCommittedRows={}",
                 pendingRows,
                 dataChangeEvents.get(),
@@ -152,18 +154,18 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         try {
             delegate.close();
             if (pending > 0L) {
-                log.warn(
+                LOG.warn(
                         "Doris batch metrics writer closed with rows not counted by a successful wrapper flush, pendingRows={}, pendingTotal={}",
                         pendingRows,
                         pending);
             } else {
-                log.info(
+                LOG.info(
                         "Doris batch metrics writer closed, totalDataChangeEvents={}, totalCommittedRows={}",
                         dataChangeEvents.get(),
                         totalCommittedRows.get());
             }
         } catch (Exception exception) {
-            log.error("Doris batch metrics writer close failed, pendingRows={}", pendingRows, exception);
+            LOG.error("Doris batch metrics writer close failed, pendingRows={}", pendingRows, exception);
             throw exception;
         }
     }

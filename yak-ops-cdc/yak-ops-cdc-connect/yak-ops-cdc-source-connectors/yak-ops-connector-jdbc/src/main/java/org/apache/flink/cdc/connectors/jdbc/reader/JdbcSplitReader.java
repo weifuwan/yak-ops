@@ -42,11 +42,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Executes one JDBC split at a time and returns bounded batches to Flink's split fetcher. */
-@Slf4j
 public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSourceSplit> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JdbcSplitReader.class);
 
     private static final int CONNECTION_CHECK_TIMEOUT_SECONDS = 5;
 
@@ -112,7 +114,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
 
             if (batchRecords > 0) {
                 currentSplitReadRows += batchRecords;
-                log.info(
+                LOG.info(
                         "JDBC source split fetched rows, table={}, splitId={}, batchRows={}, totalSplitRows={}",
                         currentSplit.getTableId(),
                         currentSplit.splitId(),
@@ -207,7 +209,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
         for (int i = 0; i < parameters.size(); i++) {
             statement.setBigDecimal(i + 1, parameters.get(i));
         }
-        log.info(
+        LOG.info(
                 "Opening JDBC source split, table={}, splitId={}, fetchSize={}, splitColumn={}, lowerBound={}, upperBound={}, lastReadValue={}, sql={}",
                 split.getTableId(),
                 split.splitId(),
@@ -218,7 +220,7 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
                 split.getLastReadValue(),
                 sql);
         resultSet = statement.executeQuery();
-        log.info(
+        LOG.info(
                 "Opened JDBC source split, table={}, splitId={}",
                 split.getTableId(),
                 split.splitId());
@@ -315,13 +317,13 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
 
         if (finishedSplit != null) {
             if (commit && failure == null) {
-                log.info(
+                LOG.info(
                         "JDBC source split completed, table={}, splitId={}, readRows={}",
                         finishedSplit.getTableId(),
                         finishedSplit.splitId(),
                         splitReadRows);
             } else {
-                log.warn(
+                LOG.warn(
                         "JDBC source split closed before successful completion, table={}, splitId={}, readRows={}, commitRequested={}",
                         finishedSplit.getTableId(),
                         finishedSplit.splitId(),
