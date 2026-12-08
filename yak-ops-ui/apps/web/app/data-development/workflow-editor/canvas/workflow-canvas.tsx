@@ -51,7 +51,6 @@ import {
   startWorkflowInstance,
   type WorkflowTaskDependType,
 } from "@/service/workflow/execution";
-import type { WorkflowInstanceSummary } from "@/service/workflow/management";
 
 import { useDataDevelopmentWorkbench } from "../../workbench-context";
 import { WORKFLOW_TASK_DRAG_TYPE } from "../constants";
@@ -106,7 +105,6 @@ export function WorkflowCanvas({
   isRefreshingSpec,
   executionMode = false,
   executionGraph,
-  executionInstance,
   executionGraphLoading = false,
   executionGraphError = false,
   selectedExecutionTaskCode,
@@ -122,7 +120,6 @@ export function WorkflowCanvas({
   isRefreshingSpec: boolean;
   executionMode?: boolean;
   executionGraph?: WorkflowGraph | null;
-  executionInstance?: WorkflowInstanceSummary | null;
   executionGraphLoading?: boolean;
   executionGraphError?: boolean;
   selectedExecutionTaskCode?: number | null;
@@ -330,6 +327,13 @@ export function WorkflowCanvas({
   useEffect(() => {
     setContextMenuPortalRoot(document.body);
   }, []);
+
+  useEffect(() => {
+    if (!executionMode) return;
+    setContextMenu(null);
+    setPendingRemoval(null);
+    setPendingRun(null);
+  }, [executionMode]);
 
   useEffect(() => {
     if (
