@@ -210,7 +210,7 @@ export function WorkflowTaskNode({
     : "border-transparent";
 
   return (
-    <div className="group relative">
+    <div className={["group relative", data.executionMode ? "cursor-pointer" : ""].join(" ")}>
       {!data.executionMode ? (
       <div
         className={[
@@ -290,6 +290,7 @@ export function WorkflowTaskNode({
         <div
           className={[
             "relative w-60 rounded-[15px] border border-transparent bg-white pb-1",
+            data.executionMode ? "cursor-pointer" : "",
             "shadow-[0_1px_2px_rgba(16,24,40,0.05)]",
             "transition-[box-shadow,border-color] duration-150",
             "hover:shadow-[0_8px_24px_rgba(16,24,40,0.12)]",
