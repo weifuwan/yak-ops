@@ -28,7 +28,18 @@ class TaskLogContextTest {
         assertEquals("outer", MDC.get("requestId"));
         assertNull(MDC.get(TaskLogContext.TASK_INSTANCE_ID));
         MDC.clear();
-        MDC.clear();
+    }
+
+    @Test
+    void taskScopePreservesAnOuterWorkflowIdWhenNoReplacementIsProvided() {
+        MDC.put(TaskLogContext.WORKFLOW_INSTANCE_ID, "35");
+
+        try (TaskLogContext.Scope ignored = TaskLogContext.openTask(null, 41, null)) {
+            assertEquals("35", MDC.get(TaskLogContext.WORKFLOW_INSTANCE_ID));
+            assertEquals("41", MDC.get(TaskLogContext.TASK_INSTANCE_ID));
+        } finally {
+            MDC.clear();
+        }
     }
 
     @Test
