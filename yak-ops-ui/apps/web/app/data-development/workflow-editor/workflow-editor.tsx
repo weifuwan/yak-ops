@@ -439,6 +439,7 @@ function WorkflowEditorShell({
           isRefreshingSpec={isRefreshingSpec}
           executionMode={isExecutionMode}
           executionGraph={executionGraph}
+          executionInstanceId={selectedExecutionInstanceId}
           executionGraphLoading={
             sidePanelController.selectedInstanceQuery.isPending ||
             (Boolean(executionDag) && executionGraphQuery.isFetching)
