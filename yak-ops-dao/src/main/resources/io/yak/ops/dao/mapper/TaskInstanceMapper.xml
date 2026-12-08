@@ -191,6 +191,7 @@
             from t_yak_ops_task_instance latest_attempt
             where latest_attempt.project_code = instance.project_code
               and latest_attempt.task_type = instance.task_type
+              and latest_attempt.workflow_instance_id = instance.workflow_instance_id
               and latest_attempt.task_code = instance.task_code
               and latest_attempt.flag = 1
         ) then true else false end as current_attempt
