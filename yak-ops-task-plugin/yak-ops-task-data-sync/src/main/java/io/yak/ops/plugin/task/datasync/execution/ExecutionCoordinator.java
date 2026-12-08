@@ -83,6 +83,13 @@ public class ExecutionCoordinator {
         if (executionMode == null) {
             throw new IllegalArgumentException("DATA_SYNC execution mode is required");
         }
+        if (!executionMode.isStreaming()
+                && ((restorePath != null && !restorePath.trim().isEmpty())
+                        || (recoveredFromRecoveryPointId != null
+                                && !recoveredFromRecoveryPointId.trim().isEmpty()))) {
+            throw new IllegalArgumentException(
+                    "Flink restore paths are only supported for STREAMING DATA_SYNC executions");
+        }
         if (!executionStarted.compareAndSet(false, true)) {
             throw new IllegalStateException("DATA_SYNC execution coordinator can only be executed once");
         }
