@@ -26,14 +26,18 @@ import io.yak.ops.api.validator.workflow.TriggerWorkflowDTOValidator;
 import io.yak.ops.api.validator.workflow.TriggerWorkflowRequestTransformer;
 import io.yak.ops.common.enums.TaskDependType;
 import io.yak.ops.common.enums.UserType;
+import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskGroupQueue;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.entity.WorkflowInstance;
+import io.yak.ops.dao.model.WorkflowInstanceSummaryDto;
 import io.yak.ops.dao.mapper.TaskGroupQueueMapper;
+import io.yak.ops.dao.repository.TaskDefinitionDao;
 import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.service.process.ProcessService;
 
+import java.util.Collections;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -78,6 +82,9 @@ public class ExecutorServiceTest {
 
     @Mock
     private WorkflowInstanceDao workflowInstanceDao;
+
+    @Mock
+    private TaskDefinitionDao taskDefinitionDao;
 
     @Mock
     private TaskGroupQueueMapper taskGroupQueueMapper;
@@ -148,6 +155,46 @@ public class ExecutorServiceTest {
         assertEquals(Status.WORKFLOW_DEFINITION_NOT_EXIST.getCode(), ex.getCode());
 
         verify(triggerWorkflowDTOValidator, never()).validate(Mockito.any());
+    }
+
+
+    @Test
+    public void testTriggerDataSyncWorkflowDefinition_rejectsAnotherActiveInstance() {
+        long projectCode = 100L;
+        long workflowDefinitionCode = 200L;
+        User loginUser = getLoginUser();
+        WorkflowTriggerRequest request = WorkflowTriggerRequest.builder()
+                .loginUser(loginUser)
+                .projectCode(projectCode)
+                .workflowDefinitionCode(workflowDefinitionCode)
+                .build();
+
+        WorkflowDefinition workflowDefinition = new WorkflowDefinition();
+        workflowDefinition.setCode(workflowDefinitionCode);
+        workflowDefinition.setProjectCode(projectCode);
+        TriggerWorkflowDTO dto = TriggerWorkflowDTO.builder()
+                .loginUser(loginUser)
+                .workflowDefinition(workflowDefinition)
+                .build();
+        TaskDefinition taskDefinition = new TaskDefinition();
+        taskDefinition.setCode(workflowDefinitionCode);
+        taskDefinition.setProjectCode(projectCode);
+        taskDefinition.setTaskType("DATA_SYNC");
+
+        when(triggerWorkflowRequestTransformer.transform(request)).thenReturn(dto);
+        when(taskDefinitionDao.queryByCode(workflowDefinitionCode)).thenReturn(taskDefinition);
+        when(taskDefinitionDao.queryByCodeForUpdate(workflowDefinitionCode)).thenReturn(taskDefinition);
+        when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
+                Mockito.eq(workflowDefinitionCode), Mockito.any(int[].class)))
+                .thenReturn(Collections.singletonList(new WorkflowInstanceSummaryDto()));
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> executorService.triggerWorkflowDefinition(request));
+
+        assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), ex.getCode());
+        verify(taskDefinitionDao).queryByCodeForUpdate(workflowDefinitionCode);
+        verify(triggerWorkflowDTOValidator).validate(dto);
+        Mockito.verifyNoInteractions(executorClient);
     }
 
     @Test

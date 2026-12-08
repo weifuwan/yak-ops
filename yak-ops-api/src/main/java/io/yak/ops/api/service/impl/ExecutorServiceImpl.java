@@ -26,6 +26,7 @@ import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.Priority;
 import io.yak.ops.common.enums.TaskDependType;
+import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.enums.WarningType;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.Command;
@@ -127,16 +128,24 @@ public class ExecutorServiceImpl extends BaseServiceImpl implements ExecutorServ
         // Serialize ordinary manual runs with instance actions for DataSync tasks.
         WorkflowDefinition workflowDefinition = triggerWorkflowDTO.getWorkflowDefinition();
         TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(workflowDefinition.getCode());
+        TaskDefinition lockedDataSyncDefinition = null;
         if (taskDefinition != null && "DATA_SYNC".equals(taskDefinition.getTaskType())) {
-            TaskDefinition lockedTaskDefinition = taskDefinitionDao.queryByCodeForUpdate(workflowDefinition.getCode());
-            if (lockedTaskDefinition == null
-                    || !"DATA_SYNC".equals(lockedTaskDefinition.getTaskType())
-                    || lockedTaskDefinition.getProjectCode() != triggerRequest.getProjectCode()) {
+            lockedDataSyncDefinition = taskDefinitionDao.queryByCodeForUpdate(workflowDefinition.getCode());
+            if (lockedDataSyncDefinition == null
+                    || !"DATA_SYNC".equals(lockedDataSyncDefinition.getTaskType())
+                    || lockedDataSyncDefinition.getProjectCode() != triggerRequest.getProjectCode()) {
                 throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
             }
         }
         // todo: use validator chain
         triggerWorkflowDTOValidator.validate(triggerWorkflowDTO);
+        if (lockedDataSyncDefinition != null
+                && !workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
+                        workflowDefinition.getCode(),
+                        WorkflowExecutionStatus.NOT_TERMINAL_STATES).isEmpty()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
+                    "该数据同步任务已有运行中的实例，请先停止当前实例");
+        }
         return executorClient.triggerWorkflowDefinition().execute(triggerWorkflowDTO);
     }
 
