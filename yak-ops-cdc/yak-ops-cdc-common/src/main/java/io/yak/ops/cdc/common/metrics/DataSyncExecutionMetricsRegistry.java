@@ -30,6 +30,14 @@ public final class DataSyncExecutionMetricsRegistry {
         return io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry.snapshot(jobId);
     }
 
+    public static void registerSource(String jobId) {
+        io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry.registerSource(jobId);
+    }
+
+    public static void registerSink(String jobId) {
+        io.yak.ops.common.metrics.DataSyncExecutionMetricsRegistry.registerSink(jobId);
+    }
+
     public static void recordSourceMetric(
             String jobId,
             Map<String, String> taskVariables,

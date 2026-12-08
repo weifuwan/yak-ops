@@ -24,16 +24,6 @@ public final class DataSyncExecutionMetricsRegistry {
         "numRecordsInErrors"
     };
 
-    private static final String[] ROOT_METRICS = {
-        "numSnapshotRecords",
-        "numInsertDMLRecords",
-        "numUpdateDMLRecords",
-        "numDeleteDMLRecords",
-        "numDDLRecords",
-        "numRecordsInErrors",
-        "numCommittedRecords"
-    };
-
     private static final ConcurrentMap<String, ExecutionMetrics> EXECUTIONS = new ConcurrentHashMap<>();
 
     private DataSyncExecutionMetricsRegistry() {
@@ -45,11 +35,7 @@ public final class DataSyncExecutionMetricsRegistry {
             return;
         }
 
-        ExecutionMetrics metrics = new ExecutionMetrics();
-        for (String metricName : ROOT_METRICS) {
-            metrics.add("execution", 0, executionMetricId(metricName), 0L);
-        }
-        EXECUTIONS.put(jobId, metrics);
+        EXECUTIONS.put(jobId, new ExecutionMetrics());
     }
 
     public static boolean isRegistered(String jobId) {
@@ -67,6 +53,23 @@ public final class DataSyncExecutionMetricsRegistry {
         return metrics == null ? Collections.emptyMap() : metrics.snapshot();
     }
 
+    public static void registerSource(String jobId) {
+        ExecutionMetrics metrics = isBlank(jobId) ? null : EXECUTIONS.get(jobId);
+        if (metrics == null) {
+            return;
+        }
+        for (String metricName : SOURCE_METRICS) {
+            metrics.add("capability:source", 0, executionMetricId(metricName), 0L);
+        }
+    }
+
+    public static void registerSink(String jobId) {
+        ExecutionMetrics metrics = isBlank(jobId) ? null : EXECUTIONS.get(jobId);
+        if (metrics != null) {
+            metrics.add("capability:sink", 0, executionMetricId("numCommittedRecords"), 0L);
+        }
+    }
+
     public static void recordSourceMetric(
             String jobId,
             Map<String, String> taskVariables,
@@ -75,6 +78,7 @@ public final class DataSyncExecutionMetricsRegistry {
             String table,
             String metricName,
             long delta) {
+        registerSource(jobId);
         recordMetric(jobId, taskVariables, namespace, schema, table, metricName, delta);
     }
 
@@ -85,6 +89,7 @@ public final class DataSyncExecutionMetricsRegistry {
             String schema,
             String table,
             long rows) {
+        registerSink(jobId);
         recordMetric(jobId, taskVariables, namespace, schema, table, "numCommittedRecords", rows);
     }
 
