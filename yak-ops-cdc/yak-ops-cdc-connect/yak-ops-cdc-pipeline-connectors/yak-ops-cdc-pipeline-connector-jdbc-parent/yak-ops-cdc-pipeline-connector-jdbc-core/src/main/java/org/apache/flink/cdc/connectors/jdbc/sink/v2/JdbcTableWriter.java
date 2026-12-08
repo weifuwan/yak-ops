@@ -1,5 +1,7 @@
 package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
@@ -9,6 +11,8 @@ import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.Map;
 
 import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -22,6 +26,8 @@ public class JdbcTableWriter implements AutoCloseable {
     private final RichJdbcOutputFormat outputFormat;
     private final Counter executionCommittedRecords;
     private final Counter tableCommittedRecords;
+    private final String jobId;
+    private final Map<String, String> metricVariables;
     private long pendingRecords;
 
     public JdbcTableWriter(
@@ -35,6 +41,10 @@ public class JdbcTableWriter implements AutoCloseable {
         checkNotNull(schema);
         this.outputFormat = checkNotNull(outputFormatBuilder).build(tableId, schema);
         this.executionCommittedRecords = executionCommittedRecords;
+        this.metricVariables = parentMetricGroup == null
+                ? Collections.emptyMap()
+                : parentMetricGroup.getAllVariables();
+        this.jobId = resolveJobId(metricVariables);
         this.tableCommittedRecords =
                 parentMetricGroup == null
                         ? null
@@ -62,6 +72,13 @@ public class JdbcTableWriter implements AutoCloseable {
     public void flush() throws IOException {
         outputFormat.flush();
         if (pendingRecords > 0) {
+            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
+                    jobId,
+                    metricVariables,
+                    tableId.getNamespace(),
+                    tableId.getSchemaName(),
+                    tableId.getTableName(),
+                    pendingRecords);
             if (executionCommittedRecords != null) {
                 executionCommittedRecords.inc(pendingRecords);
             }
@@ -70,6 +87,14 @@ public class JdbcTableWriter implements AutoCloseable {
             }
             pendingRecords = 0;
         }
+    }
+
+    private static String resolveJobId(Map<String, String> variables) {
+        if (variables == null) {
+            return null;
+        }
+        String jobId = variables.get("<job_id>");
+        return jobId == null || jobId.trim().isEmpty() ? variables.get("job_id") : jobId;
     }
 
     @Override
