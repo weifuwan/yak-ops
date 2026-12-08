@@ -21,7 +21,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 
 public interface TaskInstanceMapper extends BaseMapper<TaskInstance> {
 
-    @Select("SELECT * FROM t_yak_ops_task_instance WHERE id = #{taskInstanceId} FOR UPDATE")
+    @Select("SELECT t.*, CASE WHEN t.id = ("
+            + "SELECT MAX(latest_attempt.id) FROM t_yak_ops_task_instance latest_attempt "
+            + "WHERE latest_attempt.project_code = t.project_code "
+            + "AND latest_attempt.task_type = t.task_type "
+            + "AND latest_attempt.task_code = t.task_code "
+            + "AND latest_attempt.flag = 1) THEN 1 ELSE 0 END AS current_attempt "
+            + "FROM t_yak_ops_task_instance t WHERE t.id = #{taskInstanceId} FOR UPDATE")
     TaskInstance queryByIdForUpdate(@Param("taskInstanceId") int taskInstanceId);
 
     List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(@Param("projectCode") long projectCode,
