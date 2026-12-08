@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type DragEvent,
   type MouseEvent as ReactMouseEvent,
@@ -105,6 +106,7 @@ export function WorkflowCanvas({
   isRefreshingSpec,
   executionMode = false,
   executionGraph,
+  executionInstanceId,
   executionGraphLoading = false,
   executionGraphError = false,
   selectedExecutionTaskCode,
@@ -120,6 +122,7 @@ export function WorkflowCanvas({
   isRefreshingSpec: boolean;
   executionMode?: boolean;
   executionGraph?: WorkflowGraph | null;
+  executionInstanceId?: number | null;
   executionGraphLoading?: boolean;
   executionGraphError?: boolean;
   selectedExecutionTaskCode?: number | null;
@@ -247,6 +250,8 @@ export function WorkflowCanvas({
     useState<string | null>(null);
   const displayNodes = executionMode ? executionGraph?.nodes ?? [] : nodes;
   const displayEdges = executionMode ? executionGraph?.edges ?? [] : edges;
+  const executionGraphNodeCount = executionGraph?.nodes.length ?? 0;
+  const lastFittedExecutionGraphKey = useRef<string | null>(null);
   const effectiveEdges = executionMode ? displayEdges : previewEdges ?? edges;
   const connectedHandleIds = useMemo(() => {
     const connections = new Map<
@@ -361,22 +366,32 @@ export function WorkflowCanvas({
   }, [instance, selectTaskCode, selectedTaskCode, executionMode]);
 
   useEffect(() => {
-    if (!instance || !executionMode || displayNodes.length === 0) return;
-    if (selectedExecutionTaskCode !== null && selectedExecutionTaskCode !== undefined) {
-      const selectedNode = instance.getNode(String(selectedExecutionTaskCode));
-      if (selectedNode) {
-        setFocusedNodeId(selectedNode.id);
-        void instance.fitView({
-          nodes: [selectedNode],
-          padding: 1.4,
-          maxZoom: 1.15,
-          duration: 260,
-        });
-        return;
-      }
+    if (!executionMode) {
+      lastFittedExecutionGraphKey.current = null;
+      return;
     }
+    if (!instance || executionGraphNodeCount === 0) return;
+
+    const graphKey = String(executionInstanceId ?? "instance") + ":" + executionGraphNodeCount;
+    if (lastFittedExecutionGraphKey.current === graphKey) return;
+    lastFittedExecutionGraphKey.current = graphKey;
     void instance.fitView({ padding: 0.22, maxZoom: 1, duration: 180 });
-  }, [instance, executionMode, executionGraph, displayNodes.length, selectedExecutionTaskCode]);
+  }, [instance, executionMode, executionInstanceId, executionGraphNodeCount]);
+
+  useEffect(() => {
+    if (!instance || !executionMode || selectedExecutionTaskCode === null || selectedExecutionTaskCode === undefined) {
+      return;
+    }
+    const selectedNode = instance.getNode(String(selectedExecutionTaskCode));
+    if (!selectedNode) return;
+    setFocusedNodeId(selectedNode.id);
+    void instance.fitView({
+      nodes: [selectedNode],
+      padding: 1.4,
+      maxZoom: 1.15,
+      duration: 260,
+    });
+  }, [instance, executionMode, selectedExecutionTaskCode]);
 
   const handleLocateNode = (nodeId: string) => {
     if (!instance) return;
