@@ -53,10 +53,20 @@ class JdbcSinkConfigTest {
                 () -> new JdbcSinkConfig.Builder().writeBatchIntervalMs(-1));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new JdbcSinkConfig.Builder().writeBatchSize(0));
+                () -> new JdbcSinkConfig.Builder().writeBatchSize(-1));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new JdbcSinkConfig.Builder().writeMaxRetries(-1));
+    }
+
+    @Test
+    void allowsDisablingSizeBasedFlushes() {
+        JdbcSinkConfig config =
+                new JdbcSinkConfig.Builder()
+                        .connUrl("jdbc:mysql://localhost:3306")
+                        .writeBatchSize(0)
+                        .build();
+        assertEquals(0, config.getWriteBatchSize());
     }
 
     @Test
