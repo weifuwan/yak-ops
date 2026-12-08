@@ -10,13 +10,20 @@ import { MUTED_CLASS } from "../shared/constants";
 import { formatTime, statusClass, statusLabel } from "../shared/utils";
 import type { WorkflowInstanceSummary } from "@/service/workflow/management";
 import type { WorkflowSidePanelController } from "../hooks/useWorkflowSidePanelController";
+import { WorkflowTaskExecutionPanel } from "./WorkflowTaskExecutionPanel";
 
 export function WorkflowRunsPanel({
   mode,
   controller,
+  selectedExecutionTaskId,
+  onExecutionTaskSelect,
+  onExecutionTaskBack,
 }: {
   mode: "history" | "ops";
   controller: WorkflowSidePanelController;
+  selectedExecutionTaskId: number | null;
+  onExecutionTaskSelect: (taskInstanceId: number) => void;
+  onExecutionTaskBack: () => void;
 }) {
   const {
     selectedInstanceId,
@@ -39,6 +46,15 @@ export function WorkflowRunsPanel({
   const renderInstanceDetail = () => {
     if (selectedInstanceId === null) return null;
     const detail = selectedInstanceQuery.data;
+    const selectedTask = tasks.find((task) => task.id === selectedExecutionTaskId);
+    if (selectedExecutionTaskId !== null && selectedTask) {
+      return (
+        <WorkflowTaskExecutionPanel
+          task={selectedTask}
+          onBack={onExecutionTaskBack}
+        />
+      );
+    }
     return (
       <section className="mt-3 rounded-lg border border-[#e5e9ef] bg-[#fbfcfe] p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -53,7 +69,10 @@ export function WorkflowRunsPanel({
           <button
             type="button"
             title="关闭实例详情"
-            onClick={() => setSelectedInstanceId(null)}
+            onClick={() => {
+              onExecutionTaskBack();
+              setSelectedInstanceId(null);
+            }}
             className="flex size-6 shrink-0 items-center justify-center rounded text-[#8992a0] hover:bg-[#eef1f5] hover:text-[#303846]"
           >
             <X size={14} />
@@ -124,18 +143,25 @@ export function WorkflowRunsPanel({
           ) : (
             <div className="space-y-1.5">
               {tasks.map((task) => (
-                <div
+                <button
                   key={task.id}
-                  className="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-2"
+                  type="button"
+                  onClick={() => onExecutionTaskSelect(task.id)}
+                  className={[
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors",
+                    selectedExecutionTaskId === task.id
+                      ? "bg-[#eef3ff]"
+                      : "bg-white hover:bg-[#f7f9fc]",
+                  ].join(" ")}
                 >
                   <div className="min-w-0">
                     <div className="truncate text-xs text-[#3d4654]">{task.name}</div>
-                    <div className={MUTED_CLASS}>{task.taskType}</div>
+                    <div className={MUTED_CLASS}>{task.taskType} · #{task.id}</div>
                   </div>
                   <span className={"shrink-0 rounded px-2 py-0.5 text-[10px] " + statusClass(task.state)}>
                     {statusLabel(task.state)}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}
