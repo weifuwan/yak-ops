@@ -9,7 +9,6 @@ import {
 import type { PanelKey } from "../shared/types";
 
 const HISTORY_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-const OPERATIONS_PAGE_SIZE = 20;
 const ACTIVE_WORKFLOW_STATES = new Set([
   "SUBMITTED_SUCCESS",
   "RUNNING_EXECUTION",
@@ -43,6 +42,9 @@ export function useWorkflowInstances({
     pageNo: 1,
     pageSize: HISTORY_PAGE_SIZE_OPTIONS[0],
   });
+  const [historySearchInput, setHistorySearchInput] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyStateFilter, setHistoryStateFilter] = useState("ALL");
   const [isPageVisible, setIsPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState === "visible",
   );
@@ -55,16 +57,30 @@ export function useWorkflowInstances({
     return () => document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
 
-  // Keep history pagination independent from the operations overview's fixed recent-20 query.
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setHistorySearch(historySearchInput.trim());
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [historySearchInput]);
+
+  useEffect(() => {
+    setHistoryPagination({
+      workflowCode,
+      pageNo: 1,
+      pageSize: HISTORY_PAGE_SIZE_OPTIONS[0],
+    });
+    setHistorySearchInput("");
+    setHistorySearch("");
+    setHistoryStateFilter("ALL");
+  }, [workflowCode]);
+
   const historyPageNo =
     historyPagination.workflowCode === workflowCode ? historyPagination.pageNo : 1;
   const historyPageSize =
     historyPagination.workflowCode === workflowCode
       ? historyPagination.pageSize
       : HISTORY_PAGE_SIZE_OPTIONS[0];
-  const isOperationsPanel = activePanel === "ops";
-  const requestPageNo = isOperationsPanel ? 1 : historyPageNo;
-  const requestPageSize = isOperationsPanel ? OPERATIONS_PAGE_SIZE : historyPageSize;
 
   const instancesQuery = useQuery({
     queryKey: [
@@ -72,17 +88,21 @@ export function useWorkflowInstances({
       "instances",
       workspaceId,
       workflowCode,
-      isOperationsPanel ? "operations" : "history",
-      requestPageNo,
-      requestPageSize,
+      historyPageNo,
+      historyPageSize,
+      historySearch,
+      historyStateFilter,
     ],
     queryFn: ({ signal }) =>
-      listWorkflowInstances(workflowCode, requestPageNo, requestPageSize, signal),
+      listWorkflowInstances(workflowCode, historyPageNo, historyPageSize, signal, {
+        searchVal: historySearch || undefined,
+        stateType: historyStateFilter === "ALL" ? undefined : historyStateFilter,
+      }),
     enabled: Boolean(
-      workspaceId && (activePanel === "history" || activePanel === "ops"),
+      workspaceId && activePanel === "history" && selectedInstanceId === null,
     ),
     refetchInterval: () =>
-      isPageVisible && (activePanel === "history" || activePanel === "ops")
+      isPageVisible && activePanel === "history" && selectedInstanceId === null
         ? 5000
         : false,
     refetchIntervalInBackground: false,
@@ -96,7 +116,9 @@ export function useWorkflowInstances({
       selectedInstanceId,
     ],
     queryFn: ({ signal }) => getWorkflowInstanceDetail(selectedInstanceId!, signal),
-    enabled: Boolean(workspaceId && selectedInstanceId !== null),
+    enabled: Boolean(
+      workspaceId && activePanel === "history" && selectedInstanceId !== null,
+    ),
     refetchInterval: (query) =>
       isPageVisible && isWorkflowActive(query.state.data?.state) ? 3000 : false,
     refetchIntervalInBackground: false,
@@ -110,7 +132,9 @@ export function useWorkflowInstances({
       selectedInstanceId,
     ],
     queryFn: ({ signal }) => getWorkflowInstanceTasks(selectedInstanceId!, signal),
-    enabled: Boolean(workspaceId && selectedInstanceId !== null),
+    enabled: Boolean(
+      workspaceId && activePanel === "history" && selectedInstanceId !== null,
+    ),
     refetchInterval: () =>
       isPageVisible && isWorkflowActive(selectedInstanceQuery.data?.state)
         ? 3000
@@ -121,11 +145,30 @@ export function useWorkflowInstances({
   const instances = instancesQuery.data?.totalList ?? [];
   const selectedInstance = instances.find((item) => item.id === selectedInstanceId);
   const tasks = instanceTasksQuery.data?.taskList ?? [];
-  const activeInstanceCount = instances.filter((item) =>
-    ACTIVE_WORKFLOW_STATES.has(item.state),
-  ).length;
-  const failedInstanceCount = instances.filter((item) => item.state === "FAILURE").length;
-  const successInstanceCount = instances.filter((item) => item.state === "SUCCESS").length;
+
+  const updateHistorySearchInput = (value: string) => {
+    setHistorySearchInput(value);
+    setHistoryPagination((current) => ({
+      workflowCode,
+      pageNo: 1,
+      pageSize:
+        current.workflowCode === workflowCode
+          ? current.pageSize
+          : HISTORY_PAGE_SIZE_OPTIONS[0],
+    }));
+  };
+
+  const updateHistoryStateFilter = (value: string) => {
+    setHistoryStateFilter(value);
+    setHistoryPagination((current) => ({
+      workflowCode,
+      pageNo: 1,
+      pageSize:
+        current.workflowCode === workflowCode
+          ? current.pageSize
+          : HISTORY_PAGE_SIZE_OPTIONS[0],
+    }));
+  };
 
   const onHistoryPageChange = (pageNo: number, pageSize: number) => {
     setHistoryPagination({
@@ -144,12 +187,14 @@ export function useWorkflowInstances({
     instances,
     selectedInstance,
     tasks,
-    activeInstanceCount,
-    failedInstanceCount,
-    successInstanceCount,
     historyPageNo,
     historyPageSize,
     historyTotal: instancesQuery.data?.total ?? 0,
+    historySearchInput,
+    setHistorySearchInput: updateHistorySearchInput,
+    historyStateFilter,
+    setHistoryStateFilter: updateHistoryStateFilter,
+    historyPageSizeOptions: HISTORY_PAGE_SIZE_OPTIONS,
     onHistoryPageChange,
   };
 }
