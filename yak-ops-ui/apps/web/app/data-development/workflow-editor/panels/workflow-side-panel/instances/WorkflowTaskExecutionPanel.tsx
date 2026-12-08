@@ -10,7 +10,7 @@ import {
 import type { WorkflowInstanceTask } from "@/service/workflow/management";
 import { formatTime } from "../shared/utils";
 
-type ExecutionTab = "overview" | "log" | "params";
+type ExecutionTab = "log" | "context";
 
 const ACTIVE_TASK_STATES = new Set([
   "SUBMITTED_SUCCESS",
@@ -31,6 +31,7 @@ function taskStateLabel(state: string) {
     NEED_FAULT_TOLERANCE: "待容错",
     PAUSE: "已暂停",
     KILL: "已停止",
+    STOP: "已停止",
   };
   return labels[state] ?? state;
 }
@@ -54,7 +55,7 @@ export function WorkflowTaskExecutionPanel({
   task: WorkflowInstanceTask;
   onBack: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<ExecutionTab>("overview");
+  const [activeTab, setActiveTab] = useState<ExecutionTab>("log");
   const [isPageVisible, setIsPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState === "visible",
   );
@@ -76,7 +77,7 @@ export function WorkflowTaskExecutionPanel({
     refetchIntervalInBackground: false,
   });
 
-  const parameterText = useMemo(() => {
+  const contextText = useMemo(() => {
     if (!task.taskParams) return "";
     try {
       const params = JSON.parse(task.taskParams) as Record<string, unknown>;
@@ -86,7 +87,10 @@ export function WorkflowTaskExecutionPanel({
         : taskType === "SWITCH"
           ? { nextBranch: params.nextBranch }
           : null;
-      return result ? JSON.stringify(result, null, 2) : "";
+      if (!result || Object.values(result).every((value) => value === undefined)) {
+        return "";
+      }
+      return JSON.stringify(result, null, 2);
     } catch {
       return "";
     }
@@ -112,20 +116,20 @@ export function WorkflowTaskExecutionPanel({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <header className="flex shrink-0 items-start gap-2 border-b border-[#e8ebf0] px-3 py-3">
+      <header className="flex shrink-0 items-center gap-2 border-b border-[#e8ebf0] px-3 py-3">
         <button
           type="button"
           onClick={onBack}
-          aria-label="返回节点执行列表"
-          title="返回节点执行列表"
-          className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded text-[#7b8492] hover:bg-[#f1f3f6] hover:text-[#303846]"
+          aria-label="返回实例详情"
+          title="返回实例详情"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#7b8492] transition-colors hover:bg-[#f1f3f6] hover:text-[#303846]"
         >
           <ChevronLeft size={16} />
         </button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-semibold text-[#303846]">{task.name}</div>
           <div className="mt-1 text-[10px] text-[#8b93a1]">
-            {task.taskType} · 实例 #{task.id}
+            {task.taskType} · #{task.id}
           </div>
         </div>
         <span className={"shrink-0 rounded px-2 py-0.5 text-[10px] " + taskStateClass(task.state)}>
@@ -133,7 +137,7 @@ export function WorkflowTaskExecutionPanel({
         </span>
       </header>
 
-      <div className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-3 border-b border-[#e8ebf0] px-4 py-3">
+      <div className="grid shrink-0 grid-cols-2 gap-x-4 gap-y-3 border-b border-[#e8ebf0] px-4 py-3">
         <div>
           <div className="text-[10px] text-[#8b93a1]">运行耗时</div>
           <div className="mt-1 text-xs font-medium text-[#3d4654]">{task.duration || "-"}</div>
@@ -150,22 +154,13 @@ export function WorkflowTaskExecutionPanel({
           <div className="text-[10px] text-[#8b93a1]">结束时间</div>
           <div className="mt-1 text-xs text-[#4c5666]">{formatTime(task.endTime)}</div>
         </div>
-        <div>
-          <div className="text-[10px] text-[#8b93a1]">Worker</div>
-          <div className="mt-1 truncate text-xs text-[#4c5666]">{task.host || "-"}</div>
-        </div>
-        <div>
-          <div className="text-[10px] text-[#8b93a1]">执行人</div>
-          <div className="mt-1 truncate text-xs text-[#4c5666]">{task.executorName || "-"}</div>
-        </div>
       </div>
 
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-[#e8ebf0] px-3">
         <div className="flex h-full items-center gap-4">
           {([
-            ["overview", "概况"],
             ["log", "日志"],
-            ["params", "参数"],
+            ["context", "运行上下文"],
           ] as Array<[ExecutionTab, string]>).map(([tab, label]) => (
             <button
               key={tab}
@@ -173,7 +168,9 @@ export function WorkflowTaskExecutionPanel({
               onClick={() => setActiveTab(tab)}
               className={[
                 "relative flex h-full items-center text-xs transition-colors",
-                activeTab === tab ? "font-medium text-[#315efb]" : "text-[#7b8492] hover:text-[#303846]",
+                activeTab === tab
+                  ? "font-medium text-[#315efb]"
+                  : "text-[#7b8492] hover:text-[#303846]",
               ].join(" ")}
             >
               {label}
@@ -209,32 +206,6 @@ export function WorkflowTaskExecutionPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        {activeTab === "overview" ? (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-[#e7ebf0] bg-white p-3">
-              <div className="text-xs font-medium text-[#3d4654]">任务实例</div>
-              <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-[10px] text-[#8b93a1]">Task Code</div>
-                  <div className="mt-1 break-all text-[#4c5666]">{task.taskCode}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-[#8b93a1]">定义版本</div>
-                  <div className="mt-1 text-[#4c5666]">{task.taskDefinitionVersion ?? "-"}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-[#8b93a1]">Worker Group</div>
-                  <div className="mt-1 break-all text-[#4c5666]">{task.workerGroup || "-"}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-[#8b93a1]">提交时间</div>
-                  <div className="mt-1 text-[#4c5666]">{formatTime(task.submitTime)}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
         {activeTab === "log" ? (
           logQuery.isPending ? (
             <div className="py-8 text-center text-xs text-[#8b93a1]">正在加载日志...</div>
@@ -256,25 +227,19 @@ export function WorkflowTaskExecutionPanel({
           )
         ) : null}
 
-        {activeTab === "params" ? (
-          <div className="space-y-3">
-            {parameterText ? (
-              <div className="space-y-2">
-                <div className="text-xs font-medium text-[#3d4654]">分支执行结果</div>
-                <pre className="whitespace-pre-wrap break-all rounded-md border border-[#e7ebf0] bg-[#fafbfc] p-3 text-[10px] leading-5 text-[#475467]">
-                  {parameterText}
-                </pre>
-              </div>
-            ) : null}
-            {!parameterText ? (
-              <div className="rounded-lg border border-dashed border-[#dfe3e8] px-3 py-8 text-center text-xs text-[#8b93a1]">
-                当前任务没有可展示的运行上下文
-              </div>
-            ) : null}
-            <div className="text-[10px] leading-5 text-[#98a1ae]">
-              仅展示分支执行结果。原始任务配置、脚本、连接器参数及上游运行数据不在运行态回显；通用输入/输出快照目前尚未持久化。
+        {activeTab === "context" ? (
+          contextText ? (
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-[#3d4654]">分支执行结果</div>
+              <pre className="whitespace-pre-wrap break-all rounded-md border border-[#e7ebf0] bg-[#fafbfc] p-3 text-[10px] leading-5 text-[#475467]">
+                {contextText}
+              </pre>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-[#dfe3e8] px-3 py-8 text-center text-xs text-[#8b93a1]">
+              当前节点暂无可展示的运行上下文
+            </div>
+          )
         ) : null}
       </div>
     </section>
