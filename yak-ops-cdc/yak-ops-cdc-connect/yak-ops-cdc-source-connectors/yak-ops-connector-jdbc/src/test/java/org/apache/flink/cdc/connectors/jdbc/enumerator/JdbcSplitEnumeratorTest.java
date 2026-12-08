@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -57,6 +59,38 @@ class JdbcSplitEnumeratorTest {
         assertEquals(List.of(0, 1), noMoreSplits);
     }
 
+    @Test
+    void assignsWaitingReadersWhenSplitDiscoveryCompletes() {
+        List<Assignment> assignments = new ArrayList<>();
+        List<Integer> noMoreSplits = new ArrayList<>();
+        AtomicReference<BiConsumer<List<JdbcSourceSplit>, Throwable>> completion =
+                new AtomicReference<>();
+        SplitEnumeratorContext<JdbcSourceSplit> context =
+                context(assignments, noMoreSplits, completion);
+        JdbcSourceConfig config =
+                new JdbcSourceConfig(
+                        "jdbc:test://localhost/inventory",
+                        "example.Driver",
+                        "",
+                        "",
+                        List.of("inventory.orders"),
+                        1000,
+                        100000,
+                        1);
+        JdbcSplitEnumerator enumerator = new JdbcSplitEnumerator(context, config, null);
+
+        enumerator.start();
+        enumerator.handleSplitRequest(0, "reader-0");
+
+        assertEquals(0, assignments.size());
+
+        completion.get().accept(List.of(split("orders-0")), null);
+
+        assertEquals(1, assignments.size());
+        assertEquals("orders-0", assignments.get(0).split.splitId());
+        assertEquals(0, assignments.get(0).reader);
+    }
+
     private static JdbcSourceSplit split(String id) {
         return new JdbcSourceSplit(
                 id,
@@ -69,9 +103,16 @@ class JdbcSplitEnumeratorTest {
                 null);
     }
 
-    @SuppressWarnings("unchecked")
     private static SplitEnumeratorContext<JdbcSourceSplit> context(
             List<Assignment> assignments, List<Integer> noMoreSplits) {
+        return context(assignments, noMoreSplits, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static SplitEnumeratorContext<JdbcSourceSplit> context(
+            List<Assignment> assignments,
+            List<Integer> noMoreSplits,
+            AtomicReference<BiConsumer<List<JdbcSourceSplit>, Throwable>> completion) {
         SplitEnumeratorMetricGroup metricGroup =
                 (SplitEnumeratorMetricGroup)
                         Proxy.newProxyInstance(
@@ -99,6 +140,13 @@ class JdbcSplitEnumeratorTest {
                                     return null;
                                 case "signalNoMoreSplits":
                                     noMoreSplits.add((Integer) args[0]);
+                                    return null;
+                                case "callAsync":
+                                    if (completion != null) {
+                                        completion.set(
+                                                (BiConsumer<List<JdbcSourceSplit>, Throwable>)
+                                                        args[1]);
+                                    }
                                     return null;
                                 default:
                                     return defaultValue(method.getReturnType());
