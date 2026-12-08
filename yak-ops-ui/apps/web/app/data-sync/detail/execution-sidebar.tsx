@@ -147,9 +147,16 @@ export function ExecutionSidebar({
                       status={instance.status}
                       realtime={instance.syncType === "REALTIME"}
                     />
-                    <span className="truncate text-xs text-[var(--yak-components-muted-text)]">
-                      {instance.startTime || instance.createTime || "-"}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {instance.currentAttempt === false ? (
+                        <span className="shrink-0 rounded border border-[var(--yak-components-panel-border)] px-1.5 py-0.5 text-[10px] text-[var(--yak-components-muted-text)]">
+                          历史尝试
+                        </span>
+                      ) : null}
+                      <span className="truncate text-xs text-[var(--yak-components-muted-text)]">
+                        {instance.startTime || instance.createTime || "-"}
+                      </span>
+                    </div>
                   </div>
                   <div className="mt-2 truncate text-xs text-[var(--yak-components-collapse-section-icon)]">
                     {dataSyncTriggerText(instance.triggerType)} · v{instance.taskVersion} ·{" "}
