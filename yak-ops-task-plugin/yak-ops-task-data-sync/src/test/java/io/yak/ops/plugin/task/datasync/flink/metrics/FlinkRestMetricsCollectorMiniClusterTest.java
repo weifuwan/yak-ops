@@ -3,8 +3,15 @@ package io.yak.ops.plugin.task.datasync.flink.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.yak.ops.extract.master.transportor.DataSyncReportAck;
+import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
+import io.yak.ops.plugin.task.api.TaskExecutionContext;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionCoordinator;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
+import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
 import io.yak.ops.plugin.task.datasync.execution.MiniClusterExecutionService;
@@ -18,6 +25,9 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.sink.RichSinkFunction;
 import org.apache.flink.streaming.api.functions.source.RichParallelSourceFunction;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
@@ -32,6 +42,7 @@ import io.debezium.relational.TableId;
 class FlinkRestMetricsCollectorMiniClusterTest {
 
     private static final long SOURCE_HOLD_MILLIS = 10_000L;
+    private static final long FAST_SOURCE_HOLD_MILLIS = 250L;
     private static final long TIMEOUT_SECONDS = 30L;
 
     @Test
@@ -41,7 +52,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         FlinkRestMetricsCollector metricsCollector =
                 new FlinkRestMetricsCollector();
         ExecutionHandle handle = executionService.submit(
-                createPipeline(), "execution-mini-cluster-metrics", 1);
+                createPipeline(SOURCE_HOLD_MILLIS), "execution-mini-cluster-metrics", 1);
 
         try {
             ExecutionSnapshot runningSnapshot =
@@ -58,12 +69,53 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         }
     }
 
-    private static FlinkPipelineExecution createPipeline() {
+
+    @Test
+    void publishesFinalMetricsForAFastFinishingBatchJob() throws Exception {
+        MiniClusterExecutionService executionService = new MiniClusterExecutionService();
+        FlinkRestMetricsCollector metricsCollector = new FlinkRestMetricsCollector();
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskInstanceId(42);
+
+        List<DataSyncReportRequest> reports = new CopyOnWriteArrayList<>();
+        ReportPublisher reportPublisher = request -> {
+            reports.add(request);
+            return DataSyncReportAck.accepted("ACCEPTED", request.getSequence());
+        };
+        ExecutionCoordinator coordinator = new ExecutionCoordinator(
+                context, executionService, metricsCollector, reportPublisher);
+        TableMapping mapping = TableMapping.builder()
+                .sourceTable("db.orders")
+                .sinkTable("db.orders")
+                .build();
+
+        coordinator.execute(
+                createPipeline(FAST_SOURCE_HOLD_MILLIS),
+                Collections.singletonList(mapping),
+                null,
+                null,
+                ExecutionMode.BATCH);
+
+        DataSyncReportRequest finalReport = reports.stream()
+                .filter(report -> "FINAL".equals(report.getReportType()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(finalReport);
+        assertEquals("FINISHED", finalReport.getExecutionState());
+        assertEquals("AVAILABLE", finalReport.getMetricsState());
+        assertEquals(7L, finalReport.getSummary().getReadRecords());
+        assertEquals(7L, finalReport.getSummary().getCommittedRecords());
+        assertEquals(1, finalReport.getTables().size());
+        assertEquals(7L, finalReport.getTables().get(0).getReadRecords());
+        assertEquals(7L, finalReport.getTables().get(0).getCommittedRecords());
+    }
+
+    private static FlinkPipelineExecution createPipeline(long sourceHoldMillis) {
         StreamExecutionEnvironment environment =
                 StreamExecutionEnvironment.createLocalEnvironment(1, new Configuration());
         environment.setParallelism(1);
         environment.disableOperatorChaining();
-        environment.addSource(new TableMetricsSource(SOURCE_HOLD_MILLIS))
+        environment.addSource(new TableMetricsSource(sourceHoldMillis))
                 .name("data-sync-metrics-source")
                 .setParallelism(1)
                 .addSink(new TableMetricsSink())
