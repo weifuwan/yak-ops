@@ -51,6 +51,7 @@ import {
   startWorkflowInstance,
   type WorkflowTaskDependType,
 } from "@/service/workflow/execution";
+import type { WorkflowInstanceSummary } from "@/service/workflow/management";
 
 import { useDataDevelopmentWorkbench } from "../../workbench-context";
 import { WORKFLOW_TASK_DRAG_TYPE } from "../constants";
@@ -63,6 +64,7 @@ import type {
   WorkflowCanvasNode,
   WorkflowEdgeData,
   WorkflowNodeData,
+  WorkflowGraph,
 } from "../types";
 import { WorkflowConnectionLine } from "./connection-line";
 import { WorkflowEdge } from "./workflow-edge";
@@ -102,6 +104,13 @@ export function WorkflowCanvas({
   dag,
   onRefreshSpec,
   isRefreshingSpec,
+  executionMode = false,
+  executionGraph,
+  executionInstance,
+  executionGraphLoading = false,
+  executionGraphError = false,
+  selectedExecutionTaskCode,
+  onSelectExecutionTask,
 }: {
   workflowCode: number;
   selectedTaskCode?: number;
@@ -111,6 +120,13 @@ export function WorkflowCanvas({
   dag: WorkflowDagRecord;
   onRefreshSpec: () => Promise<void>;
   isRefreshingSpec: boolean;
+  executionMode?: boolean;
+  executionGraph?: WorkflowGraph | null;
+  executionInstance?: WorkflowInstanceSummary | null;
+  executionGraphLoading?: boolean;
+  executionGraphError?: boolean;
+  selectedExecutionTaskCode?: number | null;
+  onSelectExecutionTask?: (taskCode: number | null) => void;
 }) {
   const nodes = useWorkflowStore(
     (state) => state.nodes,
@@ -171,7 +187,7 @@ export function WorkflowCanvas({
   const { currentWorkspace } = useWorkspace();
   const projectCode = currentWorkspace?.id ?? "";
   const isWorkflowOnline =
-    workflowReleaseState.toUpperCase() === "ONLINE";
+    executionMode || workflowReleaseState.toUpperCase() === "ONLINE";
   const edgeStyleLabel =
     edgeStyle === "bezier"
       ? "曲线"
@@ -232,7 +248,9 @@ export function WorkflowCanvas({
     useState<string | null>(null);
   const [hoveredEdgeId, setHoveredEdgeId] =
     useState<string | null>(null);
-  const effectiveEdges = previewEdges ?? edges;
+  const displayNodes = executionMode ? executionGraph?.nodes ?? [] : nodes;
+  const displayEdges = executionMode ? executionGraph?.edges ?? [] : edges;
+  const effectiveEdges = executionMode ? displayEdges : previewEdges ?? edges;
   const connectedHandleIds = useMemo(() => {
     const connections = new Map<
       string,
@@ -269,7 +287,7 @@ export function WorkflowCanvas({
   }, [effectiveEdges]);
   const renderNodes = useMemo(
     () =>
-      nodes.map((node) => ({
+      displayNodes.map((node) => ({
         ...node,
         data: {
           ...node.data,
@@ -279,7 +297,8 @@ export function WorkflowCanvas({
             connectedHandleIds.get(node.id)?.target ?? [],
           focused: node.id === focusedNodeId,
           readOnly: isWorkflowOnline,
-          menuOpen: contextMenu?.node.id === node.id,
+          executionMode,
+          menuOpen: !executionMode && contextMenu?.node.id === node.id,
           onRun: () =>
             requestNodeRun(
               node,
@@ -291,7 +310,7 @@ export function WorkflowCanvas({
             setContextMenu({ node, x, y }),
         },
       })),
-    [nodes, connectedHandleIds, focusedNodeId, isWorkflowOnline, contextMenu],
+    [displayNodes, connectedHandleIds, focusedNodeId, isWorkflowOnline, executionMode, contextMenu],
   );
   const renderEdges = useMemo(
     () =>
@@ -301,9 +320,11 @@ export function WorkflowCanvas({
           backend: edge.data?.backend ?? false,
           hovered: edge.id === hoveredEdgeId,
           relation: edge.data?.relation,
+          executionMode,
+          executionState: edge.data?.executionState,
         },
       })),
-    [effectiveEdges, hoveredEdgeId],
+    [effectiveEdges, hoveredEdgeId, executionMode],
   );
 
   useEffect(() => {
@@ -313,14 +334,14 @@ export function WorkflowCanvas({
   useEffect(() => {
     if (
       focusedNodeId &&
-      !nodes.some((node) => node.id === focusedNodeId)
+      !displayNodes.some((node) => node.id === focusedNodeId)
     ) {
       setFocusedNodeId(null);
     }
-  }, [focusedNodeId, nodes]);
+  }, [focusedNodeId, displayNodes]);
 
   useEffect(() => {
-    if (!instance || !selectedTaskCode) return;
+    if (executionMode || !instance || !selectedTaskCode) return;
 
     const nodeId = selectTaskCode(selectedTaskCode);
     if (!nodeId) return;
@@ -333,7 +354,25 @@ export function WorkflowCanvas({
       padding: 1.6,
       maxZoom: 1.15,
     });
-  }, [instance, selectTaskCode, selectedTaskCode]);
+  }, [instance, selectTaskCode, selectedTaskCode, executionMode]);
+
+  useEffect(() => {
+    if (!instance || !executionMode || displayNodes.length === 0) return;
+    if (selectedExecutionTaskCode !== null && selectedExecutionTaskCode !== undefined) {
+      const selectedNode = instance.getNode(String(selectedExecutionTaskCode));
+      if (selectedNode) {
+        setFocusedNodeId(selectedNode.id);
+        void instance.fitView({
+          nodes: [selectedNode],
+          padding: 1.4,
+          maxZoom: 1.15,
+          duration: 260,
+        });
+        return;
+      }
+    }
+    void instance.fitView({ padding: 0.22, maxZoom: 1, duration: 180 });
+  }, [instance, executionMode, executionGraph, displayNodes.length, selectedExecutionTaskCode]);
 
   const handleLocateNode = (nodeId: string) => {
     if (!instance) return;
@@ -361,6 +400,7 @@ export function WorkflowCanvas({
   ) => {
     event.preventDefault();
     event.stopPropagation();
+    if (executionMode) return;
     setContextMenu({
       node,
       x: event.clientX,
@@ -369,6 +409,7 @@ export function WorkflowCanvas({
   };
 
   const openNode = (node: WorkflowCanvasNode) => {
+    if (executionMode) return;
     setContextMenu(null);
     const nodeWorkflowCode = node.data.workflowCode ?? workflowCode;
     const latestTask =
@@ -527,6 +568,18 @@ export function WorkflowCanvas({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden bg-[#f2f4f7]">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      {executionMode && (executionGraphLoading || executionGraphError || !executionGraph) ? (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/80">
+          <div className="rounded-lg border border-[#e5e9ef] bg-white px-5 py-4 text-center shadow-sm">
+            <div className="text-xs font-medium text-[#303846]">
+              {executionGraphError ? "历史执行画布加载失败" : executionGraphLoading ? "正在加载历史执行画布..." : "当前实例没有可用的历史画布"}
+            </div>
+            {executionGraphError ? (
+              <div className="mt-1 text-[11px] text-[#8b93a1]">请刷新实例详情后重试</div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <ReactFlow
         id={`workflow-${workflowCode}`}
         nodes={renderNodes}
@@ -537,8 +590,8 @@ export function WorkflowCanvas({
           setInstance(flow);
           setZoomPercent(Math.round(flow.getZoom() * 100));
 
-          if (selectedTaskCode) {
-            const selectedNode = nodes.find(
+          if (!executionMode && selectedTaskCode) {
+            const selectedNode = displayNodes.find(
               (node) =>
                 node.data.taskCode === selectedTaskCode,
             );
@@ -552,7 +605,7 @@ export function WorkflowCanvas({
             }
           }
 
-          if (nodes.length > 0) {
+          if (displayNodes.length > 0) {
             void flow.fitView({
               padding: 0.22,
               maxZoom: 1,
@@ -562,20 +615,22 @@ export function WorkflowCanvas({
         onMove={(_event, viewport) => {
           setZoomPercent(Math.round(viewport.zoom * 100));
         }}
-        onNodesChange={(changes) =>
+        onNodesChange={(changes) => {
+          if (executionMode) return;
           onNodesChange(
             isWorkflowOnline
               ? changes.filter((change) => change.type !== "remove" && change.type !== "position")
               : changes,
-          )
-        }
-        onEdgesChange={(changes) =>
+          );
+        }}
+        onEdgesChange={(changes) => {
+          if (executionMode) return;
           onEdgesChange(
             isWorkflowOnline
               ? changes.filter((change) => change.type !== "remove")
               : changes,
-          )
-        }
+          );
+        }}
         onNodesDelete={isWorkflowOnline ? undefined : handleNodesDelete}
         onEdgesDelete={isWorkflowOnline ? undefined : handleEdgesDelete}
         onConnect={isWorkflowOnline ? undefined : handleConnect}
@@ -583,10 +638,17 @@ export function WorkflowCanvas({
         onPaneClick={() => {
           setContextMenu(null);
           setFocusedNodeId(null);
-          clearSelection();
+          if (executionMode) {
+            onSelectExecutionTask?.(null);
+          } else {
+            clearSelection();
+          }
         }}
-        onNodeClick={(_event, node) => setFocusedNodeId(node.id)}
-        onNodeContextMenu={handleNodeContextMenu}
+        onNodeClick={(_event, node) => {
+          setFocusedNodeId(node.id);
+          if (executionMode) onSelectExecutionTask?.(node.data.taskCode);
+        }}
+        onNodeContextMenu={executionMode ? undefined : handleNodeContextMenu}
         onEdgeMouseEnter={(_event, edge) =>
           setHoveredEdgeId(edge.id)
         }
@@ -602,11 +664,11 @@ export function WorkflowCanvas({
           !isWorkflowOnline && interactionMode === "pointer"
         }
         elementsSelectable={
-          interactionMode === "pointer"
+          executionMode || interactionMode === "pointer"
         }
         panOnDrag={interactionMode === "pan"}
         selectionOnDrag={
-          interactionMode === "pointer"
+          !executionMode && interactionMode === "pointer"
         }
         selectionMode={SelectionMode.Partial}
         edgesFocusable
@@ -627,7 +689,7 @@ export function WorkflowCanvas({
 
       </ReactFlow>
 
-      {contextMenu && contextMenuPortalRoot
+      {!executionMode && contextMenu && contextMenuPortalRoot
         ? createPortal(
             <DropdownMenu
               open
@@ -1144,10 +1206,10 @@ export function WorkflowCanvas({
 
       </div>
       <CanvasSidePanel
-        activePanel={activeCanvasPanel}
+        activePanel={executionMode ? null : activeCanvasPanel}
         onClose={onCloseCanvasPanel}
         dag={dag}
-        nodes={nodes}
+        nodes={displayNodes}
         focusedNodeId={focusedNodeId}
         onLocateNode={handleLocateNode}
         onRefresh={onRefreshSpec}
