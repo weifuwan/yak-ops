@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, RefreshCw } from "lucide-react";
+import { ArrowLeft, Download, RefreshCw, Server } from "lucide-react";
 import { toast } from "@yak-ops/yak-ui";
 
 import {
@@ -8,6 +8,7 @@ import {
   downloadTaskInstanceLog,
 } from "@/service/workflow/log";
 import type { WorkflowInstanceTask } from "@/service/workflow/management";
+import { TaskTypeBadgeIcon } from "../../../components/task-type-badge-icon";
 import {
   formatDuration,
   formatTime,
@@ -96,13 +97,15 @@ export function WorkflowTaskExecutionPanel({
         >
           <ArrowLeft size={16} />
         </button>
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="min-w-0 truncate text-[13px] font-semibold leading-5 text-[#252a32]">
+        <TaskTypeBadgeIcon taskType={task.taskType} size={30} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold leading-5 text-[#252a32]">
             {task.name}
-          </span>
-          <span className="shrink-0 text-[11px] leading-4 text-[#8b93a1]">
-            {task.taskType} · #{task.id}
-          </span>
+          </div>
+          <div className="mt-0.5 truncate text-[11px] leading-4 text-[#8b93a1]">
+            {task.taskType} · 任务实例 #{task.id}
+            {task.taskDefinitionVersion ? " · V" + task.taskDefinitionVersion : ""}
+          </div>
         </div>
         <span
           className={
@@ -129,7 +132,9 @@ export function WorkflowTaskExecutionPanel({
         <div className="min-w-0">
           <div className="text-[11px] leading-4 text-[#8b93a1]">重试次数</div>
           <div className="mt-1 text-[13px] font-medium leading-5 text-[#303846]">
-            {task.retryTimes ?? 0}
+            {String(task.retryTimes ?? 0) +
+              (task.maxRetryTimes ? " / " + task.maxRetryTimes : "") +
+              " 次"}
           </div>
         </div>
         <div className="min-w-0">
@@ -142,6 +147,36 @@ export function WorkflowTaskExecutionPanel({
           <div className="text-[11px] leading-4 text-[#8b93a1]">结束时间</div>
           <div className="mt-1 truncate text-[12px] leading-5 text-[#4b5563]">
             {formatTime(task.endTime)}
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0 border-b border-[#e8ebf0] bg-[#fbfcfe] px-4 py-3">
+        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#737d8b]">
+          <Server size={13} />
+          执行环境
+        </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          <div className="col-span-2 min-w-0">
+            <div className="text-[11px] leading-4 text-[#8b93a1]">执行器地址</div>
+            <div
+              className="mt-1 break-all font-mono text-[12px] leading-5 text-[#303846]"
+              title={task.host || "尚未分配执行器"}
+            >
+              {task.host || "尚未分配执行器"}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] leading-4 text-[#8b93a1]">Worker Group</div>
+            <div className="mt-1 truncate text-[12px] font-medium leading-5 text-[#303846]" title={task.workerGroup || "-"}>
+              {task.workerGroup || "-"}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] leading-4 text-[#8b93a1]">执行人</div>
+            <div className="mt-1 truncate text-[12px] font-medium leading-5 text-[#303846]" title={task.executorName || "-"}>
+              {task.executorName || "-"}
+            </div>
           </div>
         </div>
       </div>
