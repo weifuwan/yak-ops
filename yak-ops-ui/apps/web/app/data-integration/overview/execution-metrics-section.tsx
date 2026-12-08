@@ -120,7 +120,7 @@ function ExecutionDateRangePicker({
 }
 
 function exportExecutionCsv(stats: DataSyncExecutionStats, tab: ExecutionTab) {
-  const labels = ["日期", "执行次数", "成功次数", "失败次数", "停止次数", "运行中", "排队中", "已暂停", "成功率(%)"];
+  const labels = ["日期", "执行尝试", "成功尝试", "失败尝试", "停止尝试", "运行中", "排队中", "已暂停", "成功率(%)"];
   const lines = executionTrend(stats, tab).map(({ date, counts }) => [
     date,
     counts.executionCount,
