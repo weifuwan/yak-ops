@@ -102,9 +102,6 @@ export function WorkflowTaskExecutionPanel({
           <div className="truncate text-[13px] font-semibold leading-5 text-[#252a32]">
             {task.name}
           </div>
-          <div className="mt-0.5 truncate text-[11px] leading-4 text-[#8b93a1]">
-            {task.taskType}
-          </div>
         </div>
         <span
           className={
