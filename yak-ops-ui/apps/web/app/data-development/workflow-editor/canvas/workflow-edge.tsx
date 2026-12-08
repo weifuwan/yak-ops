@@ -51,6 +51,27 @@ export function WorkflowEdge({
           borderRadius: edgeStyle === "step" ? 0 : 8,
         });
 
+  if (data?.executionMode) {
+    const executionState = data.executionState ?? "pending";
+    return (
+      <BaseEdge
+        id={id}
+        path={path}
+        interactionWidth={12}
+        style={{
+          stroke: executionState === "active"
+            ? "#26A269"
+            : executionState === "skipped"
+              ? "#D0D5DD"
+              : "#E2E6EC",
+          strokeWidth: executionState === "active" ? 2.6 : 1.8,
+          strokeDasharray: executionState === "skipped" ? "5 4" : undefined,
+          opacity: executionState === "pending" ? 0.55 : 1,
+        }}
+      />
+    );
+  }
+
   const active = Boolean(
     selected || data?.hovered || focused || triggerHovered || edgeSelectorOpen,
   );
