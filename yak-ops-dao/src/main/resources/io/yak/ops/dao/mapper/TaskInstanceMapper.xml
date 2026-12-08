@@ -185,38 +185,46 @@
     <!-- Keep superseded attempts in DATA_SYNC history while hiding orphaned invalid rows. -->
     <select id="queryDataSyncExecutionAttempts" resultType="io.yak.ops.dao.entity.TaskInstance">
         select
-        <include refid="listSql"/>
-        from t_yak_ops_task_instance
-        where project_code = #{projectCode}
-          and task_type = #{taskType}
+        <include refid="listSql"/>,
+        case when instance.id = (
+            select max(latest_attempt.id)
+            from t_yak_ops_task_instance latest_attempt
+            where latest_attempt.project_code = instance.project_code
+              and latest_attempt.task_type = instance.task_type
+              and latest_attempt.task_code = instance.task_code
+              and latest_attempt.flag = 1
+        ) then 1 else 0 end as current_attempt
+        from t_yak_ops_task_instance instance
+        where instance.project_code = #{projectCode}
+          and instance.task_type = #{taskType}
           and (
-              flag = 1
+              instance.flag = 1
               or (
-                  flag = 0
+                  instance.flag = 0
                   and exists (
                       select 1
                       from t_yak_ops_task_instance active_instance
-                      where active_instance.project_code = t_yak_ops_task_instance.project_code
-                        and active_instance.task_type = t_yak_ops_task_instance.task_type
-                        and active_instance.workflow_instance_id = t_yak_ops_task_instance.workflow_instance_id
-                        and active_instance.task_code = t_yak_ops_task_instance.task_code
+                      where active_instance.project_code = instance.project_code
+                        and active_instance.task_type = instance.task_type
+                        and active_instance.workflow_instance_id = instance.workflow_instance_id
+                        and active_instance.task_code = instance.task_code
                         and active_instance.flag = 1
                   )
               )
           )
         <if test="taskCode != null">
-            and task_code = #{taskCode}
+            and instance.task_code = #{taskCode}
         </if>
         <if test="taskExecuteType != null">
-            and task_execute_type = #{taskExecuteType}
+            and instance.task_execute_type = #{taskExecuteType}
         </if>
         <if test="states != null and states.length != 0">
-            and state in
+            and instance.state in
             <foreach collection="states" item="state" open="(" separator="," close=")">
                 #{state}
             </foreach>
         </if>
-        order by id desc
+        order by instance.id desc
     </select>
     <select id="queryTaskInstanceListPaging" resultType="io.yak.ops.dao.entity.TaskInstance">
         select
