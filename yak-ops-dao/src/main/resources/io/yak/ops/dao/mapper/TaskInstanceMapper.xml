@@ -193,7 +193,7 @@
               and latest_attempt.task_type = instance.task_type
               and latest_attempt.task_code = instance.task_code
               and latest_attempt.flag = 1
-        ) then 1 else 0 end as current_attempt
+        ) then true else false end as current_attempt
         from t_yak_ops_task_instance instance
         where instance.project_code = #{projectCode}
           and instance.task_type = #{taskType}
