@@ -235,6 +235,7 @@ export const listDataSyncInstances = async (
       finishTime: instance.endTime ?? undefined,
       createTime: instance.createTime ?? undefined,
       workflowStatus: instance.workflowStatus,
+      currentAttempt: instance.currentAttempt !== false,
       availableActions: instance.availableActions ?? [],
       recoveryPointAvailable: instance.recoveryPointAvailable ?? false,
       recoveryPointTime: instance.recoveryPointTime,
