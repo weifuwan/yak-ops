@@ -20,6 +20,10 @@ public final class JdbcSourceOptions {
             ConfigOptions.key("tables").stringType().noDefaultValue();
     public static final ConfigOption<Integer> FETCH_SIZE =
             ConfigOptions.key("scan.fetch-size").intType().defaultValue(1000);
+    public static final ConfigOption<Integer> BATCH_SIZE =
+            ConfigOptions.key("scan.batch-size").intType().defaultValue(1024);
     public static final ConfigOption<Integer> SPLIT_SIZE =
             ConfigOptions.key("scan.split-size").intType().defaultValue(100000);
+    public static final ConfigOption<Integer> QUERY_TIMEOUT =
+            ConfigOptions.key("scan.query-timeout").intType().defaultValue(0);
 }
