@@ -73,23 +73,23 @@ public final class JdbcSplitPlanner {
             }
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
-                return singleSplit(tableId, schema);
-            }
-            BigDecimal min = resultSet.getBigDecimal(1);
-            BigDecimal max = resultSet.getBigDecimal(2);
-            long count = resultSet.getLong(3);
-            if (count == 0 || min == null || max == null) {
-                return Collections.singletonList(
-                        new JdbcSourceSplit(
-                                tableId.identifier() + "-0",
-                                tableId,
-                                schema,
-                                key,
-                                null,
-                                null,
-                                false,
-                                null));
-            }
+                    return singleSplit(tableId, schema);
+                }
+                BigDecimal min = resultSet.getBigDecimal(1);
+                BigDecimal max = resultSet.getBigDecimal(2);
+                long count = resultSet.getLong(3);
+                if (count == 0 || min == null || max == null) {
+                    return Collections.singletonList(
+                            new JdbcSourceSplit(
+                                    tableId.identifier() + "-0",
+                                    tableId,
+                                    schema,
+                                    key,
+                                    null,
+                                    null,
+                                    false,
+                                    null));
+                }
                 return createRangeSplits(
                         tableId, schema, key, min, max, count, splitSize, parallelism);
             }
