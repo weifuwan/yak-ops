@@ -41,8 +41,11 @@ public final class JdbcSourceReader
 
     @Override
     protected void onSplitFinished(Map<String, JdbcSourceSplitState> finishedSplitIds) {
-        finishedSplitIds.keySet().forEach(
-                splitId -> context.sendSourceEventToCoordinator(new JdbcSplitFinishedEvent(splitId)));
+        finishedSplitIds.forEach(
+                (splitId, state) ->
+                        context.sendSourceEventToCoordinator(
+                                new JdbcSplitFinishedEvent(
+                                        splitId, state.toSourceSplit().getTableId())));
         if (getNumberOfCurrentlyAssignedSplits() == 0) {
             context.sendSplitRequest();
         }
