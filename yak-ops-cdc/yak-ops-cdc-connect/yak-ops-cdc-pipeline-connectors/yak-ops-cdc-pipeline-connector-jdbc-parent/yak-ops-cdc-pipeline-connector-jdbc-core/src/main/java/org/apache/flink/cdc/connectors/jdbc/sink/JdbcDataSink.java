@@ -5,8 +5,8 @@ import org.apache.flink.cdc.common.sink.DataSink;
 import org.apache.flink.cdc.common.sink.EventSinkProvider;
 import org.apache.flink.cdc.common.sink.FlinkSinkProvider;
 import org.apache.flink.cdc.common.sink.MetadataApplier;
-import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
 import org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog;
+import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
 import org.apache.flink.cdc.connectors.jdbc.sink.v2.EventRecordSerializationSchema;
 import org.apache.flink.cdc.connectors.jdbc.sink.v2.JdbcSink;
@@ -55,6 +55,7 @@ public class JdbcDataSink implements DataSink, Serializable {
                         .withSerializationSchema(new EventRecordSerializationSchema())
                         .withDialect(dialect)
                         .withSinkConfig(sinkConfig)
+                        // This is at-least-once only; XA/checkpoint commit is not implemented.
                         .buildAtLeastOnce(connectionOptions);
 
         return FlinkSinkProvider.of(jdbcSink);

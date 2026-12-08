@@ -22,33 +22,56 @@ runtime without moving JDBC dependencies onto the application classpath.
 ## Execution model
 
 ```text
-DataChangeEvent -> JdbcWriter -> JdbcTableWriter
-                                  -> JdbcOutputFormatBuilder
-                                  -> JdbcRowConverter / JdbcBatchStatementExecutor
-                                  -> Flink JdbcOutputFormat
+DataChangeEvent -> JdbcWriter -> JdbcTableWriterRegistry -> JdbcTableWriter
+                                                           -> JdbcOutputFormatBuilder
+                                                           -> BatchedStatementExecutor
+                                                           -> Flink JdbcOutputFormat
 SchemaChangeEvent -> JdbcMetadataApplier -> JdbcCatalog -> JdbcDialect (DDL SQL)
 ```
 
-- `JdbcWriter` coordinates table-scoped writers and flushes.
-- Each table-scoped writer owns its Flink JDBC output format and a dedicated
-  `SimpleJdbcConnectionProvider` when constructed from normal JDBC connection
-  options. Schema changes close and rebuild only that table's format.
-- `JdbcTableWriterRegistry` limits DML connections / scheduled flush workers:
-  `write.max-open-tables` defaults to 32 **per Sink subtask**. On exceeding
-  the limit, the least recently used table is flushed and closed before a new
-  table writer is opened. A failed flush or close fails the task rather than
-  silently discarding buffered data. Catalog's `connection.pool.size` applies
-  to metadata/DDL connections and does not control DML writer count.
+- `JdbcWriter` owns the Sink Subtask lifecycle, serializes writes and coordinates
+  one scheduled flush worker for all open table writers. Per-table Flink output
+  formats have their own interval scheduler disabled, avoiding one timer thread
+  per table.
+- Each table writer owns its prepared statements and borrows one connection from
+  the Subtask's shared Hikari pool. Closing or evicting a table writer returns the
+  connection to that pool.
+- `write.max-open-tables` defaults to 32 per Sink subtask. Its effective limit is
+  capped by `connection.pool.size`, so the writer registry cannot hold more
+  table connections than the pool can provide. LRU eviction flushes and closes
+  the least recently used writer before opening another table. A failed flush or
+  close fails the task rather than silently discarding buffered data.
+- `connection.pool.size` controls the DML pool created per Sink subtask. The
+  Catalog owns a separate pool with the same configured upper bound for metadata
+  and DDL operations; it is not one global process-wide connection limit.
 - `JdbcDialect` generates SQL but does not open connections. `JdbcCatalog`
-  owns metadata lookup and the DDL execution connection; `getTableSchema()`
-  reads the target schema using JDBC metadata. MySQL Connector/J's `databaseTerm`
-  determines whether the target database is passed as the catalog or the schema.
+  owns metadata lookup and DDL execution; `getTableSchema()` reads the target
+  schema using JDBC metadata. MySQL Connector/J's `databaseTerm` determines
+  whether the target database is passed as the catalog or the schema.
 - `JdbcRowConverter` is provided by each dialect and binds typed CDC row
   values and typed SQL NULLs to JDBC statement parameters. MySQL has a converter
   for local-zoned TIMESTAMP JDBC binding. `jdbc.properties.*` is forwarded to
-  the DML JDBC connection options.
-- This sink currently provides **at-least-once** semantics, not XA exactly-once.
-  The existing CDC event reduction and unkeyed-table behavior are unchanged.
+  the DML connection pool.
+- `BatchedStatementExecutor` reduces changes by primary key. If the Upsert
+  batch succeeds and the Delete batch fails, the retry resumes at the failed
+  stage instead of submitting the successful Upsert batch again.
+- `numCommittedRecords` counts CDC records whose table flush completed
+  successfully. It is not the number of distinct keys or the net number of
+  physical rows changed in the target table.
+
+## Delivery and transaction semantics
+
+This sink currently provides **at-least-once** delivery. It uses Flink JDBC's
+`buildAtLeastOnce` path and does not implement `StatefulSink`,
+`TwoPhaseCommittingSink`, XA transactions or checkpoint-level exactly-once.
+
+The JDBC connection uses the driver's default auto-commit behavior. Upsert and
+Delete batches are separate JDBC executions, not one atomic transaction. The
+writer preserves successful batch-stage progress during an in-process retry,
+but a task restart or an ambiguous network failure can replay records. Primary-key
+Upsert and Delete operations therefore need to remain idempotent. Do not advertise
+exactly-once delivery until a separate XA/checkpoint design has been implemented
+and tested for the target database and driver.
 
 ## Running
 
@@ -68,7 +91,7 @@ Run the targeted JDBC tests manually (they are intentionally excluded from the
 normal backend CI):
 
 ```bash
-bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,EventRecordSerializationSchemaTest,MySqlDialectTest -Dsurefire.failIfNoSpecifiedTests=false test
+bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 To include the live MySQL catalog test, first load
