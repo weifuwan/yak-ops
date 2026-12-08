@@ -4,10 +4,17 @@ import org.apache.flink.api.common.operators.MailboxExecutor;
 import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.annotation.Internal;
+import org.apache.flink.cdc.common.event.ChangeEvent;
+import org.apache.flink.cdc.common.event.CreateTableEvent;
 import org.apache.flink.cdc.common.event.Event;
 import org.apache.flink.cdc.common.event.FlushEvent;
+import org.apache.flink.cdc.common.event.SchemaChangeEventType;
+import org.apache.flink.cdc.common.event.TableId;
+import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.runtime.operators.AbstractStreamOperatorAdapter;
 import org.apache.flink.cdc.runtime.operators.sink.exception.SinkWrapperException;
+import org.apache.flink.cdc.source.RuntimeContextAdapter;
+import org.apache.flink.runtime.jobgraph.OperatorID;
 import org.apache.flink.runtime.state.StateInitializationContext;
 import org.apache.flink.runtime.state.StateSnapshotContext;
 import org.apache.flink.streaming.api.connector.sink2.CommittableMessage;
@@ -27,6 +34,9 @@ import org.apache.flink.streaming.runtime.watermarkstatus.WatermarkStatus;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * An operator that processes records to be written into a {@link Sink} in batch mode.
@@ -57,13 +67,24 @@ public class BatchDataSinkWriterOperator<CommT>
      */
     private SinkWriter<Event> copySinkWriter;
 
+    private SchemaEvolutionClient schemaEvolutionClient;
+
+    private final OperatorID schemaOperatorID;
+
+    private final Set<TableId> processedTableIds;
+
+    private transient boolean schemaCoordinatorRegistered;
+
     public BatchDataSinkWriterOperator(
             Sink<Event> sink,
             ProcessingTimeService processingTimeService,
-            MailboxExecutor mailboxExecutor) {
+            MailboxExecutor mailboxExecutor,
+            OperatorID schemaOperatorID) {
         this.sink = sink;
         this.processingTimeService = processingTimeService;
         this.mailboxExecutor = mailboxExecutor;
+        this.schemaOperatorID = schemaOperatorID;
+        this.processedTableIds = new HashSet<>();
         this.chainingStrategy = ChainingStrategy.ALWAYS;
     }
 
@@ -75,6 +96,10 @@ public class BatchDataSinkWriterOperator<CommT>
         super.setup(containingTask, config, output);
         flinkWriterOperator = createFlinkWriterOperator();
         invokeSetup(flinkWriterOperator, containingTask, config, output);
+        schemaEvolutionClient =
+                new SchemaEvolutionClient(
+                        containingTask.getEnvironment().getOperatorCoordinatorEventGateway(),
+                        schemaOperatorID);
     }
 
     @Override
@@ -114,6 +139,24 @@ public class BatchDataSinkWriterOperator<CommT>
         Event event = element.getValue();
 
         try {
+            if (event instanceof FlushEvent) {
+                handleFlushEvent((FlushEvent) event);
+                return;
+            }
+
+            if (event instanceof CreateTableEvent) {
+                processedTableIds.add(((CreateTableEvent) event).tableId());
+                this.<OneInputStreamOperator<Event, CommittableMessage<CommT>>>getFlinkWriterOperator()
+                        .processElement(element);
+                return;
+            }
+
+            ChangeEvent changeEvent = (ChangeEvent) event;
+            if (!processedTableIds.contains(changeEvent.tableId())) {
+                emitLatestSchema(changeEvent.tableId());
+                processedTableIds.add(changeEvent.tableId());
+            }
+            processedTableIds.add(changeEvent.tableId());
             this.<OneInputStreamOperator<Event, CommittableMessage<CommT>>>getFlinkWriterOperator()
                     .processElement(element);
         } catch (Exception e) {
@@ -141,7 +184,36 @@ public class BatchDataSinkWriterOperator<CommT>
     // ----------------------------- Helper functions -------------------------------
 
     private void handleFlushEvent(FlushEvent event) throws Exception {
+        int subtaskId = RuntimeContextAdapter.getIndexOfThisSubtask(getRuntimeContext());
+        if (!schemaCoordinatorRegistered) {
+            schemaEvolutionClient.registerSubtask(subtaskId);
+            schemaCoordinatorRegistered = true;
+        }
+
         copySinkWriter.flush(false);
+        if (event.getSchemaChangeEventType() != SchemaChangeEventType.CREATE_TABLE
+                && event.getSchemaChangeEventType() != SchemaChangeEventType.DROP_TABLE) {
+            for (TableId tableId : event.getTableIds()) {
+                if (!processedTableIds.contains(tableId)) {
+                    emitLatestSchema(tableId);
+                    processedTableIds.add(tableId);
+                }
+            }
+        }
+        schemaEvolutionClient.notifyFlushSuccess(subtaskId, event.getSourceSubTaskId());
+    }
+
+    private void emitLatestSchema(TableId tableId) throws Exception {
+        Optional<Schema> schema = schemaEvolutionClient.getLatestEvolvedSchema(tableId);
+        if (schema.isPresent()) {
+            this.<OneInputStreamOperator<Event, CommittableMessage<CommT>>>getFlinkWriterOperator()
+                    .processElement(
+                            new StreamRecord<>(new CreateTableEvent(tableId, schema.get())));
+            processedTableIds.add(tableId);
+        } else {
+            throw new RuntimeException(
+                    "Could not find schema message from SchemaRegistry for " + tableId);
+        }
     }
 
     // -------------------------- Reflection helper functions --------------------------

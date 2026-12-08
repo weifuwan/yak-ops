@@ -37,7 +37,7 @@ public class DataSinkWriterOperatorFactory<CommT>
         if (isBounded) {
             BatchDataSinkWriterOperator<CommT> writerOperator =
                     new BatchDataSinkWriterOperator<>(
-                            sink, processingTimeService, getMailboxExecutor());
+                            sink, processingTimeService, getMailboxExecutor(), schemaOperatorID);
             writerOperator.setup(
                     parameters.getContainingTask(),
                     parameters.getStreamConfig(),
