@@ -1,5 +1,6 @@
 package org.apache.flink.cdc.connectors.doris.sink;
 
+import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.event.DataChangeEvent;
 import org.apache.flink.cdc.common.event.Event;
@@ -69,6 +70,11 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             executionCommittedRecords.inc(committedRows);
         }
         pendingRows.clear();
+    }
+
+    @Override
+    public void writeWatermark(Watermark watermark) throws IOException, InterruptedException {
+        delegate.writeWatermark(watermark);
     }
 
     @Override
