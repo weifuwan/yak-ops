@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,9 +63,9 @@ class JdbcSplitReaderConnectionTest {
         JdbcSourceSplit second = split("orders-1", tableId, schema);
         reader.handleSplitsChanges(new SplitsAddition<>(List.of(first, second)));
 
-        assertSplitBatch(reader.fetch(), "orders-0");
+        assertSplitBatch((JdbcRecords) reader.fetch(), "orders-0");
         assertTrue(reader.fetch().finishedSplits().contains("orders-0"));
-        assertSplitBatch(reader.fetch(), "orders-1");
+        assertSplitBatch((JdbcRecords) reader.fetch(), "orders-1");
         assertTrue(reader.fetch().finishedSplits().contains("orders-1"));
 
         assertEquals(1, TestDriver.CONNECTIONS.get());
