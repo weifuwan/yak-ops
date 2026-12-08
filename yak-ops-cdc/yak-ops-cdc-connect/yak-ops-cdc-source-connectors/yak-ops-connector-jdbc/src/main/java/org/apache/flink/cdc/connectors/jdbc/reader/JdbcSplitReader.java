@@ -24,6 +24,7 @@ import org.apache.flink.connector.base.source.reader.splitreader.SplitsChange;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
 import java.sql.Blob;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -427,6 +428,12 @@ public final class JdbcSplitReader implements SplitReader<JdbcRecord, JdbcSource
             case VARBINARY:
                 if (value instanceof byte[]) {
                     return value;
+                }
+                if (value instanceof ByteBuffer) {
+                    ByteBuffer buffer = ((ByteBuffer) value).duplicate();
+                    byte[] bytes = new byte[buffer.remaining()];
+                    buffer.get(bytes);
+                    return bytes;
                 }
                 if (value instanceof Blob) {
                     Blob blob = (Blob) value;
