@@ -112,12 +112,9 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
     public ExecutionSnapshot collectFinalBatch(ExecutionHandle handle)
             throws IOException, InterruptedException {
         validateHandle(handle);
-        if (!DataSyncExecutionMetricsRegistry.isRegistered(handle.getJobId())) {
-            return collect(handle);
-        }
-        return assembleSnapshot(
-                handle,
-                RawFlinkMetrics.ofCounters(DataSyncExecutionMetricsRegistry.snapshot(handle.getJobId())));
+        // Row counters are authoritative in the execution registry; REST is supplementary
+        // for metadata such as split progress and source offsets.
+        return collect(handle);
     }
 
     private void validateHandle(ExecutionHandle handle) {
