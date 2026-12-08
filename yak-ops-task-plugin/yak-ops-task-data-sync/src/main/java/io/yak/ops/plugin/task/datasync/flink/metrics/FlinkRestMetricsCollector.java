@@ -163,7 +163,7 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
                         vertexName,
                         vertexId,
                         summarizeMetricValues(coordinatorValues));
-                collectCoordinatorMetrics(baseUrl, jobId, vertexId, counters, coordinatorValues);
+                collectCoordinatorMetrics(jobId, vertexId, counters, coordinatorValues);
             } catch (IOException exception) {
                 unavailableEndpoints++;
                 if (lastFailure == null) {
@@ -231,7 +231,6 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
     }
 
     private void collectCoordinatorMetrics(
-            String baseUrl,
             String jobId,
             String vertexId,
             Map<String, Long> counters,
