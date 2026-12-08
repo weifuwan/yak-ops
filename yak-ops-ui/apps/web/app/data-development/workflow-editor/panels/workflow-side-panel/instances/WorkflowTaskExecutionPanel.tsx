@@ -266,21 +266,13 @@ export function WorkflowTaskExecutionPanel({
                 </pre>
               </div>
             ) : null}
-            {task.taskInstanceDependentResults?.length ? (
-              <div className="space-y-2">
-                <div className="text-xs font-medium text-[#3d4654]">上游依赖结果</div>
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-[#e7ebf0] bg-[#fafbfc] p-3 text-[10px] leading-5 text-[#475467]">
-                  {JSON.stringify(task.taskInstanceDependentResults, null, 2)}
-                </pre>
-              </div>
-            ) : null}
-            {!parameterText && !task.taskInstanceDependentResults?.length ? (
+            {!parameterText ? (
               <div className="rounded-lg border border-dashed border-[#dfe3e8] px-3 py-8 text-center text-xs text-[#8b93a1]">
                 当前任务没有可展示的运行上下文
               </div>
             ) : null}
             <div className="text-[10px] leading-5 text-[#98a1ae]">
-              仅展示分支执行结果和依赖上下文。原始任务配置、脚本及连接器参数不在运行态回显；通用输入/输出快照目前尚未持久化。
+              仅展示分支执行结果。原始任务配置、脚本、连接器参数及上游运行数据不在运行态回显；通用输入/输出快照目前尚未持久化。
             </div>
           </div>
         ) : null}
