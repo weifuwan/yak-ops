@@ -17,6 +17,9 @@ const ACTIVE_TASK_STATES = new Set([
   "RUNNING_EXECUTION",
   "DISPATCH",
   "DELAY_EXECUTION",
+  "WAITING_THREAD",
+  "READY_PAUSE",
+  "READY_STOP",
 ]);
 
 function taskStateLabel(state: string) {
@@ -25,6 +28,9 @@ function taskStateLabel(state: string) {
     RUNNING_EXECUTION: "运行中",
     DISPATCH: "待调度",
     DELAY_EXECUTION: "等待执行",
+    WAITING_THREAD: "等待线程",
+    READY_PAUSE: "暂停中",
+    READY_STOP: "停止中",
     SUCCESS: "成功",
     FORCED_SUCCESS: "强制成功",
     FAILURE: "失败",
@@ -41,7 +47,7 @@ function taskStateClass(state: string) {
     return "bg-[#edf8f1] text-[#25834b]";
   }
   if (state === "FAILURE") return "bg-[#fff0ef] text-[#cf4a43]";
-  if (state === "NEED_FAULT_TOLERANCE" || state === "PAUSE") {
+  if (["NEED_FAULT_TOLERANCE", "PAUSE", "READY_PAUSE", "READY_STOP"].includes(state)) {
     return "bg-[#fff7e8] text-[#a56b12]";
   }
   if (ACTIVE_TASK_STATES.has(state)) return "bg-[#edf3ff] text-[#3568c8]";
