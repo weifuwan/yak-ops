@@ -1,40 +1,37 @@
 package io.yak.ops.task.executor.log;
 
+import io.yak.ops.common.logging.TaskLogContext;
+import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.task.executor.ITaskExecutor;
 
-import org.slf4j.MDC;
+public final class TaskExecutorMDCUtils {
 
-public class TaskExecutorMDCUtils {
-
-    private static final String TASK_INSTANCE_ID_MDC_KEY = "taskInstanceId";
-    private static final String TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY = "taskInstanceLogFullPath";
+    private TaskExecutorMDCUtils() {
+        throw new UnsupportedOperationException("Utility class");
+    }
 
     public static MDCAutoClosable logWithMDC(final ITaskExecutor taskExecutor) {
-        return logWithMDC(taskExecutor.getId(), taskExecutor.getTaskExecutionContext().getLogPath());
+        TaskExecutionContext context = taskExecutor.getTaskExecutionContext();
+        return logWithMDC(context.getWorkflowInstanceId(), taskExecutor.getId(), context.getLogPath());
     }
 
     public static MDCAutoClosable logWithMDC(final int taskInstanceId) {
-        return logWithMDC(taskInstanceId, null);
+        return logWithMDC(null, taskInstanceId, null);
     }
 
     public static MDCAutoClosable logWithMDC(final int taskInstanceId, final String logPath) {
+        return logWithMDC(null, taskInstanceId, logPath);
+    }
 
-        if (logPath != null) {
-            MDC.put(TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY, logPath);
-        }
-
-        MDC.put(TASK_INSTANCE_ID_MDC_KEY, String.valueOf(taskInstanceId));
-
-        return () -> {
-            MDC.remove(TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY);
-            MDC.remove(TASK_INSTANCE_ID_MDC_KEY);
-        };
+    private static MDCAutoClosable logWithMDC(
+            Integer workflowInstanceId, int taskInstanceId, String logPath) {
+        TaskLogContext.Scope scope =
+                TaskLogContext.openTask(workflowInstanceId, taskInstanceId, logPath);
+        return scope::close;
     }
 
     public interface MDCAutoClosable extends AutoCloseable {
-
         @Override
         void close();
     }
-
 }

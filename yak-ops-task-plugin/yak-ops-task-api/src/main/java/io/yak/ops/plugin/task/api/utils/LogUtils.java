@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.api.utils;
 
 import io.yak.ops.common.constants.DateConstants;
 import io.yak.ops.common.utils.DateUtils;
+import io.yak.ops.common.logging.TaskLogContext;
 import io.yak.ops.plugin.task.api.TaskConstants;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.log.TaskLogDiscriminator;
@@ -40,7 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 public class LogUtils {
 
     private static final Path TASK_INSTANCE_LOG_BASE_PATH = getTaskInstanceLogBasePath();
-    public static final String TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY = "taskInstanceLogFullPath";
+    public static final String TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY = TaskLogContext.TASK_INSTANCE_LOG_FULL_PATH;
 
     private static final Pattern APPLICATION_REGEX = Pattern.compile(TaskConstants.YARN_APPLICATION_REGEX);
 

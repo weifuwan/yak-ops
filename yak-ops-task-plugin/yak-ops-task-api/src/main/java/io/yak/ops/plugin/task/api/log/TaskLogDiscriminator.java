@@ -1,8 +1,6 @@
 package io.yak.ops.plugin.task.api.log;
 
-import io.yak.ops.plugin.task.api.utils.LogUtils;
-
-import org.slf4j.MDC;
+import io.yak.ops.common.logging.TaskLogRegistry;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.sift.AbstractDiscriminator;
@@ -21,10 +19,12 @@ public class TaskLogDiscriminator extends AbstractDiscriminator<ILoggingEvent> {
 
     @Override
     public String getDiscriminatingValue(ILoggingEvent event) {
-        String taskInstanceLogPath = MDC.get(LogUtils.TASK_INSTANCE_LOG_FULL_PATH_MDC_KEY);
-        if (taskInstanceLogPath == null) {
-            log.error("The task instance log path is null, please check the logback configuration, log: {}", event);
+        String taskLogPath = TaskLogRegistry.resolveTaskLogPath(
+                event.getMDCPropertyMap(), Thread.currentThread().getContextClassLoader());
+        if (taskLogPath == null) {
+            log.error("Task log path could not be resolved for logger={}, thread={}",
+                    event.getLoggerName(), event.getThreadName());
         }
-        return taskInstanceLogPath;
+        return taskLogPath;
     }
 }
