@@ -149,7 +149,15 @@ function executionDurationLabel(
 ): string {
   const duration = execution.duration?.trim();
   if (duration) return duration;
-  return execution.state === "RUNNING_EXECUTION" ? "执行中" : "—";
+  return [
+    "SUBMITTED_SUCCESS",
+    "RUNNING_EXECUTION",
+    "DISPATCH",
+    "DELAY_EXECUTION",
+    "WAITING_THREAD",
+  ].includes(execution.state)
+    ? "执行中"
+    : "—";
 }
 
 export function WorkflowTaskNode({
@@ -302,11 +310,11 @@ export function WorkflowTaskNode({
               size={24}
             />
             <div className="ml-2 flex min-w-0 grow items-center gap-2">
-              <div className="min-w-0 flex-1 truncate text-[13px] font-semibold uppercase text-[var(--yak-components-panel-text)]">
+              <div className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--yak-components-panel-text)]">
                 {data.name}
               </div>
               {data.executionMode && data.execution ? (
-                <div className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-[#667085]">
+                <div className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#667085]">
                   <ExecutionStatusIcon tone={data.execution.tone} />
                   <span>{data.execution.label}</span>
                 </div>
@@ -386,9 +394,9 @@ export function WorkflowTaskNode({
             )}
           </div>
           {data.executionMode && data.execution ? (
-            <div className="flex items-center justify-between border-t border-[#f0f1f3] px-3 py-1.5 text-[10px] text-[#8b93a1]">
+            <div className="flex items-center justify-between border-t border-[#f0f1f3] px-3 py-1.5 text-[11px] text-[#8b93a1]">
               <span className="inline-flex items-center gap-1">
-                <Clock3 size={11} />
+                <Clock3 size={12} />
                 {executionDurationLabel(data.execution)}
               </span>
               {data.execution.retryTimes ? <span>重试 {data.execution.retryTimes} 次</span> : null}
