@@ -122,7 +122,8 @@ public final class JdbcSplitPlanner {
         if (rowCount % splitSize != 0) {
             targetSplitCount++;
         }
-        long maximumSplitCount = Math.max(1, parallelism) * 4L;
+        long maximumSplitCount =
+                Math.min(Integer.MAX_VALUE, Math.max(1, parallelism) * 4L);
         int count = (int) Math.max(1L, Math.min(maximumSplitCount, targetSplitCount));
         if (count == 1) {
             return Collections.singletonList(
