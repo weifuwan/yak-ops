@@ -173,8 +173,10 @@ public class TaskInstanceMapperTest extends BaseDaoTest {
             Assertions.assertEquals(2, page.getRecords().size());
             Assertions.assertEquals(currentAttempt.getId(), page.getRecords().get(0).getId());
             Assertions.assertEquals(Flag.YES, page.getRecords().get(0).getFlag());
+            Assertions.assertEquals(Boolean.TRUE, page.getRecords().get(0).getCurrentAttempt());
             Assertions.assertEquals(previousAttempt.getId(), page.getRecords().get(1).getId());
             Assertions.assertEquals(Flag.NO, page.getRecords().get(1).getFlag());
+            Assertions.assertEquals(Boolean.FALSE, page.getRecords().get(1).getCurrentAttempt());
         } finally {
             taskInstanceMapper.deleteById(currentAttempt.getId());
             taskInstanceMapper.deleteById(previousAttempt.getId());
