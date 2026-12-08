@@ -102,13 +102,12 @@ public final class JdbcSplitPlanner {
                             null));
         }
 
-        int count =
-                (int)
-                        Math.max(
-                                1,
-                                Math.min(
-                                        Math.max(1, parallelism) * 4L,
-                                        Math.max(1, (rowCount + splitSize - 1L) / splitSize)));
+        long targetSplitCount = rowCount / splitSize;
+        if (rowCount % splitSize != 0) {
+            targetSplitCount++;
+        }
+        long maximumSplitCount = Math.max(1, parallelism) * 4L;
+        int count = (int) Math.max(1L, Math.min(maximumSplitCount, targetSplitCount));
         if (count == 1) {
             return Collections.singletonList(
                     new JdbcSourceSplit(
