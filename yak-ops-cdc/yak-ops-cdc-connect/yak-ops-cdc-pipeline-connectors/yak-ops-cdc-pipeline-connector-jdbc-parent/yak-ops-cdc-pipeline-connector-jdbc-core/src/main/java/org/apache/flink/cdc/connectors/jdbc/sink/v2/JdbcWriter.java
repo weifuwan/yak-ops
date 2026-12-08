@@ -15,7 +15,6 @@ import org.apache.flink.cdc.connectors.jdbc.internal.writer.JdbcTableWriterRegis
 import org.apache.flink.connector.jdbc.JdbcConnectionOptions;
 import org.apache.flink.connector.jdbc.JdbcExecutionOptions;
 import org.apache.flink.connector.jdbc.datasource.connections.JdbcConnectionProvider;
-import org.apache.flink.connector.jdbc.datasource.connections.SimpleJdbcConnectionProvider;
 import org.apache.flink.connector.jdbc.internal.JdbcOutputSerializer;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
@@ -32,7 +31,6 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
 
 /** Coordinates table-scoped JDBC writers and Subtask-level resources. */
 public class JdbcWriter<IN> implements SinkWriter<IN> {
-    private final JdbcExecutionOptions executionOptions;
     private final JdbcExecutionOptions tableExecutionOptions;
     private final JdbcConnectionOptions connectionOptions;
     private final JdbcConnectionProvider suppliedConnectionProvider;
@@ -62,7 +60,7 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
             JdbcDialect dialect,
             JdbcSinkConfig sinkConfig) {
         checkNotNull(initContext, "initContext must be defined");
-        this.executionOptions = checkNotNull(executionOptions);
+        checkNotNull(executionOptions, "executionOptions must be defined");
         checkArgument(
                 connectionOptions != null || suppliedConnectionProvider != null,
                 "JDBC connection options or provider must be defined");
@@ -196,6 +194,9 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
                                 : new IOException("Scheduled JDBC flush failed", exception);
                 if (flushFuture != null) {
                     flushFuture.cancel(false);
+                }
+                if (flushScheduler != null) {
+                    flushScheduler.shutdown();
                 }
             }
         }

@@ -41,13 +41,13 @@ public class JdbcSinkConfig implements Serializable {
         this.writeBatchSize = builder.writeBatchSize;
         this.writeMaxOpenTables = builder.writeMaxOpenTables;
         this.writeMaxRetries = builder.writeMaxRetries;
-        this.jdbcProperties = builder.jdbcProperties;
+        this.jdbcProperties = copyProperties(builder.jdbcProperties);
 
         Preconditions.checkArgument(
-                connUrl.startsWith("jdbc:"), "JDBC connection string should start with `jdbc:`.");
-        String cleanURI = connUrl.substring(5);
+                connUrl != null && connUrl.startsWith("jdbc:"),
+                "JDBC connection string should start with `jdbc:`.");
 
-        URI uri = URI.create(cleanURI);
+        URI uri = URI.create(connUrl.substring(5));
         this.dialect = uri.getScheme();
         this.hostname = uri.getHost();
         this.port = uri.getPort();
@@ -60,13 +60,13 @@ public class JdbcSinkConfig implements Serializable {
         private String password;
         private String driverClassName;
         private String serverTimeZone;
-        private Duration connectTimeout;
-        private int connectMaxRetries;
-        private int connectionPoolSize;
-        private long writeBatchIntervalMs;
-        private int writeBatchSize;
+        private Duration connectTimeout = Duration.ofSeconds(30);
+        private int connectMaxRetries = 3;
+        private int connectionPoolSize = 20;
+        private long writeBatchIntervalMs = 1000L;
+        private int writeBatchSize = 512;
         private int writeMaxOpenTables = 32;
-        private int writeMaxRetries;
+        private int writeMaxRetries = 3;
         private Properties jdbcProperties;
 
         public Builder connUrl(String connUrl) {
@@ -95,26 +95,34 @@ public class JdbcSinkConfig implements Serializable {
         }
 
         public Builder connectTimeout(Duration connectTimeout) {
+            Preconditions.checkArgument(
+                    connectTimeout != null && connectTimeout.toMillis() >= 250,
+                    "connect.timeout must be at least 250ms");
             this.connectTimeout = connectTimeout;
             return this;
         }
 
         public Builder connectMaxRetries(int connectMaxRetries) {
+            Preconditions.checkArgument(connectMaxRetries >= 0, "connect.max-retries must not be negative");
             this.connectMaxRetries = connectMaxRetries;
             return this;
         }
 
         public Builder connectionPoolSize(int connectionPoolSize) {
+            Preconditions.checkArgument(connectionPoolSize > 0, "connection.pool.size must be positive");
             this.connectionPoolSize = connectionPoolSize;
             return this;
         }
 
         public Builder writeBatchIntervalMs(long writeBatchIntervalMs) {
+            Preconditions.checkArgument(
+                    writeBatchIntervalMs >= 0, "write.batch.interval.ms must not be negative");
             this.writeBatchIntervalMs = writeBatchIntervalMs;
             return this;
         }
 
         public Builder writeBatchSize(int writeBatchSize) {
+            Preconditions.checkArgument(writeBatchSize > 0, "write.batch.size must be positive");
             this.writeBatchSize = writeBatchSize;
             return this;
         }
@@ -127,18 +135,28 @@ public class JdbcSinkConfig implements Serializable {
         }
 
         public Builder writeMaxRetries(int writeMaxRetries) {
+            Preconditions.checkArgument(writeMaxRetries >= 0, "write.max-retries must not be negative");
             this.writeMaxRetries = writeMaxRetries;
             return this;
         }
 
         public Builder jdbcProperties(Properties jdbcProperties) {
-            this.jdbcProperties = jdbcProperties;
+            this.jdbcProperties = copyProperties(jdbcProperties);
             return this;
         }
 
         public JdbcSinkConfig build() {
             return new JdbcSinkConfig(this);
         }
+    }
+
+    private static Properties copyProperties(Properties source) {
+        if (source == null) {
+            return null;
+        }
+        Properties copy = new Properties();
+        copy.putAll(source);
+        return copy;
     }
 
     public String getConnUrl() {
@@ -202,7 +220,7 @@ public class JdbcSinkConfig implements Serializable {
     }
 
     public Properties getJdbcProperties() {
-        return jdbcProperties;
+        return copyProperties(jdbcProperties);
     }
 
     @Override

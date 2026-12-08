@@ -32,7 +32,7 @@ public class JdbcSinkOptions {
             ConfigOptions.key("driver-class-name")
                     .stringType()
                     .defaultValue("com.mysql.cj.jdbc.Driver")
-                    .withDescription("Table name of the database connection to driver class.");
+                    .withDescription("JDBC driver class name.");
 
     public static final ConfigOption<String> SERVER_TIME_ZONE =
             ConfigOptions.key("server-time-zone")
@@ -47,48 +47,51 @@ public class JdbcSinkOptions {
                     .durationType()
                     .defaultValue(Duration.ofSeconds(30))
                     .withDescription(
-                            "The maximum time that the connector should wait after trying to connect to the database server before timing out.");
+                            "Maximum time to wait for a connection from the JDBC pool. Minimum is 250ms.");
 
     public static final ConfigOption<Integer> CONNECTION_POOL_SIZE =
             ConfigOptions.key("connection.pool.size")
                     .intType()
                     .defaultValue(20)
-                    .withDescription("The connection pool size.");
+                    .withDescription(
+                            "Maximum connections per JDBC pool. The DML pool is created per Sink subtask; "
+                                    + "the Catalog uses a separate pool.");
 
     public static final ConfigOption<Integer> CONNECT_MAX_RETRIES =
             ConfigOptions.key("connect.max-retries")
                     .intType()
                     .defaultValue(3)
                     .withDescription(
-                            "The max retry times that the connector should retry to build database server connection.");
+                            "Number of additional connection attempts after the initial attempt.");
 
     public static final ConfigOption<Long> WRITE_BATCH_INTERVAL_MS =
             ConfigOptions.key("write.batch.interval.ms")
                     .longType()
                     .defaultValue(1000L)
                     .withDescription(
-                            "The flush interval mills, over this time, asynchronous threads will flush data. Can be set to '0' to disable it.");
+                            "Maximum time between Subtask-level flushes. Set to 0 to disable interval flushing.");
 
     public static final ConfigOption<Integer> WRITE_MAX_OPEN_TABLES =
             ConfigOptions.key("write.max-open-tables")
                     .intType()
                     .defaultValue(32)
                     .withDescription(
-                            "Maximum number of open JDBC DML table writers per Sink subtask. "
-                                    + "Least recently used tables are flushed and closed before reopening.");
+                            "Maximum open JDBC table writers per Sink subtask. The effective limit is capped "
+                                    + "by connection.pool.size; least recently used writers are flushed and closed first.");
 
     public static final ConfigOption<Integer> WRITE_BATCH_SIZE =
             ConfigOptions.key("write.batch.size")
                     .intType()
                     .defaultValue(512)
                     .withDescription(
-                            "The maximum amount of records in a single writing batch. Batching is only supported for tables with primary keys.");
+                            "Maximum records in a writing batch. Tables without primary keys are flushed per record.");
 
     public static final ConfigOption<Integer> WRITE_MAX_RETRIES =
             ConfigOptions.key("write.max.retries")
                     .intType()
                     .defaultValue(3)
-                    .withDescription("The max retry times if writing records to database failed.");
+                    .withDescription(
+                            "Number of additional batch execution attempts after the initial attempt.");
 
     public static final String JDBC_PROPERTIES_PROP_PREFIX = "jdbc.properties.";
 

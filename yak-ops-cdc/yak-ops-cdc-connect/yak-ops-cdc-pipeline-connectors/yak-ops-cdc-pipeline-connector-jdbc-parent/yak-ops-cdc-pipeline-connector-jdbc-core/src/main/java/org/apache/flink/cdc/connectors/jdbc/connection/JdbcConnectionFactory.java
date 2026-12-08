@@ -28,10 +28,10 @@ public final class JdbcConnectionFactory implements Serializable, AutoCloseable 
 
     public Connection connect() throws SQLException {
         HikariDataSource pool = getOrCreateDataSource();
-        int maxAttempts = Math.max(1, sinkConfig.getConnectMaxRetries());
+        long maxAttempts = (long) sinkConfig.getConnectMaxRetries() + 1L;
         SQLException lastFailure = null;
 
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+        for (long attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 return pool.getConnection();
             } catch (SQLException failure) {
