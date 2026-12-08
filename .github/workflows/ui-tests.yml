@@ -38,3 +38,6 @@ jobs:
       - name: TypeScript typecheck
         working-directory: yak-ops-ui
         run: npm run typecheck
+      - name: Workflow execution graph tests
+        working-directory: yak-ops-ui
+        run: npm run test:workflow-execution
