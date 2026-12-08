@@ -611,16 +611,12 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         WorkflowExecutionStatus workflowState = workflow.getState();
         if (instance.getTaskExecuteType() == TaskExecuteType.STREAM) {
             appendStreamActions(instance, workflowState, recoveryPointAvailable, actions);
-        } else if (workflowState.isCanStop()) {
-            actions.add(DataSyncInstanceAction.STOP);
-        } else if (workflowState.isPaused() || workflowState.isStopped()) {
-            actions.add(DataSyncInstanceAction.RESUME);
-            actions.add(DataSyncInstanceAction.RERUN);
-        } else if (workflowState.isFailure()) {
-            actions.add(DataSyncInstanceAction.RECOVER_FAILURE);
-            actions.add(DataSyncInstanceAction.RERUN);
-        } else if (workflowState.isFinalState()) {
-            actions.add(DataSyncInstanceAction.RERUN);
+        } else if (instance.getTaskExecuteType() == TaskExecuteType.BATCH) {
+            if (workflowState.isCanStop()) {
+                actions.add(DataSyncInstanceAction.STOP);
+            } else if (workflowState.isFinalState()) {
+                actions.add(DataSyncInstanceAction.RERUN);
+            }
         }
 
         if (taskReleaseState != ReleaseState.ONLINE) {
