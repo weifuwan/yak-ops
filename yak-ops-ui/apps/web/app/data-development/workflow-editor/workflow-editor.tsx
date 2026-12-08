@@ -205,10 +205,24 @@ function WorkflowEditorShell({
   const executionNodeStates = executionGraph?.nodes.flatMap((node) =>
     node.data.execution ? [node.data.execution] : [],
   ) ?? [];
-  const executionSuccessCount = executionNodeStates.filter((state) => state.tone === "success").length;
-  const executionFailureCount = executionNodeStates.filter((state) => state.tone === "danger").length;
-  const executionRunningCount = executionNodeStates.filter((state) => state.tone === "running").length;
-  const executionSkippedCount = executionNodeStates.filter((state) => state.state === "SKIPPED").length;
+  const executionSuccessCount = executionNodeStates.filter(
+    (state) => state.state === "SUCCESS" || state.state === "FORCED_SUCCESS",
+  ).length;
+  const executionFailureCount = executionNodeStates.filter(
+    (state) => state.state === "FAILURE",
+  ).length;
+  const executionRunningCount = executionNodeStates.filter(
+    (state) => ["SUBMITTED_SUCCESS", "RUNNING_EXECUTION", "DISPATCH", "DELAY_EXECUTION"].includes(state.state),
+  ).length;
+  const executionPausedCount = executionNodeStates.filter(
+    (state) => state.state === "PAUSE",
+  ).length;
+  const executionStoppedCount = executionNodeStates.filter(
+    (state) => state.state === "KILL" || state.state === "STOP",
+  ).length;
+  const executionSkippedCount = executionNodeStates.filter(
+    (state) => state.state === "SKIPPED",
+  ).length;
 
   const handleExecutionTaskSelect = (taskInstanceId: number) => {
     setSelectedExecutionTaskId(taskInstanceId);
@@ -397,11 +411,13 @@ function WorkflowEditorShell({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <div className="hidden items-center gap-3 text-[11px] sm:flex">
+            <div className="hidden items-center gap-2 text-[10px] lg:flex 2xl:gap-3 2xl:text-[11px]">
               <span className="text-[#25834b]">成功 {executionSuccessCount}</span>
               <span className="text-[#cf4a43]">失败 {executionFailureCount}</span>
               <span className="text-[#3568c8]">运行中 {executionRunningCount}</span>
-              <span className="text-[#8b93a1]">跳过 {executionSkippedCount}</span>
+              <span className="text-[#a56b12]">已暂停 {executionPausedCount}</span>
+              <span className="text-[#8b93a1]">已停止 {executionStoppedCount}</span>
+              <span className="text-[#8b93a1]">已跳过 {executionSkippedCount}</span>
             </div>
             <button
               type="button"
