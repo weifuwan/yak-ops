@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
@@ -681,7 +681,7 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
               </div>
             ) : (
               <div className="overflow-hidden rounded-md border border-[#e5e7eb]">
-                <div className="grid grid-cols-[minmax(0,1fr)_64px_minmax(0,1.2fr)] items-center gap-2 bg-[#f8f9fb] px-3 py-2 text-[11px] font-medium text-[#7c8796]">
+                <div className="grid grid-cols-[minmax(0,1fr)_80px_minmax(0,1.2fr)] items-center gap-2 bg-[#f8f9fb] px-3 py-2 text-[11px] font-medium text-[#7c8796]">
                   <span>参数名</span>
                   <span>类型</span>
                   <span>本次运行值</span>
@@ -690,7 +690,7 @@ export function WorkflowRunDialog({ workflow, open, onOpenChange }: Props) {
                   {parameters.map((parameter, index) => (
                     <div
                       key={parameter.prop + "-" + index}
-                      className="grid grid-cols-[minmax(0,1fr)_64px_minmax(0,1.2fr)] items-center gap-2 px-3 py-2"
+                      className="grid grid-cols-[minmax(0,1fr)_80px_minmax(0,1.2fr)] items-center gap-2 px-3 py-2"
                     >
                       <div
                         className="min-w-0 truncate text-xs font-medium text-[#344054]"
