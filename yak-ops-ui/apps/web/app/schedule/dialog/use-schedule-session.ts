@@ -1,260 +1,318 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@yak-ops/yak-ui";
 import {
-  createSchedule,
-  deleteSchedule,
-  getTaskSchedule,
-  previewSchedule,
-  scheduleErrorMessage,
-  setScheduleEnabled,
-  updateSchedule,
-  type ScheduleRecord,
-  type ScheduleTimeRule,
-} from "@/service/schedule";
-import { EMPTY_SCHEDULE, sameScheduleRule } from "../schedule-presentation";
-import { scheduleQueryKeys, useScheduleScope } from "../query-keys";
+  createWorkflowSchedule,
+  deleteWorkflowSchedule,
+  getWorkflowSchedule,
+  offlineWorkflowSchedule,
+  previewWorkflowSchedule,
+  publishWorkflowSchedule,
+  updateWorkflowSchedule,
+  workflowScheduleQueryKey,
+  type WorkflowScheduleParam,
+  type WorkflowScheduleRecord,
+  type WorkflowScheduleOptions,
+} from "@/service/workflow/management";
+import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
 import type { ScheduleDialogProps } from "./types";
 
-type RuleDraft = { base: ScheduleTimeRule; value: ScheduleTimeRule };
-const emptyRule = () => ({ ...EMPTY_SCHEDULE });
-const ruleOf = (schedule: ScheduleRecord | null) =>
-  schedule ? { cronExpression: schedule.cronExpression, timeZone: schedule.timeZone } : emptyRule();
+type Confirmation = "delete" | "discard";
 
-/** Schedule reads belong to Query; editable rules and unknown-write recovery belong to this session. */
+const pad = (value: number) => String(value).padStart(2, "0");
+
+function defaultDateTimeInput(): string {
+  const date = new Date();
+  return (
+    date.getFullYear() +
+    "-" +
+    pad(date.getMonth() + 1) +
+    "-" +
+    pad(date.getDate()) +
+    "T" +
+    pad(date.getHours()) +
+    ":" +
+    pad(date.getMinutes())
+  );
+}
+
+function defaultForm(): WorkflowScheduleForm {
+  return {
+    startTime: defaultDateTimeInput(),
+    endTime: "2099-12-31T23:59",
+    timezoneId: "Asia/Shanghai",
+    crontab: "",
+    missedFirePolicy: "FIRE_ALL_MISSED",
+    failureStrategy: "CONTINUE",
+    warningType: "NONE",
+    warningGroupId: 1,
+    workflowInstancePriority: "MEDIUM",
+    workerGroup: "default",
+    tenantCode: "default",
+  };
+}
+
+function dateTimeInput(value?: string | null): string {
+  if (!value) return "";
+  const matched = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value);
+  if (matched) return matched[1] + "T" + matched[2];
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return (
+    date.getFullYear() +
+    "-" +
+    pad(date.getMonth() + 1) +
+    "-" +
+    pad(date.getDate()) +
+    "T" +
+    pad(date.getHours()) +
+    ":" +
+    pad(date.getMinutes())
+  );
+}
+
+function apiDateTime(value: string): string {
+  return value.replace("T", " ") + (value.length === 16 ? ":00" : "");
+}
+
+function formFromRecord(record: WorkflowScheduleRecord): WorkflowScheduleForm {
+  return {
+    startTime: dateTimeInput(record.startTime),
+    endTime: dateTimeInput(record.endTime),
+    timezoneId: record.timezoneId || "Asia/Shanghai",
+    crontab: record.crontab || "",
+    missedFirePolicy: record.missedFirePolicy || "FIRE_ALL_MISSED",
+    failureStrategy: record.failureStrategy || "CONTINUE",
+    warningType: record.warningType || "NONE",
+    warningGroupId: record.warningGroupId || 1,
+    workflowInstancePriority: record.workflowInstancePriority || "MEDIUM",
+    workerGroup: record.workerGroup || "default",
+    tenantCode: record.tenantCode || "default",
+  };
+}
+
+function toScheduleParam(form: WorkflowScheduleForm): WorkflowScheduleParam {
+  return {
+    startTime: apiDateTime(form.startTime),
+    endTime: apiDateTime(form.endTime),
+    timezoneId: form.timezoneId,
+    crontab: form.crontab.trim(),
+    missedFirePolicy: form.missedFirePolicy,
+  };
+}
+
+function toScheduleOptions(
+  form: WorkflowScheduleForm,
+  schedule: WorkflowScheduleRecord | null,
+): WorkflowScheduleOptions {
+  return {
+    warningType: form.warningType,
+    warningGroupId: form.warningGroupId,
+    failureStrategy: form.failureStrategy,
+    workflowInstancePriority: form.workflowInstancePriority,
+    workerGroup: form.workerGroup.trim() || "default",
+    tenantCode: form.tenantCode.trim() || "default",
+    environmentCode: schedule?.environmentCode ?? -1,
+  };
+}
+
+function sameForm(left: WorkflowScheduleForm, right: WorkflowScheduleForm): boolean {
+  return Object.keys(left).every((key) =>
+    left[key as keyof WorkflowScheduleForm] === right[key as keyof WorkflowScheduleForm],
+  );
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "请稍后重试";
+}
+
+type SessionProps = Omit<ScheduleDialogProps, "open" | "onViewInstance">;
+
+/** Data sync owns the entry point; schedule persistence and lifecycle stay with Workflow. */
 export function useScheduleSession({
-  targetId,
+  workflowCode,
+  workspaceId,
   published,
   onClose,
   onChanged,
-  historyScheduleId,
-}: Omit<ScheduleDialogProps, "open" | "onViewInstance">) {
-  const historyOnly = Boolean(historyScheduleId);
-  const [tab, setTab] = useState(historyOnly ? "fires" : "config");
-  const [draft, setDraft] = useState<RuleDraft>(() => ({
-    base: emptyRule(),
-    value: emptyRule(),
-  }));
-  const [ready, setReady] = useState(historyOnly);
-  const [pending, setPending] = useState(false);
-  const [reloading, setReloading] = useState(false);
-  const [error, setError] = useState("");
-  const [needsReload, setNeedsReload] = useState(false);
-  const [confirmation, setConfirmation] = useState<"delete" | "discard" | "reload">();
-  const session = useRef<AbortController>();
-  const { userId } = useScheduleScope();
+  initialTab,
+}: SessionProps) {
   const queryClient = useQueryClient();
-  const key = scheduleQueryKeys.detail(userId, targetId);
-  const dirty = !sameScheduleRule(draft.value, draft.base);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    session.current = controller;
-    return () => controller.abort();
-  }, []);
+  const key = workflowScheduleQueryKey(workspaceId, workflowCode);
+  const [tab, setTab] = useState<"config" | "history">(initialTab ?? "config");
+  const [form, setForm] = useState<WorkflowScheduleForm>(defaultForm);
+  const [baseForm, setBaseForm] = useState<WorkflowScheduleForm>(defaultForm);
+  const [pending, setPending] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [previewTimes, setPreviewTimes] = useState<string[]>([]);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
 
   const query = useQuery({
     queryKey: key,
-    enabled: Boolean(userId && targetId && !historyOnly && !needsReload),
-    queryFn: ({ signal }) => getTaskSchedule(targetId, signal),
+    queryFn: ({ signal }) => getWorkflowSchedule(workflowCode, signal),
+    enabled: Boolean(workspaceId && workflowCode),
     retry: false,
     refetchOnWindowFocus: false,
-    refetchIntervalInBackground: false,
-    refetchInterval: () => {
-      if (!ready || dirtyRef.current || pending || needsReload || reloading) return false;
-      return 5000;
-    },
   });
 
+  const dirty = !sameForm(form, baseForm);
+  const schedule = query.data ?? null;
+  const scheduleOnline = schedule?.releaseState === "ONLINE";
+
   useEffect(() => {
-    if (historyOnly || pending || reloading || needsReload) return;
-    if (query.isError) {
-      setError(scheduleErrorMessage(query.error));
-      setNeedsReload(true);
+    if (!query.isSuccess || dirty || pending) return;
+    const next = query.data ? formFromRecord(query.data) : defaultForm();
+    setForm(next);
+    setBaseForm(next);
+  }, [query.dataUpdatedAt, query.isSuccess, query.data, dirty, pending]);
+
+  const setField = <K extends keyof WorkflowScheduleForm>(
+    field: K,
+    value: WorkflowScheduleForm[K],
+  ) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setPreviewTimes([]);
+  };
+
+  const refresh = async () => {
+    const result = await query.refetch();
+    if (result.isSuccess) {
+      const next = result.data ? formFromRecord(result.data) : defaultForm();
+      setForm(next);
+      setBaseForm(next);
+      setPreviewTimes([]);
+    }
+    return result;
+  };
+
+  const preview = async () => {
+    if (!form.crontab.trim() || !form.startTime || !form.endTime) {
+      toast.error("请先填写 Cron 和生效时间");
       return;
     }
-    if (!query.isSuccess || dirtyRef.current) return;
-    const value = ruleOf(query.data);
-    setDraft({ base: value, value });
-    setReady(true);
-    setError("");
-  }, [
-    query.dataUpdatedAt,
-    query.isSuccess,
-    query.isError,
-    query.error,
-    historyOnly,
-    pending,
-    reloading,
-    needsReload,
-  ]);
-
-  const schedule = query.data ?? null;
-  const form = draft.value;
-  const loading = !historyOnly && (reloading || (!ready && query.isPending));
-  const blocked = Boolean(schedule && !schedule.enabled && (!published || !schedule.schedulable));
-
-  const notifyChanged = () => {
-    void queryClient.invalidateQueries({ queryKey: scheduleQueryKeys.tasks() });
-    onChanged();
-  };
-
-  const recover = async (failure: unknown, signal: AbortSignal) => {
-    if (signal.aborted) return;
-    setError(scheduleErrorMessage(failure));
-    setNeedsReload(true);
-    // A timed-out write may have committed. Observe once; do not retry or discard the draft.
-    try {
-      const observed = await getTaskSchedule(targetId, signal);
-      if (!signal.aborted) queryClient.setQueryData(key, observed);
-    } catch {
-      // The persisted state is unknown until the user explicitly reloads.
+    if (form.endTime <= form.startTime) {
+      toast.error("调度结束时间必须晚于开始时间");
+      return;
     }
-    if (!signal.aborted) notifyChanged();
-  };
-
-  const reload = async () => {
-    if (pending || reloading) return;
-    const signal = session.current?.signal;
-    if (!signal || signal.aborted) return;
-    setConfirmation(undefined);
-    setReloading(true);
-    setError("");
+    setPreviewing(true);
     try {
-      const result = await query.refetch();
-      if (signal.aborted) return;
-      if (result.isSuccess) {
-        const observed = ruleOf(result.data ?? null);
-        setDraft({ base: observed, value: observed });
-        setReady(true);
-        setNeedsReload(false);
-      } else {
-        setError(scheduleErrorMessage(result.error));
-        setNeedsReload(true);
-      }
+      const times = await previewWorkflowSchedule(toScheduleParam(form));
+      setPreviewTimes(times ?? []);
+    } catch (error) {
+      toast.error("预览调度时间失败", { description: errorText(error) });
     } finally {
-      if (!signal.aborted) setReloading(false);
+      setPreviewing(false);
     }
   };
 
   const save = async () => {
-    const signal = session.current?.signal;
-    if (
-      !signal ||
-      signal.aborted ||
-      pending ||
-      needsReload ||
-      loading ||
-      query.isError ||
-      schedule?.enabled ||
-      !form.cronExpression.trim() ||
-      !dirty
-    )
+    if (pending || scheduleOnline || query.isError || !dirty) return;
+    if (!schedule && !published) {
+      toast.error("请先发布离线同步任务，再创建调度");
       return;
+    }
+    if (!form.crontab.trim()) {
+      toast.error("请配置 Cron 表达式");
+      return;
+    }
+    if (!form.startTime || !form.endTime || form.endTime <= form.startTime) {
+      toast.error("请检查调度生效时间");
+      return;
+    }
+
     setPending(true);
-    await queryClient.cancelQueries({ queryKey: key });
-    if (signal.aborted) return;
-    setError("");
     try {
-      try {
-        await previewSchedule(form, signal);
-      } catch (failure) {
-        if (!signal.aborted) setError(scheduleErrorMessage(failure));
-        return;
+      const param = toScheduleParam(form);
+      const options = toScheduleOptions(form, schedule);
+      if (schedule) {
+        await updateWorkflowSchedule(schedule.id, param, options);
+      } else {
+        await createWorkflowSchedule(workflowCode, param, options);
       }
-      if (signal.aborted) return;
-      const saved = schedule
-        ? await updateSchedule(schedule.id, schedule.revision, form, signal)
-        : await createSchedule(targetId, form, signal);
-      if (signal.aborted) return;
-      const rule = ruleOf(saved);
-      setDraft({ base: rule, value: rule });
-      queryClient.setQueryData(key, saved);
-      toast.success("调度已保存，未启用");
-      notifyChanged();
-    } catch (failure) {
-      await recover(failure, signal);
+      await refresh();
+      toast.success("调度配置已保存，尚未启用");
+      onChanged();
+    } catch (error) {
+      toast.error("保存调度配置失败", { description: errorText(error) });
     } finally {
-      if (!signal.aborted) setPending(false);
+      setPending(false);
     }
   };
 
-  const toggle = async (enabled: boolean) => {
-    const signal = session.current?.signal;
-    if (!signal || !schedule || pending || needsReload || dirty || signal.aborted || query.isError)
+  const toggle = async () => {
+    if (!schedule || pending || dirty || query.isError) return;
+    if (!scheduleOnline && !published) {
+      toast.error("请先发布离线同步任务，再启用调度");
       return;
+    }
     setPending(true);
-    await queryClient.cancelQueries({ queryKey: key });
-    if (signal.aborted) return;
-    setError("");
     try {
-      const saved = await setScheduleEnabled(schedule.id, schedule.revision, enabled, signal);
-      if (!signal.aborted) {
-        queryClient.setQueryData(key, saved);
-        toast.success(enabled ? "调度已启用" : "调度已停止");
-        notifyChanged();
+      if (scheduleOnline) {
+        await offlineWorkflowSchedule(schedule.id);
+        toast.success("调度已下线");
+      } else {
+        await publishWorkflowSchedule(schedule.id);
+        toast.success("调度已启用");
       }
-    } catch (failure) {
-      await recover(failure, signal);
+      await refresh();
+      onChanged();
+    } catch (error) {
+      toast.error(scheduleOnline ? "下线调度失败" : "启用调度失败", {
+        description: errorText(error),
+      });
     } finally {
-      if (!signal.aborted) setPending(false);
+      setPending(false);
     }
   };
 
   const remove = async () => {
-    const signal = session.current?.signal;
-    if (!signal || signal.aborted || !schedule || pending || needsReload || query.isError) return;
+    if (!schedule || pending || scheduleOnline) return;
     setPending(true);
-    await queryClient.cancelQueries({ queryKey: key });
-    if (signal.aborted) return;
     setConfirmation(undefined);
-    setError("");
     try {
-      await deleteSchedule(schedule.id, schedule.revision, signal);
-      if (!signal.aborted) {
-        queryClient.setQueryData(key, null);
-        const value = emptyRule();
-        setDraft({ base: value, value });
-        toast.success("调度已删除");
-        notifyChanged();
-      }
-    } catch (failure) {
-      await recover(failure, signal);
+      await deleteWorkflowSchedule(schedule.id);
+      queryClient.setQueryData(key, null);
+      const next = defaultForm();
+      setForm(next);
+      setBaseForm(next);
+      setPreviewTimes([]);
+      toast.success("调度已删除");
+      onChanged();
+    } catch (error) {
+      toast.error("删除调度失败", { description: errorText(error) });
     } finally {
-      if (!signal.aborted) setPending(false);
+      setPending(false);
     }
   };
 
   const close = () => {
-    if (pending || reloading) return;
-    if (dirty && !historyOnly) setConfirmation("discard");
-    else onClose();
+    if (pending || previewing) return;
+    if (dirty) {
+      setConfirmation("discard");
+      return;
+    }
+    onClose();
   };
 
   return {
     tab,
     setTab,
+    query,
     schedule,
+    scheduleOnline,
     form,
-    setForm: (value: ScheduleTimeRule) => {
-      setDraft((previous) => ({ ...previous, value }));
-      setError("");
-    },
+    setField,
     dirty,
-    loading,
     pending,
-    error,
-    needsReload,
-    historyOnly,
-    blocked,
+    previewing,
+    previewTimes,
     confirmation,
     setConfirmation,
+    preview,
     save,
     toggle,
     remove,
-    reload,
+    refresh,
     close,
   };
 }
