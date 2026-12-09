@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Alert,
   Button,
@@ -32,6 +33,7 @@ function ScheduleDialogSession({
   onViewInstance,
   initialTab,
 }: ScheduleDialogProps) {
+  const [pendingInstanceId, setPendingInstanceId] = useState<number>();
   const session = useScheduleSession({
     workflowCode,
     workspaceId,
@@ -199,6 +201,11 @@ function ScheduleDialogSession({
                 workspaceId={workspaceId}
                 timeZone={schedule?.timezoneId || form.timezoneId}
                 onViewInstance={(id) => {
+                  if (dirty) {
+                    setPendingInstanceId(id);
+                    setConfirmation("discard");
+                    return;
+                  }
                   onClose();
                   onViewInstance(id);
                 }}
@@ -215,7 +222,14 @@ function ScheduleDialogSession({
         width={420}
         footer={
           <>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmation(undefined)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setConfirmation(undefined);
+                setPendingInstanceId(undefined);
+              }}
+            >
               取消
             </Button>
             <Button
@@ -225,8 +239,11 @@ function ScheduleDialogSession({
                 if (confirmation === "delete") {
                   void remove();
                 } else {
+                  const instanceId = pendingInstanceId;
                   setConfirmation(undefined);
+                  setPendingInstanceId(undefined);
                   onClose();
+                  if (instanceId !== undefined) onViewInstance(instanceId);
                 }
               }}
             >
