@@ -1,10 +1,28 @@
-import { CronSchedulerPicker } from "@yak-ops/yak-ui";
+import {
+  Button,
+  Calendar,
+  CalendarDateTime,
+  CollapseSection,
+  CronSchedulerPicker,
+  DateField,
+  DateI18nProvider,
+  DatePicker,
+  Field,
+  FieldLabel,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+} from "@yak-ops/yak-ui";
 import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
 import { WorkflowAlertSettings } from "@/app/workflow/alert-settings";
 import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
-const CONTROL_CLASS =
-  "h-8 w-full min-w-0 rounded-md border border-[#d9dde5] bg-white px-2 text-xs text-[#273142] outline-none transition focus:border-[#315efb] disabled:cursor-not-allowed disabled:bg-[#f5f6f8] disabled:text-[#9aa2af]";
+const FIELD_CLASS = "grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3";
 
 const TIME_ZONES = [
   "Asia/Shanghai",
@@ -38,6 +56,78 @@ const PRIORITIES = [
   { value: "LOWEST", label: "最低" },
 ] as const;
 
+function parseDateTime(value: string): CalendarDateTime | null {
+  const matched = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!matched) return null;
+
+  try {
+    return new CalendarDateTime(
+      Number(matched[1]),
+      Number(matched[2]),
+      Number(matched[3]),
+      Number(matched[4]),
+      Number(matched[5]),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function ScheduleDateTimeField({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field className={FIELD_CLASS}>
+      <FieldLabel>{label}</FieldLabel>
+      <DateI18nProvider locale="zh-CN">
+        <DatePicker<CalendarDateTime>
+          aria-label={label}
+          granularity="minute"
+          value={parseDateTime(value)}
+          isDisabled={disabled}
+          onChange={(next) => onChange(next ? next.toString().slice(0, 16) : "")}
+        >
+          <DateField.Group fullWidth variant="outlined">
+            <DateField.Input className="min-w-0 px-2">
+              {(segment) => <DateField.Segment segment={segment} />}
+            </DateField.Input>
+            <DateField.Suffix>
+              <DatePicker.Trigger aria-label={`选择${label}`}>
+                <DatePicker.TriggerIndicator />
+              </DatePicker.Trigger>
+            </DateField.Suffix>
+          </DateField.Group>
+          <DatePicker.Popover className="w-auto">
+            <Calendar aria-label={label} firstDayOfWeek="mon">
+              <Calendar.Header>
+                <Calendar.NavButton slot="previous" aria-label="上个月" />
+                <Calendar.Heading />
+                <Calendar.NavButton slot="next" aria-label="下个月" />
+              </Calendar.Header>
+              <Calendar.Grid>
+                <Calendar.GridHeader>
+                  {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                </Calendar.GridHeader>
+                <Calendar.GridBody>
+                  {(date) => <Calendar.Cell date={date} />}
+                </Calendar.GridBody>
+              </Calendar.Grid>
+            </Calendar>
+          </DatePicker.Popover>
+        </DatePicker>
+      </DateI18nProvider>
+    </Field>
+  );
+}
+
 function SelectField({
   label,
   value,
@@ -51,22 +141,33 @@ function SelectField({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
+  const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
+
   return (
-    <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-      <span className="text-[13px] font-medium text-[#475467]">{label}</span>
-      <select
-        className={CONTROL_CLASS}
+    <Field className={FIELD_CLASS}>
+      <FieldLabel>{label}</FieldLabel>
+      <Select<string>
+        size="small"
+        items={items}
         value={value}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(next) => {
+          if (next !== null) onChange(next);
+        }}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        <SelectTrigger variant="outlined">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              <SelectItemText>{option.label}</SelectItemText>
+              <SelectItemIndicator />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }
 
@@ -95,8 +196,8 @@ export function ScheduleForm({
 
   return (
     <div className="space-y-3">
-      <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-        <span className="text-[13px] font-medium text-[#475467]">Cron 表达式</span>
+      <Field className={FIELD_CLASS}>
+        <FieldLabel>Cron 表达式</FieldLabel>
         <CronSchedulerPicker
           value={value.crontab}
           disabled={disabled}
@@ -106,7 +207,7 @@ export function ScheduleForm({
           variant="outlined"
           onValueChange={(crontab) => update("crontab", crontab)}
         />
-      </label>
+      </Field>
 
       <SelectField
         label="时区"
@@ -116,115 +217,115 @@ export function ScheduleForm({
         onChange={(timezoneId) => update("timezoneId", timezoneId)}
       />
 
-      <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-        <span className="text-[13px] font-medium text-[#475467]">生效开始</span>
-        <input
-          className={CONTROL_CLASS}
-          type="datetime-local"
-          value={value.startTime}
-          disabled={disabled}
-          onChange={(event) => update("startTime", event.target.value)}
-        />
-      </label>
+      <ScheduleDateTimeField
+        label="生效开始"
+        value={value.startTime}
+        disabled={disabled}
+        onChange={(startTime) => update("startTime", startTime)}
+      />
 
-      <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-        <span className="text-[13px] font-medium text-[#475467]">生效结束</span>
-        <input
-          className={CONTROL_CLASS}
-          type="datetime-local"
-          value={value.endTime}
-          disabled={disabled}
-          onChange={(event) => update("endTime", event.target.value)}
-        />
-      </label>
+      <ScheduleDateTimeField
+        label="生效结束"
+        value={value.endTime}
+        disabled={disabled}
+        onChange={(endTime) => update("endTime", endTime)}
+      />
 
-      <details className="rounded-md border border-[#edf0f4] px-3 py-2">
-        <summary className="cursor-pointer select-none text-xs font-medium text-[#475467]">
-          高级配置
-        </summary>
-        <div className="mt-3 space-y-3">
-          <WorkflowAlertSettings
-            value={{
-              warningType: value.warningType,
-              warningGroupId: value.warningGroupId,
-            } satisfies WorkflowAlertOptions}
-            onChange={(next) =>
-              onChange({
-                ...value,
-                warningType: next.warningType,
-                warningGroupId: next.warningGroupId ?? value.warningGroupId,
-              })
-            }
-            onValidChange={onAlertValidChange}
+      <CollapseSection
+        title="高级配置"
+        defaultOpen={false}
+        disabled={disabled}
+        triggerClassName="!h-8 rounded-md px-3"
+        contentClassName="space-y-3"
+      >
+        <WorkflowAlertSettings
+          value={{
+            warningType: value.warningType,
+            warningGroupId: value.warningGroupId,
+          } satisfies WorkflowAlertOptions}
+          onChange={(next) =>
+            onChange({
+              ...value,
+              warningType: next.warningType,
+              warningGroupId: next.warningGroupId ?? value.warningGroupId,
+            })
+          }
+          onValidChange={onAlertValidChange}
+          disabled={disabled}
+        />
+
+        <SelectField
+          label="错过调度"
+          value={value.missedFirePolicy}
+          options={MISSED_FIRE_POLICIES}
+          disabled={disabled}
+          onChange={(next) =>
+            update("missedFirePolicy", next as WorkflowScheduleForm["missedFirePolicy"])
+          }
+        />
+
+        <SelectField
+          label="失败策略"
+          value={value.failureStrategy}
+          options={FAILURE_STRATEGIES}
+          disabled={disabled}
+          onChange={(next) =>
+            update("failureStrategy", next as WorkflowScheduleForm["failureStrategy"])
+          }
+        />
+
+        <SelectField
+          label="实例优先级"
+          value={value.workflowInstancePriority}
+          options={PRIORITIES}
+          disabled={disabled}
+          onChange={(next) =>
+            update("workflowInstancePriority", next as WorkflowScheduleForm["workflowInstancePriority"])
+          }
+        />
+
+        <Field className={FIELD_CLASS}>
+          <FieldLabel>Worker Group</FieldLabel>
+          <Input
+            size="small"
+            variant="outlined"
+            value={value.workerGroup}
             disabled={disabled}
+            onChange={(event) => update("workerGroup", event.target.value)}
           />
-          <SelectField
-            label="错过调度"
-            value={value.missedFirePolicy}
-            options={MISSED_FIRE_POLICIES}
+        </Field>
+
+        <Field className={FIELD_CLASS}>
+          <FieldLabel>租户</FieldLabel>
+          <Input
+            size="small"
+            variant="outlined"
+            value={value.tenantCode}
             disabled={disabled}
-            onChange={(next) =>
-              update("missedFirePolicy", next as WorkflowScheduleForm["missedFirePolicy"])
-            }
+            onChange={(event) => update("tenantCode", event.target.value)}
           />
-          <SelectField
-            label="失败策略"
-            value={value.failureStrategy}
-            options={FAILURE_STRATEGIES}
-            disabled={disabled}
-            onChange={(next) =>
-              update("failureStrategy", next as WorkflowScheduleForm["failureStrategy"])
-            }
-          />
-          <SelectField
-            label="实例优先级"
-            value={value.workflowInstancePriority}
-            options={PRIORITIES}
-            disabled={disabled}
-            onChange={(next) =>
-              update("workflowInstancePriority", next as WorkflowScheduleForm["workflowInstancePriority"])
-            }
-          />
-          <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-            <span className="text-[13px] font-medium text-[#475467]">Worker Group</span>
-            <input
-              className={CONTROL_CLASS}
-              value={value.workerGroup}
-              disabled={disabled}
-              onChange={(event) => update("workerGroup", event.target.value)}
-            />
-          </label>
-          <label className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3">
-            <span className="text-[13px] font-medium text-[#475467]">租户</span>
-            <input
-              className={CONTROL_CLASS}
-              value={value.tenantCode}
-              disabled={disabled}
-              onChange={(event) => update("tenantCode", event.target.value)}
-            />
-          </label>
-        </div>
-      </details>
+        </Field>
+      </CollapseSection>
 
       <div className="flex justify-end">
-        <button
-          type="button"
-          className="text-xs font-medium text-[#315efb] hover:text-[#244bd1] disabled:cursor-not-allowed disabled:text-[#a5adba]"
-          disabled={previewing || disabled || !value.crontab.trim()}
+        <Button
+          size="sm"
+          variant="ghost"
+          isDisabled={previewing || disabled || !value.crontab.trim()}
           onClick={onPreview}
         >
           {previewing ? "正在预览..." : "预览触发时间"}
-        </button>
+        </Button>
       </div>
 
       {previewTimes.length > 0 ? (
-        <div className="rounded-md border border-[#e8edf5] bg-[#fafbfc] p-3">
-          <div className="mb-2 text-xs font-semibold text-[#475467]">
+        <div className="rounded-md border border-[var(--yak-components-panel-border)] bg-[var(--yak-components-panel-bg)] p-3">
+          <div className="mb-2 text-xs font-semibold text-[var(--yak-components-panel-text)]">
             接下来 {previewTimes.length} 次触发时间
           </div>
           <div className="grid gap-1 sm:grid-cols-2">
             {previewTimes.map((time, index) => (
-              <div key={time + index} className="text-xs text-[#667085]">
+              <div key={time + index} className="text-xs text-[var(--yak-components-muted-text)]">
                 {index + 1}. {time}
               </div>
             ))}
