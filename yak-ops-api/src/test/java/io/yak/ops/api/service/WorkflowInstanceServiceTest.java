@@ -209,6 +209,7 @@ public class WorkflowInstanceServiceTest {
                     WorkflowExecutionStatus.RUNNING_EXECUTION,
                     "192.168.xx.xx",
                     null,
+                    null,
                     "",
                     1,
                     10);
@@ -232,7 +233,7 @@ public class WorkflowInstanceServiceTest {
         when(workflowInstanceDao.queryWorkflowInstanceListPaging(Mockito.any(Page.class), Mockito.any(),
                 Mockito.any(),
                 Mockito.any(), Mockito.any(), Mockito.any(),
-                eq("192.168.xx.xx"), Mockito.any(), Mockito.any(), isNull())).thenReturn(pageReturn);
+                eq("192.168.xx.xx"), Mockito.any(), Mockito.any(), isNull(), isNull())).thenReturn(pageReturn);
         assertThrows(ServiceException.class, () -> workflowInstanceService.queryWorkflowInstanceList(
                 loginUser,
                 projectCode,
@@ -276,11 +277,11 @@ public class WorkflowInstanceServiceTest {
         // data parameter empty
         when(workflowInstanceDao.queryWorkflowInstanceListPaging(Mockito.any(Page.class), eq(project.getCode()),
                 eq(1L), eq(""), eq(""), Mockito.any(),
-                eq("192.168.xx.xx"), eq(null), eq(null), isNull())).thenReturn(pageReturn);
+                eq("192.168.xx.xx"), eq(null), eq(null), isNull(), isNull())).thenReturn(pageReturn);
         successRes = workflowInstanceService.queryWorkflowInstanceList(loginUser, projectCode, 1, "",
                 "", "", loginUser.getUserName(), WorkflowExecutionStatus.RUNNING_EXECUTION,
                 "192.168.xx.xx",
-                null, "", 1, 10);
+                null, null, "", 1, 10);
         Assertions.assertEquals(Status.SUCCESS.getCode(), (int) successRes.getCode());
 
         // executor null
@@ -297,7 +298,7 @@ public class WorkflowInstanceServiceTest {
         // executor name empty
         when(workflowInstanceDao.queryWorkflowInstanceListPaging(Mockito.any(Page.class), eq(project.getCode()),
                 eq(1L), eq(""), eq("admin"), Mockito.any(),
-                eq("192.168.xx.xx"), eq(start), eq(end), isNull())).thenReturn(pageReturn);
+                eq("192.168.xx.xx"), eq(start), eq(end), isNull(), isNull())).thenReturn(pageReturn);
         Result executorEmptyRes =
                 workflowInstanceService.queryWorkflowInstanceList(loginUser, projectCode, 1, "2020-01-01 00:00:00",
                         "2020-01-02 00:00:00", "", "", WorkflowExecutionStatus.RUNNING_EXECUTION,
