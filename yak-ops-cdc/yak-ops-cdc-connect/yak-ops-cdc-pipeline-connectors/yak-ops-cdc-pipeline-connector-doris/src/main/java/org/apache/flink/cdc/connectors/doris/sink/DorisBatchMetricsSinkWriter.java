@@ -3,6 +3,7 @@ package org.apache.flink.cdc.connectors.doris.sink;
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.cdc.common.event.DataChangeEvent;
@@ -93,8 +94,11 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             }
         } else if (event instanceof SchemaChangeEvent) {
             TableId tableId = ((SchemaChangeEvent) event).tableId();
-            if (tableId != null && metricGroup != null) {
-                tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+            if (tableId != null) {
+                tableRegistryCounters.computeIfAbsent(tableId, this::registerRegistryTableCounter);
+                if (metricGroup != null) {
+                    tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
+                }
             }
             LOG.info("Doris batch sink received schema event, eventType={}, tableId={}",
                     event.getClass().getSimpleName(), tableId);
@@ -198,13 +202,10 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
 
     private Counter registerTableCounter(TableId tableId) {
         return metricGroup
-                .addGroup("namespace", metricGroupValue(tableId.getNamespace()))
-                .addGroup("schema", metricGroupValue(tableId.getSchemaName()))
-                .addGroup("table", metricGroupValue(tableId.getTableName()))
+                .addGroup("namespace", StringUtils.defaultString(tableId.getNamespace()))
+                .addGroup("schema", StringUtils.defaultString(tableId.getSchemaName()))
+                .addGroup("table", StringUtils.defaultString(tableId.getTableName()))
                 .counter(COMMITTED_RECORDS);
     }
 
-    private static String metricGroupValue(String value) {
-        return value == null ? "" : value;
-    }
 }

@@ -263,9 +263,9 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
                 DataSyncTaskMetrics executionMetrics) {
             MetricGroup tableGroup =
                     parentGroup
-                            .addGroup(NAMESPACE_GROUP_KEY, processNull(namespace))
-                            .addGroup(SCHEMA_GROUP_KEY, processNull(schema))
-                            .addGroup(TABLE_GROUP_KEY, processNull(table));
+                            .addGroup(NAMESPACE_GROUP_KEY, StringUtils.defaultIfBlank(namespace, ""))
+                            .addGroup(SCHEMA_GROUP_KEY, StringUtils.defaultIfBlank(schema, ""))
+                            .addGroup(TABLE_GROUP_KEY, StringUtils.defaultIfBlank(table, ""));
             snapshotCounter = tableGroup.counter(NUM_SNAPSHOT_RECORDS);
             insertCounter = tableGroup.counter(NUM_INSERT_DML_RECORDS);
             updateCounter = tableGroup.counter(NUM_UPDATE_DML_RECORDS);
@@ -283,8 +283,5 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
                     NUM_DDL_RECORDS, namespace, schema, table);
         }
 
-        private static String processNull(String value) {
-            return StringUtils.isBlank(value) ? "" : value;
-        }
     }
 }
