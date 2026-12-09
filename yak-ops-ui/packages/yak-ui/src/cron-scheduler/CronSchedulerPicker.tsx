@@ -717,7 +717,7 @@ export function CronSchedulerPicker({
           aria-label="打开 Cron 调度配置"
           className={cn(
             inputVariants({ size, variant }),
-            "group/cron-picker flex cursor-pointer items-center gap-2 pr-8 text-left",
+            "group/cron-picker flex cursor-pointer items-center gap-2 pr-6 text-left",
             "focus-visible:ring-[3px] focus-visible:ring-[var(--yak-components-input-focus-ring)]",
             disabled && "cursor-not-allowed",
           )}
