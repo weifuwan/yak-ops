@@ -218,9 +218,10 @@ public class WorkflowInstanceDaoImpl extends BaseDao<WorkflowInstance, WorkflowI
                                                                              String host,
                                                                              Date startTime,
                                                                              Date endTime,
-                                                                             String businessType) {
+                                                                             String businessType,
+                                                                             String commandType) {
         return mybatisMapper.queryWorkflowInstanceListPaging(page, projectCode, workflowDefinitionCode, searchVal,
-                executorName, statusArray, host, startTime, endTime, businessType);
+                executorName, statusArray, host, startTime, endTime, businessType, commandType);
     }
 
     @Override
