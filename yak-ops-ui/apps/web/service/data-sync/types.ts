@@ -356,6 +356,7 @@ export interface DataSyncInstanceActionMetadata {
   recoveryPointUsedByWorkflowInstanceId?: number | null;
   recoveryPointUsedByInstanceId?: number | null;
   recoveryUnavailableReason?: string | null;
+  scheduledTime?: string | null;
 }
 
 export interface DataSyncInstanceActionResult {
@@ -381,8 +382,6 @@ export interface DataSyncInstanceRecord extends DataSyncInstanceActionMetadata {
   taskVersion: number;
   syncType: DataSyncType | string;
   triggerType?: string;
-  scheduleId?: string | null;
-  scheduleRevision?: number | null;
   scheduledTime?: string | null;
   status: DataSyncInstanceStatus;
   progressPercent?: number;
