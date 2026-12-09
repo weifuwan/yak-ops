@@ -126,7 +126,7 @@ function errorText(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "请稍后重试";
 }
 
-type SessionProps = Omit<ScheduleDialogProps, "open" | "onViewInstance">;
+type SessionProps = Omit<ScheduleDialogProps, "open" | "onViewInstance" | "editable">;
 
 /** Data sync owns the entry point; schedule persistence and lifecycle stay with Workflow. */
 export function useScheduleSession({
