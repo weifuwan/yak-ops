@@ -204,7 +204,7 @@ function ScheduleDialogSession({
               <ScheduleFireHistory
                 workflowCode={workflowCode}
                 workspaceId={workspaceId}
-                timeZone={schedule?.timezoneId || form.timezoneId}
+                timeZone={schedule?.timezoneId}
                 onViewInstance={(id) => {
                   if (dirty) {
                     setPendingInstanceId(id);
