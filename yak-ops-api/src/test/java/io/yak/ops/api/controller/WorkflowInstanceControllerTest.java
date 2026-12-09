@@ -68,7 +68,7 @@ public class WorkflowInstanceControllerTest extends AbstractControllerTest {
         Mockito.when(workflowInstanceService
                 .queryWorkflowInstanceList(Mockito.any(), Mockito.anyLong(), Mockito.anyLong(), Mockito.any(),
                         Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
-                        Mockito.any(), Mockito.any(), Mockito.any()))
+                        Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenReturn(mockResult);
 
         MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
@@ -78,6 +78,7 @@ public class WorkflowInstanceControllerTest extends AbstractControllerTest {
         paramsMap.add("host", "192.168.1.13");
         paramsMap.add("startDate", "2019-12-15 00:00:00");
         paramsMap.add("endDate", "2019-12-16 00:00:00");
+        paramsMap.add("commandType", "SCHEDULER");
         paramsMap.add("pageNo", "2");
         paramsMap.add("pageSize", "2");
 
