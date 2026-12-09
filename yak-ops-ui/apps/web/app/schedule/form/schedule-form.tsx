@@ -1,5 +1,7 @@
 import { CronSchedulerPicker } from "@yak-ops/yak-ui";
 import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
+import { WorkflowAlertSettings } from "@/app/workflow/alert-settings";
+import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
 const CONTROL_CLASS =
   "h-8 w-full min-w-0 rounded-md border border-[#d9dde5] bg-white px-2 text-xs text-[#273142] outline-none transition focus:border-[#315efb] disabled:cursor-not-allowed disabled:bg-[#f5f6f8] disabled:text-[#9aa2af]";
@@ -75,9 +77,11 @@ export function ScheduleForm({
   previewing = false,
   previewTimes = [],
   onPreview,
+  onAlertValidChange,
 }: {
   value: WorkflowScheduleForm;
   onChange: (value: WorkflowScheduleForm) => void;
+  onAlertValidChange: (valid: boolean) => void;
   disabled?: boolean;
   previewing?: boolean;
   previewTimes?: string[];
@@ -139,6 +143,21 @@ export function ScheduleForm({
           高级配置
         </summary>
         <div className="mt-3 space-y-3">
+          <WorkflowAlertSettings
+            value={{
+              warningType: value.warningType,
+              warningGroupId: value.warningGroupId,
+            } satisfies WorkflowAlertOptions}
+            onChange={(next) =>
+              onChange({
+                ...value,
+                warningType: next.warningType,
+                warningGroupId: next.warningGroupId ?? value.warningGroupId,
+              })
+            }
+            onValidChange={onAlertValidChange}
+            disabled={disabled}
+          />
           <SelectField
             label="错过调度"
             value={value.missedFirePolicy}
