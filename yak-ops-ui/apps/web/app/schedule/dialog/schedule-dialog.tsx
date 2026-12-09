@@ -3,75 +3,72 @@ import {
   Button,
   Modal,
   Spinner,
-  Switch,
   Tabs,
   TabsList,
   TabsPanel,
   TabsTab,
 } from "@yak-ops/yak-ui";
-import { useAuth } from "@/hooks/use-auth";
 import { ScheduleForm } from "../form/schedule-form";
 import { ScheduleFireHistory } from "../history/fire-history";
-import { formatScheduleTime, registrationText, scheduleReasonText } from "../schedule-presentation";
 import { useScheduleSession } from "./use-schedule-session";
 import type { ScheduleDialogProps } from "./types";
 
 export function ScheduleDialog(props: ScheduleDialogProps) {
-  const { currentUser } = useAuth();
   return props.open ? (
     <ScheduleDialogSession
-      key={`${currentUser?.id}/${props.targetId}/${props.historyScheduleId || "current"}`}
+      key={`${props.workspaceId}/${props.workflowCode}/${props.initialTab ?? "config"}`}
       {...props}
     />
   ) : null;
 }
 
 function ScheduleDialogSession({
-  targetId,
+  workflowCode,
+  workspaceId,
   published,
   onClose,
   onChanged,
   onViewInstance,
-  historyScheduleId,
+  initialTab,
 }: ScheduleDialogProps) {
   const session = useScheduleSession({
-    targetId,
+    workflowCode,
+    workspaceId,
     published,
     onClose,
     onChanged,
-    historyScheduleId,
+    initialTab,
   });
   const {
     tab,
     setTab,
+    query,
     schedule,
+    scheduleOnline,
     form,
-    setForm,
+    setField,
     dirty,
-    loading,
     pending,
-    error,
-    needsReload,
-    historyOnly,
-    blocked,
+    previewing,
+    previewTimes,
     confirmation,
     setConfirmation,
+    preview,
     save,
     toggle,
     remove,
-    reload,
+    refresh,
     close,
   } = session;
-  const observation = schedule ? registrationText(schedule) : null;
-  const fireId = historyScheduleId || schedule?.id;
+
   return (
     <>
       <Modal
         open
         onClose={close}
-        title={historyOnly ? "触发记录" : "调度"}
-        width={tab === "fires" ? 980 : 680}
-        closeLabel="关闭调度"
+        title="离线同步调度"
+        width={720}
+        closeLabel="关闭调度设置"
         footer={
           tab === "config" ? (
             <>
@@ -80,14 +77,14 @@ function ScheduleDialogSession({
                   <Button
                     size="sm"
                     variant="danger"
-                    isDisabled={pending || loading || needsReload}
+                    isDisabled={pending || scheduleOnline}
                     onClick={() => setConfirmation("delete")}
                   >
                     删除调度
                   </Button>
                 ) : null}
               </div>
-              <Button variant="secondary" size="sm" isDisabled={pending} onClick={close}>
+              <Button size="sm" variant="secondary" isDisabled={pending} onClick={close}>
                 关闭
               </Button>
               <Button
@@ -95,115 +92,114 @@ function ScheduleDialogSession({
                 variant="primary"
                 isPending={pending}
                 isDisabled={
-                  loading ||
-                  needsReload ||
-                  Boolean(schedule?.enabled) ||
-                  !form.cronExpression.trim() ||
-                  !dirty
+                  query.isPending ||
+                  query.isError ||
+                  scheduleOnline ||
+                  (!schedule && !published) ||
+                  !dirty ||
+                  !form.crontab.trim()
                 }
                 onClick={() => void save()}
               >
-                保存
+                保存配置
               </Button>
             </>
           ) : (
-            <Button variant="secondary" size="sm" onClick={close}>
+            <Button size="sm" variant="secondary" onClick={onClose}>
               关闭
             </Button>
           )
         }
       >
-        <Tabs value={tab} onValueChange={setTab}>
-          {!historyOnly ? (
-            <TabsList>
-              <TabsTab value="config">配置</TabsTab>
-              <TabsTab value="fires" disabled={!schedule}>
-                触发记录
-              </TabsTab>
-            </TabsList>
-          ) : null}
+        <Tabs value={tab} onValueChange={(value) => setTab(value as "config" | "history")}>
+          <TabsList>
+            <TabsTab value="config">配置</TabsTab>
+            <TabsTab value="history">执行记录</TabsTab>
+          </TabsList>
+
           <TabsPanel value="config" className="space-y-4 pt-4">
-            {loading ? (
+            {query.isPending ? (
               <div className="flex justify-center py-8">
-                <Spinner label="加载调度" />
+                <Spinner label="加载调度配置" />
               </div>
+            ) : query.isError ? (
+              <Alert>
+                <div className="flex items-center justify-between gap-3">
+                  <span>调度配置加载失败，请重新加载。</span>
+                  <Button size="sm" variant="secondary" onClick={() => void refresh()}>
+                    重新加载
+                  </Button>
+                </div>
+              </Alert>
             ) : (
               <>
-                {error ? (
-                  <Alert>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>{error}</span>
-                      <Button variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          if (dirty) setConfirmation("reload");
-                          else void reload();
-                        }}
-                        isDisabled={pending}
-                      >
-                        重新加载
-                      </Button>
-                    </div>
-                  </Alert>
-                ) : null}
-                {schedule ? (
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--yak-components-muted-text)]">
-                    <label className="flex items-center gap-2">
-                      启用调度
-                      <Switch
-                        size="small"
-                        checked={schedule.enabled}
-                        disabled={pending || needsReload || dirty || Boolean(blocked)}
-                        onCheckedChange={(enabled) => void toggle(enabled)}
-                      />
-                    </label>
-                    {observation ? (
-                      <span
-                        role="status"
-                        className={
-                          schedule.registrationStatus === "ERROR"
-                            ? "text-[var(--yak-color-danger)]"
-                            : ""
-                        }
-                      >
-                        {observation}
-                      </span>
-                    ) : null}
-                    {blocked ? (
-                      <span>
-                        {published
-                          ? scheduleReasonText(schedule.eligibilityReason)
-                          : "请先上线任务"}
-                      </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[#f7f8fa] px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2 text-xs">
+                    <span
+                      className={[
+                        "size-2 shrink-0 rounded-full",
+                        scheduleOnline ? "bg-[#26a24a]" : "bg-[#aab1bc]",
+                      ].join(" ")}
+                    />
+                    <span className="font-medium text-[#344054]">
+                      {schedule ? (scheduleOnline ? "调度已启用" : "调度已停用") : "尚未配置调度"}
+                    </span>
+                    {schedule?.updateTime ? (
+                      <span className="text-[#98a2b3]">更新于 {new Date(schedule.updateTime).toLocaleString("zh-CN", { hour12: false })}</span>
                     ) : null}
                   </div>
+                  {schedule ? (
+                    <Button
+                      size="sm"
+                      variant={scheduleOnline ? "danger" : "secondary"}
+                      isPending={pending}
+                      isDisabled={pending || dirty || (!scheduleOnline && !published)}
+                      onClick={() => void toggle()}
+                    >
+                      {scheduleOnline ? "下线调度" : "启用调度"}
+                    </Button>
+                  ) : null}
+                </div>
+
+                {!schedule && !published ? (
+                  <Alert>请先发布离线同步任务，再创建调度。</Alert>
                 ) : null}
-                {schedule?.enabled ? (
-                  <div className="text-xs text-[var(--yak-components-muted-text)]">
-                    请先停止调度再修改配置
-                  </div>
+                {schedule && !published && !scheduleOnline ? (
+                  <Alert>任务当前未发布，调度保持停用状态；重新发布后可手动启用。</Alert>
                 ) : null}
                 <ScheduleForm
                   value={form}
-                  onChange={(value) => {
-                    setForm(value);
+                  onChange={(next) => {
+                    Object.keys(next).forEach((key) => {
+                      const field = key as keyof typeof next;
+                      if (next[field] !== form[field]) {
+                        setField(field, next[field] as never);
+                      }
+                    });
                   }}
-                  disabled={pending || needsReload || Boolean(schedule?.enabled)}
-                  allowClear={!schedule}
+                  disabled={pending || scheduleOnline}
+                  previewing={previewing}
+                  previewTimes={previewTimes}
+                  onPreview={() => void preview()}
                 />
-                {schedule?.enabled && schedule.nextFireTime ? (
-                  <div className="text-xs text-[var(--yak-components-muted-text)]">
-                    下次触发：{formatScheduleTime(schedule.nextFireTime, schedule.timeZone)}
+                {scheduleOnline ? (
+                  <div className="text-xs text-[#98a2b3]">
+                    请先下线调度，再修改配置。
                   </div>
                 ) : null}
+                <div className="text-xs text-[#98a2b3]">
+                  保存配置不会自动启用调度；已上线任务需要手动启用。
+                </div>
               </>
             )}
           </TabsPanel>
-          <TabsPanel value="fires" className="pt-4">
-            {tab === "fires" && fireId ? (
+
+          <TabsPanel value="history" className="pt-4">
+            {tab === "history" ? (
               <ScheduleFireHistory
-                key={fireId}
-                scheduleId={fireId}
+                workflowCode={workflowCode}
+                workspaceId={workspaceId}
+                timeZone={schedule?.timezoneId || form.timezoneId}
                 onViewInstance={(id) => {
                   onClose();
                   onViewInstance(id);
@@ -213,32 +209,28 @@ function ScheduleDialogSession({
           </TabsPanel>
         </Tabs>
       </Modal>
+
       <Modal
         open={Boolean(confirmation)}
-        title={
-          confirmation === "delete"
-            ? "删除调度"
-            : confirmation === "reload"
-              ? "重新加载配置"
-              : "放弃修改"
-        }
+        title={confirmation === "delete" ? "删除调度" : "放弃修改"}
         onClose={() => setConfirmation(undefined)}
         width={420}
         closeLabel="关闭确认"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setConfirmation(undefined)}>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmation(undefined)}>
               取消
             </Button>
             <Button
               size="sm"
               variant="danger"
               onClick={() => {
-                if (confirmation === "delete") void remove();
-                else if (confirmation === "reload") {
+                if (confirmation === "delete") {
+                  void remove();
+                } else {
                   setConfirmation(undefined);
-                  void reload();
-                } else onClose();
+                  onClose();
+                }
               }}
             >
               确认
@@ -246,9 +238,9 @@ function ScheduleDialogSession({
           </>
         }
       >
-        <p className="text-sm">
+        <p className="text-sm text-[#475467]">
           {confirmation === "delete"
-            ? "删除调度？已提交的实例不受影响。"
+            ? "删除后不再按计划触发，已经创建的工作流实例不受影响。"
             : "未保存的调度修改将被丢弃。"}
         </p>
       </Modal>
