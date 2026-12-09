@@ -245,6 +245,7 @@ public class WorkflowInstanceServiceTest {
                 WorkflowExecutionStatus.RUNNING_EXECUTION,
                 "192.168.xx.xx",
                 null,
+                null,
                 "",
                 1,
                 10));
@@ -263,7 +264,7 @@ public class WorkflowInstanceServiceTest {
                 eq("192.168.xx.xx"),
                 eq(start),
                 eq(end),
-                isNull()))
+                isNull(), isNull()))
                 .thenReturn(pageReturn);
         when(usersService.queryUser(workflowInstance.getExecutorId())).thenReturn(loginUser);
 
