@@ -51,12 +51,12 @@ export function DataSyncTaskDetailPage() {
   const scheduleQuery = useQuery({
     queryKey: scheduleQueryKey,
     queryFn: ({ signal }) => getWorkflowSchedule(validWorkflowCode!, signal),
-    enabled: Boolean(scope && workspaceId && supportsScheduling && validWorkflowCode),
+    enabled: Boolean(scope && workspaceId && validWorkflowCode),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.releaseState === "ONLINE" ? 5000 : false,
+      supportsScheduling && query.state.data?.releaseState === "ONLINE" ? 5000 : false,
   });
-  const hasEnabledSchedule = scheduleQuery.data?.releaseState === "ONLINE";
+  const hasEnabledSchedule = supportsScheduling && scheduleQuery.data?.releaseState === "ONLINE";
   const {
     workflow,
     activeInstance,
@@ -235,6 +235,7 @@ export function DataSyncTaskDetailPage() {
               refreshing={refreshing}
               onRefresh={() => void refreshExecution()}
               activeWorkflowInstanceId={activeWorkflow ? workflow?.id : undefined}
+              scheduleTimeZone={scheduleQuery.data?.timezoneId}
               taskOnline={task.status === "ONLINE" && !task.archived && !task.configurationError}
               instanceActionPending={instanceActionPending}
               onRequestInstanceAction={setPendingInstanceAction}
