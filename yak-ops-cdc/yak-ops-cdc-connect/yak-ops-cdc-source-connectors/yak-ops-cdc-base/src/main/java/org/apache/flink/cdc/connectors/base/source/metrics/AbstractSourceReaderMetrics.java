@@ -2,7 +2,7 @@ package org.apache.flink.cdc.connectors.base.source.metrics;
 
 import io.yak.ops.common.logging.TaskLogRegistry;
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.yak.ops.common.metrics.DataSyncTaskMetrics;
 import io.debezium.data.Envelope;
 import io.debezium.relational.TableId;
 

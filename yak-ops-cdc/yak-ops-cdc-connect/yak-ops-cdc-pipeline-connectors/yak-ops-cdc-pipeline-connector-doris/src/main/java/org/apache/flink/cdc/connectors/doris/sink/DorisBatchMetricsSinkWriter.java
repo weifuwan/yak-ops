@@ -1,7 +1,7 @@
 package org.apache.flink.cdc.connectors.doris.sink;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.yak.ops.common.metrics.DataSyncTaskMetrics;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.flink.api.common.eventtime.Watermark;

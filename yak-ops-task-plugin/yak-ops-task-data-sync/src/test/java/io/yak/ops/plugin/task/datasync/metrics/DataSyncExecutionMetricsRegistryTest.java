@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.yak.ops.common.metrics.DataSyncTaskMetrics;
 
 import java.util.HashMap;
 import java.util.Map;

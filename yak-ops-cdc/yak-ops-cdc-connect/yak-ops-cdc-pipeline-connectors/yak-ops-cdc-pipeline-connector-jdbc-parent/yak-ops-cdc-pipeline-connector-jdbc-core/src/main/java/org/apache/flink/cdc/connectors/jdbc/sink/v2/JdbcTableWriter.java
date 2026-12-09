@@ -2,7 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
 import io.yak.ops.common.logging.TaskLogRegistry;
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.yak.ops.common.metrics.DataSyncTaskMetrics;
 
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
