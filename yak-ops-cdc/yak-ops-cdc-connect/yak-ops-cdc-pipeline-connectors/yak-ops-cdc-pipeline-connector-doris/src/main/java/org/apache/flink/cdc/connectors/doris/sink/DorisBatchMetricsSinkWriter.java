@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,8 +32,10 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     private final SinkWriter<IN> delegate;
     private final MetricGroup metricGroup;
     private final DataSyncTaskMetrics executionMetrics;
+    private final LongAdder executionRegistryCounter;
     private final Counter executionCommittedRecords;
     private final Map<TableId, Counter> tableCommittedRecords = new LinkedHashMap<>();
+    private final Map<TableId, LongAdder> tableRegistryCounters = new LinkedHashMap<>();
     private final Map<TableId, Long> pendingRows = new LinkedHashMap<>();
     private final AtomicLong dataChangeEvents = new AtomicLong();
     private final AtomicLong nonEventElements = new AtomicLong();
@@ -44,6 +47,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
         Map<String, String> metricVariables =
                 metricGroup == null ? Collections.emptyMap() : metricGroup.getAllVariables();
         this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(jobId, metricVariables);
+        this.executionRegistryCounter = executionMetrics.counter(COMMITTED_RECORDS);
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
         if (metricGroup == null) {
@@ -76,6 +80,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             }
             long tablePending = pendingRows.merge(tableId, 1L, Long::sum);
             long total = dataChangeEvents.incrementAndGet();
+            tableRegistryCounters.computeIfAbsent(tableId, this::registerRegistryTableCounter);
             if (metricGroup != null) {
                 tableCommittedRecords.computeIfAbsent(tableId, this::registerTableCounter);
             }
@@ -127,16 +132,17 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             if (tableCounter != null) {
                 tableCounter.inc(rows);
             }
-            executionMetrics.increment(
-                    COMMITTED_RECORDS,
-                    tableId.getNamespace(),
-                    tableId.getSchemaName(),
-                    tableId.getTableName(),
-                    rows);
+            LongAdder registryTableCounter = tableRegistryCounters.get(tableId);
+            if (registryTableCounter != null) {
+                registryTableCounter.add(rows);
+            }
             committedRows += rows;
         }
-        if (executionCommittedRecords != null && committedRows > 0L) {
-            executionCommittedRecords.inc(committedRows);
+        if (committedRows > 0L) {
+            executionRegistryCounter.add(committedRows);
+            if (executionCommittedRecords != null) {
+                executionCommittedRecords.inc(committedRows);
+            }
         }
         pendingRows.clear();
         long totalCommitted = totalCommittedRows.addAndGet(committedRows);
@@ -180,6 +186,14 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             LOG.error("Doris batch metrics writer close failed, pendingRows={}", pendingRows, exception);
             throw exception;
         }
+    }
+
+    private LongAdder registerRegistryTableCounter(TableId tableId) {
+        return executionMetrics.tableCounter(
+                COMMITTED_RECORDS,
+                tableId.getNamespace(),
+                tableId.getSchemaName(),
+                tableId.getTableName());
     }
 
     private Counter registerTableCounter(TableId tableId) {

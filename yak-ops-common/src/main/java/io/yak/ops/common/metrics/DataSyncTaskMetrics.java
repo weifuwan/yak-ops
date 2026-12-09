@@ -37,26 +37,19 @@ public final class DataSyncTaskMetrics {
         return enabled;
     }
 
-    public void increment(String metricName, long delta) {
-        if (!enabled || delta <= 0L || StringUtils.isBlank(metricName)) {
-            return;
-        }
-        add(executionMetricId(metricName), delta);
+    /** Resolve once during operator initialization and update the returned counter in the hot path. */
+    public LongAdder counter(String metricName) {
+        return enabled && StringUtils.isNotBlank(metricName)
+                ? getCounter(executionMetricId(metricName))
+                : new LongAdder();
     }
 
-    public void increment(
-            String metricName,
-            String namespace,
-            String schema,
-            String table,
-            long delta) {
-        if (!enabled || delta <= 0L || StringUtils.isBlank(metricName)) {
-            return;
-        }
-        add(executionMetricId(metricName), delta);
-        if (StringUtils.isNotBlank(table)) {
-            add(tableMetricId(namespace, schema, table, metricName), delta);
-        }
+    /** Resolve once per table and retain the returned counter for that table's lifetime. */
+    public LongAdder tableCounter(
+            String metricName, String namespace, String schema, String table) {
+        return enabled && StringUtils.isNotBlank(metricName) && StringUtils.isNotBlank(table)
+                ? getCounter(tableMetricId(namespace, schema, table, metricName))
+                : new LongAdder();
     }
 
     void mergeInto(Map<String, Long> snapshot) {
@@ -78,7 +71,7 @@ public final class DataSyncTaskMetrics {
                 + "." + metricName;
     }
 
-    private void add(String metricId, long delta) {
-        counters.computeIfAbsent(metricId, ignored -> new LongAdder()).add(delta);
+    private LongAdder getCounter(String metricId) {
+        return counters.computeIfAbsent(metricId, ignored -> new LongAdder());
     }
 }

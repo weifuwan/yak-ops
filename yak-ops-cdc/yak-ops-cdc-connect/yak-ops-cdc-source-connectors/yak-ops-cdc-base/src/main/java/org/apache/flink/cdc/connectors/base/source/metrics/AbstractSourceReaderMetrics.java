@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.LongAdder;
 
 /** Shared implementation of CDC source-reader counters and lag gauges. */
 public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics {
@@ -39,6 +40,12 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
 
     private final MetricGroup metricGroup;
     private final DataSyncTaskMetrics executionMetrics;
+    private final LongAdder executionSnapshotCounter;
+    private final LongAdder executionInsertCounter;
+    private final LongAdder executionUpdateCounter;
+    private final LongAdder executionDeleteCounter;
+    private final LongAdder executionSchemaChangeCounter;
+    private final LongAdder executionErrorCounter;
     private final Counter snapshotCounter;
     private final Counter insertCounter;
     private final Counter updateCounter;
@@ -56,6 +63,12 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         Map<String, String> metricVariables = metricGroup.getAllVariables();
         this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSource(
                 TaskLogRegistry.jobIdFromMetricVariables(metricVariables), metricVariables);
+        this.executionSnapshotCounter = executionMetrics.counter(NUM_SNAPSHOT_RECORDS);
+        this.executionInsertCounter = executionMetrics.counter(NUM_INSERT_DML_RECORDS);
+        this.executionUpdateCounter = executionMetrics.counter(NUM_UPDATE_DML_RECORDS);
+        this.executionDeleteCounter = executionMetrics.counter(NUM_DELETE_DML_RECORDS);
+        this.executionSchemaChangeCounter = executionMetrics.counter(NUM_DDL_RECORDS);
+        this.executionErrorCounter = executionMetrics.counter(NUM_RECORDS_IN_ERRORS);
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()
@@ -90,7 +103,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     @Override
     public void addNumRecordsInErrors(long delta) {
         numRecordsInErrorsCounter.inc(delta);
-        executionMetrics.increment(NUM_RECORDS_IN_ERRORS, delta);
+        executionErrorCounter.add(delta);
     }
 
     @Override
@@ -147,30 +160,38 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         switch (operation) {
             case READ:
                 snapshotCounter.inc();
-                recordExecutionMetric(tableId, NUM_SNAPSHOT_RECORDS);
+                executionSnapshotCounter.increment();
                 if (tableId != null) {
-                    getTableMetrics(tableId).snapshotCounter.inc();
+                    TableMetrics tableMetrics = getTableMetrics(tableId);
+                    tableMetrics.snapshotCounter.inc();
+                    tableMetrics.executionSnapshotCounter.increment();
                 }
                 break;
             case CREATE:
                 insertCounter.inc();
-                recordExecutionMetric(tableId, NUM_INSERT_DML_RECORDS);
+                executionInsertCounter.increment();
                 if (tableId != null) {
-                    getTableMetrics(tableId).insertCounter.inc();
+                    TableMetrics tableMetrics = getTableMetrics(tableId);
+                    tableMetrics.insertCounter.inc();
+                    tableMetrics.executionInsertCounter.increment();
                 }
                 break;
             case UPDATE:
                 updateCounter.inc();
-                recordExecutionMetric(tableId, NUM_UPDATE_DML_RECORDS);
+                executionUpdateCounter.increment();
                 if (tableId != null) {
-                    getTableMetrics(tableId).updateCounter.inc();
+                    TableMetrics tableMetrics = getTableMetrics(tableId);
+                    tableMetrics.updateCounter.inc();
+                    tableMetrics.executionUpdateCounter.increment();
                 }
                 break;
             case DELETE:
                 deleteCounter.inc();
-                recordExecutionMetric(tableId, NUM_DELETE_DML_RECORDS);
+                executionDeleteCounter.increment();
                 if (tableId != null) {
-                    getTableMetrics(tableId).deleteCounter.inc();
+                    TableMetrics tableMetrics = getTableMetrics(tableId);
+                    tableMetrics.deleteCounter.inc();
+                    tableMetrics.executionDeleteCounter.increment();
                 }
                 break;
             default:
@@ -182,19 +203,12 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     @Override
     public void recordSchemaChange(TableId tableId) {
         schemaChangeCounter.inc();
-        recordExecutionMetric(tableId, NUM_DDL_RECORDS);
+        executionSchemaChangeCounter.increment();
         if (tableId != null) {
-            getTableMetrics(tableId).schemaChangeCounter.inc();
+            TableMetrics tableMetrics = getTableMetrics(tableId);
+            tableMetrics.schemaChangeCounter.inc();
+            tableMetrics.executionSchemaChangeCounter.increment();
         }
-    }
-
-    private void recordExecutionMetric(TableId tableId, String metricName) {
-        executionMetrics.increment(
-                metricName,
-                tableId == null ? null : tableId.catalog(),
-                tableId == null ? null : tableId.schema(),
-                tableId == null ? null : tableId.table(),
-                1L);
     }
 
     private TableId resolveTableId(SourceRecord record) {
@@ -209,7 +223,8 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     private TableMetrics getTableMetrics(TableId tableId) {
         return tableMetricsMap.computeIfAbsent(
                 tableId,
-                id -> new TableMetrics(id.catalog(), id.schema(), id.table(), metricGroup));
+                id -> new TableMetrics(
+                        id.catalog(), id.schema(), id.table(), metricGroup, executionMetrics));
     }
 
     private void catchAndWarnLogAllExceptions(Runnable runnable) {
@@ -234,9 +249,18 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         private final Counter updateCounter;
         private final Counter deleteCounter;
         private final Counter schemaChangeCounter;
+        private final LongAdder executionSnapshotCounter;
+        private final LongAdder executionInsertCounter;
+        private final LongAdder executionUpdateCounter;
+        private final LongAdder executionDeleteCounter;
+        private final LongAdder executionSchemaChangeCounter;
 
         private TableMetrics(
-                String namespace, String schema, String table, MetricGroup parentGroup) {
+                String namespace,
+                String schema,
+                String table,
+                MetricGroup parentGroup,
+                DataSyncTaskMetrics executionMetrics) {
             MetricGroup tableGroup =
                     parentGroup
                             .addGroup(NAMESPACE_GROUP_KEY, processNull(namespace))
@@ -247,6 +271,16 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
             updateCounter = tableGroup.counter(NUM_UPDATE_DML_RECORDS);
             deleteCounter = tableGroup.counter(NUM_DELETE_DML_RECORDS);
             schemaChangeCounter = tableGroup.counter(NUM_DDL_RECORDS);
+            executionSnapshotCounter = executionMetrics.tableCounter(
+                    NUM_SNAPSHOT_RECORDS, namespace, schema, table);
+            executionInsertCounter = executionMetrics.tableCounter(
+                    NUM_INSERT_DML_RECORDS, namespace, schema, table);
+            executionUpdateCounter = executionMetrics.tableCounter(
+                    NUM_UPDATE_DML_RECORDS, namespace, schema, table);
+            executionDeleteCounter = executionMetrics.tableCounter(
+                    NUM_DELETE_DML_RECORDS, namespace, schema, table);
+            executionSchemaChangeCounter = executionMetrics.tableCounter(
+                    NUM_DDL_RECORDS, namespace, schema, table);
         }
 
         private static String processNull(String value) {

@@ -17,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.atomic.LongAdder;
 
 import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -30,7 +31,8 @@ public class JdbcTableWriter implements AutoCloseable {
     private final RichJdbcOutputFormat outputFormat;
     private final Counter executionCommittedRecords;
     private final Counter tableCommittedRecords;
-    private final DataSyncTaskMetrics executionMetrics;
+    private final LongAdder executionRegistryCounter;
+    private final LongAdder tableRegistryCounter;
     private long pendingRecords;
 
     public JdbcTableWriter(
@@ -47,8 +49,14 @@ public class JdbcTableWriter implements AutoCloseable {
         Map<String, String> metricVariables = parentMetricGroup == null
                 ? Collections.emptyMap()
                 : parentMetricGroup.getAllVariables();
-        this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
+        DataSyncTaskMetrics executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
                 TaskLogRegistry.jobIdFromMetricVariables(metricVariables), metricVariables);
+        this.executionRegistryCounter = executionMetrics.counter(COMMITTED_RECORDS);
+        this.tableRegistryCounter = executionMetrics.tableCounter(
+                COMMITTED_RECORDS,
+                tableId.getNamespace(),
+                tableId.getSchemaName(),
+                tableId.getTableName());
         this.tableCommittedRecords =
                 parentMetricGroup == null
                         ? null
@@ -76,12 +84,8 @@ public class JdbcTableWriter implements AutoCloseable {
     public void flush() throws IOException {
         outputFormat.flush();
         if (pendingRecords > 0) {
-            executionMetrics.increment(
-                    COMMITTED_RECORDS,
-                    tableId.getNamespace(),
-                    tableId.getSchemaName(),
-                    tableId.getTableName(),
-                    pendingRecords);
+            executionRegistryCounter.add(pendingRecords);
+            tableRegistryCounter.add(pendingRecords);
             if (executionCommittedRecords != null) {
                 executionCommittedRecords.inc(pendingRecords);
             }

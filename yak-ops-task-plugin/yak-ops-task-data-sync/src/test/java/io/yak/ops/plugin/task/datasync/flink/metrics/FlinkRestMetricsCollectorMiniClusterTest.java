@@ -31,6 +31,7 @@ import org.apache.flink.streaming.api.functions.source.RichParallelSourceFunctio
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
@@ -251,7 +252,8 @@ class FlinkRestMetricsCollectorMiniClusterTest {
 
         private transient Counter committedRecords;
         private transient Counter tableCommittedRecords;
-        private transient DataSyncTaskMetrics executionMetrics;
+        private transient LongAdder executionCommittedCounter;
+        private transient LongAdder executionTableCommittedCounter;
 
         @Override
         public void invoke(Long value, Context context) {
@@ -263,12 +265,16 @@ class FlinkRestMetricsCollectorMiniClusterTest {
                         .addGroup("table", "orders")
                         .counter("numCommittedRecords");
                 Map<String, String> variables = root.getAllVariables();
-                executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
+                DataSyncTaskMetrics executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
                         TaskLogRegistry.jobIdFromMetricVariables(variables), variables);
+                executionCommittedCounter = executionMetrics.counter("numCommittedRecords");
+                executionTableCommittedCounter = executionMetrics.tableCounter(
+                        "numCommittedRecords", "", "db", "orders");
             }
             committedRecords.inc();
             tableCommittedRecords.inc();
-            executionMetrics.increment("numCommittedRecords", "", "db", "orders", 1L);
+            executionCommittedCounter.increment();
+            executionTableCommittedCounter.increment();
         }
     }
 }
