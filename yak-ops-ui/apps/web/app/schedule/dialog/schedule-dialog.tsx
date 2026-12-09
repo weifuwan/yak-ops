@@ -46,7 +46,7 @@ function ScheduleDialogSession({
     schedule,
     scheduleOnline,
     form,
-    setField,
+    setForm,
     dirty,
     pending,
     previewing,
@@ -169,14 +169,7 @@ function ScheduleDialogSession({
                 ) : null}
                 <ScheduleForm
                   value={form}
-                  onChange={(next) => {
-                    Object.keys(next).forEach((key) => {
-                      const field = key as keyof typeof next;
-                      if (next[field] !== form[field]) {
-                        setField(field, next[field] as never);
-                      }
-                    });
-                  }}
+                  onChange={setForm}
                   disabled={pending || scheduleOnline}
                   previewing={previewing}
                   previewTimes={previewTimes}
