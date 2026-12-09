@@ -180,10 +180,7 @@ export function DataSyncExecutionDetailContent({
           {record.scheduledTime ? (
             <span>计划时间：{formatScheduleTime(record.scheduledTime)}</span>
           ) : null}
-          {record.scheduleRevision != null ? (
-            <span>调度版本：{record.scheduleRevision}</span>
-          ) : null}
-          {record.scheduleId && onViewScheduleHistory ? (
+          {onViewScheduleHistory ? (
             <Button size="sm" variant="ghost" onClick={onViewScheduleHistory}>
               触发记录
             </Button>
