@@ -254,7 +254,7 @@ public class WorkflowInstanceServiceImpl extends BaseServiceImpl implements Work
                 start,
                 end,
                 businessType == null ? null : businessType.name(),
-                commandType == null ? null : commandType.name());
+                commandType == null ? null : commandType.getCode());
 
         List<WorkflowInstanceSummaryDto> workflowInstances = workflowInstanceList.getRecords();
         List<Integer> userIds = Collections.emptyList();
