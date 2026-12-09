@@ -1,6 +1,5 @@
 import { CronSchedulerPicker } from "@yak-ops/yak-ui";
 import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
-import { formatScheduleTime } from "../schedule-presentation";
 
 const CONTROL_CLASS =
   "h-8 w-full min-w-0 rounded-md border border-[#d9dde5] bg-white px-2 text-xs text-[#273142] outline-none transition focus:border-[#315efb] disabled:cursor-not-allowed disabled:bg-[#f5f6f8] disabled:text-[#9aa2af]";
@@ -207,7 +206,7 @@ export function ScheduleForm({
           <div className="grid gap-1 sm:grid-cols-2">
             {previewTimes.map((time, index) => (
               <div key={time + index} className="text-xs text-[#667085]">
-                {index + 1}. {formatScheduleTime(time, value.timezoneId)}
+                {index + 1}. {time}
               </div>
             ))}
           </div>
