@@ -7,6 +7,7 @@ import io.yak.ops.api.enums.WorkflowBusinessType;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.vo.WorkflowInstanceSummaryVO;
+import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
@@ -65,6 +66,7 @@ public interface WorkflowInstanceService {
                                                                           WorkflowExecutionStatus stateType,
                                                                           String host,
                                                                           WorkflowBusinessType businessType,
+                                                                          CommandType commandType,
                                                                           String otherParamsJson,
                                                                           Integer pageNo,
                                                                           Integer pageSize);
