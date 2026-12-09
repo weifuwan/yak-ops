@@ -42,7 +42,7 @@ function defaultForm(): WorkflowScheduleForm {
     endTime: "2099-12-31T23:59",
     timezoneId: "Asia/Shanghai",
     crontab: "",
-    missedFirePolicy: "FIRE_ALL_MISSED",
+    missedFirePolicy: "FIRE_ONCE_NOW",
     failureStrategy: "CONTINUE",
     warningType: "NONE",
     warningGroupId: 1,
@@ -165,14 +165,6 @@ export function useScheduleSession({
     setForm(next);
     setBaseForm(next);
   }, [query.dataUpdatedAt, query.isSuccess, query.data, dirty, pending]);
-
-  const setField = <K extends keyof WorkflowScheduleForm>(
-    field: K,
-    value: WorkflowScheduleForm[K],
-  ) => {
-    setForm((current) => ({ ...current, [field]: value }));
-    setPreviewTimes([]);
-  };
 
   const refresh = async () => {
     const result = await query.refetch();
@@ -305,7 +297,6 @@ export function useScheduleSession({
       setForm(next);
       setPreviewTimes([]);
     },
-    setField,
     dirty,
     pending,
     previewing,
