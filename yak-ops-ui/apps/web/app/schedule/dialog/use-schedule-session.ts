@@ -301,6 +301,10 @@ export function useScheduleSession({
     schedule,
     scheduleOnline,
     form,
+    setForm: (next: WorkflowScheduleForm) => {
+      setForm(next);
+      setPreviewTimes([]);
+    },
     setField,
     dirty,
     pending,
