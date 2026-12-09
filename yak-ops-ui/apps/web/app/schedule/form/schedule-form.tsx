@@ -234,7 +234,6 @@ export function ScheduleForm({
       <CollapseSection
         title="高级配置"
         defaultOpen={false}
-        disabled={disabled}
         triggerClassName="!h-8 rounded-md px-3"
         contentClassName="space-y-3"
       >
