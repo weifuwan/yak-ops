@@ -222,6 +222,7 @@ public class WorkflowInstanceMapperTest extends BaseDaoTest {
                 workflowInstance.getHost(),
                 null,
                 null,
+                null,
                 null);
         Assertions.assertNotEquals(0, processInstanceIPage.getTotal());
 
