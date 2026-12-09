@@ -1,6 +1,7 @@
 package org.apache.flink.cdc.connectors.doris.sink;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
 
 import org.apache.flink.api.common.eventtime.Watermark;
 import org.apache.flink.api.connector.sink2.SinkWriter;
@@ -29,8 +30,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
 
     private final SinkWriter<IN> delegate;
     private final MetricGroup metricGroup;
-    private final String jobId;
-    private final Map<String, String> metricVariables;
+    private final DataSyncTaskMetrics executionMetrics;
     private final Counter executionCommittedRecords;
     private final Map<TableId, Counter> tableCommittedRecords = new LinkedHashMap<>();
     private final Map<TableId, Long> pendingRows = new LinkedHashMap<>();
@@ -41,11 +41,11 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
     DorisBatchMetricsSinkWriter(SinkWriter<IN> delegate, MetricGroup metricGroup, String jobId) {
         this.delegate = delegate;
         this.metricGroup = metricGroup;
-        this.jobId = jobId;
-        this.metricVariables = metricGroup == null ? Collections.emptyMap() : metricGroup.getAllVariables();
+        Map<String, String> metricVariables =
+                metricGroup == null ? Collections.emptyMap() : metricGroup.getAllVariables();
+        this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(jobId, metricVariables);
         this.executionCommittedRecords =
                 metricGroup == null ? null : metricGroup.counter(COMMITTED_RECORDS);
-        DataSyncExecutionMetricsRegistry.registerSink(jobId);
         if (metricGroup == null) {
             LOG.warn("Doris batch metrics writer created without a Flink metric group");
         } else {
@@ -63,7 +63,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
                         "Doris batch sink received a non-CDC element, elementType={}, count={}, metricsEnabled={}",
                         element == null ? null : element.getClass().getName(),
                         count,
-                        executionCommittedRecords != null || DataSyncExecutionMetricsRegistry.isRegistered(jobId));
+                        executionCommittedRecords != null || executionMetrics.isEnabled());
             }
             return;
         }
@@ -127,9 +127,8 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
             if (tableCounter != null) {
                 tableCounter.inc(rows);
             }
-            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
-                    jobId,
-                    metricVariables,
+            executionMetrics.increment(
+                    COMMITTED_RECORDS,
                     tableId.getNamespace(),
                     tableId.getSchemaName(),
                     tableId.getTableName(),
@@ -148,7 +147,7 @@ final class DorisBatchMetricsSinkWriter<IN> implements SinkWriter<IN> {
                 committedRows,
                 totalCommitted,
                 dataChangeEvents.get(),
-                executionCommittedRecords != null);
+                executionCommittedRecords != null || executionMetrics.isEnabled());
     }
 
     @Override

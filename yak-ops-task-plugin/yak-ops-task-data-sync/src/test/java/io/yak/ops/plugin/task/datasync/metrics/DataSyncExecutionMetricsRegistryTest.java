@@ -2,9 +2,12 @@ package io.yak.ops.plugin.task.datasync.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -12,53 +15,46 @@ import org.junit.jupiter.api.Test;
 class DataSyncExecutionMetricsRegistryTest {
 
     @Test
-    void isolatesExecutionsAndUsesOnlyTheLatestTaskAttempt() {
+    void isolatesExecutionsAndKeepsOnlyTheLatestTaskAttempt() {
         DataSyncExecutionMetricsRegistry.start("job-1");
         DataSyncExecutionMetricsRegistry.start("job-2");
         try {
-            Map<String, String> sourceAttemptZero = Map.of(
-                    "<task_id>", "source-vertex",
-                    "<subtask_index>", "0",
-                    "<task_attempt_num>", "0");
-            Map<String, String> sourceAttemptOne = Map.of(
-                    "<task_id>", "source-vertex",
-                    "<subtask_index>", "0",
-                    "<task_attempt_num>", "1");
-            Map<String, String> sinkAttemptZero = Map.of(
-                    "<task_id>", "sink-vertex",
-                    "<subtask_index>", "0",
-                    "<task_attempt_num>", "0");
+            Map<String, String> sourceAttemptZeroVariables = variables("source-vertex", "0", "0");
+            Map<String, String> sourceAttemptOneVariables = variables("source-vertex", "0", "1");
+            Map<String, String> sinkAttemptZeroVariables = variables("sink-vertex", "0", "0");
 
             DataSyncExecutionMetricsRegistry.registerTableMapping(
                     "job-1", "source_db.orders", "target_db.orders_target");
-            DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                    "job-1", sourceAttemptZero, "source_db", "", "orders",
-                    "numSnapshotRecords", 10L);
-            DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                    "job-1", sourceAttemptZero, "source_db", "", "orders",
-                    "numInsertDMLRecords", 3L);
-            DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                    "job-1", sourceAttemptOne, "source_db", "", "orders",
-                    "numSnapshotRecords", 4L);
-            DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                    "job-1", sourceAttemptOne, "source_db", "", "orders",
-                    "numInsertDMLRecords", 3L);
-            DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                    "job-1", sourceAttemptZero, "source_db", "", "orders",
-                    "numSnapshotRecords", 100L);
-            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
-                    "job-1", sinkAttemptZero, "", "target_db", "orders_target", 7L);
+
+            DataSyncTaskMetrics sourceAttemptZero =
+                    DataSyncExecutionMetricsRegistry.registerSource("job-1", sourceAttemptZeroVariables);
+            sourceAttemptZero.increment("numSnapshotRecords", "source_db", "", "orders", 10L);
+            sourceAttemptZero.increment("numInsertDMLRecords", "source_db", "", "orders", 3L);
+
+            DataSyncTaskMetrics sourceAttemptOne =
+                    DataSyncExecutionMetricsRegistry.registerSource("job-1", sourceAttemptOneVariables);
+            sourceAttemptOne.increment("numSnapshotRecords", "source_db", "", "orders", 4L);
+            sourceAttemptOne.increment("numInsertDMLRecords", "source_db", "", "orders", 3L);
+
+            // A late update from the superseded attempt must not enter the current snapshot.
+            sourceAttemptZero.increment("numSnapshotRecords", "source_db", "", "orders", 100L);
+
+            DataSyncTaskMetrics sinkAttemptZero =
+                    DataSyncExecutionMetricsRegistry.registerSink("job-1", sinkAttemptZeroVariables);
+            sinkAttemptZero.increment(
+                    "numCommittedRecords", "", "target_db", "orders_target", 7L);
 
             Map<String, Long> first = DataSyncExecutionMetricsRegistry.snapshot("job-1");
             Map<String, Long> second = DataSyncExecutionMetricsRegistry.snapshot("job-2");
 
             assertEquals(4L, first.get("yakOps.execution.numSnapshotRecords"));
             assertEquals(3L, first.get("yakOps.execution.numInsertDMLRecords"));
+            assertEquals(0L, first.get("yakOps.execution.numDeleteDMLRecords"));
             assertEquals(7L, first.get("yakOps.execution.numCommittedRecords"));
             assertEquals(4L, first.get("yakOps.namespace.source_db.schema..table.orders.numSnapshotRecords"));
+            assertEquals(0L, first.get("yakOps.namespace.source_db.schema..table.orders.numDeleteDMLRecords"));
             assertEquals(7L, first.get("yakOps.namespace..schema.target_db.table.orders_target.numCommittedRecords"));
-            assertEquals(0L, second.get("yakOps.execution.numSnapshotRecords"));
-            assertEquals(0L, second.get("yakOps.execution.numCommittedRecords"));
+            assertTrue(second.isEmpty());
         } finally {
             DataSyncExecutionMetricsRegistry.remove("job-1");
             DataSyncExecutionMetricsRegistry.remove("job-2");
@@ -66,5 +62,46 @@ class DataSyncExecutionMetricsRegistryTest {
 
         assertFalse(DataSyncExecutionMetricsRegistry.isRegistered("job-1"));
         assertFalse(DataSyncExecutionMetricsRegistry.isRegistered("job-2"));
+    }
+
+    @Test
+    void aggregatesParallelSubtasksAndReturnsNoopOutsideRegisteredExecutions() {
+        DataSyncExecutionMetricsRegistry.start("job-parallel");
+        try {
+            DataSyncTaskMetrics subtaskZero =
+                    DataSyncExecutionMetricsRegistry.registerSource(
+                            "job-parallel", variables("source-vertex", "0", "0"));
+            DataSyncTaskMetrics subtaskOne =
+                    DataSyncExecutionMetricsRegistry.registerSource(
+                            "job-parallel", variables("source-vertex", "1", "0"));
+
+            subtaskZero.increment("numSnapshotRecords", 2L);
+            subtaskOne.increment("numSnapshotRecords", 3L);
+
+            assertEquals(
+                    5L,
+                    DataSyncExecutionMetricsRegistry.snapshot("job-parallel")
+                            .get("yakOps.execution.numSnapshotRecords"));
+
+            DataSyncTaskMetrics noop =
+                    DataSyncExecutionMetricsRegistry.registerSource(
+                            "missing-job", variables("source-vertex", "0", "0"));
+            assertFalse(noop.isEnabled());
+            noop.increment("numSnapshotRecords", 100L);
+            assertEquals(5L,
+                    DataSyncExecutionMetricsRegistry.snapshot("job-parallel")
+                            .get("yakOps.execution.numSnapshotRecords"));
+        } finally {
+            DataSyncExecutionMetricsRegistry.remove("job-parallel");
+        }
+    }
+
+    private static Map<String, String> variables(
+            String taskId, String subtaskIndex, String attemptNumber) {
+        Map<String, String> variables = new HashMap<>();
+        variables.put("<task_id>", taskId);
+        variables.put("<subtask_index>", subtaskIndex);
+        variables.put("<task_attempt_num>", attemptNumber);
+        return variables;
     }
 }

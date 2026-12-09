@@ -1,6 +1,8 @@
 package org.apache.flink.cdc.connectors.jdbc.sink.v2;
 
+import io.yak.ops.common.logging.TaskLogRegistry;
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
 
 import org.apache.flink.cdc.common.event.TableId;
 import org.apache.flink.cdc.common.schema.Schema;
@@ -9,6 +11,8 @@ import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.output.RichJdbcOutputFormat;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -26,8 +30,7 @@ public class JdbcTableWriter implements AutoCloseable {
     private final RichJdbcOutputFormat outputFormat;
     private final Counter executionCommittedRecords;
     private final Counter tableCommittedRecords;
-    private final String jobId;
-    private final Map<String, String> metricVariables;
+    private final DataSyncTaskMetrics executionMetrics;
     private long pendingRecords;
 
     public JdbcTableWriter(
@@ -41,21 +44,21 @@ public class JdbcTableWriter implements AutoCloseable {
         checkNotNull(schema);
         this.outputFormat = checkNotNull(outputFormatBuilder).build(tableId, schema);
         this.executionCommittedRecords = executionCommittedRecords;
-        this.metricVariables = parentMetricGroup == null
+        Map<String, String> metricVariables = parentMetricGroup == null
                 ? Collections.emptyMap()
                 : parentMetricGroup.getAllVariables();
-        this.jobId = resolveJobId(metricVariables);
-        DataSyncExecutionMetricsRegistry.registerSink(jobId);
+        this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
+                TaskLogRegistry.jobIdFromMetricVariables(metricVariables), metricVariables);
         this.tableCommittedRecords =
                 parentMetricGroup == null
                         ? null
                         : parentMetricGroup
                                 .addGroup(
                                         "namespace",
-                                        tableId.getNamespace() == null ? "" : tableId.getNamespace())
+                                        StringUtils.defaultString(tableId.getNamespace()))
                                 .addGroup(
                                         "schema",
-                                        tableId.getSchemaName() == null ? "" : tableId.getSchemaName())
+                                        StringUtils.defaultString(tableId.getSchemaName()))
                                 .addGroup("table", tableId.getTableName())
                                 .counter(COMMITTED_RECORDS);
     }
@@ -73,9 +76,8 @@ public class JdbcTableWriter implements AutoCloseable {
     public void flush() throws IOException {
         outputFormat.flush();
         if (pendingRecords > 0) {
-            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
-                    jobId,
-                    metricVariables,
+            executionMetrics.increment(
+                    COMMITTED_RECORDS,
                     tableId.getNamespace(),
                     tableId.getSchemaName(),
                     tableId.getTableName(),
@@ -88,14 +90,6 @@ public class JdbcTableWriter implements AutoCloseable {
             }
             pendingRecords = 0;
         }
-    }
-
-    private static String resolveJobId(Map<String, String> variables) {
-        if (variables == null) {
-            return null;
-        }
-        String jobId = variables.get("<job_id>");
-        return jobId == null || jobId.trim().isEmpty() ? variables.get("job_id") : jobId;
     }
 
     @Override

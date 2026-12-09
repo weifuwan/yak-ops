@@ -113,7 +113,7 @@ public class ExecutionCoordinator {
             handle.setTableMappings(tableMappings);
             if (executionMode == ExecutionMode.BATCH) {
                 for (TableMapping mapping : handle.getTableMappings()) {
-                    if (mapping != null && !mapping.isDatabaseScope()) {
+                    if (mapping != null && !mapping.isDatabaseScope() && !mapping.isSchemaScope()) {
                         DataSyncExecutionMetricsRegistry.registerTableMapping(
                                 handle.getJobId(), mapping.getSourceTable(), mapping.getSinkTable());
                     }

@@ -7,7 +7,9 @@ import org.apache.flink.metrics.groups.SourceReaderMetricGroup;
 import org.apache.flink.runtime.metrics.MetricNames;
 import org.apache.flink.util.clock.SystemClock;
 
+import io.yak.ops.common.logging.TaskLogRegistry;
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
 import io.debezium.data.Envelope;
 import io.debezium.relational.TableId;
 import org.apache.commons.lang3.StringUtils;
@@ -36,8 +38,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     public static final String NUM_RECORDS_IN_ERRORS = "numRecordsInErrors";
 
     private final MetricGroup metricGroup;
-    private final String jobId;
-    private final Map<String, String> metricVariables;
+    private final DataSyncTaskMetrics executionMetrics;
     private final Counter snapshotCounter;
     private final Counter insertCounter;
     private final Counter updateCounter;
@@ -52,12 +53,9 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
 
     protected AbstractSourceReaderMetrics(MetricGroup metricGroup) {
         this.metricGroup = metricGroup;
-        this.metricVariables = metricGroup.getAllVariables();
-        String metricJobId = metricVariables == null ? null : metricVariables.get("<job_id>");
-        this.jobId = StringUtils.isNotBlank(metricJobId)
-                ? metricJobId
-                : metricVariables == null ? null : metricVariables.get("job_id");
-        DataSyncExecutionMetricsRegistry.registerSource(jobId);
+        Map<String, String> metricVariables = metricGroup.getAllVariables();
+        this.executionMetrics = DataSyncExecutionMetricsRegistry.registerSource(
+                TaskLogRegistry.jobIdFromMetricVariables(metricVariables), metricVariables);
         this.numRecordsInErrorsCounter =
                 metricGroup instanceof SourceReaderMetricGroup
                         ? ((SourceReaderMetricGroup) metricGroup).getNumRecordsInErrorsCounter()
@@ -92,8 +90,7 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
     @Override
     public void addNumRecordsInErrors(long delta) {
         numRecordsInErrorsCounter.inc(delta);
-        DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                jobId, metricVariables, null, null, null, NUM_RECORDS_IN_ERRORS, delta);
+        executionMetrics.increment(NUM_RECORDS_IN_ERRORS, delta);
     }
 
     @Override
@@ -152,28 +149,28 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
                 snapshotCounter.inc();
                 recordExecutionMetric(tableId, NUM_SNAPSHOT_RECORDS);
                 if (tableId != null) {
-                    getTableMetrics(tableId).markSnapshotRecord();
+                    getTableMetrics(tableId).snapshotCounter.inc();
                 }
                 break;
             case CREATE:
                 insertCounter.inc();
                 recordExecutionMetric(tableId, NUM_INSERT_DML_RECORDS);
                 if (tableId != null) {
-                    getTableMetrics(tableId).markInsertRecord();
+                    getTableMetrics(tableId).insertCounter.inc();
                 }
                 break;
             case UPDATE:
                 updateCounter.inc();
                 recordExecutionMetric(tableId, NUM_UPDATE_DML_RECORDS);
                 if (tableId != null) {
-                    getTableMetrics(tableId).markUpdateRecord();
+                    getTableMetrics(tableId).updateCounter.inc();
                 }
                 break;
             case DELETE:
                 deleteCounter.inc();
                 recordExecutionMetric(tableId, NUM_DELETE_DML_RECORDS);
                 if (tableId != null) {
-                    getTableMetrics(tableId).markDeleteRecord();
+                    getTableMetrics(tableId).deleteCounter.inc();
                 }
                 break;
             default:
@@ -187,18 +184,16 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
         schemaChangeCounter.inc();
         recordExecutionMetric(tableId, NUM_DDL_RECORDS);
         if (tableId != null) {
-            getTableMetrics(tableId).markSchemaChangeRecord();
+            getTableMetrics(tableId).schemaChangeCounter.inc();
         }
     }
 
     private void recordExecutionMetric(TableId tableId, String metricName) {
-        DataSyncExecutionMetricsRegistry.recordSourceMetric(
-                jobId,
-                metricVariables,
+        executionMetrics.increment(
+                metricName,
                 tableId == null ? null : tableId.catalog(),
                 tableId == null ? null : tableId.schema(),
                 tableId == null ? null : tableId.table(),
-                metricName,
                 1L);
     }
 
@@ -234,7 +229,6 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
 
     private static class TableMetrics {
 
-        private final Counter recordsCounter;
         private final Counter snapshotCounter;
         private final Counter insertCounter;
         private final Counter updateCounter;
@@ -248,19 +242,12 @@ public abstract class AbstractSourceReaderMetrics implements SourceReaderMetrics
                             .addGroup(NAMESPACE_GROUP_KEY, processNull(namespace))
                             .addGroup(SCHEMA_GROUP_KEY, processNull(schema))
                             .addGroup(TABLE_GROUP_KEY, processNull(table));
-            recordsCounter = tableGroup.counter(MetricNames.IO_NUM_RECORDS_IN);
             snapshotCounter = tableGroup.counter(NUM_SNAPSHOT_RECORDS);
             insertCounter = tableGroup.counter(NUM_INSERT_DML_RECORDS);
             updateCounter = tableGroup.counter(NUM_UPDATE_DML_RECORDS);
             deleteCounter = tableGroup.counter(NUM_DELETE_DML_RECORDS);
             schemaChangeCounter = tableGroup.counter(NUM_DDL_RECORDS);
         }
-
-        private void markSnapshotRecord() { snapshotCounter.inc(); }
-        private void markInsertRecord() { insertCounter.inc(); }
-        private void markUpdateRecord() { updateCounter.inc(); }
-        private void markDeleteRecord() { deleteCounter.inc(); }
-        private void markSchemaChangeRecord() { schemaChangeCounter.inc(); }
 
         private static String processNull(String value) {
             return StringUtils.isBlank(value) ? "" : value;

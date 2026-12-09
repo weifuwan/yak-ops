@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.yak.ops.common.logging.TaskLogRegistry;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
@@ -249,10 +251,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
 
         private transient Counter committedRecords;
         private transient Counter tableCommittedRecords;
-
-        private Map<String, String> rootMetricVariables() {
-            return getRuntimeContext().getMetricGroup().getAllVariables();
-        }
+        private transient DataSyncTaskMetrics executionMetrics;
 
         @Override
         public void invoke(Long value, Context context) {
@@ -263,16 +262,13 @@ class FlinkRestMetricsCollectorMiniClusterTest {
                         .addGroup("schema", "db")
                         .addGroup("table", "orders")
                         .counter("numCommittedRecords");
+                Map<String, String> variables = root.getAllVariables();
+                executionMetrics = DataSyncExecutionMetricsRegistry.registerSink(
+                        TaskLogRegistry.jobIdFromMetricVariables(variables), variables);
             }
             committedRecords.inc();
             tableCommittedRecords.inc();
-            Map<String, String> variables = rootMetricVariables();
-            String jobId = variables.get("<job_id>");
-            if (jobId == null) {
-                jobId = variables.get("job_id");
-            }
-            DataSyncExecutionMetricsRegistry.recordSinkCommittedRows(
-                    jobId, variables, "", "db", "orders", 1L);
+            executionMetrics.increment("numCommittedRecords", "", "db", "orders", 1L);
         }
     }
 }
