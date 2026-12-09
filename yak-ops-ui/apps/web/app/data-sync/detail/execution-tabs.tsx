@@ -29,7 +29,7 @@ interface Props {
   onAutoRefreshChange: (value: boolean) => void;
   refreshing: boolean;
   onRefresh: () => void;
-  onViewScheduleHistory: (id?: string) => void;
+  onViewScheduleHistory: () => void;
   activeWorkflowInstanceId?: number;
   taskOnline: boolean;
   instanceActionPending: boolean;
@@ -131,9 +131,7 @@ export function ExecutionTabs({
             ) : null}
             <DataSyncExecutionDetailContent
               record={selectedInstance}
-              onViewScheduleHistory={() => {
-                onViewScheduleHistory(selectedInstance.scheduleId || undefined);
-              }}
+              onViewScheduleHistory={onViewScheduleHistory}
               controls={controls}
             />
           </>
