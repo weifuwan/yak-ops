@@ -28,6 +28,7 @@ import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.utils.SensitivePropertyUtils;
 import io.yak.ops.api.vo.WorkflowInstanceSummaryVO;
 import io.yak.ops.common.constants.Constants;
+import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.ContextType;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
