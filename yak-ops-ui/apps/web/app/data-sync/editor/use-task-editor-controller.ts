@@ -104,9 +104,12 @@ export function useTaskEditorController(
     ? capabilitiesQuery.data?.offlineSourceTypes ?? []
     : capabilitiesQuery.data?.realtimeSourceTypes ?? []).map(normalizeDataSourceType);
   const supportedSinkTypes = (capabilitiesQuery.data?.sinkTypes ?? []).map(normalizeDataSourceType);
-  const sourceDataSources = dataSources.filter((item) =>
-    supportedSourceTypes.includes(normalizeDataSourceType(item.dbType)),
-  );
+  const normalizedSourceType = normalizeDataSourceType(sourceType);
+  const sourceDataSources = dataSources.filter((item) => {
+    const dataSourceType = normalizeDataSourceType(item.dbType);
+    return supportedSourceTypes.includes(dataSourceType) &&
+      dataSourceType === normalizedSourceType;
+  });
   const normalizedSinkType = normalizeDataSourceType(sinkType);
   const targetDataSources = dataSources.filter((item) => {
     const dataSourceType = normalizeDataSourceType(item.dbType);
@@ -225,7 +228,7 @@ export function useTaskEditorController(
       openProperties();
       return;
     }
-    const supportedSourceType = supportedSourceTypes.includes(sourceType);
+    const supportedSourceType = supportedSourceTypes.includes(normalizedSourceType);
     const supportedSinkType = supportedSinkTypes.includes(normalizeDataSourceType(sinkType));
     if (!supportedSourceType || !supportedSinkType) {
       setError("当前 Runtime 未安装所选数据源对应的同步 Connector，请检查连接器能力");
