@@ -113,7 +113,7 @@ public interface WorkflowInstanceDao extends IDao<WorkflowInstance> {
                                                                       Date startTime,
                                                                       Date endTime,
                                                                       String businessType,
-                                                                      String commandType);
+                                                                      Integer commandType);
 
     List<WorkflowInstance> queryLatestByWorkflowDefinitionCodes(long projectCode,
                                                                  List<Long> workflowDefinitionCodes);
