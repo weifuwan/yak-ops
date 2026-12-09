@@ -20,6 +20,7 @@ import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
 
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
+import org.apache.flink.cdc.connectors.jdbc.reader.JdbcSourceReaderMetrics;
 import org.apache.flink.cdc.connectors.mysql.source.metrics.MySqlSourceReaderMetrics;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.metrics.Counter;
@@ -47,7 +48,6 @@ import io.debezium.relational.TableId;
 class FlinkRestMetricsCollectorMiniClusterTest {
 
     private static final long SOURCE_HOLD_MILLIS = 10_000L;
-    private static final long FAST_SOURCE_HOLD_MILLIS = 250L;
     private static final long TIMEOUT_SECONDS = 30L;
 
     @Test
@@ -80,7 +80,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         MiniClusterExecutionService executionService = new MiniClusterExecutionService();
         FlinkRestMetricsCollector metricsCollector = new FlinkRestMetricsCollector();
         TableMapping mapping = TableMapping.builder()
-                .sourceTable("db.orders")
+                .sourceTable("source_db.orders")
                 .sinkTable("db.orders")
                 .build();
 
@@ -96,7 +96,7 @@ class FlinkRestMetricsCollectorMiniClusterTest {
                     context, executionService, metricsCollector, reportPublisher);
 
             coordinator.execute(
-                    createPipeline(FAST_SOURCE_HOLD_MILLIS, 2_006L),
+                    createJdbcMetricsPipeline(2_006L),
                     Collections.singletonList(mapping),
                     null,
                     null,
@@ -110,11 +110,28 @@ class FlinkRestMetricsCollectorMiniClusterTest {
             assertEquals("FINISHED", finalReport.getExecutionState());
             assertEquals("AVAILABLE", finalReport.getMetricsState());
             assertEquals(2_006L, finalReport.getSummary().getReadRecords());
+            assertEquals(2_006L, finalReport.getSummary().getSnapshotRecords());
             assertEquals(2_006L, finalReport.getSummary().getCommittedRecords());
             assertEquals(1, finalReport.getTables().size());
+            assertEquals("source_db.orders", finalReport.getTables().get(0).getSourceTable());
+            assertEquals("db.orders", finalReport.getTables().get(0).getSinkTable());
             assertEquals(2_006L, finalReport.getTables().get(0).getReadRecords());
             assertEquals(2_006L, finalReport.getTables().get(0).getCommittedRecords());
         }
+    }
+
+    private static FlinkPipelineExecution createJdbcMetricsPipeline(long recordCount) {
+        StreamExecutionEnvironment environment =
+                StreamExecutionEnvironment.createLocalEnvironment(1, new Configuration());
+        environment.setParallelism(1);
+        environment.disableOperatorChaining();
+        environment.addSource(new JdbcMetricsSource(recordCount))
+                .name("jdbc-batch-metrics-source")
+                .setParallelism(1)
+                .addSink(new TableMetricsSink())
+                .name("data-sync-metrics-sink")
+                .setParallelism(1);
+        return new FlinkPipelineExecution(environment, "jdbc-batch-metrics-integration", true);
     }
 
     private static FlinkPipelineExecution createPipeline(long sourceHoldMillis) {
@@ -201,6 +218,38 @@ class FlinkRestMetricsCollectorMiniClusterTest {
         assertEquals(1L, table.getUpdateRecords());
         assertEquals(1L, table.getDeleteRecords());
         assertEquals(7L, table.getCommittedRecords());
+    }
+
+    /** Exercises the production bounded JDBC reader counters without an external database. */
+    private static final class JdbcMetricsSource extends RichParallelSourceFunction<Long> {
+
+        private final long recordCount;
+        private volatile boolean running = true;
+
+        private JdbcMetricsSource(long recordCount) {
+            this.recordCount = recordCount;
+        }
+
+        @Override
+        public void run(SourceContext<Long> context) {
+            JdbcSourceReaderMetrics metrics =
+                    new JdbcSourceReaderMetrics(getRuntimeContext().getMetricGroup());
+            org.apache.flink.cdc.common.event.TableId table =
+                    org.apache.flink.cdc.common.event.TableId.tableId("source_db", "orders");
+            metrics.registerTable(table);
+            for (long record = 0; record < recordCount && running; record++) {
+                synchronized (context.getCheckpointLock()) {
+                    context.collect(record);
+                    metrics.recordRead(table);
+                }
+            }
+            metrics.logSummary();
+        }
+
+        @Override
+        public void cancel() {
+            running = false;
+        }
     }
 
     private static final class TableMetricsSource extends RichParallelSourceFunction<Long> {
