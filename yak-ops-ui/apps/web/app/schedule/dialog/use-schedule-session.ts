@@ -145,6 +145,7 @@ export function useScheduleSession({
   const [pending, setPending] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [previewTimes, setPreviewTimes] = useState<string[]>([]);
+  const [alertValid, setAlertValid] = useState(true);
   const [confirmation, setConfirmation] = useState<Confirmation>();
 
   const query = useQuery({
@@ -199,6 +200,10 @@ export function useScheduleSession({
 
   const save = async () => {
     if (pending || scheduleOnline || query.isError || !dirty) return;
+    if (!alertValid) {
+      toast.error("请检查通知策略和通知组配置");
+      return;
+    }
     if (!schedule && !published) {
       toast.error("请先发布离线同步任务，再创建调度");
       return;
@@ -301,6 +306,8 @@ export function useScheduleSession({
     pending,
     previewing,
     previewTimes,
+    alertValid,
+    setAlertValid,
     confirmation,
     setConfirmation,
     preview,
