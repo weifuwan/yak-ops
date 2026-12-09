@@ -165,12 +165,14 @@ interface DetailProps {
   record: DataSyncInstanceRecord;
   controls?: ReactNode;
   onViewScheduleHistory?: () => void;
+  scheduleTimeZone?: string;
 }
 
 export function DataSyncExecutionDetailContent({
   record,
   controls,
   onViewScheduleHistory,
+  scheduleTimeZone,
 }: DetailProps) {
   return (
     <div className="space-y-4">
@@ -178,7 +180,7 @@ export function DataSyncExecutionDetailContent({
       {(record.triggerType === "SCHEDULER" || record.triggerType === "SCHEDULE") ? (
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#667085]">
           {record.scheduledTime ? (
-            <span>计划时间：{formatScheduleTime(record.scheduledTime)}</span>
+            <span>计划时间：{formatScheduleTime(record.scheduledTime, scheduleTimeZone)}</span>
           ) : null}
           {onViewScheduleHistory ? (
             <Button size="sm" variant="ghost" onClick={onViewScheduleHistory}>
