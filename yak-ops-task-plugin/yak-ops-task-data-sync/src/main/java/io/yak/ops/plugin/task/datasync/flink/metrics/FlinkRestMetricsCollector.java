@@ -81,10 +81,9 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
     @Override
     public ExecutionSnapshot collect(ExecutionHandle handle) throws IOException, InterruptedException {
         validateHandle(handle);
-        boolean hasExecutionMetrics = DataSyncExecutionMetricsRegistry.isRegistered(handle.getJobId());
-        Map<String, Long> executionCounters = hasExecutionMetrics
-                ? DataSyncExecutionMetricsRegistry.snapshot(handle.getJobId())
-                : Map.of();
+        Map<String, Long> executionCounters =
+                DataSyncExecutionMetricsRegistry.snapshot(handle.getJobId());
+        boolean hasExecutionMetrics = !executionCounters.isEmpty();
 
         RawFlinkMetrics raw;
         try {
@@ -147,9 +146,13 @@ public final class FlinkRestMetricsCollector implements ExecutionMetricsCollecto
 
     private static RawFlinkMetrics mergeExecutionCounters(
             RawFlinkMetrics raw, Map<String, Long> executionCounters) {
+        Set<String> authoritativeMetrics = executionCounters.keySet().stream()
+                .map(FlinkRestMetricsCollector::metricName)
+                .filter(EXECUTION_COUNTERS::contains)
+                .collect(Collectors.toSet());
         Map<String, Long> counters = new LinkedHashMap<>(raw.counters());
         counters.entrySet().removeIf(entry ->
-                EXECUTION_COUNTERS.contains(metricName(entry.getKey())));
+                authoritativeMetrics.contains(metricName(entry.getKey())));
         counters.putAll(executionCounters);
         return new RawFlinkMetrics(counters, raw.sourceOffsets());
     }

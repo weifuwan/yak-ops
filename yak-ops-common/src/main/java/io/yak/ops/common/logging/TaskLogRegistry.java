@@ -66,6 +66,9 @@ public final class TaskLogRegistry {
         if (!isNotBlank(jobId)) {
             jobId = variables.get(TaskLogContext.FLINK_JOB_ID);
         }
+        if (!isNotBlank(jobId)) {
+            jobId = variables.get("job_id");
+        }
         return isNotBlank(jobId) ? jobId : null;
     }
 

@@ -65,6 +65,35 @@ class DataSyncExecutionMetricsRegistryTest {
     }
 
     @Test
+    void exposesOnlyCountersForInitializedConnectors() {
+        DataSyncExecutionMetricsRegistry.start("job-capabilities");
+        try {
+            DataSyncExecutionMetricsRegistry.registerTableMapping(
+                    "job-capabilities", "source_db.orders", "target_db.orders_target");
+            assertTrue(DataSyncExecutionMetricsRegistry.snapshot("job-capabilities").isEmpty());
+
+            DataSyncExecutionMetricsRegistry.registerSource(
+                    "job-capabilities", variables("source-vertex", "0", "0"));
+            Map<String, Long> sourceSnapshot =
+                    DataSyncExecutionMetricsRegistry.snapshot("job-capabilities");
+            assertTrue(sourceSnapshot.containsKey("yakOps.execution.numSnapshotRecords"));
+            assertFalse(sourceSnapshot.containsKey("yakOps.execution.numCommittedRecords"));
+            assertFalse(sourceSnapshot.containsKey(
+                    "yakOps.namespace.target_db.schema..table.orders_target.numCommittedRecords"));
+
+            DataSyncExecutionMetricsRegistry.registerSink(
+                    "job-capabilities", variables("sink-vertex", "0", "0"));
+            Map<String, Long> completeSnapshot =
+                    DataSyncExecutionMetricsRegistry.snapshot("job-capabilities");
+            assertTrue(completeSnapshot.containsKey("yakOps.execution.numCommittedRecords"));
+            assertTrue(completeSnapshot.containsKey(
+                    "yakOps.namespace.target_db.schema..table.orders_target.numCommittedRecords"));
+        } finally {
+            DataSyncExecutionMetricsRegistry.remove("job-capabilities");
+        }
+    }
+
+    @Test
     void aggregatesParallelSubtasksAndReturnsNoopOutsideRegisteredExecutions() {
         DataSyncExecutionMetricsRegistry.start("job-parallel");
         try {

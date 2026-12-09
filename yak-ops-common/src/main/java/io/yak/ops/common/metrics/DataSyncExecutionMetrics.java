@@ -33,16 +33,21 @@ final class DataSyncExecutionMetrics {
     private final ConcurrentMap<String, DataSyncTaskMetrics> tasks = new ConcurrentHashMap<>();
     private final AtomicLong unidentifiedTaskSequence = new AtomicLong();
 
+    private volatile boolean sourceRegistered;
+    private volatile boolean sinkRegistered;
+
     DataSyncExecutionMetrics(String jobId) {
         this.jobId = jobId;
     }
 
     void registerSource() {
         registerExecutionCounters(SOURCE_METRICS);
+        sourceRegistered = true;
     }
 
     void registerSink() {
         registerExecutionCounters(SINK_METRICS);
+        sinkRegistered = true;
     }
 
     DataSyncTaskMetrics registerTask(Map<String, String> taskVariables) {
@@ -89,7 +94,12 @@ final class DataSyncExecutionMetrics {
 
     Map<String, Long> snapshot() {
         Map<String, Long> result = new LinkedHashMap<>();
-        registeredCounters.forEach((metricId, counter) -> result.put(metricId, counter.sum()));
+        registeredCounters.forEach((metricId, counter) -> {
+            boolean sinkMetric = metricId.endsWith(".numCommittedRecords");
+            if (sinkMetric ? sinkRegistered : sourceRegistered) {
+                result.put(metricId, counter.sum());
+            }
+        });
         tasks.values().forEach(task -> task.mergeInto(result));
         return Collections.unmodifiableMap(result);
     }
