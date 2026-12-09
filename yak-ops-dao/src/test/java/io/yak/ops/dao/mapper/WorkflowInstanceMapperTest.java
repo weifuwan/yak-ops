@@ -225,7 +225,7 @@ public class WorkflowInstanceMapperTest extends BaseDaoTest {
                 null,
                 null,
                 null,
-                "SCHEDULER");
+                CommandType.SCHEDULER.getCode());
         Assertions.assertEquals(1, processInstanceIPage.getTotal());
 
         workflowDefinitionMapper.deleteById(workflowDefinition.getId());
