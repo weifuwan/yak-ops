@@ -112,7 +112,8 @@ public interface WorkflowInstanceDao extends IDao<WorkflowInstance> {
                                                                       String host,
                                                                       Date startTime,
                                                                       Date endTime,
-                                                                      String businessType);
+                                                                      String businessType,
+                                                                      String commandType);
 
     List<WorkflowInstance> queryLatestByWorkflowDefinitionCodes(long projectCode,
                                                                  List<Long> workflowDefinitionCodes);
