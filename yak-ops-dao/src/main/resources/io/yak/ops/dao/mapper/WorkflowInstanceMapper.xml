@@ -221,7 +221,7 @@
                 <include refid="workflowBusinessTypeSql"/>
             ) = #{businessType}
         </if>
-        <if test="commandType != null and commandType != ''">
+        <if test="commandType != null">
             and command_type = #{commandType}
         </if>
         order by start_time desc, end_time desc
