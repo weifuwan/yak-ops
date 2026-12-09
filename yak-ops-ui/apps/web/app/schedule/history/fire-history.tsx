@@ -103,7 +103,7 @@ export function ScheduleFireHistory({
         dataSource={page?.totalList ?? []}
         rowKey="id"
         size="small"
-        loading={query.isPending || query.isFetching}
+        loading={query.isPending}
         scroll={{ x: 780 }}
         emptyText={query.isError ? "无法加载执行记录" : "暂无调度执行记录"}
         pagination={
