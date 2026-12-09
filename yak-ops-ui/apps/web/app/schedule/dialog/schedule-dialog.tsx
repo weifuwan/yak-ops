@@ -52,6 +52,8 @@ function ScheduleDialogSession({
     pending,
     previewing,
     previewTimes,
+    alertValid,
+    setAlertValid,
     confirmation,
     setConfirmation,
     preview,
@@ -98,6 +100,7 @@ function ScheduleDialogSession({
                   scheduleOnline ||
                   (!schedule && !published) ||
                   !dirty ||
+                  !alertValid ||
                   !form.crontab.trim()
                 }
                 onClick={() => void save()}
@@ -175,6 +178,7 @@ function ScheduleDialogSession({
                   previewing={previewing}
                   previewTimes={previewTimes}
                   onPreview={() => void preview()}
+                  onAlertValidChange={setAlertValid}
                 />
                 {scheduleOnline ? (
                   <div className="text-xs text-[#98a2b3]">
