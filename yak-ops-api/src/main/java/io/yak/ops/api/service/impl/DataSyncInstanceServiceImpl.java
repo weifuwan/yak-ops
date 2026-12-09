@@ -586,6 +586,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
                 .triggerType(workflow == null
                         ? (stream ? "MANUAL" : null)
                         : (workflow.getCommandType() == null ? null : workflow.getCommandType().name()))
+                .scheduledTime(workflow == null ? null : workflow.getScheduleTime())
                 .status(instance.getState())
                 .workflowStatus(workflow == null ? null : workflow.getState())
                 .availableActions(availableActions)
