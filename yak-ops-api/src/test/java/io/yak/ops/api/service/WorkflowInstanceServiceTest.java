@@ -282,7 +282,7 @@ public class WorkflowInstanceServiceTest {
         successRes = workflowInstanceService.queryWorkflowInstanceList(loginUser, projectCode, 1, "",
                 "", "", loginUser.getUserName(), WorkflowExecutionStatus.RUNNING_EXECUTION,
                 "192.168.xx.xx",
-                null, null, null, "", 1, 10);
+                null, null, "", 1, 10);
         Assertions.assertEquals(Status.SUCCESS.getCode(), (int) successRes.getCode());
 
         // executor null
