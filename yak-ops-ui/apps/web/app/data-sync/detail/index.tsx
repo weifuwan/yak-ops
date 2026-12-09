@@ -1,9 +1,13 @@
 import { Button, PageHeader, Spinner } from "@yak-ops/yak-ui";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { ScheduleDialog } from "@/app/schedule/dialog/schedule-dialog";
-import { useTaskSchedules } from "@/app/schedule/use-task-schedules";
+import {
+  getWorkflowSchedule,
+  workflowScheduleQueryKey,
+} from "@/service/workflow/management";
 import {
   getCancelableDataSyncWorkflowInstanceId,
   canManageTaskDefinition,
@@ -28,6 +32,8 @@ export function DataSyncTaskDetailPage() {
   const basePath = "/data-sync";
   const { id: taskId } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { currentWorkspace } = useWorkspace();
   const scope = useDetailScope();
   const { task, taskLoading, dataSources, updatedBy } = useTaskInformation(taskId, scope);
   const realtime = task?.syncType === "REALTIME";
@@ -37,9 +43,20 @@ export function DataSyncTaskDetailPage() {
   const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [runAlert, setRunAlert] = useState<WorkflowAlertOptions>({ warningType: "NONE" });
   const [pendingInstanceAction, setPendingInstanceAction] = useState<DataSyncInstanceAction>();
-  const [historyScheduleId, setHistoryScheduleId] = useState<string>();
-  const schedules = useTaskSchedules(supportsScheduling && taskId ? [taskId] : []);
-  const hasEnabledSchedule = Boolean(taskId && schedules.records.get(taskId)?.enabled);
+  const [scheduleInitialTab, setScheduleInitialTab] = useState<"config" | "history">("config");
+  const workflowCode = task?.workflowCode ? Number(task.workflowCode) : undefined;
+  const validWorkflowCode = workflowCode && Number.isFinite(workflowCode) ? workflowCode : undefined;
+  const workspaceId = currentWorkspace?.id ? String(currentWorkspace.id) : "";
+  const scheduleQueryKey = workflowScheduleQueryKey(workspaceId, validWorkflowCode ?? 0);
+  const scheduleQuery = useQuery({
+    queryKey: scheduleQueryKey,
+    queryFn: ({ signal }) => getWorkflowSchedule(validWorkflowCode!, signal),
+    enabled: Boolean(scope && workspaceId && supportsScheduling && validWorkflowCode),
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.releaseState === "ONLINE" ? 5000 : false,
+  });
+  const hasEnabledSchedule = scheduleQuery.data?.releaseState === "ONLINE";
   const {
     workflow,
     activeInstance,
@@ -138,7 +155,7 @@ export function DataSyncTaskDetailPage() {
                   size="sm"
                   isDisabled={Boolean(task.configurationError)}
                   onClick={() => {
-                    setHistoryScheduleId(undefined);
+                    setScheduleInitialTab("config");
                     setScheduleOpen(true);
                   }}
                 >
@@ -221,25 +238,24 @@ export function DataSyncTaskDetailPage() {
               taskOnline={task.status === "ONLINE" && !task.archived && !task.configurationError}
               instanceActionPending={instanceActionPending}
               onRequestInstanceAction={setPendingInstanceAction}
-              onViewScheduleHistory={(id) => {
-                setHistoryScheduleId(id);
+              onViewScheduleHistory={() => {
+                setScheduleInitialTab("history");
                 setScheduleOpen(true);
               }}
             />
           </div>
         </div>
       </div>
-      {supportsScheduling || Boolean(historyScheduleId) ? (
+      {supportsScheduling && validWorkflowCode ? (
         <ScheduleDialog
-          targetId={task.id}
+          workflowCode={validWorkflowCode}
+          workspaceId={workspaceId}
           published={task.status === "ONLINE" && !task.configurationError}
           open={scheduleOpen}
-          historyScheduleId={historyScheduleId}
+          initialTab={scheduleInitialTab}
           onClose={() => setScheduleOpen(false)}
-          onChanged={schedules.refresh}
-          onViewInstance={(id) => {
-            selectSubmitted(id);
-          }}
+          onChanged={() => void queryClient.invalidateQueries({ queryKey: scheduleQueryKey })}
+          onViewInstance={selectWorkflowSubmitted}
         />
       ) : null}
       {runDialogOpen ? (
