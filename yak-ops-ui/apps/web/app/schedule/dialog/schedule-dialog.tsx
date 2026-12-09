@@ -88,7 +88,7 @@ function ScheduleDialogSession({
                   </Button>
                 ) : null}
               </div>
-              <Button size="sm" variant="secondary" isDisabled={pending} onClick={close}>
+              <Button size="sm" variant="secondary" isDisabled={pending || previewing} onClick={close}>
                 关闭
               </Button>
               <Button
@@ -182,6 +182,11 @@ function ScheduleDialogSession({
                   onPreview={() => void preview()}
                   onAlertValidChange={setAlertValid}
                 />
+                {!alertValid ? (
+                  <div className="text-xs text-[var(--yak-components-danger-text)]">
+                    通知策略尚未通过校验，请展开高级配置检查通知组。
+                  </div>
+                ) : null}
                 {scheduleOnline ? (
                   <div className="text-xs text-[#98a2b3]">
                     请先下线调度，再修改配置。
