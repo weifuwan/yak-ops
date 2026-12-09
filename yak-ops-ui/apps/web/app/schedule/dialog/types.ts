@@ -1,9 +1,10 @@
 export interface ScheduleDialogProps {
-  targetId: string;
+  workflowCode: number;
+  workspaceId: string;
   published: boolean;
   open: boolean;
+  initialTab?: "config" | "history";
   onClose: () => void;
   onChanged: () => void;
-  onViewInstance: (id: string) => void;
-  historyScheduleId?: string;
+  onViewInstance: (id: number) => void;
 }
