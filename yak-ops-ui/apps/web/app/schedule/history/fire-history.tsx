@@ -30,7 +30,7 @@ export function ScheduleFireHistory({
 }: {
   workflowCode: number;
   workspaceId: string;
-  timeZone: string;
+  timeZone?: string;
   onViewInstance: (id: number) => void;
 }) {
   const [pageNo, setPageNo] = useState(1);
