@@ -101,7 +101,7 @@ public interface WorkflowInstanceMapper extends BaseMapper<WorkflowInstance> {
                                                                       @Param("startTime") Date startTime,
                                                                       @Param("endTime") Date endTime,
                                                                       @Param("businessType") String businessType,
-                                                                      @Param("commandType") String commandType);
+                                                                      @Param("commandType") Integer commandType);
 
     List<WorkflowInstance> queryLatestByWorkflowDefinitionCodes(
             @Param("projectCode") long projectCode,
