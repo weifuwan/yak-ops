@@ -178,7 +178,7 @@ export async function getWorkflowSchedule(
   return page.totalList?.[0] ?? null;
 }
 
-/** Create a workflow-level schedule; this is intentionally separate from task schedules. */
+/** Create the schedule attached to a workflow definition. */
 export function createWorkflowSchedule(
   workflowDefinitionCode: number,
   schedule: WorkflowScheduleParam,
