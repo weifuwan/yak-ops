@@ -1,5 +1,7 @@
 package io.yak.ops.common.metrics;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -8,14 +10,11 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
-import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /** Aggregates the latest attempt of each Flink task within one batch execution. */
+@Slf4j
 final class DataSyncExecutionMetrics {
-
-    private static final Logger LOG = LoggerFactory.getLogger(DataSyncExecutionMetrics.class);
 
     private static final String[] SOURCE_METRICS = {
         "numSnapshotRecords",
@@ -67,8 +66,9 @@ final class DataSyncExecutionMetrics {
 
         if (StringUtils.isBlank(taskId) || StringUtils.isBlank(subtaskIndex)) {
             String owner = "unidentified:" + unidentifiedTaskSequence.incrementAndGet();
-            LOG.warn(
-                    "Flink task identity is incomplete; attempt de-duplication is unavailable, jobId={}, taskVariables={}",
+            log.warn(
+                    "Flink task identity is incomplete; attempt de-duplication is unavailable, "
+                            + "jobId={}, taskVariables={}",
                     jobId,
                     variables);
             DataSyncTaskMetrics taskMetrics = new DataSyncTaskMetrics(attemptNumber);
@@ -148,7 +148,7 @@ final class DataSyncExecutionMetrics {
                 return attemptNumber;
             }
         } catch (NumberFormatException exception) {
-            LOG.warn("Invalid Flink task attempt number, jobId={}, value={}", jobId, value);
+            log.warn("Invalid Flink task attempt number, jobId={}, value={}", jobId, value);
         }
         return 0;
     }

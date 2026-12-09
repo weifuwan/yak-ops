@@ -9,10 +9,9 @@ import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.connectors.jdbc.internal.JdbcOutputFormatBuilder;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.output.RichJdbcOutputFormat;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.MetricGroup;
-
-import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.util.Collections;

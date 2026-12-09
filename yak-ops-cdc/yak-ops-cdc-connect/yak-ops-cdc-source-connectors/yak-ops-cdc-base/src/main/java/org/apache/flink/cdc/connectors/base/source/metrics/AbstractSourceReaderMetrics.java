@@ -1,18 +1,18 @@
 package org.apache.flink.cdc.connectors.base.source.metrics;
 
+import io.yak.ops.common.logging.TaskLogRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
+import io.debezium.data.Envelope;
+import io.debezium.relational.TableId;
+
+import org.apache.commons.lang3.StringUtils;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.metrics.Gauge;
 import org.apache.flink.metrics.MetricGroup;
 import org.apache.flink.metrics.groups.SourceReaderMetricGroup;
 import org.apache.flink.runtime.metrics.MetricNames;
 import org.apache.flink.util.clock.SystemClock;
-
-import io.yak.ops.common.logging.TaskLogRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
-import io.yak.ops.cdc.common.metrics.DataSyncTaskMetrics;
-import io.debezium.data.Envelope;
-import io.debezium.relational.TableId;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.kafka.connect.source.SourceRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

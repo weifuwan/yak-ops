@@ -1,11 +1,11 @@
 package io.yak.ops.common.metrics;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.LongAdder;
-
-import org.apache.commons.lang3.StringUtils;
 
 /** Counters owned by one Flink task attempt. */
 public final class DataSyncTaskMetrics {
