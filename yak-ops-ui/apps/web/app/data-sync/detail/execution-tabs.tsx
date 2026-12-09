@@ -31,6 +31,7 @@ interface Props {
   onRefresh: () => void;
   onViewScheduleHistory?: () => void;
   activeWorkflowInstanceId?: number;
+  scheduleTimeZone?: string;
   taskOnline: boolean;
   instanceActionPending: boolean;
   onRequestInstanceAction: (action: DataSyncInstanceAction) => void;
@@ -50,6 +51,7 @@ export function ExecutionTabs({
   onRefresh,
   onViewScheduleHistory,
   activeWorkflowInstanceId,
+  scheduleTimeZone,
   taskOnline,
   instanceActionPending,
   onRequestInstanceAction,
@@ -131,6 +133,7 @@ export function ExecutionTabs({
             ) : null}
             <DataSyncExecutionDetailContent
               record={selectedInstance}
+              scheduleTimeZone={scheduleTimeZone}
               onViewScheduleHistory={onViewScheduleHistory}
               controls={controls}
             />
