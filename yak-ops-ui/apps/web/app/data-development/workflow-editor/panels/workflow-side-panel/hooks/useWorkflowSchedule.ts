@@ -11,6 +11,7 @@ import {
   publishWorkflowSchedule,
   updateWorkflowSchedule,
   type WorkflowScheduleOptions,
+  workflowScheduleQueryKey,
 } from "@/service/workflow/management";
 import {
   defaultScheduleForm,
@@ -48,7 +49,7 @@ export function useWorkflowSchedule({
   const [previewTimes, setPreviewTimes] = useState<string[]>([]);
 
   const scheduleQuery = useQuery({
-    queryKey: ["workflow-management", "schedule", workspaceId, workflowCode],
+    queryKey: workflowScheduleQueryKey(workspaceId, workflowCode),
     queryFn: ({ signal }) => getWorkflowSchedule(workflowCode, signal),
     enabled: Boolean(workspaceId && activePanel === "schedule"),
     refetchOnWindowFocus: false,
