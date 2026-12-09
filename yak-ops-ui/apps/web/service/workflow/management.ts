@@ -120,6 +120,9 @@ const definitionBase = () => projectBase() + "/workflow-definition";
 const scheduleBase = () => projectBase() + "/schedules";
 const instanceBase = () => projectBase() + "/workflow-instances";
 
+export const workflowScheduleQueryKey = (workspaceId: string, workflowCode: number) =>
+  ["workflow-management", "schedule", workspaceId, workflowCode] as const;
+
 function scheduleQuery(
   schedule: WorkflowScheduleParam,
   options: WorkflowScheduleOptions,
@@ -212,6 +215,12 @@ export function offlineWorkflowSchedule(scheduleId: number): Promise<boolean> {
   );
 }
 
+export function deleteWorkflowSchedule(scheduleId: number): Promise<void> {
+  return HttpUtils.deleteData<void>(
+    scheduleBase() + "/" + encodeURIComponent(String(scheduleId)),
+  );
+}
+
 export function previewWorkflowSchedule(
   schedule: WorkflowScheduleParam,
   signal?: AbortSignal,
@@ -267,6 +276,7 @@ export interface WorkflowInstanceQuery {
   businessType?: WorkflowBusinessType;
   startDate?: string;
   endDate?: string;
+  commandType?: string;
 }
 
 export async function listWorkflowInstances(
