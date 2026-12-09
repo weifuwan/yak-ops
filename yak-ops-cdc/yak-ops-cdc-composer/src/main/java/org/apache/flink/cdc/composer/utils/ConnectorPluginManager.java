@@ -306,7 +306,24 @@ final class ConnectorPluginManager {
         }
     }
 
-    private record PluginFactory(Factory factory, String origin) {}
+    private static final class PluginFactory {
+
+        private final Factory factory;
+        private final String origin;
+
+        private PluginFactory(Factory factory, String origin) {
+            this.factory = factory;
+            this.origin = origin;
+        }
+
+        private Factory factory() {
+            return factory;
+        }
+
+        private String origin() {
+            return origin;
+        }
+    }
 
     private static final class Holder {
         private static final ConnectorPluginManager INSTANCE = new ConnectorPluginManager();

@@ -236,7 +236,23 @@ public final class DataSyncExecutionMetricsRegistry {
         }
     }
 
-    private record TaskAttempt(String owner, int number) {
+    private static final class TaskAttempt {
+
+        private final String owner;
+        private final int number;
+
+        private TaskAttempt(String owner, int number) {
+            this.owner = owner;
+            this.number = number;
+        }
+
+        private String owner() {
+            return owner;
+        }
+
+        private int number() {
+            return number;
+        }
 
         private static TaskAttempt from(Map<String, String> taskVariables) {
             Map<String, String> variables =
@@ -251,7 +267,29 @@ public final class DataSyncExecutionMetricsRegistry {
         }
     }
 
-    private record TableIdentifier(String namespace, String schema, String table) {
+    private static final class TableIdentifier {
+
+        private final String namespace;
+        private final String schema;
+        private final String table;
+
+        private TableIdentifier(String namespace, String schema, String table) {
+            this.namespace = namespace;
+            this.schema = schema;
+            this.table = table;
+        }
+
+        private String namespace() {
+            return namespace;
+        }
+
+        private String schema() {
+            return schema;
+        }
+
+        private String table() {
+            return table;
+        }
 
         private static TableIdentifier parse(String identifier) {
             if (isBlank(identifier)) {
@@ -275,4 +313,5 @@ public final class DataSyncExecutionMetricsRegistry {
                     table);
         }
     }
+
 }

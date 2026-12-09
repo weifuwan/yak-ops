@@ -492,16 +492,83 @@ public final class ExecutionSummaryTracker {
         }
     }
 
-    private record StageStatuses(String schema, String full, String incremental) {
+    private static final class StageStatuses {
+
+        private final String schema;
+        private final String full;
+        private final String incremental;
+
+        private StageStatuses(String schema, String full, String incremental) {
+            this.schema = schema;
+            this.full = full;
+            this.incremental = incremental;
+        }
+
+        private String schema() {
+            return schema;
+        }
+
+        private String full() {
+            return full;
+        }
+
+        private String incremental() {
+            return incremental;
+        }
     }
 
-    private record TableObservation(
-            int mappingIndex,
-            boolean schemaPrepared,
-            TableMetrics metrics,
-            SplitProgress splits) {
+    private static final class TableObservation {
+
+        private final int mappingIndex;
+        private final boolean schemaPrepared;
+        private final TableMetrics metrics;
+        private final SplitProgress splits;
+
+        private TableObservation(
+                int mappingIndex,
+                boolean schemaPrepared,
+                TableMetrics metrics,
+                SplitProgress splits) {
+            this.mappingIndex = mappingIndex;
+            this.schemaPrepared = schemaPrepared;
+            this.metrics = metrics;
+            this.splits = splits;
+        }
+
+        private int mappingIndex() {
+            return mappingIndex;
+        }
+
+        private boolean schemaPrepared() {
+            return schemaPrepared;
+        }
+
+        private TableMetrics metrics() {
+            return metrics;
+        }
+
+        private SplitProgress splits() {
+            return splits;
+        }
     }
 
-    private record SplitProgress(Long planned, Long completed) {
+    private static final class SplitProgress {
+
+        private final Long planned;
+        private final Long completed;
+
+        private SplitProgress(Long planned, Long completed) {
+            this.planned = planned;
+            this.completed = completed;
+        }
+
+        private Long planned() {
+            return planned;
+        }
+
+        private Long completed() {
+            return completed;
+        }
     }
+
 }
