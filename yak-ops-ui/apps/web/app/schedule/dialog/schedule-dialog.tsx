@@ -26,6 +26,7 @@ function ScheduleDialogSession({
   workflowCode,
   workspaceId,
   published,
+  editable,
   onClose,
   onChanged,
   onViewInstance,
@@ -68,12 +69,11 @@ function ScheduleDialogSession({
         onClose={close}
         title="离线同步调度"
         width={720}
-        closeLabel="关闭调度设置"
         footer={
           tab === "config" ? (
             <>
               <div className="mr-auto">
-                {schedule ? (
+                {schedule && editable ? (
                   <Button
                     size="sm"
                     variant="danger"
@@ -92,6 +92,7 @@ function ScheduleDialogSession({
                 variant="primary"
                 isPending={pending}
                 isDisabled={
+                  !editable ||
                   query.isPending ||
                   query.isError ||
                   scheduleOnline ||
@@ -105,7 +106,7 @@ function ScheduleDialogSession({
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="secondary" onClick={onClose}>
+            <Button size="sm" variant="secondary" onClick={close}>
               关闭
             </Button>
           )
@@ -153,7 +154,7 @@ function ScheduleDialogSession({
                       size="sm"
                       variant={scheduleOnline ? "danger" : "secondary"}
                       isPending={pending}
-                      isDisabled={pending || dirty || (!scheduleOnline && !published)}
+                      isDisabled={!editable || pending || dirty || (!scheduleOnline && !published)}
                       onClick={() => void toggle()}
                     >
                       {scheduleOnline ? "下线调度" : "启用调度"}
@@ -170,7 +171,7 @@ function ScheduleDialogSession({
                 <ScheduleForm
                   value={form}
                   onChange={setForm}
-                  disabled={pending || scheduleOnline}
+                  disabled={!editable || pending || scheduleOnline}
                   previewing={previewing}
                   previewTimes={previewTimes}
                   onPreview={() => void preview()}
@@ -208,7 +209,6 @@ function ScheduleDialogSession({
         title={confirmation === "delete" ? "删除调度" : "放弃修改"}
         onClose={() => setConfirmation(undefined)}
         width={420}
-        closeLabel="关闭确认"
         footer={
           <>
             <Button size="sm" variant="secondary" onClick={() => setConfirmation(undefined)}>
