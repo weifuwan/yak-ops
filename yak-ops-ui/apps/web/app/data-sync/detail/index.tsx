@@ -238,19 +238,20 @@ export function DataSyncTaskDetailPage() {
               taskOnline={task.status === "ONLINE" && !task.archived && !task.configurationError}
               instanceActionPending={instanceActionPending}
               onRequestInstanceAction={setPendingInstanceAction}
-              onViewScheduleHistory={() => {
+              onViewScheduleHistory={validWorkflowCode ? () => {
                 setScheduleInitialTab("history");
                 setScheduleOpen(true);
-              }}
+              } : undefined}
             />
           </div>
         </div>
       </div>
-      {supportsScheduling && validWorkflowCode ? (
+      {validWorkflowCode ? (
         <ScheduleDialog
           workflowCode={validWorkflowCode}
           workspaceId={workspaceId}
           published={task.status === "ONLINE" && !task.configurationError}
+          editable={supportsScheduling}
           open={scheduleOpen}
           initialTab={scheduleInitialTab}
           onClose={() => setScheduleOpen(false)}
