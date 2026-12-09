@@ -82,7 +82,7 @@ function formFromRecord(record: WorkflowScheduleRecord): WorkflowScheduleForm {
     timezoneId: record.timezoneId || "Asia/Shanghai",
     crontab: record.crontab || "",
     missedFirePolicy: record.missedFirePolicy || "FIRE_ALL_MISSED",
-    failureStrategy: record.failureStrategy || "CONTINUE",
+    failureStrategy: record.failureStrategy || "END",
     warningType: record.warningType || "NONE",
     warningGroupId: record.warningGroupId || 1,
     workflowInstancePriority: record.workflowInstancePriority || "MEDIUM",
