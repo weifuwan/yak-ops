@@ -16,6 +16,7 @@ import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.utils.SensitivePropertyUtils;
 import io.yak.ops.api.vo.WorkflowInstanceSummaryVO;
 import io.yak.ops.common.constants.Constants;
+import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.AbstractTaskInstanceContext;
 import io.yak.ops.dao.entity.TaskInstanceDependentDetails;
@@ -101,6 +102,7 @@ public class WorkflowInstanceController extends BaseController {
                                                                                  @RequestParam(value = "stateType", required = false) WorkflowExecutionStatus stateType,
                                                                                  @RequestParam(value = "host", required = false) String host,
                                                                                  @RequestParam(value = "businessType", required = false) WorkflowBusinessType businessType,
+                                                                                 @RequestParam(value = "commandType", required = false) CommandType commandType,
                                                                                  @RequestParam(value = "startDate", required = false) String startTime,
                                                                                  @RequestParam(value = "endDate", required = false) String endTime,
                                                                                  @RequestParam(value = "otherParamsJson", required = false) String otherParamsJson,
@@ -112,7 +114,7 @@ public class WorkflowInstanceController extends BaseController {
         return workflowInstanceService.queryWorkflowInstanceList(loginUser, projectCode, workflowDefinitionCode,
                 startTime,
                 endTime,
-                searchVal, executorName, stateType, host, businessType, otherParamsJson, pageNo, pageSize);
+                searchVal, executorName, stateType, host, businessType, commandType, otherParamsJson, pageNo, pageSize);
     }
 
     /**
