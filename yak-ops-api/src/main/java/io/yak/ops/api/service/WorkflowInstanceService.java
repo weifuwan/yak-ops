@@ -51,6 +51,7 @@ public interface WorkflowInstanceService {
      * @param searchVal         search value
      * @param stateType         state type
      * @param host              host
+     * @param commandType       workflow trigger command type
      * @param startDate         start time
      * @param endDate           end time
      * @param otherParamsJson   otherParamsJson handle other params
