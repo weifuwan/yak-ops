@@ -48,12 +48,12 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import uvicorn
 from agentscope.state import AgentState
 from fastapi import FastAPI, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sse_starlette.sse import EventSourceResponse
 
 from yak_agent import audit
@@ -65,12 +65,14 @@ from yak_agent.api.errors import session_error_handler
 from yak_agent.api.sse import forward_event
 from yak_agent.config import Settings
 from yak_agent.memory import MEMORY, memory_overview
+from yak_agent.page_context import PageContext, get_page_registry
 from yak_agent.service import persistence
 from yak_agent.service.chat import INTERRUPT_SENTINEL, run_turn
 from yak_agent.service.errors import (
     AgentSessionError,
     ConfirmationInvalid,
     ConfirmationNotPending,
+    InvalidPageContext,
     MemoryDisabled,
     QueueItemNotFound,
     SessionBusy,
@@ -90,11 +92,14 @@ from yak_agent.service.session import (
     Turn,
     cancel_queued_message,
     enqueue_message,
+    expire_proposals,
     load_session,
     mark_deleting,
     queue_position,
     refresh_session_auth,
     remove_session,
+    resolve_page_session,
+    resolve_proposal,
     session_eviction_loop,
     unmark_deleting,
 )
@@ -112,6 +117,7 @@ _QUEUE_ATTACH_TIMEOUT_SECONDS = 5.0
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     settings = _get_settings()
+    get_page_registry()  # fail fast on an invalid pages.yaml
     tasks: list[asyncio.Task] = []
     if settings.session_retention_days > 0 or settings.session_max_mb > 0:
         tasks.append(asyncio.create_task(retention_loop(settings)))
@@ -148,6 +154,22 @@ class RenameSessionBody(BaseModel):
     title: str
 
 
+class CreateSessionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: str | None = None
+    objectType: str | None = None
+    objectId: str | None = None
+    objectName: str | None = None
+    tab: str | None = None
+
+
+class ProposalStatusBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["applied", "dismissed"]
+
+
 def _get_settings() -> Settings:
     global _settings
     if _settings is None:
@@ -174,9 +196,29 @@ async def health() -> dict[str, str]:
 
 
 @app.post("/agent/sessions")
-async def create_session(request: Request) -> dict[str, str]:
+async def create_session(
+    request: Request,
+    body: CreateSessionBody | None = None,
+) -> dict[str, Any]:
     settings = _get_settings()
     identity = await _identify(request, settings)
+    if body is not None and body.page is not None and not body.page.strip():
+        raise InvalidPageContext("page must not be empty")
+    if body is not None and body.page:
+        try:
+            page_context = PageContext.model_validate(body.model_dump(exclude_none=True))
+        except ValidationError as ex:
+            raise InvalidPageContext(str(ex)) from ex
+        session, created = await resolve_page_session(identity, settings, page_context)
+        return {
+            "sessionId": session.sid,
+            "created": created,
+            "pageContext": page_context.model_dump(by_alias=True, exclude_none=True),
+        }
+    if body is not None and any(
+        value is not None for value in (body.objectType, body.objectId, body.objectName, body.tab)
+    ):
+        raise InvalidPageContext("page is required when object context is provided")
     sid = uuid.uuid4().hex
     session = create_agent_session(sid, identity, settings)
     persistence.persist(session)
@@ -211,9 +253,26 @@ async def list_sessions(request: Request) -> list[dict[str, Any]]:
                     "usage": meta.get("usage", {}),
                     "contextTokens": int(meta.get("contextTokens") or 0),
                     "updatedAt": path.stat().st_mtime,
+                    **_page_summary(meta),
                 }
             )
     return items
+
+
+def _page_summary(meta: dict[str, Any]) -> dict[str, Any]:
+    context = meta.get("pageContext")
+    if not isinstance(context, dict) or not context.get("page"):
+        return {}
+    summary = {
+        "page": context.get("page"),
+        "objectType": context.get("objectType"),
+        "objectId": context.get("objectId"),
+    }
+    try:
+        summary["pageTitle"] = get_page_registry().require(str(context["page"])).title
+    except InvalidPageContext:
+        pass
+    return summary
 
 
 def _conversation_title(text: str) -> tuple[str, str]:
@@ -650,6 +709,22 @@ async def confirm(sid: str, body: ConfirmBody, request: Request) -> dict[str, bo
     return {"accepted": True}
 
 
+@app.post("/agent/sessions/{sid}/proposals/{proposal_id}")
+async def resolve_proposal_status(
+    sid: str,
+    proposal_id: str,
+    body: ProposalStatusBody,
+    request: Request,
+) -> dict[str, Any]:
+    """Mark a form proposal applied or dismissed; never touches the platform."""
+    settings = _get_settings()
+    identity = await _identify(request, settings)
+    session = load_session(sid, identity, settings)
+    refresh_session_auth(session, identity.auth)
+    proposal = resolve_proposal(session, proposal_id, body.status)
+    return {"proposal": proposal}
+
+
 def _iso(timestamp: float | None) -> str | None:
     if not timestamp:
         return None
@@ -728,6 +803,12 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
             ),
             "title": session.title or meta.get("title", ""),
             "preview": session.preview or meta.get("preview", ""),
+            "pageContext": (
+                session.page_context.model_dump(by_alias=True, exclude_none=True)
+                if session.page_context is not None
+                else None
+            ),
+            "proposals": expire_proposals(session.proposals),
             "updatedAt": _updated_at(sid),
             "usage": session.usage,
             "context": context,
@@ -748,6 +829,8 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
         "pendingConfirmation": None,
         "title": meta.get("title", ""),
         "preview": meta.get("preview", ""),
+        "pageContext": meta.get("pageContext"),
+        "proposals": expire_proposals(list(meta.get("proposals") or [])),
         "updatedAt": _updated_at(sid),
         "usage": meta.get("usage", {}),
         "context": _context_from_meta(meta, settings),

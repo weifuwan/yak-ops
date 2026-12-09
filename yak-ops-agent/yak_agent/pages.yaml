@@ -1,0 +1,69 @@
+# Page-scoped agent registry.
+#
+# Every page must list only read-only, allowlisted operations. The loader
+# rejects write/destructive tools at startup. A page session gets exactly these
+# tools, its prompt fragment, and the host-provided <page-context> block.
+pages:
+  - id: datasource.detail
+    title: 数据源详情
+    object_types: [datasource]
+    object_id_required: true
+    tabs: [overview, tables, columns]
+    prompt: datasource-detail
+    tools:
+      - get_data_source
+      - list_data_source_tables
+      - list_data_source_columns
+
+  - id: data-sync.task.detail
+    title: 同步任务详情
+    object_types: [data-sync-task]
+    object_id_required: true
+    tabs: [definition, instances, logs]
+    prompt: data-sync-task-detail
+    tools:
+      - get_sync_task
+      - preview_sync_task
+      - list_sync_instances
+      - get_sync_instance_detail
+      - query_task_log
+      - get_data_source
+      - list_data_source_tables
+      - list_data_source_columns
+
+  # Editor page: the agent may only propose patches; the user applies them to
+  # the form and submits through the normal page API.
+  - id: data-sync.task.editor
+    title: 同步任务编辑
+    object_types: [data-sync-task]
+    object_id_required: true
+    tabs: [basic, source, sink, route, transform]
+    prompt: data-sync-task-editor
+    tools:
+      - get_sync_task
+      - preview_sync_task
+      - get_data_source
+      - list_data_source_tables
+      - list_data_source_columns
+    form:
+      id: data-sync-task-editor
+      mode: update
+      version: 1
+      fields:
+        /source/type: string
+        /source/datasource-id: string
+        /source/tables: string
+        /source/scan.startup.mode: string
+        /sink/type: string
+        /sink/datasource-id: string
+        /sink/table: string
+        /route/*/source-table: string
+        /route/*/sink-table: string
+        /pipeline/execution.runtime-mode: string
+        /pipeline/parallelism: integer
+        /transform/*/projection: string
+        /transform/*/filter: string
+        /transform/*/primary-keys: string
+      sensitive_paths: [/source/password, /sink/password]
+      max_patch_bytes: 16384
+      max_items: 100

@@ -12,8 +12,10 @@ from agentscope.event import (
     HintBlockEvent,
     ReplyStartEvent,
     ToolCallEndEvent,
+    ToolResultEndEvent,
     ToolResultStartEvent,
 )
+from agentscope.message import ToolResultState
 
 from yak_agent.api.sse import forward_event
 from yak_agent.service.events import EventLog
@@ -76,6 +78,21 @@ class SseLifecycleTests(unittest.TestCase):
 
         self.assertEqual(events[0]["type"], "exceed_max_iters")
         self.assertEqual(events[0]["replyId"], "reply-1")
+
+    def test_form_proposal_is_emitted_before_tool_result(self) -> None:
+        proposal = {"proposalId": "prop_1", "page": "data-sync.task.editor"}
+        events = _forward(
+            ToolResultEndEvent(
+                reply_id="reply-1",
+                tool_call_id="call-1",
+                state=ToolResultState.SUCCESS,
+                metadata={"form_proposal": proposal},
+            )
+        )
+
+        self.assertEqual([event["type"] for event in events], ["form_proposal", "tool_result"])
+        self.assertEqual(events[0]["proposal"], proposal)
+        self.assertEqual(events[0]["toolCallId"], "call-1")
 
     def test_hint_block_is_not_forwarded(self) -> None:
         events = _forward(

@@ -24,6 +24,12 @@ from yak_agent.agent.budget import (
 from yak_agent.agent.prompt import compose_system_prompt
 from yak_agent.config import PLATFORM_TIMEZONE, Settings
 from yak_agent.memory.middleware import MEMORY_PROMPT_TOKENS, build_memory_search_tool
+from yak_agent.page_context import (
+    PageContext,
+    get_page_registry,
+    load_page_prompt,
+    render_page_context,
+)
 from yak_agent.tools import build_tools
 from yak_agent.tools.audit_middleware import ToolAuditMiddleware
 from yak_agent.tools.registry import load_operations
@@ -70,6 +76,8 @@ def build_agent(
     project_code: int | None = None,
     memory: Any | None = None,
     audit_caller: str = "",
+    page_context: PageContext | None = None,
+    proposal_sink: Any | None = None,
 ) -> Agent:
     """Assemble the data-sync copilot from open-box AgentScope components."""
     model = OpenAIChatModel(
@@ -77,24 +85,40 @@ def build_agent(
         model=settings.llm_model,
         context_size=settings.llm_context_size,
     )
+    page_spec = get_page_registry().validate_context(page_context) if page_context else None
+    # Page sessions are strictly page/object scoped: no workspace memory tool
+    # and no workspace-level memory injection.
+    if page_context is not None:
+        memory = None
+    include_skills = page_context is None
     tools = build_tools(
         settings,
         auth=auth,
         workspace=workspace,
         project_code=project_code,
+        page_spec=page_spec,
+        page_context=page_context,
+        proposal_sink=proposal_sink,
+        include_workspace_tools=page_context is None,
+        include_ptc=page_context is None,
     )
     if memory is not None:
         tools.append(build_memory_search_tool(memory))
     validate_tool_names(tools)
-    internal_count = (1 if _COMPRESSION_ENABLED else 0) + (1 if _skill_tool_available() else 0)
+    internal_count = (1 if _COMPRESSION_ENABLED else 0) + (
+        1 if include_skills and _skill_tool_available() else 0
+    )
     check_tool_inventory(tools, internal_count=internal_count, settings=settings)
     profile = memory.profile() if memory is not None else None
+    page_prompt = load_page_prompt(page_spec.prompt) if page_spec is not None else None
     system_prompt = compose_system_prompt(
         _active_domains(tools),
         prompt_dir=settings.prompt_dir,
         include_ptc=any(tool.name == "run_analysis_script" for tool in tools),
-        include_workspace=workspace is not None,
+        include_workspace=workspace is not None and page_context is None,
+        page_prompt=page_prompt,
         profile=profile,
+        context_block=render_page_context(page_context) if page_context is not None else None,
     )
 
     report = check_context_budget(
@@ -105,7 +129,7 @@ def build_agent(
         memory_budget_tokens=settings.llm_memory_budget_tokens if memory is not None else 0,
         reserved_tool_tokens=COMPRESSION_TOOL_TOKENS if _COMPRESSION_ENABLED else 0,
         reserved_prompt_tokens=estimate_value_tokens(getattr(state, "summary", None))
-        + _skill_prompt_tokens()
+        + (_skill_prompt_tokens() if include_skills else 0)
         + (MEMORY_PROMPT_TOKENS if memory is not None else 0),
     )
     enforce_context_budget(report)
@@ -149,12 +173,16 @@ def build_agent(
         model=model,
         toolkit=Toolkit(
             tools=tools,
-            skills_or_loaders=[LocalSkillLoader(directory=str(_SKILLS_DIR), scan_subdir=True)],
+            skills_or_loaders=(
+                [LocalSkillLoader(directory=str(_SKILLS_DIR), scan_subdir=True)]
+                if include_skills
+                else []
+            ),
         ),
         state=state,
         offloader=workspace if workspace is not None else None,
         react_config=ReActConfig(
-            max_iters=12,
+            max_iters=10 if page_context is not None else 12,
             interruption_message="已中断本次回复，请告诉我接下来要做什么。",
         ),
         injection_config=InjectionConfig(timezone=PLATFORM_TIMEZONE),

@@ -58,3 +58,19 @@ class MemoryDisabled(AgentSessionError):
 
 class ToolConfigurationExceeded(AgentSessionError):
     default_message = "工具配置无效或超过数量上限，请检查 operations/allowlist 与工具名"
+
+
+class InvalidPageContext(AgentSessionError):
+    default_message = "页面上下文无效，请检查 page/object 参数"
+
+
+class ProposalNotFound(AgentSessionError):
+    default_message = "建议不存在或不属于当前会话"
+
+
+class ProposalExpired(AgentSessionError):
+    default_message = "建议已过期，请重新生成"
+
+
+class ProposalStateConflict(AgentSessionError):
+    default_message = "建议状态已变化，无法执行该操作"
