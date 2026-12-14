@@ -54,11 +54,11 @@ const STATUS_VISUALS: Record<string, StatusVisual> = {
   },
   SUCCESS: {
     shape: "circle-check",
-    colorClassName: "text-[var(--yak-color-success)]",
+    colorClassName: "text-[#16a34a]",
   },
   FORCED_SUCCESS: {
     shape: "diamond-check",
-    colorClassName: "text-[var(--yak-color-success)]",
+    colorClassName: "text-[#16a34a]",
   },
   FAILURE: {
     shape: "triangle-alert",
