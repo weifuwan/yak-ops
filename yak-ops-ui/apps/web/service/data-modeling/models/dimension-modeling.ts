@@ -78,6 +78,9 @@ export type DimensionFieldRecord = {
   unitId?: string;
   fieldStdId?: string;
   codeStdId?: string;
+  indicatorId?: string;
+  indicatorType?: "DERIVATIVE" | "COMPOSITE";
+  indicatorVersion?: number;
 };
 
 

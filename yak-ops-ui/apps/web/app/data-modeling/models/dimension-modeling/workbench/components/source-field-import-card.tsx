@@ -79,6 +79,7 @@ function mergeImportedFields(
     }
 
     const existing = next[existingIndex];
+    if (existing.indicatorId) continue;
     next[existingIndex] = {
       ...existing,
       ...imported,

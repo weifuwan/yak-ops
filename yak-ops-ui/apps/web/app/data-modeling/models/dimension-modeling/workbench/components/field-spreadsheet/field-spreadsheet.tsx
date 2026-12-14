@@ -463,6 +463,7 @@ export function FieldSpreadsheet({
           <Checkbox
             checked={Boolean(field.primaryFlag)}
             aria-label="主键"
+            disabled={Boolean(field.indicatorId)}
             onCheckedChange={(checked) =>
               updateRow(
                 rowIndex,
@@ -505,6 +506,7 @@ export function FieldSpreadsheet({
           />
         );
       case "fieldType":
+        if (field.indicatorId) return <span className="px-2 text-xs">度量</span>;
         return (
           <FieldGridSelect
             value={field.fieldType && field.fieldType !== "PARTITION" ? field.fieldType : "PROPERTY"}

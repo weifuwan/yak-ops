@@ -28,6 +28,7 @@ export function isEmptyDimensionField(field: DimensionFieldRecord) {
     !field.fieldName?.trim() &&
     !field.cnName?.trim() &&
     !field.remark?.trim() &&
+    !field.indicatorId &&
     !field.fieldStdId &&
     !field.codeStdId &&
     !field.unitId &&
