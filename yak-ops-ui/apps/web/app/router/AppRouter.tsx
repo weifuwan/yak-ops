@@ -17,7 +17,6 @@ import BusinessProcessPage from "@/app/data-modeling/planning/common-layer/busin
 import DataMartPage from "@/app/data-modeling/planning/application-layer/data-mart";
 import SubjectDomainPage from "@/app/data-modeling/planning/application-layer/subject-domain";
 import DimensionModelingPage from "@/app/data-modeling/models/dimension-modeling";
-import ReverseModelingPage from "@/app/data-modeling/models/reverse-modeling";
 import { ResourceManagementPage } from "@/app/resources/page";
 import { WorkerGroupsPage } from "@/app/resources/worker-groups/page";
 import { EnvironmentsPage } from "@/app/resources/environments/page";
@@ -259,9 +258,7 @@ export default function AppRouter() {
             />
             <Route
               path="/kimball/models/reverse"
-              element={
-                <ReverseModelingPage />
-              }
+              element={<Navigate replace to="/kimball/models/positive" />}
             />
 
             <Route

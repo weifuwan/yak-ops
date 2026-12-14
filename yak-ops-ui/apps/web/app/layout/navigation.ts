@@ -208,12 +208,6 @@ export const DATA_MODELING_MODULE_NAVIGATION: ProductModuleNavigationItem[] = [
         icon: Table2,
         end: true,
       },
-      {
-        id: "dimension-modeling-reverse",
-        label: "逆向建模",
-        path: "/kimball/models/reverse",
-        end: true,
-      },
     ],
   },
   {
