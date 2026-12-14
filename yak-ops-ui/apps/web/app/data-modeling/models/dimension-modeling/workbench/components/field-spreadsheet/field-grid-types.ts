@@ -5,7 +5,10 @@ export type FieldKind = "PROPERTY" | "PARTITION";
 export type FieldOption = {
   value: string;
   label: string;
+  searchText?: string;
 };
+
+export type FieldOptionStatus = { loading?: boolean; error?: boolean };
 
 export type FieldColumnKey =
   | "sequence"
@@ -52,6 +55,7 @@ export type FieldSpreadsheetProps = {
   codeStandardOptions: FieldOption[];
   unitOptions: FieldOption[];
   fieldTypeOptions?: FieldOption[];
+  optionStatus?: Partial<Record<"fieldStdId" | "codeStdId" | "unitId", FieldOptionStatus>>;
   loading?: boolean;
   error?: boolean;
   onChange: (fields: DimensionFieldRecord[]) => void;

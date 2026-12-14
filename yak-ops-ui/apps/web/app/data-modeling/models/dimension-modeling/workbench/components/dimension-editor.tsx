@@ -426,15 +426,23 @@ export function DimensionEditor({
   const fieldStandardOptions = (fieldStandardsQuery.data || []).map((record) => ({
     value: String(record.id || ""),
     label: optionLabel(record, ["cnName", "enName", "enShortName"]),
+    searchText: [record.cnName, record.enName, record.enShortName, record.unitName].filter(Boolean).join(" "),
   })).filter((option) => option.value);
   const codeStandardOptions = (codeStandardsQuery.data || []).map((record) => ({
     value: String(record.id || ""),
     label: optionLabel(record, ["cnName", "enName", "enShortName"]),
+    searchText: [record.cnName, record.enName, record.enShortName, record.unitName].filter(Boolean).join(" "),
   })).filter((option) => option.value);
   const unitOptions = (unitsQuery.data || []).map((record) => ({
     value: String(record.id || ""),
     label: optionLabel(record, ["cnName", "enName", "enShortName", "unitName"]),
+    searchText: [record.cnName, record.enName, record.enShortName, record.unitName].filter(Boolean).join(" "),
   })).filter((option) => option.value);
+  const fieldOptionStatus = {
+    fieldStdId: { loading: fieldStandardsQuery.isFetching, error: fieldStandardsQuery.isError },
+    codeStdId: { loading: codeStandardsQuery.isFetching, error: codeStandardsQuery.isError },
+    unitId: { loading: unitsQuery.isFetching, error: unitsQuery.isError },
+  };
   const isDim = selectedTableType === "DIM";
   const isDetail = selectedTableType === "DETAIL";
   const isSummary = selectedTableType === "SUMMARY";
@@ -1166,6 +1174,7 @@ export function DimensionEditor({
                     codeStandardOptions={codeStandardOptions}
                     unitOptions={unitOptions}
                     fieldTypeOptions={fieldTypeOptions}
+                    optionStatus={fieldOptionStatus}
                     loading={Boolean(recordId && fieldsQuery.isFetching)}
                     error={Boolean(recordId && fieldsQuery.isError)}
                     onChange={(nextFields) => updateFieldGroup("PROPERTY", nextFields)}
@@ -1182,6 +1191,7 @@ export function DimensionEditor({
                     codeStandardOptions={codeStandardOptions}
                     unitOptions={unitOptions}
                     fieldTypeOptions={fieldTypeOptions}
+                    optionStatus={fieldOptionStatus}
                     loading={Boolean(recordId && fieldsQuery.isFetching)}
                     error={Boolean(recordId && fieldsQuery.isError)}
                     onChange={(nextFields) => updateFieldGroup("PARTITION", nextFields)}

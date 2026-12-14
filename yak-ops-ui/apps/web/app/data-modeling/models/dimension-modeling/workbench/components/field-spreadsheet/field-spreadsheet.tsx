@@ -59,6 +59,7 @@ export function FieldSpreadsheet({
   codeStandardOptions,
   unitOptions,
   fieldTypeOptions,
+  optionStatus,
   loading = false,
   error = false,
   onChange,
@@ -212,6 +213,9 @@ export function FieldSpreadsheet({
   };
 
   const handleGridPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    // React portal events bubble through the grid; search input paste must stay in the dropdown.
+    if (!event.currentTarget.contains(target)) return;
     if (!activeCell) return;
     const text = event.clipboardData.getData("text/plain");
     if (!text) return;
@@ -221,6 +225,7 @@ export function FieldSpreadsheet({
   const handleGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!activeCell) return;
     const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target)) return;
     const interactiveTarget =
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
@@ -274,6 +279,9 @@ export function FieldSpreadsheet({
     const columnIndex = editableColumns.findIndex((item) => item.key === column);
     if (columnIndex < 0) return;
     const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target)) return;
+    // Let Select handle Enter and Space on its trigger, instead of moving to another row.
+    if (event.key !== "Tab" && target.closest('[role="combobox"], button[aria-haspopup="listbox"]')) return;
     const isDirectCell = target === event.currentTarget;
 
     if (event.key === "Tab") {
@@ -419,6 +427,9 @@ export function FieldSpreadsheet({
           <FieldGridSelect
             value={field.fieldStdId || ""}
             options={fieldStandardOptions}
+            status={optionStatus?.fieldStdId}
+            searchable
+            clearable
             placeholder="未关联"
             onChange={(value) => updateRow(rowIndex, { fieldStdId: value || undefined })}
           />
@@ -428,6 +439,9 @@ export function FieldSpreadsheet({
           <FieldGridSelect
             value={field.codeStdId || ""}
             options={codeStandardOptions}
+            status={optionStatus?.codeStdId}
+            searchable
+            clearable
             placeholder="未关联"
             onChange={(value) => updateRow(rowIndex, { codeStdId: value || undefined })}
           />
@@ -437,6 +451,9 @@ export function FieldSpreadsheet({
           <FieldGridSelect
             value={field.unitId || ""}
             options={unitOptions}
+            status={optionStatus?.unitId}
+            searchable
+            clearable
             placeholder="未关联"
             onChange={(value) => updateRow(rowIndex, { unitId: value || undefined })}
           />

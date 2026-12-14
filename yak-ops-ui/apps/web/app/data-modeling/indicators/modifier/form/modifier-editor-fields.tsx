@@ -73,7 +73,7 @@ function OptionSelect({
           {(selected) => selectOptionLabel(options, selected, loading ? "正在加载选项..." : placeholder)}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent emptyContent={loading ? "正在加载选项..." : "暂无可选数据"}>
+      <SelectContent emptyContent={options.length === 0 ? (loading ? "正在加载选项..." : "暂无可选数据") : undefined}>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             <SelectItemText>{option.label}</SelectItemText>
