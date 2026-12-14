@@ -427,7 +427,7 @@ export function DataDevelopmentWorkbench() {
                 aria-hidden={!isActive}
                 className={tabClassName}
               >
-                <WorkflowInstanceView instanceId={tab.instanceId} />
+                <WorkflowInstanceView instanceId={tab.instanceId} title={tab.title} active={isActive} />
               </div>
             );
           }

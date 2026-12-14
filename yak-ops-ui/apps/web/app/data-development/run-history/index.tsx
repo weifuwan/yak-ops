@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { History, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { ExecutionStatusIndicator } from "@/app/components/execution-status-indicator";
 import {
   Input,
   PanelHeader,
@@ -68,7 +69,7 @@ export function RunHistoryPanel({ width }: { width: number }) {
   const [state, setState] = useState("ALL");
   const { currentWorkspace } = useWorkspace();
   const workspaceId = currentWorkspace?.id ?? "";
-  const { openWorkflowInstance } = useDataDevelopmentWorkbench();
+  const { openWorkflowInstance, activeTab } = useDataDevelopmentWorkbench();
 
   const query = useQuery({
     queryKey: ["data-development", "run-history", workspaceId, state],
@@ -225,17 +226,19 @@ export function RunHistoryPanel({ width }: { width: number }) {
               workflowNamesByCode,
               dataSyncTaskNamesByWorkflowCode,
             );
+            const selected = activeTab?.kind === "workflow-instance" && activeTab.instanceId === item.id;
             return (
               <button
                 key={item.id}
+                aria-pressed={selected}
                 type="button"
                 onClick={() =>
                   openWorkflowInstance(item.id, displayName + " · 运行 #" + item.id)
                 }
                 title={displayName}
-                className="group flex w-full cursor-pointer items-start gap-2 border-b border-[#f0f1f3] px-3 py-2.5 text-left hover:bg-[#f7f8fa]"
+                className={["group flex w-full cursor-pointer items-start gap-2 border-b border-[#f0f1f3] px-3 py-2.5 text-left", selected ? "bg-[#e8eeff]" : "hover:bg-[var(--yak-color-hover)]"].join(" ")}
               >
-                <History size={14} className="mt-0.5 shrink-0 text-[#7a8290]" />
+                <span className="mt-0.5 shrink-0"><ExecutionStatusIndicator status={item.state} label={stateLabel(item.state)} showLabel={false} size={14} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12px] font-medium text-[#30343a]">
                     {displayName}
