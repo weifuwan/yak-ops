@@ -1,9 +1,7 @@
 import {
-  Clock3,
   MessageSquare,
   Search,
   SquarePen,
-  Workflow,
 } from "lucide-react";
 
 type SidebarConversation = {
@@ -90,24 +88,6 @@ export function DataAgentSidebarNavigation({
         >
           <Search size={17} strokeWidth={1.7} className="shrink-0" />
           <span>Search</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeNavigation === "connectors"}
-          className={navItemClass(activeNavigation === "connectors")}
-          onClick={() => onActiveNavigationChange("connectors")}
-        >
-          <Workflow size={17} strokeWidth={1.7} className="shrink-0" />
-          <span>Connectors</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeNavigation === "automations"}
-          className={navItemClass(activeNavigation === "automations")}
-          onClick={() => onActiveNavigationChange("automations")}
-        >
-          <Clock3 size={16} strokeWidth={1.7} className="shrink-0" />
-          <span>Automations</span>
         </button>
       </nav>
 
