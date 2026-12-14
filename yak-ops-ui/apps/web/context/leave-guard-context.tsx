@@ -11,7 +11,7 @@ import {
 import { useBeforeUnload, useBlocker } from "react-router-dom";
 
 interface LeaveGuardContextValue {
-  register: (warning: () => string | undefined) => () => void;
+  register: (warning: (nextPath?: string) => string | undefined) => () => void;
   confirmLeave: () => Promise<boolean>;
 }
 
@@ -19,17 +19,17 @@ const LeaveGuardContext = createContext<LeaveGuardContextValue | null>(null);
 
 /** Coordinates route changes and explicit identity changes without owning any domain form. */
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
-  const warnings = useRef(new Set<() => string | undefined>());
+  const warnings = useRef(new Set<(nextPath?: string) => string | undefined>());
   const pending = useRef<((proceed: boolean) => void) | undefined>();
   const [pendingMessage, setPendingMessage] = useState<string>();
-  const warning = useCallback(() => {
+  const warning = useCallback((nextPath?: string) => {
     for (const read of warnings.current) {
-      const message = read();
+      const message = read(nextPath);
       if (message) return message;
     }
     return undefined;
   }, []);
-  const register = useCallback((read: () => string | undefined) => {
+  const register = useCallback((read: (nextPath?: string) => string | undefined) => {
     warnings.current.add(read);
     return () => {
       warnings.current.delete(read);
@@ -40,7 +40,7 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
       // Authentication recovery must remain possible even when a form cannot be saved.
       nextLocation.pathname !== "/login" &&
       currentLocation.pathname !== nextLocation.pathname &&
-      Boolean(warning()),
+      Boolean(warning(nextLocation.pathname)),
   );
   useBeforeUnload(
     useCallback(
@@ -78,7 +78,7 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
       else blocker.reset();
     }
   };
-  const message = pendingMessage || (blocker.state === "blocked" ? warning() : undefined);
+  const message = pendingMessage || (blocker.state === "blocked" ? warning(blocker.location.pathname) : undefined);
   useEffect(() => {
     if (blocker.state === "blocked" && !message) blocker.proceed();
   }, [blocker, message]);

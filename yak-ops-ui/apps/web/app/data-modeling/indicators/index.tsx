@@ -28,6 +28,7 @@ export default function IndicatorsIndexPage() {
   return (
     <div className="h-full min-h-0">
       <DataIndicatorsWorkbench
+        key={String(currentWorkspace.id)}
         projectCode={String(currentWorkspace.id)}
         activeKind={activeKind}
       />

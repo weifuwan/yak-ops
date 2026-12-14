@@ -9,6 +9,7 @@ import {
 } from "@yak-ops/yak-ui";
 import { Check, ChevronDown, Monitor, Plus } from "lucide-react";
 import { useState } from "react";
+import { useLeaveGuard } from "@/context/leave-guard-context";
 import { useWorkspace } from "@/hooks/use-workspace";
 import WorkspaceCreateDialog from "./workspace-create-dialog";
 
@@ -21,7 +22,11 @@ export default function WorkspaceSwitcher() {
     selectWorkspace,
     refreshWorkspaces,
   } = useWorkspace();
+  const { confirmLeave } = useLeaveGuard();
   const [createOpen, setCreateOpen] = useState(false);
+  const switchWorkspace = async (id: string) => {
+    if (id !== currentWorkspace?.id && await confirmLeave()) selectWorkspace(id);
+  };
   const workspaceName = loading
     ? "加载中…"
     : (currentWorkspace?.name ?? "选择工作空间");
@@ -70,7 +75,7 @@ export default function WorkspaceSwitcher() {
                 return (
                   <DropdownMenuItem
                     key={workspace.id}
-                    onClick={() => selectWorkspace(workspace.id)}
+                    onClick={() => void switchWorkspace(workspace.id)}
                     className={`min-h-12 cursor-pointer gap-2 rounded-sm px-2 py-2 outline-none data-[highlighted]:!bg-white/10 ${selected ? "!bg-white/6" : ""}`}
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-1">

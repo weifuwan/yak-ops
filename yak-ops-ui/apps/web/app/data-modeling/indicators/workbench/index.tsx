@@ -1,7 +1,8 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@yak-ops/yak-ui";
 
+import { useLeaveGuard } from "@/context/leave-guard-context";
 import { getIndicatorApi } from "@/service/data-modeling/indicators";
 import { getDefinition } from "./config/indicator-definitions";
 import { INDICATOR_PAGE_REGISTRY } from "./config/indicator-page-registry";
@@ -31,25 +32,16 @@ export function DataIndicatorsWorkbench({ projectCode, activeKind }: DataIndicat
   const [contextMenuPortalRoot, setContextMenuPortalRoot] = useState<HTMLElement | null>(null);
   const [pendingDelete, setPendingDelete] = useState<IndicatorDeleteTarget | null>(null);
 
-  const visibleTabs = tabs.tabs.filter((tab) => tab.kind === activeKind);
-  const visibleActiveTabKey = visibleTabs.some((tab) => tab.key === tabs.activeTabKey)
-    ? tabs.activeTabKey
-    : visibleTabs[visibleTabs.length - 1]?.key || "";
-  const visibleActiveTab = visibleTabs.find((tab) => tab.key === visibleActiveTabKey) || null;
-  const getVisibleTabKeysToClose = (
-    anchorKey: string,
-    action: "current" | "other" | "left" | "right" | "all",
-  ) => {
-    const index = visibleTabs.findIndex((tab) => tab.key === anchorKey);
-    if (action === "all") return visibleTabs.map((tab) => tab.key);
-    if (index < 0) return [];
-    if (action === "current") return [anchorKey];
-    if (action === "other") return visibleTabs.filter((tab) => tab.key !== anchorKey).map((tab) => tab.key);
-    if (action === "left") return visibleTabs.slice(0, index).map((tab) => tab.key);
-    return visibleTabs.slice(index + 1).map((tab) => tab.key);
-  };
-  const contextTab = visibleTabs.find((tab) => tab.key === tabContextMenu?.tabKey) || null;
-  const contextTabIndex = contextTab ? visibleTabs.findIndex((tab) => tab.key === contextTab.key) : -1;
+  const contextTab = tabs.tabs.find((tab) => tab.key === tabContextMenu?.tabKey) || null;
+  const contextTabIndex = contextTab ? tabs.tabs.findIndex((tab) => tab.key === contextTab.key) : -1;
+
+  const { register } = useLeaveGuard();
+  const hasDirtyTabs = useRef(false);
+  hasDirtyTabs.current = tabs.tabs.some((tab) => tab.dirty);
+  useEffect(() => register((nextPath) => {
+    if (nextPath === "/kimball/indicators" || nextPath?.startsWith("/kimball/indicators/")) return undefined;
+    return hasDirtyTabs.current ? "数据指标中有未保存的修改，离开后将丢失。" : undefined;
+  }), [register]);
 
   useEffect(() => {
     setContextMenuPortalRoot(document.body);
@@ -113,19 +105,19 @@ export function DataIndicatorsWorkbench({ projectCode, activeKind }: DataIndicat
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--yak-color-hover)]">
           <IndicatorTabBar
-            tabs={visibleTabs}
-            activeTabKey={visibleActiveTabKey}
-            activeTab={visibleActiveTab}
+            tabs={tabs.tabs}
+            activeTabKey={tabs.activeTabKey}
+            activeTab={tabs.activeTab}
             onSelect={tabs.setActiveTabKey}
             onClose={tabs.requestCloseTabs}
             onContextMenu={(tabKey, x, y) => setTabContextMenu({ tabKey, x, y })}
-            getTabKeysToClose={getVisibleTabKeysToClose}
+            getTabKeysToClose={tabs.getTabKeysToClose}
           />
           <IndicatorWorkspace
             projectCode={projectCode}
             dwType={dwType}
-            tabs={visibleTabs}
-            activeTabKey={visibleActiveTabKey}
+            tabs={tabs.tabs}
+            activeTabKey={tabs.activeTabKey}
             onEdit={tabs.openEdit}
             onDelete={(kind, record) => setPendingDelete({ kind, record })}
             onSaved={tabs.onSaved}
@@ -147,10 +139,10 @@ export function DataIndicatorsWorkbench({ projectCode, activeKind }: DataIndicat
         portalRoot={contextMenuPortalRoot}
         contextTab={contextTab}
         contextTabIndex={contextTabIndex}
-        tabs={visibleTabs}
+        tabs={tabs.tabs}
         onCloseMenu={() => setTabContextMenu(null)}
         onCloseTabs={tabs.requestCloseTabs}
-        getTabKeysToClose={getVisibleTabKeysToClose}
+        getTabKeysToClose={tabs.getTabKeysToClose}
       />
       <IndicatorTabCloseDialog
         pendingClose={tabs.pendingClose}

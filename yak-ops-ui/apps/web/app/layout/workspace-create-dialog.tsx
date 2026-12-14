@@ -1,5 +1,6 @@
 import { Button, Dialog, DialogContent, DialogTitle, Input, toast } from "@yak-ops/yak-ui";
 import { useState } from "react";
+import { useLeaveGuard } from "@/context/leave-guard-context";
 import { useWorkspace } from "@/hooks/use-workspace";
 
 export default function WorkspaceCreateDialog({
@@ -10,6 +11,7 @@ export default function WorkspaceCreateDialog({
   onClose: () => void;
 }) {
   const { createWorkspace } = useWorkspace();
+  const { confirmLeave } = useLeaveGuard();
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -23,6 +25,7 @@ export default function WorkspaceCreateDialog({
     if (!trimmed || creating) return;
     setCreating(true);
     try {
+      if (!(await confirmLeave())) return;
       const workspace = await createWorkspace({ name: trimmed });
       if (!workspace) return;
       setName("");
