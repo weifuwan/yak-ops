@@ -1,6 +1,5 @@
 import {
   Archive,
-  CircleHelp,
   CalendarClock,
   ListChecks,
   SlidersHorizontal,
@@ -8,11 +7,9 @@ import {
   History,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Sparkles,
   SquareCheckBig,
   SquareCode,
-  Sun,
   Table2,
   type LucideIcon,
 } from "lucide-react";
@@ -128,9 +125,6 @@ export function DevelopmentRail({
       </nav>
 
       <div className="mt-auto flex w-full flex-col items-center">
-        <RailButton label="查看帮助" icon={CircleHelp} />
-        <RailButton label="切换主题" icon={Sun} />
-        <RailButton label="管理" icon={Settings} />
         <RailButton
           label={panelCollapsed ? "展开侧边面板" : "收起侧边面板"}
           icon={panelCollapsed ? PanelLeftOpen : PanelLeftClose}
