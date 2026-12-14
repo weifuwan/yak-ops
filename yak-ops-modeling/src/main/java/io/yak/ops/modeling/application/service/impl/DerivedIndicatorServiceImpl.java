@@ -1,6 +1,8 @@
 package io.yak.ops.modeling.application.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.yak.ops.dao.entity.DimensionTableFieldPO;
+import io.yak.ops.dao.repository.modeling.DimensionTableFieldDao;
 import io.yak.ops.dao.entity.BusinessProcessPO;
 import io.yak.ops.dao.entity.BusinessTypeRelatedDataDomainPO;
 import io.yak.ops.dao.entity.ComposeIndicatorPO;
@@ -30,6 +32,9 @@ import org.springframework.stereotype.Service;
 public class DerivedIndicatorServiceImpl
         extends AbstractVersionedModelingAssetService<DerivativeIndicatorPO, DerivedIndicatorDTO, DerivedIndicatorVO>
         implements DerivedIndicatorService {
+
+    @Resource
+    private DimensionTableFieldDao dimensionTableFieldDao;
 
     @Resource
     private BusinessTypeDao businessTypeDao;
@@ -117,6 +122,10 @@ public class DerivedIndicatorServiceImpl
 
     @Override
     protected void beforeDelete(DerivativeIndicatorPO existing) {
+        if (dimensionTableFieldDao.queryCount(new QueryWrapper<DimensionTableFieldPO>()
+                .eq("indicator_type", "DERIVATIVE").eq("indicator_id", existing.getId())) > 0) {
+            throw new IllegalArgumentException("该指标已被模型字段引用，不能删除");
+        }
         if (modelingAssetDao.queryCount("compose-indicator",
                 new QueryWrapper<ComposeIndicatorPO>().eq("derive_id", existing.getId())) > 0) {
             throw new IllegalArgumentException("该派生指标已被复合指标引用，不能删除");

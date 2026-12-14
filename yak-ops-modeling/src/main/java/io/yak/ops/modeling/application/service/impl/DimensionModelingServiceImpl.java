@@ -16,6 +16,8 @@ import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.DimensionDorisPublishPO;
 import io.yak.ops.dao.entity.DimensionTablePO;
 import io.yak.ops.dao.entity.ModifierPO;
+import io.yak.ops.dao.entity.DerivativeIndicatorPO;
+import io.yak.ops.dao.entity.ComposeIndicatorPO;
 import io.yak.ops.dao.entity.SubjectDomainPO;
 import io.yak.ops.dao.entity.VersionManagementPO;
 import io.yak.ops.dao.entity.enums.DimensionTableTypeEnum;
@@ -72,6 +74,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
     @Resource private UnitStandardDao unitStandardDao;
     @Resource private SubjectDomainDao subjectDomainDao;
     @Resource private ModifierDao modifierDao;
+    @Resource private io.yak.ops.dao.repository.modeling.DerivativeIndicatorDao derivativeIndicatorDao;
+    @Resource private io.yak.ops.dao.repository.modeling.ComposeIndicatorDao composeIndicatorDao;
     @Resource private DimensionTableFieldDao dimensionTableFieldDao;
     @Resource private DimensionDorisPublishDao dimensionDorisPublishDao;
     @Resource private VersionManagementDao versionManagementDao;
@@ -366,6 +370,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         requireTable(tableId);
         if (dto == null) throw new IllegalArgumentException("字段参数不能为空");
         DimensionTableFieldPO po = toFieldPO(dto, tableId);
+        validateIndicatorReference(po, false);
+        ensureIndicatorNotDuplicated(po, null);
         po.setId(null);
         po.setProjectCode(null);
         if (po.getOrdinal() == null) {
@@ -387,6 +393,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         if (existing == null) throw new IllegalArgumentException("维度字段不存在或不属于当前维度表");
 
         DimensionTableFieldPO po = toFieldPO(dto, tableId);
+        validateIndicatorReference(po, sameIndicator(existing, po));
+        ensureIndicatorNotDuplicated(po, fieldId);
         if (po.getOrdinal() == null) {
             po.setOrdinal(existing.getOrdinal());
         }
@@ -416,6 +424,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
 
         Set<String> retainedIds = new HashSet<>();
         int fieldOrdinal = 0;
+        Set<String> indicatorKeys = new HashSet<>();
         if (fields != null) {
             for (DimensionTableFieldDTO dto : fields) {
                 if (dto == null) continue;
@@ -423,6 +432,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                     DimensionTableFieldPO old = existingById.get(dto.getId());
                     if (old == null) throw new IllegalArgumentException("字段ID不属于当前维度表: " + dto.getId());
                     DimensionTableFieldPO po = toFieldPO(dto, tableId);
+                    validateIndicatorReference(po, sameIndicator(old, po));
+                    addIndicatorKey(po, indicatorKeys);
                     po.setOrdinal(dto.getOrdinal() == null ? fieldOrdinal : dto.getOrdinal());
                     fieldOrdinal++;
                     if (!Objects.equals(old.getCodeStdId(), po.getCodeStdId())
@@ -439,6 +450,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                     retainedIds.add(old.getId());
                 } else {
                     DimensionTableFieldPO po = toFieldPO(dto, tableId);
+                    validateIndicatorReference(po, false);
+                    addIndicatorKey(po, indicatorKeys);
                     po.setOrdinal(dto.getOrdinal() == null ? fieldOrdinal : dto.getOrdinal());
                     fieldOrdinal++;
                     po.setId(null);
@@ -925,6 +938,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             if (snapshotField == null) continue;
             snapshotField.setTableId(tableId);
             validateFieldStandardReferences(snapshotField);
+            validateIndicatorReference(snapshotField, true);
             snapshotField.setProjectCode(null);
             if (!notBlank(snapshotField.getId())) {
                 snapshotField.initInsert();
@@ -975,7 +989,10 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             throw new IllegalArgumentException("提交前至少需要配置一个字段");
         }
         Set<String> fieldNames = new HashSet<>();
+        Set<String> indicatorKeys = new HashSet<>();
         for (DimensionTableFieldPO field : fields) {
+            validateIndicatorReference(field, true);
+            addIndicatorKey(field, indicatorKeys);
             if (!notBlank(field.getFieldName())) {
                 throw new IllegalArgumentException("字段英文名称不能为空");
             }
@@ -1031,6 +1048,81 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         return vo;
     }
 
+    private boolean sameIndicator(DimensionTableFieldPO old, DimensionTableFieldPO field) {
+        return Objects.equals(old.getIndicatorId(), field.getIndicatorId())
+                && Objects.equals(old.getIndicatorType(), field.getIndicatorType())
+                && Objects.equals(old.getIndicatorVersion(), field.getIndicatorVersion());
+    }
+
+    private void addIndicatorKey(DimensionTableFieldPO field, Set<String> keys) {
+        if (notBlank(field.getIndicatorId()) && !keys.add(field.getIndicatorType() + ":" + field.getIndicatorId())) {
+            throw new IllegalArgumentException("同一模型不能重复关联指标");
+        }
+    }
+
+    private void ensureIndicatorNotDuplicated(DimensionTableFieldPO field, String fieldId) {
+        if (!notBlank(field.getIndicatorId())) return;
+        QueryWrapper<DimensionTableFieldPO> query = new QueryWrapper<DimensionTableFieldPO>()
+                .eq("table_id", field.getTableId()).eq("indicator_type", field.getIndicatorType())
+                .eq("indicator_id", field.getIndicatorId());
+        if (notBlank(fieldId)) query.ne("id", fieldId);
+        if (dimensionTableFieldDao.queryCount(query) > 0) {
+            throw new IllegalArgumentException("同一模型不能重复关联指标");
+        }
+    }
+
+    private void validateIndicatorReference(DimensionTableFieldPO field, boolean historical) {
+        if (!notBlank(field.getIndicatorId())) {
+            if (notBlank(field.getIndicatorType()) || field.getIndicatorVersion() != null) {
+                throw new IllegalArgumentException("指标关联信息不完整");
+            }
+            field.setIndicatorId(null);
+            field.setIndicatorType(null);
+            return;
+        }
+        DimensionTablePO table = requireTable(field.getTableId());
+        if (table.getTableType() != DimensionTableTypeEnum.SUMMARY
+                && table.getTableType() != DimensionTableTypeEnum.APPLICATION) {
+            throw new IllegalArgumentException("仅汇总表和应用表支持指标关联");
+        }
+        if (field.getFieldType() != io.yak.ops.dao.entity.enums.DimensionFieldTypeEnum.MEASUREMENT) {
+            throw new IllegalArgumentException("指标关联字段必须为度量字段");
+        }
+        if (Boolean.TRUE.equals(field.getPrimaryFlag())) {
+            throw new IllegalArgumentException("指标关联字段不能作为主键");
+        }
+        String versionType;
+        boolean submitted;
+        if ("DERIVATIVE".equals(field.getIndicatorType())) {
+            DerivativeIndicatorPO indicator = derivativeIndicatorDao.queryById(field.getIndicatorId());
+            if (indicator == null) throw new IllegalArgumentException("派生指标不存在或不属于当前项目");
+            submitted = Boolean.TRUE.equals(indicator.getSubmit());
+            versionType = "DERIVATIVE_INDICATOR";
+        } else if ("COMPOSITE".equals(field.getIndicatorType())) {
+            ComposeIndicatorPO indicator = composeIndicatorDao.queryById(field.getIndicatorId());
+            if (indicator == null) throw new IllegalArgumentException("复合指标不存在或不属于当前项目");
+            submitted = Boolean.TRUE.equals(indicator.getSubmit());
+            versionType = "COMPOSE_INDICATOR";
+        } else {
+            throw new IllegalArgumentException("不支持的指标类型");
+        }
+        if (field.getIndicatorVersion() == null || field.getIndicatorVersion() <= 0) {
+            throw new IllegalArgumentException("必须指定已提交的指标版本");
+        }
+        QueryWrapper<VersionManagementPO> query = new QueryWrapper<VersionManagementPO>()
+                .eq("source_table_id", field.getIndicatorId()).eq("version_type", versionType);
+        if (historical) {
+            query.eq("version_number", field.getIndicatorVersion());
+        } else {
+            if (!submitted) throw new IllegalArgumentException("仅允许导入已提交指标");
+            query.orderByDesc("version_number").last("limit 1");
+        }
+        VersionManagementPO version = versionManagementDao.queryOne(query);
+        if (version == null || !Objects.equals(version.getVersionNumber(), field.getIndicatorVersion())) {
+            throw new IllegalArgumentException("指标版本不存在或已变化，请重新选择指标");
+        }
+    }
+
     private void validateFieldStandardReferences(DimensionTableFieldPO field) {
         if (notBlank(field.getFieldStdId()) && fieldStandardDao.queryById(field.getFieldStdId()) == null) {
             throw new IllegalArgumentException("关联字段标准不存在或不属于当前项目");
@@ -1064,6 +1156,9 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 .set("unit_id", po.getUnitId())
                 .set("field_std_id", po.getFieldStdId())
                 .set("code_std_id", po.getCodeStdId())
+                .set("indicator_id", po.getIndicatorId())
+                .set("indicator_type", po.getIndicatorType())
+                .set("indicator_version", po.getIndicatorVersion())
                 .set("update_time", po.getUpdateTime())
                 .set("update_by", po.getUpdateBy());
         dimensionTableFieldDao.update(null, wrapper);

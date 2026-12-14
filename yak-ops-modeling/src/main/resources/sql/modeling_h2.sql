@@ -492,12 +492,16 @@ CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_fields (
   unit_id varchar(32) NULL,
   field_std_id varchar(32) NULL,
   code_std_id varchar(32) NULL,
+  indicator_id varchar(32) NULL,
+  indicator_type varchar(32) NULL,
+  indicator_version integer NULL,
   create_by varchar(100) NULL,
   create_time timestamp NULL,
   update_by varchar(100) NULL,
   update_time timestamp NULL,
   PRIMARY KEY (id)
 );
+CREATE INDEX IF NOT EXISTS idx_yak_dimension_fields_indicator ON t_yak_ops_dimension_table_fields (project_code, indicator_type, indicator_id);
 CREATE INDEX IF NOT EXISTS idx_yak_dimension_fields_1 ON t_yak_ops_dimension_table_fields (project_code, table_id);
 CREATE INDEX IF NOT EXISTS idx_yak_dimension_fields_2 ON t_yak_ops_dimension_table_fields (unit_id);
 CREATE INDEX IF NOT EXISTS idx_yak_dimension_fields_3 ON t_yak_ops_dimension_table_fields (field_std_id);

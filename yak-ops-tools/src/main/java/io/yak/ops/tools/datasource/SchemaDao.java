@@ -210,7 +210,7 @@ public class SchemaDao {
             requireColumns(metadata, connection, "t_yak_ops_dimension_table", "en_short_name");
             requireColumns(metadata, connection, "t_yak_ops_dimension_table_fields",
                     "ordinal", "field_scale", "datetime_precision", "default_value",
-                    "primary_flag", "can_null");
+                    "primary_flag", "can_null", "indicator_id", "indicator_type", "indicator_version");
             requireColumns(metadata, connection, "t_yak_ops_dimension_table_publish",
                     "physical_config", "physical_schema", "table_model", "publish_mode",
                     "publish_remark", "key_fields", "ddl_content");

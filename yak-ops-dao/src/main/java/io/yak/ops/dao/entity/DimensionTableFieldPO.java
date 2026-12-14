@@ -34,4 +34,7 @@ public class DimensionTableFieldPO extends ModelingBasePO {
     private String unitId;
     private String fieldStdId;
     private String codeStdId;
+    private String indicatorId;
+    private String indicatorType;
+    private Integer indicatorVersion;
 }

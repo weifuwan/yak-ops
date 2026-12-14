@@ -49,6 +49,9 @@ class DerivedIndicatorServiceImplTest {
     @Mock
     private SubjectDomainDao subjectDomainDao;
 
+    @Mock
+    private io.yak.ops.dao.repository.modeling.DimensionTableFieldDao dimensionTableFieldDao;
+
     @InjectMocks
     private DerivedIndicatorServiceImpl service;
 

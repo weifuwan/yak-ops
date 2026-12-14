@@ -1,6 +1,8 @@
 package io.yak.ops.modeling.application.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.yak.ops.dao.entity.DimensionTableFieldPO;
+import io.yak.ops.dao.repository.modeling.DimensionTableFieldDao;
 import io.yak.ops.dao.entity.BusinessProcessPO;
 import io.yak.ops.dao.entity.BusinessTypeRelatedDataDomainPO;
 import io.yak.ops.dao.entity.ComposeIndicatorPO;
@@ -38,6 +40,9 @@ public class CompositeIndicatorServiceImpl
             "QUARTER_ON_LAST_QUARTER",
             "YEAR_ON_LAST_YEAR",
             "YEAR_ON_YEAR");
+
+    @Resource
+    private DimensionTableFieldDao dimensionTableFieldDao;
 
     @Resource
     private BusinessTypeDao businessTypeDao;
@@ -114,6 +119,14 @@ public class CompositeIndicatorServiceImpl
     @Override
     protected void beforeUpdate(CompositeIndicatorDTO dto, ComposeIndicatorPO existing) {
         dto.setSubmit(Boolean.FALSE);
+    }
+
+    @Override
+    protected void beforeDelete(ComposeIndicatorPO existing) {
+        if (dimensionTableFieldDao.queryCount(new QueryWrapper<DimensionTableFieldPO>()
+                .eq("indicator_type", "COMPOSITE").eq("indicator_id", existing.getId())) > 0) {
+            throw new IllegalArgumentException("该指标已被模型字段引用，不能删除");
+        }
     }
 
     private void normalize(CompositeIndicatorDTO dto) {

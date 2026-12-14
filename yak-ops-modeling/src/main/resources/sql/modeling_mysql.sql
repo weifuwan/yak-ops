@@ -491,6 +491,9 @@ CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_fields (
   unit_id varchar(32) NULL,
   field_std_id varchar(32) NULL,
   code_std_id varchar(32) NULL,
+  indicator_id varchar(32) NULL,
+  indicator_type varchar(32) NULL,
+  indicator_version integer NULL,
   create_by varchar(100) NULL,
   create_time timestamp NULL,
   update_by varchar(100) NULL,
@@ -499,7 +502,8 @@ CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_fields (
   KEY idx_yak_dimension_fields_1 (project_code, table_id),
   KEY idx_yak_dimension_fields_2 (unit_id),
   KEY idx_yak_dimension_fields_3 (field_std_id),
-  KEY idx_yak_dimension_fields_4 (code_std_id)
+  KEY idx_yak_dimension_fields_4 (code_std_id),
+  KEY idx_yak_dimension_fields_indicator (project_code, indicator_type, indicator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='智能建模-维度表字段元数据';
 
 

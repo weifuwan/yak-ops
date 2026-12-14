@@ -31,6 +31,9 @@ public class DimensionTableFieldDTO {
     private String unitId;
     private String fieldStdId;
     private String codeStdId;
+    private String indicatorId;
+    private String indicatorType;
+    private Integer indicatorVersion;
     private Date createTime;
     private String createBy;
     private Date updateTime;
