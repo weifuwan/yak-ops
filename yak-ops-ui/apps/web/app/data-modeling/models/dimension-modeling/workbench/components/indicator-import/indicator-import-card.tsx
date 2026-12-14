@@ -105,7 +105,7 @@ function IndicatorImportDrawer({ projectCode, fields, allFields, mode, onClose, 
   });
   const close = () => { if (!busy) onClose(); };
   useEffect(() => {
-    const handler = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy && !event.defaultPrevented) onClose(); };
+    const handler = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest("[role=listbox]"))) onClose(); };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [busy, onClose]);
@@ -136,7 +136,7 @@ function IndicatorImportDrawer({ projectCode, fields, allFields, mode, onClose, 
       </header>
       {mode === "import" ? <>
         <nav className="flex shrink-0 gap-5 border-b border-[var(--yak-components-panel-border)] px-4">
-          {(["DERIVATIVE", "COMPOSITE"] as const).map((type) => <button key={type} type="button" aria-pressed={kind === type} onClick={() => { setKind(type); setPage(1); }}
+          {(["DERIVATIVE", "COMPOSITE"] as const).map((type) => <button key={type} type="button" aria-pressed={kind === type} disabled={busy} onClick={() => { setKind(type); setPage(1); }}
             className={"h-9 cursor-pointer border-b-2 text-xs " + (kind === type ? "border-[var(--yak-color-primary)] font-medium text-[var(--yak-color-primary)]" : "border-transparent")}>{type === "DERIVATIVE" ? "派生指标" : "复合指标"}</button>)}
         </nav>
         <div className="grid shrink-0 grid-cols-1 gap-2 px-4 py-3 md:grid-cols-2 xl:grid-cols-3">
@@ -154,7 +154,7 @@ function IndicatorImportDrawer({ projectCode, fields, allFields, mode, onClose, 
         <div className="min-h-0 flex-1 overflow-auto px-4">
           {query.isPending ? <p className="p-8 text-center text-xs">正在加载指标...</p> : query.isError ? <div className="p-8 text-center text-xs">指标加载失败 <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>重试</Button></div> : <table className="w-full min-w-[620px] border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-[#f3f4f6]"><tr>
-              <th className="w-10 p-2"><Checkbox aria-label="选择当前页" checked={selectableRows.length > 0 && selectableRows.every((r) => Boolean(selected[indicatorKey(kind,idOf(r))]))} onCheckedChange={(checked) => selectableRows.forEach((r) => toggle(r, checked === true))}/></th>
+              <th className="w-10 p-2"><Checkbox aria-label="选择当前页" disabled={busy} checked={selectableRows.length > 0 && selectableRows.every((r) => Boolean(selected[indicatorKey(kind,idOf(r))]))} onCheckedChange={(checked) => selectableRows.forEach((r) => toggle(r, checked === true))}/></th>
               <th className="p-2">中文名称</th><th className="p-2">英文缩写</th>
               {kind === "DERIVATIVE" ? <><th className="p-2">原子指标</th><th className="p-2">时间周期</th><th className="p-2">修饰词</th></> : <th className="p-2">计算模式</th>}
               <th className="p-2">状态</th>

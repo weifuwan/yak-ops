@@ -35,6 +35,9 @@ class DimensionTableFieldMappingTest {
         assertFieldColumn(tableInfo, "fieldScale", "field_scale");
         assertFieldColumn(tableInfo, "datetimePrecision", "datetime_precision");
         assertFieldColumn(tableInfo, "defaultValue", "default_value");
+        assertFieldColumn(tableInfo, "indicatorId", "indicator_id");
+        assertFieldColumn(tableInfo, "indicatorType", "indicator_type");
+        assertFieldColumn(tableInfo, "indicatorVersion", "indicator_version");
 
         String sqlSelect = tableInfo.getAllSqlSelect();
         assertNotNull(sqlSelect);

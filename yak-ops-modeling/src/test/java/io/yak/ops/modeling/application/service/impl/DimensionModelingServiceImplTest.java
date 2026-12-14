@@ -107,8 +107,66 @@ class DimensionModelingServiceImplTest {
     @Mock
     private DimensionTreeBuilder dimensionTreeBuilder;
 
+    @Mock
+    private io.yak.ops.dao.repository.modeling.DerivativeIndicatorDao derivativeIndicatorDao;
+
+    @Mock
+    private io.yak.ops.dao.repository.modeling.ComposeIndicatorDao composeIndicatorDao;
+
     @InjectMocks
     private DimensionModelingServiceImpl service;
+
+    @Test
+    void shouldPersistSubmittedIndicatorVersion() {
+        DimensionTablePO table = new DimensionTablePO();
+        table.setTableType(DimensionTableTypeEnum.SUMMARY);
+        when(dimensionTableDao.queryById("table-id")).thenReturn(table);
+        io.yak.ops.dao.entity.DerivativeIndicatorPO indicator = new io.yak.ops.dao.entity.DerivativeIndicatorPO();
+        indicator.setSubmit(true);
+        when(derivativeIndicatorDao.queryById("indicator-id")).thenReturn(indicator);
+        VersionManagementPO version = new VersionManagementPO();
+        version.setVersionNumber(2);
+        when(versionManagementDao.queryOne(any())).thenReturn(version);
+        DimensionTableFieldDTO field = indicatorField();
+        field.setOrdinal(0);
+        var result = service.createField("table-id", field);
+        assertEquals("indicator-id", result.getIndicatorId());
+        assertEquals("DERIVATIVE", result.getIndicatorType());
+        assertEquals(2, result.getIndicatorVersion());
+        verify(dimensionTableFieldDao).insert(any());
+    }
+
+    @Test
+    void shouldRejectDraftIndicator() {
+        DimensionTablePO table = new DimensionTablePO();
+        table.setTableType(DimensionTableTypeEnum.APPLICATION);
+        when(dimensionTableDao.queryById("table-id")).thenReturn(table);
+        io.yak.ops.dao.entity.DerivativeIndicatorPO indicator = new io.yak.ops.dao.entity.DerivativeIndicatorPO();
+        indicator.setSubmit(false);
+        when(derivativeIndicatorDao.queryById("indicator-id")).thenReturn(indicator);
+        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField()));
+        verify(dimensionTableFieldDao, never()).insert(any());
+    }
+
+    @Test
+    void shouldRejectIndicatorInDetailTable() {
+        DimensionTablePO table = new DimensionTablePO();
+        table.setTableType(DimensionTableTypeEnum.DETAIL);
+        when(dimensionTableDao.queryById("table-id")).thenReturn(table);
+        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField()));
+        verify(dimensionTableFieldDao, never()).insert(any());
+    }
+
+    private DimensionTableFieldDTO indicatorField() {
+        DimensionTableFieldDTO field = new DimensionTableFieldDTO();
+        field.setFieldName("visit_cnt");
+        field.setDataType(DimensionDataTypeEnum.BIGINT);
+        field.setFieldType(io.yak.ops.dao.entity.enums.DimensionFieldTypeEnum.MEASUREMENT);
+        field.setIndicatorId("indicator-id");
+        field.setIndicatorType("DERIVATIVE");
+        field.setIndicatorVersion(2);
+        return field;
+    }
 
     @Test
     void shouldRejectDimensionTableTypeNotSupportedByWarehouseLayer() {
