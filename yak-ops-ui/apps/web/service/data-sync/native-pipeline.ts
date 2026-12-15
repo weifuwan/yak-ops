@@ -153,8 +153,16 @@ function parsePostgresDatabaseRouteSource(value: unknown): string | undefined {
 
 function parsePostgresDatabaseSinkPattern(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const match = /^([A-Za-z0-9_$-]+)_\$1\.\$2$/.exec(value);
-  return match?.[1];
+  const encodedSchema = /^([A-Za-z0-9_$-]+)_\$1\.\$2$/.exec(value);
+  const preservedSchema = /^([A-Za-z0-9_$-]+)\.\$1\.\$2$/.exec(value);
+  return encodedSchema?.[1] || preservedSchema?.[1];
+}
+
+function isPostgresDataSourceType(value?: string): boolean {
+  const normalized = String(value || "").trim().toUpperCase();
+  return normalized === "POSTGRE_SQL"
+    || normalized === "POSTGRESQL"
+    || normalized === "POSTGRES";
 }
 
 function sourceTablePathForConnector(value: string, connector: string): boolean {
@@ -535,6 +543,7 @@ export function setPipelineDatabaseScope(
   sourceDatabase: string,
   targetDatabase = "",
   sourceConnector: PipelineSourceConnector = "mysql",
+  targetDatabaseType?: string,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   delete next.source["tables.exclude"];
@@ -543,7 +552,11 @@ export function setPipelineDatabaseScope(
     delete next.source["scan.incremental.snapshot.chunk.key-column"];
     next.route = [{
       "source-table": sourceDatabase + ".(.*).(.*)",
-      "sink-table": targetDatabase ? targetDatabase + "_$1.$2" : "",
+      "sink-table": targetDatabase
+        ? isPostgresDataSourceType(targetDatabaseType)
+          ? targetDatabase + ".$1.$2"
+          : targetDatabase + "_$1.$2"
+        : "",
     }];
   } else {
     const sourcePattern = databaseTablePattern(sourceDatabase);
@@ -731,6 +744,7 @@ export function removePipelineSourceTable(
 export function setPipelineSinkDatabase(
   definition: PipelineDefinition,
   database: string,
+  targetDatabaseType?: string,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   next.route = next.route.map((route) => {
@@ -744,7 +758,11 @@ export function setPipelineSinkDatabase(
     if (parsePostgresDatabaseRouteSource(route["source-table"])) {
       const next = {
         ...route,
-        "sink-table": database ? database + "_$1.$2" : "",
+        "sink-table": database
+          ? isPostgresDataSourceType(targetDatabaseType)
+            ? database + ".$1.$2"
+            : database + "_$1.$2"
+          : "",
       } as PipelineDefinition["route"][number];
       delete next["replace-symbol"];
       return next;
@@ -752,10 +770,14 @@ export function setPipelineSinkDatabase(
     const source = parseTablePath(route["source-table"]);
     const currentTarget = parseTablePath(route["sink-table"]);
     const table = currentTarget?.table || source?.table || "";
-    const targetDatabase = source?.schema ? database + "_" + source.schema : database;
+    const postgresTarget = isPostgresDataSourceType(targetDatabaseType);
+    const targetDatabase = source?.schema && !postgresTarget ? database + "_" + source.schema : database;
+    const targetPath = source?.schema && postgresTarget
+      ? database + "." + source.schema + "." + table
+      : targetDatabase + "." + table;
     return {
       ...route,
-      "sink-table": targetDatabase && table ? targetDatabase + "." + table : "",
+      "sink-table": database && table ? targetPath : "",
     };
   });
   return next;
@@ -766,15 +788,19 @@ export function setPipelineTargetTableName(
   source: PipelineTable,
   database: string,
   table: string,
+  targetDatabaseType?: string,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   const sourcePath = tablePath(source);
   const route = next.route.find((item) => item["source-table"] === sourcePath);
   if (!route) throw new Error("来源表映射不存在");
   const targetTable = table.trim();
-  const targetDatabase = source.schema ? database + "_" + source.schema : database;
-  route["sink-table"] = targetDatabase && targetTable
-    ? targetDatabase + "." + targetTable
+  const postgresTarget = isPostgresDataSourceType(targetDatabaseType);
+  const targetDatabase = source.schema && !postgresTarget ? database + "_" + source.schema : database;
+  route["sink-table"] = database && targetTable
+    ? source.schema && postgresTarget
+      ? database + "." + source.schema + "." + targetTable
+      : targetDatabase + "." + targetTable
     : "";
   return next;
 }
