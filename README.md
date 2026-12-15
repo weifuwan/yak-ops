@@ -140,8 +140,8 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 - [GitHub Repository](https://github.com/weifuwan/yak-ops)
 - [GitHub Issues](https://github.com/weifuwan/yak-ops/issues)
 
-- <img width="1920" height="945" alt="数据同步-多表同步" src="https://github.com/user-attachments/assets/6738e184-0c47-4f59-b1c4-e5b3fffcc048" />
-- <img width="1920" height="945" alt="数据同步-高级属性" src="https://github.com/user-attachments/assets/1e596ccc-2720-4c02-872e-055899f6e396" />
+<img width="1920" height="945" alt="数据同步-多表同步" src="https://github.com/user-attachments/assets/6738e184-0c47-4f59-b1c4-e5b3fffcc048" />
+<img width="1920" height="945" alt="数据同步-高级属性" src="https://github.com/user-attachments/assets/1e596ccc-2720-4c02-872e-055899f6e396" />
 <img width="1920" height="945" alt="数据源选择" src="https://github.com/user-attachments/assets/5df5e2d7-653c-42b0-8a27-85fb58860cbb" />
 <img width="1920" height="945" alt="新建文件" src="https://github.com/user-attachments/assets/38221792-ef16-4f18-8394-1bcaff0c5093" />
 <img width="1920" height="945" alt="补数中心" src="https://github.com/user-attachments/assets/2fca94cd-a599-458d-b6ff-388f55c9421d" />
@@ -154,7 +154,7 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 <img width="1920" height="945" alt="image" src="https://github.com/user-attachments/assets/2d1f8bf3-98f8-4ff3-94fa-7cac3d708074" />
 <img width="1920" height="945" alt="http节点" src="https://github.com/user-attachments/assets/2a698c27-4762-41b2-af8f-543c741246f0" />
 <img width="1920" height="945" alt="java节点" src="https://github.com/user-attachments/assets/7b9a9f18-857e-48bd-875b-cc4994d2480f" />
-![Uploading 业务分类.png…]()
+
 
 
 
