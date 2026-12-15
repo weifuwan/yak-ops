@@ -69,7 +69,7 @@ public final class PostgreSqlCatalog extends AbstractJdbcCatalog {
             case Types.BOOLEAN:
                 return DataTypes.BOOLEAN();
             case Types.BIT:
-                return length <= 1 ? DataTypes.BOOLEAN() : DataTypes.BINARY(length);
+                return length <= 1 ? DataTypes.BOOLEAN() : DataTypes.BYTES();
             case Types.TINYINT:
             case Types.SMALLINT:
                 return DataTypes.SMALLINT();
