@@ -443,9 +443,11 @@ public final class PipelineValidator {
             return false;
         }
         String expectedSource = sourcePattern.substring(0, separator) + ".(.*).(.*)";
+        boolean databaseEncodedSink = routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2");
+        boolean schemaPreservingSink = routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2");
         return expectedSource.equals(routeSource)
-                && (routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
-                        || routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2"))
+                && (databaseEncodedSink
+                        || ("jdbc".equalsIgnoreCase(text(sink, "type")) && schemaPreservingSink))
                 && route.path("replace-symbol").isMissingNode();
     }
 
