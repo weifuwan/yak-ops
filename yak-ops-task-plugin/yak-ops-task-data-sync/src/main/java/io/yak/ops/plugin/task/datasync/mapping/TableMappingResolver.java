@@ -51,6 +51,7 @@ public final class TableMappingResolver {
         return sourceParts.length == 3
                 && sourceParts[1].equals("(.*)")
                 && sourceParts[2].equals("(.*)")
-                && sink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2");
+                && (sink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
+                        || sink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2"));
     }
 }
