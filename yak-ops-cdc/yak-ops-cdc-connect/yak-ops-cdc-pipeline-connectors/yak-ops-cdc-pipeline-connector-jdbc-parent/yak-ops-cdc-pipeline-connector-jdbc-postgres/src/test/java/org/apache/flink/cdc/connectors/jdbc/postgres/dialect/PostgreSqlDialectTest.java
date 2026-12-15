@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,7 +41,7 @@ class PostgreSqlDialectTest {
         assertTrue(ddl.contains("\"created_at\" TIMESTAMP(3) WITH TIME ZONE"), ddl);
         assertTrue(ddl.contains("\"payload\" TEXT"), ddl);
         assertTrue(ddl.contains("PRIMARY KEY (\"id\")"), ddl);
-        assertTrue(!ddl.contains("target_db"), ddl);
+        assertFalse(ddl.contains("target_db"), ddl);
     }
 
     @Test
@@ -98,7 +99,7 @@ class PostgreSqlDialectTest {
     void usesExplicitSchemaForThreePartTableIdsAndEscapesIdentifiers() {
         TableId table = TableId.tableId("target_db", "sales", "Order\"Detail");
 
-        assertEquals("\"sales\".\"Order\"\"Detail\"", DIALECT.quoteIdentifier("Order\"Detail").replace("\"Order\"\"Detail\"", "\"Order\"\"Detail\""));
+        assertEquals("\"Order\"\"Detail\"", DIALECT.quoteIdentifier("Order\"Detail"));
         assertTrue(DIALECT.getDeleteStatement(
                 table,
                 Schema.newBuilder()
