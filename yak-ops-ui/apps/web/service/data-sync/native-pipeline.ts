@@ -976,10 +976,13 @@ export function validatePipelineDefinition(
       throw new Error("整库同步必须配置一条整库路由");
     }
     const route = definition.route[0];
+    const schemaPreservingSink = typeof route?.["sink-table"] === "string"
+      && /^[A-Za-z0-9_$-]+\\.\\$1\\.\\$2$/.test(route["sink-table"]);
     const validDatabaseRoute = postgresDatabasePattern
       ? object(route) &&
         parsePostgresDatabaseRouteSource(route["source-table"]) === databasePattern &&
         Boolean(parsePostgresDatabaseSinkPattern(route["sink-table"])) &&
+        (!schemaPreservingSink || sink.type === "jdbc") &&
         route["replace-symbol"] === undefined
       : object(route) &&
         route["source-table"] === tables[0] &&
