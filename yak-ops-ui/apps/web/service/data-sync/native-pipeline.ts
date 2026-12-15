@@ -977,7 +977,7 @@ export function validatePipelineDefinition(
     }
     const route = definition.route[0];
     const schemaPreservingSink = typeof route?.["sink-table"] === "string"
-      && /^[A-Za-z0-9_$-]+\\.\\$1\\.\\$2$/.test(route["sink-table"]);
+      && /^[A-Za-z0-9_$-]+\.\$1\.\$2$/.test(route["sink-table"]);
     const validDatabaseRoute = postgresDatabasePattern
       ? object(route) &&
         parsePostgresDatabaseRouteSource(route["source-table"]) === databasePattern &&
