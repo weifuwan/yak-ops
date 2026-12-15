@@ -443,7 +443,8 @@ public final class PipelineValidator {
         }
         String expectedSource = sourcePattern.substring(0, separator) + ".(.*).(.*)";
         return expectedSource.equals(routeSource)
-                && routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
+                && (routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
+                        || routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2"))
                 && route.path("replace-symbol").isMissingNode();
     }
 
