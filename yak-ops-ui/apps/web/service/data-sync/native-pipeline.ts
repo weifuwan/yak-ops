@@ -79,7 +79,7 @@ export type PipelineTransformKey = "projection" | "filter" | "primary-keys";
 
 
 const TABLE_PATH = /^[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+){1,2}$/;
-const SINK_TABLE_PATH = /^[A-Za-z0-9_$-]+\.[A-Za-z0-9_$-]+$/;
+const SINK_TABLE_PATH = /^[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+){1,2}$/;
 const DATABASE_NAME = /^[A-Za-z0-9_$-]+$/;
 const DATABASE_PATTERN = /^([A-Za-z0-9_$-]+)\.\\\.\*$/;
 const DATABASE_SINK_PATTERN = /^([A-Za-z0-9_$-]+)\.<>$/;
@@ -995,7 +995,7 @@ export function validatePipelineDefinition(
         throw new Error("来源表映射必须与已选来源表一一对应");
       }
       if (typeof routeTarget !== "string" || !SINK_TABLE_PATH.test(routeTarget)) {
-        throw new Error("请配置有效的目标表映射");
+        throw new Error("请配置有效的目标表映射（database.table 或 database.schema.table）");
       }
       if (routedTargets.has(routeTarget)) {
         throw new Error("不同来源表不能映射到同一目标表");
