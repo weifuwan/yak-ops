@@ -27,7 +27,10 @@
 </p>
 
 ---
-
+- 官网地址：http://103.236.89.231:9001/
+- 线上demo: http://103.236.89.231:12345/yak-ops/login
+- 账号密码: admin/yak-ops123
+- 
 Yak Ops is an open-source DataOps platform designed to simplify the entire data engineering lifecycle.
 
 Built upon and extended from **Apache DolphinScheduler** and **Apache Flink CDC**, Yak Ops brings data integration, development, workflow orchestration, data modeling, and operations together in a unified workspace, featuring a completely redesigned frontend and an independent product experience.
