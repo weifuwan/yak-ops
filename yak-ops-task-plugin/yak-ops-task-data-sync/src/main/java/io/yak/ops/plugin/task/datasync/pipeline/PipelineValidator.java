@@ -209,7 +209,7 @@ public final class PipelineValidator {
                     throw new IllegalArgumentException(
                             "route[" + index + "].source-table must uniquely reference source.tables");
                 }
-                if (!isSinkTablePath(routeTarget)) {
+                if (!isSinkTablePath(routeTarget, text(sink, "type"))) {
                     throw new IllegalArgumentException(
                             "route[" + index + "].sink-table: expected database.table or database.schema.table");
                 }
@@ -416,8 +416,9 @@ public final class PipelineValidator {
         return isTwoPartTablePath(value);
     }
 
-    private static boolean isSinkTablePath(String value) {
-        return isTwoPartTablePath(value) || isThreePartTablePath(value);
+    private static boolean isSinkTablePath(String value, String sinkConnector) {
+        return isTwoPartTablePath(value)
+                || ("jdbc".equalsIgnoreCase(sinkConnector) && isThreePartTablePath(value));
     }
 
     private static boolean isTwoPartTablePath(String value) {
