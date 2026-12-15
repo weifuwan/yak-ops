@@ -1,0 +1,2 @@
+# PostgreSQL JDBC Sink dialect provider
+org.apache.flink.cdc.connectors.jdbc.postgres.factory.PostgreSqlJdbcDialectFactory
