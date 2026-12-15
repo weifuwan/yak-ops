@@ -269,6 +269,26 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void buildsPostgresJdbcSinkWithPostgresDriverFromDatasourceConfiguration() throws Exception {
+        TaskExecutionContext ctx = context();
+        DataSourceParameters target = (DataSourceParameters) ctx.getResourceParametersHelper()
+                .getResourceParameters(ResourceType.DATASOURCE, 2);
+        target.setType(DbType.POSTGRESQL);
+        target.setConnectionParams(JSONUtils.toJsonString(java.util.Map.of(
+                "jdbcUrl", "jdbc:postgresql://127.0.0.1:5432/dst_db",
+                "database", "dst_db",
+                "user", "writer",
+                "password", "secret_target")));
+
+        String yaml = new PipelineBuilder().build(ctx, DataSyncParametersTest.valid());
+        new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
+        JsonNode sink = YAML.readTree(yaml).path("sink");
+
+        assertEquals("jdbc:postgresql://127.0.0.1:5432/dst_db", sink.path("url").asText());
+        assertEquals("org.postgresql.Driver", sink.path("driver-class-name").asText());
+    }
+
+    @Test
     void buildsDorisStreamingSinkFromDatasourceConfiguration() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink"))
