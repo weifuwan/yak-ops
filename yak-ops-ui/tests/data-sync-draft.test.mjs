@@ -165,6 +165,35 @@ test("builds a PostgreSQL database-wide route with schema-specific target databa
   assert.equal(sourceConnectorForDataSourceType("POSTGRE_SQL"), "postgres");
 });
 
+test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const databaseDefinition = setPipelineDatabaseScope(
+    definition,
+    "src_db",
+    "dst_db",
+    "postgres",
+    "POSTGRE_SQL",
+  );
+
+  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db.$1.$2");
+  assert.deepEqual(pipelineDatabaseRoute(databaseDefinition), {
+    sourceDatabase: "src_db",
+    targetDatabase: "dst_db",
+    schemaAware: true,
+  });
+  validatePipelineDefinition(databaseDefinition, "DATABASE");
+
+  const changedTarget = setPipelineSinkDatabase(
+    databaseDefinition,
+    "next_db",
+    "POSTGRESQL",
+  );
+  assert.equal(changedTarget.route[0]["sink-table"], "next_db.$1.$2");
+});
+
 test("persists and validates excluded MySQL tables for database sync", () => {
   const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "mysql");
   const databaseDefinition = setPipelineDatabaseScope(
