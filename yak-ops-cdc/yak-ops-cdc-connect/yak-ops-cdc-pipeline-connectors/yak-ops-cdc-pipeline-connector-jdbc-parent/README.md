@@ -86,8 +86,9 @@ The target database must exist before first execution. Target table creation is
 handled by `JdbcMetadataApplier` when a `CreateTableEvent` is applied and the
 database user has DDL permissions. Existing target tables are not automatically
 rewritten by `CREATE TABLE IF NOT EXISTS`. PostgreSQL targets use the selected
-database and default to the `public` schema. PostgreSQL upsert and delete
-operations require a primary key.
+database and default to the `public` schema. A three-part
+`database.schema.table` route preserves an explicit target schema; that schema
+must already exist. PostgreSQL upsert and delete operations require a primary key.
 
 Build from repository root (without running tests):
 
