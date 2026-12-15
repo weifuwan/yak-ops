@@ -16,14 +16,14 @@
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-cdc-pipeline-connector-jdbc-core</artifactId>
-            <version>\${project.version}</version>
+            <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>\${postgresql.driver.version}</version>
+            <version>${postgresql.driver.version}</version>
         </dependency>
 
         <dependency>
