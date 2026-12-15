@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.connector.sink.JdbcSinkProvider;
 import io.yak.ops.spi.enums.DbType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -99,4 +100,10 @@ class ConnectorRegistryTest {
         parameters.setType(type);
         return parameters;
     }
+    @Test
+    void advertisesPostgresAsAJdbcSink() {
+        assertTrue(registry.supportedSinkTypes().contains("POSTGRESQL"));
+        assertTrue(registry.sink(DbType.POSTGRESQL, "jdbc") instanceof JdbcSinkProvider);
+    }
+
 }
