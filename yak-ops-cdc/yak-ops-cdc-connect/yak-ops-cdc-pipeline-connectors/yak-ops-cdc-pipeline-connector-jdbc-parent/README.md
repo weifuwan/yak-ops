@@ -2,7 +2,7 @@
 
 The JDBC pipeline sink follows Flink CDC's `DataSink` / `MetadataApplier` contract
 and reuses Flink JDBC Connector 3.3.0-1.20 for statement execution, batching,
-flush and retry. The first database-specific implementation is MySQL.
+flush and retry. MySQL and PostgreSQL are supported as JDBC Sink targets.
 
 ## Modules
 
@@ -10,6 +10,8 @@ flush and retry. The first database-specific implementation is MySQL.
   JDBC dialect SPI, catalog API, output-format builder and row converter.
 - `yak-ops-cdc-pipeline-connector-jdbc-mysql`: MySQL dialect, catalog, type mapping,
   SQL generation and dialect provider.
+- `yak-ops-cdc-pipeline-connector-jdbc-postgres`: PostgreSQL dialect, catalog,
+  type mapping, SQL generation, timezone-aware row converter and JDBC driver.
 - `yak-ops-cdc-pipeline-connector-jdbc-source`: bounded JDBC Pipeline Source factory,
   source wrapper and its Factory service declaration.
 - `yak-ops-cdc-pipeline-connector-jdbc`: shaded JDBC Sink/runtime assembly.
@@ -47,11 +49,15 @@ SchemaChangeEvent -> JdbcMetadataApplier -> JdbcCatalog -> JdbcDialect (DDL SQL)
 - `JdbcDialect` generates SQL but does not open connections. `JdbcCatalog`
   owns metadata lookup and DDL execution; `getTableSchema()` reads the target
   schema using JDBC metadata. MySQL Connector/J's `databaseTerm` determines
-  whether the target database is passed as the catalog or the schema.
+  whether the target database is passed as the catalog or the schema. PostgreSQL
+  uses the database selected by the JDBC URL and the `public` schema for the
+  editor's current `database.table` route format; an explicit three-part route
+  can preserve a target schema.
 - `JdbcRowConverter` is provided by each dialect and binds typed CDC row
   values and typed SQL NULLs to JDBC statement parameters. MySQL has a converter
-  for local-zoned TIMESTAMP JDBC binding. `jdbc.properties.*` is forwarded to
-  the DML connection pool.
+  for local-zoned TIMESTAMP JDBC binding; PostgreSQL binds timezone-aware values
+  as JDBC `OffsetDateTime`. `jdbc.properties.*` is forwarded to the DML
+  connection pool.
 - `BatchedStatementExecutor` reduces changes by primary key. If the Upsert
   batch succeeds and the Delete batch fails, the retry resumes at the failed
   stage instead of submitting the successful Upsert batch again.
@@ -79,19 +85,21 @@ Example: [mysql-to-mysql.yaml](examples/mysql-to-mysql.yaml).
 The target database must exist before first execution. Target table creation is
 handled by `JdbcMetadataApplier` when a `CreateTableEvent` is applied and the
 database user has DDL permissions. Existing target tables are not automatically
-rewritten by `CREATE TABLE IF NOT EXISTS`.
+rewritten by `CREATE TABLE IF NOT EXISTS`. PostgreSQL targets use the selected
+database and default to the `public` schema. PostgreSQL upsert and delete
+operations require a primary key.
 
 Build from repository root (without running tests):
 
 ```bash
-bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql -am -DskipTests compile
+bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am -DskipTests compile
 ```
 
 Run the targeted JDBC tests manually (they are intentionally excluded from the
 normal backend CI):
 
 ```bash
-bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest -Dsurefire.failIfNoSpecifiedTests=false test
+bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,PostgreSqlCatalogTest,PostgreSqlJdbcDialectFactoryTest,PostgreSqlDialectTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 To include the live MySQL catalog test, first load
