@@ -131,6 +131,28 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void preservesSourceSchemaWhenPostgresIsTheSink() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ((ObjectNode) definition.path("source"))
+                .put("type", "postgres")
+                .put("tables", "src_db.\\\\.*.\\\\.*");
+        ((ObjectNode) definition.path("sink")).put("type", "jdbc");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.(.*).(.*)")
+                .put("sink-table", "dst_db.$1.$2");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+        TableMapping mapping = parameters.getTableMappings().get(0);
+        assertTrue(mapping.isSchemaScope());
+        assertEquals("dst_db.sales.orders", mapping.resolveSinkTable("src_db.sales.orders"));
+        assertTrue(mapping.matchesSinkTable("dst_db.sales.orders"));
+        assertEquals("src_db.sales.orders", mapping.resolveSourceTable("dst_db.sales.orders"));
+    }
+
+    @Test
     void acceptsExcludedTablesForMysqlDatabaseScope() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
