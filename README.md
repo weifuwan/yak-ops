@@ -138,6 +138,5 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 - [GitHub Issues](https://github.com/weifuwan/yak-ops/issues)
 
 ---
-
-<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/a5bc11a2-7aee-47d4-bfcc-d44a5cd1f27d" />
+<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/7b610eb5-5e1b-4942-a8e2-54490b5d650e" />
 
