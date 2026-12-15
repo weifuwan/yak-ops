@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
+MAX_PROPOSALS = 50
 
 SESSION_DIR = Path(
     os.environ.get(
@@ -87,7 +88,7 @@ def persist(session: Any) -> bool:
             if isinstance(proposal, dict)
         ]
         if proposals:
-            meta["proposals"] = proposals[-50:]
+            meta["proposals"] = proposals[-MAX_PROPOSALS:]
         turn = getattr(session, "turn", None)
         if turn is not None:
             meta["activeTurn"] = {

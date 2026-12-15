@@ -23,7 +23,7 @@ class FormProposalTests(unittest.TestCase):
         chunk = asyncio.run(
             self.tool.call(
                 summary="将目标表改为 dst_db.orders",
-                patch=[{"path": "/sink/table", "value": "dst_db.orders"}],
+                patch=[{"path": "/route/0/sink-table", "value": "dst_db.orders"}],
                 warnings=["需要确认目标库权限"],
             )
         )
@@ -81,11 +81,32 @@ class FormProposalTests(unittest.TestCase):
         self.assertNotEqual(chunk.state, ToolResultState.ERROR)
         self.assertEqual(len(self.proposals), 1)
 
+    def test_rejects_non_numeric_wildcard_and_duplicate_paths(self) -> None:
+        non_numeric = asyncio.run(
+            self.tool.call(
+                summary="bad",
+                patch=[{"path": "/route/foo/sink-table", "value": "dst_db.orders"}],
+            )
+        )
+        duplicate = asyncio.run(
+            self.tool.call(
+                summary="bad",
+                patch=[
+                    {"path": "/sink/type", "value": "jdbc"},
+                    {"path": "/sink/type", "value": "doris"},
+                ],
+            )
+        )
+
+        self.assertEqual(non_numeric.state, ToolResultState.ERROR)
+        self.assertEqual(duplicate.state, ToolResultState.ERROR)
+        self.assertEqual(self.proposals, [])
+
     def test_rejects_too_large_patch(self) -> None:
         chunk = asyncio.run(
             self.tool.call(
                 summary="large",
-                patch=[{"path": "/sink/table", "value": "x" * (self.form.max_patch_bytes + 1)}],
+                patch=[{"path": "/sink/type", "value": "x" * (self.form.max_patch_bytes + 1)}],
             )
         )
 

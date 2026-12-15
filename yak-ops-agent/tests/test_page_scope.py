@@ -30,13 +30,24 @@ def _task() -> str:
     )
 
 
-def _fake_execute(op, auth, values, project_code):
+def _fake_execute(op, auth, values, project_code, **kwargs):
     if op["id"] == "get_sync_task":
         return _task()
     if op["id"] == "get_sync_instance_detail":
         instance_id = int(values["instance_id"])
         return json.dumps({"definitionId": "42" if instance_id == 7 else "99"})
     raise AssertionError(f"unexpected operation {op['id']}")
+
+
+def _preview_parameters(source_id: str = "1", sink_id: str = "2") -> str:
+    return json.dumps(
+        {
+            "definition": {
+                "source": {"datasource-id": source_id},
+                "sink": {"datasource-id": sink_id},
+            }
+        }
+    )
 
 
 def _datasource_guard() -> PageToolGuard:
@@ -95,8 +106,30 @@ class PageScopeTests(unittest.TestCase):
         with self.assertRaises(PageScopeViolation):
             self._validate(guard, "get_data_source", {"data_source_id": 3})
 
-    def test_task_page_allows_preview_without_an_object_id(self) -> None:
-        self._validate(_task_guard(), "preview_sync_task", {"parameters_json": "{}"})
+    def test_task_page_allows_preview_for_related_datasources(self) -> None:
+        values = {"parameters_json": _preview_parameters()}
+
+        self.assertEqual(self._validate(_task_guard(), "preview_sync_task", values), values)
+
+    def test_task_page_rejects_preview_of_unrelated_datasource(self) -> None:
+        guard = _task_guard()
+
+        with self.assertRaises(PageScopeViolation):
+            self._validate(
+                guard,
+                "preview_sync_task",
+                {"parameters_json": _preview_parameters(source_id="3")},
+            )
+        with self.assertRaises(PageScopeViolation):
+            self._validate(
+                guard,
+                "preview_sync_task",
+                {"parameters_json": _preview_parameters(sink_id="3")},
+            )
+        with self.assertRaises(PageScopeViolation):
+            self._validate(guard, "preview_sync_task", {"parameters_json": "not-json"})
+        with self.assertRaises(PageScopeViolation):
+            self._validate(guard, "preview_sync_task", {"parameters_json": "{}"})
 
     def test_operation_tool_is_wrapped_by_the_guard(self) -> None:
         page = get_page_registry().require("data-sync.task.detail")

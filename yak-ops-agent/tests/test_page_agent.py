@@ -73,6 +73,11 @@ class PageAgentTests(unittest.TestCase):
         self.assertNotIn("read_workspace_file", names)
         self.assertEqual(agent.react_config.max_iters, 10)
 
+        prompt = asyncio.run(agent._get_system_prompt())
+        self.assertNotIn("数据同步领域", prompt)
+        self.assertNotIn("先加载技能 `data-sync-create`", prompt)
+        self.assertIn("未接入技能加载、长期记忆和工作区文件工具", prompt)
+
     def test_editor_page_exposes_proposal_but_no_write_tools(self) -> None:
         proposals: list[dict] = []
         agent = self._build(
@@ -93,6 +98,7 @@ class PageAgentTests(unittest.TestCase):
         self.assertIn("propose_form_patch", names)
         self.assertTrue(_WRITE_TOOLS.isdisjoint(names))
         self.assertIn("同步任务编辑页助手", prompt)
+        self.assertNotIn("数据同步领域", prompt)
         self.assertEqual(proposals, [])
 
     def test_page_agent_disables_workspace_memory(self) -> None:

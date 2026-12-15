@@ -176,6 +176,22 @@ class PageSessionTests(unittest.TestCase):
         with self.assertRaises(SessionStateInvalid):
             session_service.load_session(session.sid, identity, _settings())
 
+    def test_corrupt_page_context_without_context_key_never_falls_back(self) -> None:
+        identity = _identity()
+        session, _ = asyncio.run(
+            session_service.resolve_page_session(identity, _settings(), _context())
+        )
+        meta = persistence.read_meta(session.sid)
+        meta["pageContext"] = {"page": "broken"}
+        meta.pop("contextKey", None)
+        persistence.write_atomic(
+            persistence.meta_path(session.sid), json.dumps(meta, ensure_ascii=False)
+        )
+        SESSIONS.clear()
+
+        with self.assertRaises(SessionStateInvalid):
+            session_service.load_session(session.sid, identity, _settings())
+
     def test_legacy_session_has_no_page_context(self) -> None:
         session = session_service.create_session("legacy", _identity(), _settings())
 

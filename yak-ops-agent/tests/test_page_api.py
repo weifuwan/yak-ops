@@ -127,6 +127,80 @@ class PageSessionApiTests(unittest.TestCase):
 
         self.assertEqual(result["proposal"]["status"], "applied")
 
+    def test_resolve_proposal_on_disk_session_avoids_agent_rebuild(self) -> None:
+        body = server.CreateSessionBody(
+            page="data-sync.task.editor",
+            objectType="data-sync-task",
+            objectId="42",
+            objectName="orders_sync",
+            tab="sink",
+        )
+        created = self._call(body)
+        session = SESSIONS[created["sessionId"]]
+        session.proposals.append(
+            {
+                "proposalId": "p1",
+                "status": "pending",
+                "expiresAt": "2999-01-01T00:00:00+00:00",
+                "patch": [],
+            }
+        )
+        persistence.persist(session)
+        SESSIONS.clear()
+
+        with (
+            patch.object(server, "_get_settings", return_value=_settings()),
+            patch.object(server, "request_identity", return_value=_identity()),
+            patch.object(
+                server,
+                "load_session",
+                side_effect=AssertionError("proposal resolve must not rebuild the agent"),
+            ),
+        ):
+            result = asyncio.run(
+                server.resolve_proposal_status(
+                    created["sessionId"],
+                    "p1",
+                    server.ProposalStatusBody(status="applied"),
+                    None,
+                )
+            )
+
+        self.assertEqual(result["proposal"]["status"], "applied")
+        restored = persistence.read_meta(created["sessionId"])["proposals"][0]
+        self.assertEqual(restored["status"], "applied")
+
+    def test_status_marks_expired_proposals_on_disk(self) -> None:
+        body = server.CreateSessionBody(
+            page="data-sync.task.editor",
+            objectType="data-sync-task",
+            objectId="42",
+            objectName="orders_sync",
+            tab="sink",
+        )
+        created = self._call(body)
+        session = SESSIONS[created["sessionId"]]
+        session.proposals.append(
+            {
+                "proposalId": "p1",
+                "status": "pending",
+                "expiresAt": "2000-01-01T00:00:00+00:00",
+                "patch": [],
+            }
+        )
+        persistence.persist(session)
+        SESSIONS.clear()
+
+        with (
+            patch.object(server, "_get_settings", return_value=_settings()),
+            patch.object(server, "request_identity", return_value=_identity()),
+        ):
+            status = asyncio.run(server.session_status(created["sessionId"], None))
+
+        self.assertEqual(status["proposals"][0]["status"], "expired")
+        restored = persistence.read_meta(created["sessionId"])["proposals"][0]
+        self.assertEqual(restored["status"], "expired")
+
     def test_object_context_without_page_is_rejected(self) -> None:
         body = server.CreateSessionBody(objectType="datasource", objectId="12")
 

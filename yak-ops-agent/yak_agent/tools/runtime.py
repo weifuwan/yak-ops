@@ -81,6 +81,8 @@ def execute(
     auth: YakAuth,
     values: dict[str, Any],
     project_code: int,
+    *,
+    truncate_output: bool = True,
 ) -> str:
     path = render_path(op, project_code, values)
     query, body = split_params(op, values)
@@ -99,6 +101,8 @@ def execute(
         )
 
     response_cfg = op.get("response") or {}
+    if not truncate_output:
+        return json.dumps(data, ensure_ascii=False, default=str)
     if isinstance(data, dict) and response_cfg.get("truncate_field"):
         field = response_cfg["truncate_field"]
         if isinstance(data.get(field), str):

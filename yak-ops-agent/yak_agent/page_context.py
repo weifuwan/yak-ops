@@ -115,7 +115,8 @@ class FormSpec:
             if pattern is None or len(pattern) != len(segments):
                 continue
             if all(
-                left == "*" or left == right for left, right in zip(pattern, segments, strict=True)
+                (left == "*" and right.isdigit()) or left == right
+                for left, right in zip(pattern, segments, strict=True)
             ):
                 return field
         return None

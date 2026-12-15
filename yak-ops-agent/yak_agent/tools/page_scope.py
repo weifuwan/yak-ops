@@ -27,8 +27,6 @@ class PageToolGuard:
         self._auth = auth
         self._project_code = project_code
         self._operations = {str(op.get("id", "")): op for op in load_operations()}
-        self._task: dict[str, Any] | None = None
-        self._datasource_ids: set[str] | None = None
         self._instance_ok: dict[str, bool] = {}
 
     async def validate(self, op_id: str, values: dict[str, Any]) -> dict[str, Any]:
@@ -63,6 +61,7 @@ class PageToolGuard:
             self._bind(values, "task_code", task_code)
             return
         if op_id == "preview_sync_task":
+            await self._require_preview_datasources(values)
             return
         if op_id in ("get_data_source", "list_data_source_tables", "list_data_source_columns"):
             await self._require_task_datasource(values)
@@ -98,16 +97,32 @@ class PageToolGuard:
                 f"datasource {actual or '<missing>'} is not referenced by the current task"
             )
 
+    async def _require_preview_datasources(self, values: dict[str, Any]) -> None:
+        raw = values.get("parameters_json")
+        try:
+            parameters = json.loads(raw) if isinstance(raw, str) else None
+        except json.JSONDecodeError as ex:
+            raise PageScopeViolation("parameters_json must be valid JSON") from ex
+        if not isinstance(parameters, dict):
+            raise PageScopeViolation("parameters_json must be a JSON object")
+        definition = parameters.get("definition")
+        if not isinstance(definition, dict):
+            raise PageScopeViolation("parameters_json requires a definition object")
+        allowed = await self._task_datasource_ids()
+        for section in ("source", "sink"):
+            endpoint = definition.get(section)
+            value = endpoint.get("datasource-id") if isinstance(endpoint, dict) else None
+            if value is None or str(value) not in allowed:
+                raise PageScopeViolation(
+                    f"{section} datasource {value!r} is not referenced by the current task"
+                )
+
     async def _task_datasource_ids(self) -> set[str]:
-        if self._datasource_ids is None:
-            task = await self._load_task()
-            self._datasource_ids = _collect_datasource_ids(task)
-        return self._datasource_ids
+        task = await self._load_task()
+        return _collect_datasource_ids(task)
 
     async def _load_task(self) -> dict[str, Any]:
-        if self._task is None:
-            self._task = await self._execute("get_sync_task", {"task_code": self._task_code()})
-        return self._task
+        return await self._execute("get_sync_task", {"task_code": self._task_code()})
 
     async def _require_task_instance(self, values: dict[str, Any], key: str) -> None:
         instance_id = values.get(key)
@@ -131,7 +146,14 @@ class PageToolGuard:
         op = self._operations.get(op_id)
         if op is None:
             raise PageScopeViolation(f"unknown operation {op_id!r}")
-        raw = await asyncio.to_thread(execute, op, self._auth, values, self._project_code)
+        raw = await asyncio.to_thread(
+            execute,
+            op,
+            self._auth,
+            values,
+            self._project_code,
+            truncate_output=False,
+        )
         try:
             data = json.loads(raw)
         except (TypeError, ValueError) as ex:
@@ -141,24 +163,24 @@ class PageToolGuard:
         return data
 
 
-def _collect_datasource_ids(value: Any) -> set[str]:
+def _collect_datasource_ids(task: dict[str, Any]) -> set[str]:
+    parameters = task.get("parameters")
+    if isinstance(parameters, str):
+        try:
+            parameters = json.loads(parameters)
+        except json.JSONDecodeError:
+            return set()
+    if not isinstance(parameters, dict):
+        return set()
+    definition = parameters.get("definition")
+    if not isinstance(definition, dict):
+        return set()
     ids: set[str] = set()
-
-    def walk(node: Any) -> None:
-        if isinstance(node, dict):
-            for key, item in node.items():
-                if key in ("datasource-id", "datasourceId"):
-                    ids.add(str(item))
-                else:
-                    walk(item)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-        elif isinstance(node, str) and node.lstrip().startswith(("{", "[")):
-            try:
-                walk(json.loads(node))
-            except json.JSONDecodeError:
-                return
-
-    walk(value)
+    for section in ("source", "sink"):
+        endpoint = definition.get(section)
+        if not isinstance(endpoint, dict):
+            continue
+        value = endpoint.get("datasource-id")
+        if value is not None:
+            ids.add(str(value))
     return ids

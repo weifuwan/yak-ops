@@ -116,12 +116,16 @@ def _validate_patch(
         return "patch must be a non-empty array"
     if len(patch) > form.max_items:
         return f"patch has too many items (max {form.max_items})"
+    seen_paths: set[str] = set()
     for item in patch:
         if not isinstance(item, dict):
             return "each patch item must be an object"
         path = item.get("path")
         if not isinstance(path, str) or not path.startswith("/"):
             return "each patch item needs a JSON Pointer path"
+        if path in seen_paths:
+            return f"duplicate patch path {path!r}"
+        seen_paths.add(path)
         field = form.match_field(path)
         if field is None:
             return f"path {path!r} is not a known form field"

@@ -56,7 +56,6 @@ pages:
         /source/scan.startup.mode: string
         /sink/type: string
         /sink/datasource-id: string
-        /sink/table: string
         /route/*/source-table: string
         /route/*/sink-table: string
         /pipeline/execution.runtime-mode: string

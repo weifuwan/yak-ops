@@ -111,8 +111,9 @@ def build_agent(
     check_tool_inventory(tools, internal_count=internal_count, settings=settings)
     profile = memory.profile() if memory is not None else None
     page_prompt = load_page_prompt(page_spec.prompt) if page_spec is not None else None
+    domains = [] if page_context is not None else _active_domains(tools)
     system_prompt = compose_system_prompt(
-        _active_domains(tools),
+        domains,
         prompt_dir=settings.prompt_dir,
         include_ptc=any(tool.name == "run_analysis_script" for tool in tools),
         include_workspace=workspace is not None and page_context is None,

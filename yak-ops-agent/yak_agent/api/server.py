@@ -92,14 +92,15 @@ from yak_agent.service.session import (
     Turn,
     cancel_queued_message,
     enqueue_message,
-    expire_proposals,
     load_session,
     mark_deleting,
+    mark_expired_proposals,
     queue_position,
     refresh_session_auth,
     remove_session,
     resolve_page_session,
     resolve_proposal,
+    resolve_proposal_in_list,
     session_eviction_loop,
     unmark_deleting,
 )
@@ -719,9 +720,24 @@ async def resolve_proposal_status(
     """Mark a form proposal applied or dismissed; never touches the platform."""
     settings = _get_settings()
     identity = await _identify(request, settings)
-    session = load_session(sid, identity, settings)
-    refresh_session_auth(session, identity.auth)
-    proposal = resolve_proposal(session, proposal_id, body.status)
+    session = SESSIONS.get(sid)
+    if session is not None:
+        if session.owner != identity.owner or session.workspace_id != identity.workspace_id:
+            raise SessionForbidden()
+        proposal = resolve_proposal(session, proposal_id, body.status)
+        return {"proposal": proposal}
+
+    meta = _authorize_meta(sid, identity)
+    proposals = [
+        proposal for proposal in (meta.get("proposals") or []) if isinstance(proposal, dict)
+    ]
+    proposal, changed = resolve_proposal_in_list(proposals, proposal_id, body.status)
+    if changed:
+        meta["proposals"] = proposals[-persistence.MAX_PROPOSALS :]
+        persistence.write_atomic(
+            persistence.meta_path(sid),
+            json.dumps(meta, ensure_ascii=False),
+        )
     return {"proposal": proposal}
 
 
@@ -771,6 +787,8 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
     if session is not None:
         if session.owner != identity.owner or session.workspace_id != identity.workspace_id:
             raise SessionForbidden()
+        if mark_expired_proposals(session.proposals):
+            persistence.persist(session)
         meta = persistence.read_meta(sid)
         turn = session.turn
         pending = session.pending_event
@@ -808,13 +826,22 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
                 if session.page_context is not None
                 else None
             ),
-            "proposals": expire_proposals(session.proposals),
+            "proposals": session.proposals,
             "updatedAt": _updated_at(sid),
             "usage": session.usage,
             "context": context,
         }
 
     meta = _authorize_meta(sid, identity)
+    proposals = [
+        proposal for proposal in (meta.get("proposals") or []) if isinstance(proposal, dict)
+    ]
+    if mark_expired_proposals(proposals):
+        meta["proposals"] = proposals[-persistence.MAX_PROPOSALS :]
+        persistence.write_atomic(
+            persistence.meta_path(sid),
+            json.dumps(meta, ensure_ascii=False),
+        )
     active = meta.get("activeTurn") or {}
     return {
         "sessionId": sid,
@@ -830,7 +857,7 @@ async def session_status(sid: str, request: Request) -> dict[str, Any]:
         "title": meta.get("title", ""),
         "preview": meta.get("preview", ""),
         "pageContext": meta.get("pageContext"),
-        "proposals": expire_proposals(list(meta.get("proposals") or [])),
+        "proposals": proposals,
         "updatedAt": _updated_at(sid),
         "usage": meta.get("usage", {}),
         "context": _context_from_meta(meta, settings),

@@ -138,7 +138,7 @@ SESSIONS: dict[str, Session] = {}
 _DELETING: set[str] = set()
 # Keyed locks are reference-counted and released when no page-open is waiting.
 _CONTEXT_LOCKS: dict[tuple[str, str, str], _ContextLock] = {}
-_MAX_PROPOSALS = 50
+_MAX_PROPOSALS = persistence.MAX_PROPOSALS
 
 
 @dataclass
@@ -174,9 +174,10 @@ def _proposal_sink(proposals: list[dict[str, Any]]):
     return add
 
 
-def expire_proposals(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Mark pending proposals whose expiresAt has passed."""
+def mark_expired_proposals(proposals: list[dict[str, Any]]) -> bool:
+    """Mark pending proposals whose expiresAt has passed; return whether any changed."""
     now = datetime.now(UTC)
+    changed = False
     for proposal in proposals:
         if not isinstance(proposal, dict):
             continue
@@ -196,21 +197,29 @@ def expire_proposals(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if expiry <= now:
             proposal["status"] = "expired"
             proposal["resolvedAt"] = now.isoformat()
+            changed = True
+    return changed
+
+
+def expire_proposals(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Mark pending proposals whose expiresAt has passed."""
+    mark_expired_proposals(proposals)
     return proposals
 
 
-def resolve_proposal(
-    session: Session,
+def resolve_proposal_in_list(
+    proposals: list[dict[str, Any]],
     proposal_id: str,
     status: str,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], bool]:
+    """Resolve one proposal in a list; return (proposal, changed)."""
     if status not in ("applied", "dismissed"):
         raise ProposalStateConflict("proposal status must be applied or dismissed")
-    expire_proposals(session.proposals)
+    dirty = mark_expired_proposals(proposals)
     proposal = next(
         (
             item
-            for item in session.proposals
+            for item in proposals
             if isinstance(item, dict) and item.get("proposalId") == proposal_id
         ),
         None,
@@ -222,11 +231,21 @@ def resolve_proposal(
     current = str(proposal.get("status") or "pending")
     if current in ("applied", "dismissed"):
         if current == status:
-            return proposal
+            return proposal, dirty
         raise ProposalStateConflict(f"proposal is already {current}; cannot change it to {status}")
     proposal["status"] = status
     proposal["resolvedAt"] = datetime.now(UTC).isoformat()
-    persistence.persist(session)
+    return proposal, True
+
+
+def resolve_proposal(
+    session: Session,
+    proposal_id: str,
+    status: str,
+) -> dict[str, Any]:
+    proposal, changed = resolve_proposal_in_list(session.proposals, proposal_id, status)
+    if changed:
+        persistence.persist(session)
     return proposal
 
 
@@ -335,7 +354,7 @@ def load_session(sid: str, identity: Identity, settings: Settings | None) -> Ses
         raise SessionStateInvalid() from ex
     workspace = SessionWorkspace(persistence.SESSION_DIR / sid / "workspace")
     page_context = _page_context_from_meta(meta)
-    if meta.get("contextKey") and page_context is None:
+    if ("pageContext" in meta or meta.get("contextKey")) and page_context is None:
         # Never load a page session with a malformed context: doing so would
         # fall back to the full tool surface and break the read-only boundary.
         raise SessionStateInvalid()
