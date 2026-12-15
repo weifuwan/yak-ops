@@ -93,6 +93,19 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void acceptsSchemaQualifiedPostgresSinkRoute() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ((ObjectNode) definition.path("sink")).put("type", "jdbc");
+        definition.putArray("route")
+                .addObject()
+                .put("source-table", "src_db.orders")
+                .put("sink-table", "dst_db.sales.orders");
+
+        assertTrue(parameters.checkParameters());
+    }
+
+    @Test
     void acceptsPostgresDatabaseScopeAndMapsSchemaIntoTargetTableName() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
