@@ -18,14 +18,19 @@ export function MultiTableMapping({
   definition,
   sources,
   targetDatabase,
+  targetDatabaseType,
   onChange,
 }: {
   definition: PipelineDefinition;
   sources: Array<PipelineTable & Pick<DataSyncTablePath, "primaryKeys">>;
   targetDatabase: string;
+  targetDatabaseType: string;
   onChange: (definition: PipelineDefinition) => void;
 }) {
   const jdbcSource = definition.source.type === "jdbc";
+  const postgresTarget = ["POSTGRE_SQL", "POSTGRESQL", "POSTGRES"].includes(
+    targetDatabaseType.trim().toUpperCase(),
+  );
   const gridColumns = jdbcSource
     ? "grid-cols-[220px_180px_180px_220px_220px_72px]"
     : "grid-cols-[220px_180px_180px_180px_220px_220px_72px]";
@@ -40,7 +45,9 @@ export function MultiTableMapping({
         <>
           {sources.some((source) => source.schema) ? (
             <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
-              来源 Schema 会映射为独立目标库（{targetDatabase}_来源 Schema），目标表名保持不变。
+              {postgresTarget
+                ? "来源 Schema 将保留为目标 PostgreSQL Schema，目标表名保持不变。"
+                : `来源 Schema 会映射为独立目标库（${targetDatabase}_来源 Schema），目标表名保持不变。`}
             </div>
           ) : null}
           <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
@@ -89,6 +96,7 @@ export function MultiTableMapping({
                             source,
                             targetDatabase,
                             event.target.value,
+                            targetDatabaseType,
                           ),
                         )
                       }
