@@ -156,7 +156,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       sinkConnectorForDataSourceType(target?.dbType),
     );
     if (target?.database) {
-      next = setPipelineSinkDatabase(next, target.database);
+      next = setPipelineSinkDatabase(next, target.database, target.dbType);
     }
     edit(next);
   };
