@@ -25,7 +25,7 @@ class PostgreSqlCatalogTest {
             assertEquals(DataTypes.STRING(), catalog.fromJdbcColumn(Types.OTHER, "jsonb", 0, 0));
             assertEquals(DataTypes.STRING(), catalog.fromJdbcColumn(Types.OTHER, "uuid", 0, 0));
             assertEquals(DataTypes.DECIMAL(38, 18), catalog.fromJdbcColumn(Types.NUMERIC, "numeric", 0, 0));
-            assertEquals(DataTypes.BINARY(8), catalog.fromJdbcColumn(Types.BIT, "bit", 8, 0));
+            assertEquals(DataTypes.BYTES(), catalog.fromJdbcColumn(Types.BIT, "bit", 8, 0));
             assertEquals(DataTypes.BOOLEAN(), catalog.fromJdbcColumn(Types.BIT, "bit", 1, 0));
             assertEquals(
                     DataTypes.TIMESTAMP_LTZ(6),
