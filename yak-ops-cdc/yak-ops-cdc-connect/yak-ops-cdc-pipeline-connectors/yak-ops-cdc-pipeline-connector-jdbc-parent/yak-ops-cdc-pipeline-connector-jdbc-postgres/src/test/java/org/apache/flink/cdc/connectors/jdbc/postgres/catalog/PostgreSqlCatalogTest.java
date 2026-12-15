@@ -35,7 +35,7 @@ class PostgreSqlCatalogTest {
                     catalog.fromJdbcColumn(Types.TIMESTAMP, "timestamp", 23, 3));
             assertEquals(DataTypes.BYTES(), catalog.fromJdbcColumn(Types.BINARY, "bytea", 0, 0));
             assertEquals("public", catalog.jdbcSchema(null, TableId.tableId("target_db", "orders")));
-            assertEquals("sales", catalog.jdbcSchema(null, TableId.tableId("target_db", "sales", "orders"));
+            assertEquals("sales", catalog.jdbcSchema(null, TableId.tableId("target_db", "sales", "orders")));
         }
     }
 }
