@@ -183,7 +183,7 @@ public final class PipelineValidator {
             String routeSource = text(route, "source-table");
             String routeSink = text(route, "sink-table");
             boolean validRoute = postgresSource
-                    ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, route)
+                    ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, text(sink, "type"), route)
                     : sourceTables.get(0).equals(routeSource)
                             && isDatabaseSinkPattern(routeSink)
                             && "<>".equals(text(route, "replace-symbol"));
@@ -437,7 +437,11 @@ public final class PipelineValidator {
     }
 
     private static boolean isPostgresDatabaseRoute(
-            String sourcePattern, String routeSource, String routeSink, JsonNode route) {
+            String sourcePattern,
+            String routeSource,
+            String routeSink,
+            String sinkConnector,
+            JsonNode route) {
         int separator = sourcePattern.indexOf('.');
         if (separator <= 0 || !isPostgresDatabasePattern(sourcePattern)) {
             return false;
@@ -447,7 +451,7 @@ public final class PipelineValidator {
         boolean schemaPreservingSink = routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2");
         return expectedSource.equals(routeSource)
                 && (databaseEncodedSink
-                        || ("jdbc".equalsIgnoreCase(text(sink, "type")) && schemaPreservingSink))
+                        || ("jdbc".equalsIgnoreCase(sinkConnector) && schemaPreservingSink))
                 && route.path("replace-symbol").isMissingNode();
     }
 
