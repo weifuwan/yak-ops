@@ -17,6 +17,7 @@ import {
   setPipelineSteps,
   validatePipelineDefinition,
   setPipelineSourceTable,
+  setPipelineTargetTableName,
   sourceConnectorForDataSourceType,
 } from "../apps/web/service/data-sync/native-pipeline.ts";
 
@@ -192,6 +193,23 @@ test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () 
     "POSTGRESQL",
   );
   assert.equal(changedTarget.route[0]["sink-table"], "next_db.$1.$2");
+
+  const selectedTable = setPipelineSourceTable(definition, {
+    database: "src_db",
+    schema: "sales",
+    table: "orders",
+  });
+  const postgresTarget = setPipelineSinkDatabase(selectedTable, "dst_db", "POSTGRE_SQL");
+  assert.equal(postgresTarget.route[0]["sink-table"], "dst_db.sales.orders");
+
+  const renamedTarget = setPipelineTargetTableName(
+    postgresTarget,
+    { database: "src_db", schema: "sales", table: "orders" },
+    "dst_db",
+    "orders_archive",
+    "POSTGRE_SQL",
+  );
+  assert.equal(renamedTarget.route[0]["sink-table"], "dst_db.sales.orders_archive");
 });
 
 test("persists and validates excluded MySQL tables for database sync", () => {
