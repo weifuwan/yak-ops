@@ -82,7 +82,9 @@ public final class PostgreSqlTypeTransformer extends DataTypeDefaultVisitor<Stri
 
     @Override
     public String visit(BinaryType type) {
-        return "BYTEA";
+        return type.getLength() > 0
+                ? String.format("BIT(%d)", type.getLength())
+                : "BIT";
     }
 
     @Override
