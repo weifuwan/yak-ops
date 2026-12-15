@@ -1020,7 +1020,11 @@ export function validatePipelineDefinition(
           !sourceSet.has(routeSource) || routedSources.has(routeSource)) {
         throw new Error("来源表映射必须与已选来源表一一对应");
       }
-      if (typeof routeTarget !== "string" || !SINK_TABLE_PATH.test(routeTarget)) {
+      if (
+        typeof routeTarget !== "string"
+        || !SINK_TABLE_PATH.test(routeTarget)
+        || (definition.sink.type !== "jdbc" && routeTarget.split(".").length !== 2)
+      ) {
         throw new Error("请配置有效的目标表映射（database.table 或 database.schema.table）");
       }
       if (routedTargets.has(routeTarget)) {
