@@ -56,18 +56,20 @@ public final class PostgreSqlCatalog extends AbstractJdbcCatalog {
             return DataTypes.STRING();
         }
         if ("bytea".equals(sqlType)) {
-            return DataTypes.VARBINARY(Math.max(1, precision));
+            return DataTypes.BYTES();
         }
-        if ((jdbcType == Types.NUMERIC || jdbcType == Types.DECIMAL) && precision <= 0) {
-            // PostgreSQL NUMERIC without a declared precision is arbitrary precision.
-            return DataTypes.STRING();
+        if ((jdbcType == Types.NUMERIC || jdbcType == Types.DECIMAL)
+                && (precision <= 0 || precision > DecimalType.MAX_PRECISION)) {
+            // Keep the same bounded decimal fallback used by the PostgreSQL CDC source.
+            return DataTypes.DECIMAL(DecimalType.MAX_PRECISION, 18);
         }
 
         int length = Math.max(1, precision);
         switch (jdbcType) {
             case Types.BOOLEAN:
-            case Types.BIT:
                 return DataTypes.BOOLEAN();
+            case Types.BIT:
+                return length <= 1 ? DataTypes.BOOLEAN() : DataTypes.BINARY(length);
             case Types.TINYINT:
             case Types.SMALLINT:
                 return DataTypes.SMALLINT();
@@ -78,13 +80,10 @@ public final class PostgreSqlCatalog extends AbstractJdbcCatalog {
             case Types.DECIMAL:
             case Types.NUMERIC:
                 if (precision < DecimalType.MIN_PRECISION
-                        || precision > DecimalType.MAX_PRECISION
                         || scale < DecimalType.MIN_SCALE
                         || scale > precision) {
                     throw new IllegalArgumentException(
-                            String.format(
-                                    "PostgreSQL NUMERIC(%d,%d) cannot be represented exactly by Flink CDC DECIMAL.",
-                                    precision, scale));
+                            String.format("Invalid PostgreSQL NUMERIC(%d,%d) metadata.", precision, scale));
                 }
                 return DataTypes.DECIMAL(precision, scale);
             case Types.FLOAT:
@@ -111,7 +110,7 @@ public final class PostgreSqlCatalog extends AbstractJdbcCatalog {
             case Types.VARBINARY:
             case Types.LONGVARBINARY:
             case Types.BLOB:
-                return DataTypes.VARBINARY(length);
+                return DataTypes.BYTES();
             case Types.DATE:
                 return DataTypes.DATE();
             case Types.TIME:
