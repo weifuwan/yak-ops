@@ -35,6 +35,13 @@ class PromptBundleTests(unittest.TestCase):
         self.assertIn("能力边界", core)
         self.assertNotIn("数据同步助手", core)
 
+    def test_core_hides_tool_details_from_answer(self) -> None:
+        core = (DEFAULT_PROMPT_DIR / "AGENT.md").read_text(encoding="utf-8")
+
+        self.assertIn("不要出现工具名", core)
+        self.assertIn("技能名", core)
+        self.assertIn("过程面板", core)
+
     def test_composition_follows_active_domains(self) -> None:
         data_sync_only = compose_system_prompt(["data-sync"])
 
