@@ -211,7 +211,7 @@ public final class PipelineValidator {
                 }
                 if (!isSinkTablePath(routeTarget)) {
                     throw new IllegalArgumentException(
-                            "route[" + index + "].sink-table: expected database.table");
+                            "route[" + index + "].sink-table: expected database.table or database.schema.table");
                 }
                 if (!routedTargets.add(routeTarget)) {
                     throw new IllegalArgumentException(
@@ -417,7 +417,7 @@ public final class PipelineValidator {
     }
 
     private static boolean isSinkTablePath(String value) {
-        return isTwoPartTablePath(value);
+        return isTwoPartTablePath(value) || isThreePartTablePath(value);
     }
 
     private static boolean isTwoPartTablePath(String value) {
