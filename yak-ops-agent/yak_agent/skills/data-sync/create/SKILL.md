@@ -72,7 +72,7 @@ description: 数据同步任务创建/修改的参数结构——MySQL / Postgre
 当目标数据源是 PostgreSQL 时，仍然使用 `sink.type=jdbc`，将 `sink.datasource-id` 指向 PostgreSQL 数据源。运行时会自动选择 PostgreSQL JDBC Driver 和 PostgreSQL SQL Dialect，不要在 Pipeline 中手动填写 JDBC URL、用户名或密码。
 
 - 默认 `database.table` 路径写入目标数据库的 `public` Schema。
-- 如需指定目标 Schema，`sink-table` 使用 `database.schema.table`，例如 `analytics.sales.orders`。
+- 如需指定目标 Schema，`sink-table` 使用 `database.schema.table`，例如 `analytics.sales.orders`；目标 Schema 需要预先创建。
 - PostgreSQL Upsert / Delete 需要主键；目标表创建时会同步主键定义。
 - JDBC Sink 继续复用统一的批量写入、Flush、重试和资源管理实现。
 
