@@ -40,6 +40,10 @@ class PostgreSqlDialectTest {
         assertTrue(ddl.contains("\"amount\" NUMERIC(14,2)"), ddl);
         assertTrue(ddl.contains("\"created_at\" TIMESTAMP(3) WITH TIME ZONE"), ddl);
         assertTrue(ddl.contains("\"payload\" TEXT"), ddl);
+        assertTrue(DIALECT.buildColumnStatement(
+                Column.physicalColumn("flags", DataTypes.BINARY(8))).contains("\"flags\" BIT(8)"));
+        assertTrue(DIALECT.buildColumnStatement(
+                Column.physicalColumn("payload_bytes", DataTypes.BYTES())).contains("\"payload_bytes\" BYTEA"));
         assertTrue(ddl.contains("PRIMARY KEY (\"id\")"), ddl);
         assertFalse(ddl.contains("target_db"), ddl);
     }
