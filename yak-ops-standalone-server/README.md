@@ -71,7 +71,7 @@ Connector plugins are packaged separately from the application classpath:
 plugins/cdc/
 ├── mysql/       # MySQL CDC source and its shaded runtime
 ├── postgresql/  # PostgreSQL CDC source and its shaded runtime
-├── jdbc/        # JDBC source and sink
+├── jdbc/        # JDBC source and MySQL / PostgreSQL sinks
 └── doris/       # Doris sink
 ```
 
