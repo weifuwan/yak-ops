@@ -34,6 +34,10 @@ public class TableMapping {
     public boolean matchesSinkTable(String actualTable) {
         if (schemaScope) {
             String[] parts = split(actualTable);
+            if (preservesSinkSchema()) {
+                return parts.length == 3
+                        && normalize(parts[0]).equals(normalize(sinkDatabasePrefix(sinkTable)));
+            }
             return parts.length == 2
                     && normalize(parts[0]).startsWith(normalize(sinkDatabasePrefix(sinkTable)) + "_");
         }
@@ -48,7 +52,9 @@ public class TableMapping {
             if (parts.length != 3) {
                 return sinkTable;
             }
-            return sinkDatabasePrefix(sinkTable) + "_" + parts[1] + "." + parts[2];
+            return preservesSinkSchema()
+                    ? sinkDatabasePrefix(sinkTable) + "." + parts[1] + "." + parts[2]
+                    : sinkDatabasePrefix(sinkTable) + "_" + parts[1] + "." + parts[2];
         }
         if (!databaseScope) {
             return sinkTable;
@@ -60,6 +66,12 @@ public class TableMapping {
         if (schemaScope) {
             String[] parts = split(actualSinkTable);
             String prefix = sinkDatabasePrefix(sinkTable);
+            if (preservesSinkSchema()) {
+                if (parts.length != 3 || !normalize(parts[0]).equals(normalize(prefix))) {
+                    return sourceTable;
+                }
+                return sourceDatabase(sourceTable) + "." + parts[1] + "." + parts[2];
+            }
             if (parts.length != 2 || !normalize(parts[0]).startsWith(normalize(prefix) + "_")) {
                 return sourceTable;
             }
@@ -91,6 +103,11 @@ public class TableMapping {
     private static String sourceDatabase(String pattern) {
         int separator = pattern.indexOf('.');
         return separator < 0 ? pattern : pattern.substring(0, separator);
+    }
+
+    private boolean preservesSinkSchema() {
+        String[] parts = split(sinkTable);
+        return parts.length == 3 && "$1".equals(parts[1]) && "$2".equals(parts[2]);
     }
 
     private static String sinkDatabasePrefix(String pattern) {
