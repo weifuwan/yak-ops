@@ -68,7 +68,9 @@ export function DataAgentWorkspace({
   const requestedReturnTo = returnTo ?? (
     activePageContext?.page === "data-sync.task.editor" && activePageContext.objectId
       ? "/data-sync/" + encodeURIComponent(activePageContext.objectId) + "/edit"
-      : undefined
+      : activePageContext?.page === "data-sync.task.list"
+        ? "/data-sync"
+        : undefined
   );
   const activeReturnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//")
     ? requestedReturnTo
