@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Activity, PanelRightClose } from "lucide-react";
 
 import type { AgentActivity, AgentMessage, PendingConfirmation } from "../../model/types";
-import type { AgentSessionUsage } from "@/service/data-agent";
+import type { AgentPageContext, AgentSessionUsage } from "@/service/data-agent";
 import { TOOL_LABELS } from "../../model/constants";
 import { AgentDetailsResizer } from "./conversation/AgentDetailsResizer";
 import { AgentDetailsPanel } from "./conversation/AgentDetailsPanel";
@@ -47,6 +47,8 @@ type DataAgentSessionWorkspaceProps = {
   initialDraft: string;
   onSubmit: (content: string) => boolean | void;
   trailingActions: ReactNode;
+  pageContext?: AgentPageContext;
+  returnTo?: string;
 };
 
 function MobileDetailsHeader({
@@ -121,6 +123,8 @@ export function DataAgentSessionWorkspace({
   initialDraft,
   onSubmit,
   trailingActions,
+  pageContext,
+  returnTo,
 }: DataAgentSessionWorkspaceProps) {
   const [selection, setSelection] = useState<ActivitySelection | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -232,6 +236,31 @@ export function DataAgentSessionWorkspace({
         onToggleExpandAll={() => setDetailsExpandAll((expanded) => !expanded)}
         onBackToLatest={handleBackToLatest}
       />
+
+      {pageContext ? (
+        <div className="flex shrink-0 items-center border-y border-[#ecefed] bg-[#fafbfb] px-4 py-2 text-xs text-[#66716f]">
+          <span className="font-medium text-[#303936]">
+            {pageContext.objectName || pageContext.objectId}
+          </span>
+          <span className="mx-1.5 text-[#a1aaa6]">·</span>
+          <span>{pageContext.page === "data-sync.task.editor" ? "同步任务编辑" : "同步任务详情"}</span>
+          {pageContext.tab ? (
+            <>
+              <span className="mx-1.5 text-[#a1aaa6]">·</span>
+              <span>{pageContext.tab}</span>
+            </>
+          ) : null}
+          {returnTo ? (
+            <button
+              type="button"
+              className="ml-auto cursor-pointer text-[#315b4c] hover:underline"
+              onClick={() => window.history.back()}
+            >
+              返回原页面
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <section
         ref={layoutRef}
