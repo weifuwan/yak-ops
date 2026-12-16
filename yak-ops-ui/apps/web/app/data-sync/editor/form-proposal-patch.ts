@@ -21,7 +21,7 @@ export function applyFormProposalPatch<T>(source: T, patches: AgentFormPatch[]):
     for (let index = 0; index < segments.length - 1; index += 1) {
       const segment = segments[index];
       if (Array.isArray(target)) {
-        if (!/^\\d+$/.test(segment) || Number(segment) >= target.length) {
+        if (!/^\d+$/.test(segment) || Number(segment) >= target.length) {
           throw new Error("修改建议引用了不存在的配置项：" + patch.path);
         }
         target = target[Number(segment)] as Record<string, unknown> | unknown[];
@@ -36,7 +36,7 @@ export function applyFormProposalPatch<T>(source: T, patches: AgentFormPatch[]):
 
     const last = segments[segments.length - 1];
     if (Array.isArray(target)) {
-      if (!/^\\d+$/.test(last) || Number(last) >= target.length) {
+      if (!/^\d+$/.test(last) || Number(last) >= target.length) {
         throw new Error("修改建议引用了不存在的配置项：" + patch.path);
       }
       target[Number(last)] = patch.value;
