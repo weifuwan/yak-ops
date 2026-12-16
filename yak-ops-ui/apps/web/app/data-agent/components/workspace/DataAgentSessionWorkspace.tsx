@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Activity, PanelRightClose } from "lucide-react";
 
 import type { AgentActivity, AgentMessage, PendingConfirmation } from "../../model/types";
-import type { AgentPageContext, AgentSessionUsage } from "@/service/data-agent";
+import type { AgentFormProposal, AgentPageContext, AgentSessionUsage } from "@/service/data-agent";
+import { FormProposalCard } from "../proposals/FormProposalCard";
 import { TOOL_LABELS } from "../../model/constants";
 import { AgentDetailsResizer } from "./conversation/AgentDetailsResizer";
 import { AgentDetailsPanel } from "./conversation/AgentDetailsPanel";
@@ -41,6 +42,8 @@ type DataAgentSessionWorkspaceProps = {
   messages: AgentMessage[];
   pendingConfirmation: PendingConfirmation | null;
   onResolveConfirmation: (approved: boolean) => void;
+  formProposals: AgentFormProposal[];
+  onResolveFormProposal: (proposalId: string, status: "applied" | "dismissed") => Promise<unknown>;
   scrollRef: RefObject<HTMLDivElement>;
   connectionError: string;
   composerKey: number;
@@ -117,6 +120,8 @@ export function DataAgentSessionWorkspace({
   messages,
   pendingConfirmation,
   onResolveConfirmation,
+  formProposals,
+  onResolveFormProposal,
   scrollRef,
   connectionError,
   composerKey,
@@ -267,6 +272,29 @@ export function DataAgentSessionWorkspace({
         className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-white"
       >
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {formProposals.map((proposal) => (
+            <FormProposalCard
+              key={proposal.proposalId}
+              proposal={proposal}
+              onDismiss={async (proposalId) => {
+                await onResolveFormProposal(proposalId, "dismissed");
+              }}
+              onApply={async (selected) => {
+                if (selected.page !== "data-sync.task.editor" || !returnTo) {
+                  throw new Error("当前建议无法返回对应的任务编辑页面");
+                }
+                window.sessionStorage.setItem(
+                  "yak-ops:data-sync:pending-form-proposal",
+                  JSON.stringify({
+                    taskId: pageContext?.objectId,
+                    proposal: selected,
+                  }),
+                );
+                await onResolveFormProposal(selected.proposalId, "applied");
+                window.location.assign(returnTo);
+              }}
+            />
+          ))}
           <ConversationPanel
             messages={messages}
             pendingConfirmation={pendingConfirmation}
