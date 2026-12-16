@@ -170,7 +170,7 @@ export function DataSyncTaskDetailPage() {
                         tab: activeTab === "log"
                           ? "logs"
                           : activeTab === "offset"
-                            ? "definition"
+                            ? "offset"
                             : "instances",
                       },
                       returnTo: location.pathname + location.search,
