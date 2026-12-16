@@ -21,13 +21,16 @@ The CLI runs with a local Flink MiniCluster only. Remote, YARN, and Kubernetes d
 Build the CLI, MySQL/PostgreSQL sources, MySQL/PostgreSQL Pipeline sources, Doris sink and JDBC sink from the repository root:
 
 ```sh
-bash mvnw -pl :yak-ops-cdc-cli,:yak-ops-connector-mysql-cdc,:yak-ops-connector-postgres-cdc,:yak-ops-cdc-pipeline-connector-mysql,:yak-ops-cdc-pipeline-connector-postgres,:yak-ops-cdc-pipeline-connector-doris,:yak-ops-cdc-pipeline-connector-jdbc -am clean package
+bash mvnw -pl :yak-ops-cdc-cli,:yak-ops-connector-mysql-cdc,:yak-ops-connector-postgres-cdc,:yak-ops-cdc-pipeline-connector-mysql,:yak-ops-cdc-pipeline-connector-postgres,:yak-ops-cdc-pipeline-connector-doris,:yak-ops-cdc-pipeline-connector-jdbc,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am clean package
 ```
 
 JDBC Pipeline Sink is separately ported from the unmerged Apache Flink CDC PR #3916
 (`d8bf6f37001bd67b48174456a57e484d9078f040`). The JDBC connector dependency
 uses JDBC `3.3.0-1.20` to match Yak Ops Flink 1.20.3, with Maven coordinates remapped to Yak Ops.
-The original PR uses JDBC `3.2.0-1.19`.
+The original PR uses JDBC `3.2.0-1.19`. The JDBC Pipeline Sink adds a
+PostgreSQL dialect module that reuses the same writer and batching runtime,
+bundles the PostgreSQL JDBC driver in the isolated JDBC plugin, and registers
+PostgreSQL through the Data Sync JDBC Sink provider.
 
 
 The Doris Pipeline sink connector module is copied from Apache Flink CDC `release-3.7.0` (upstream commit `045e8da45df4b1017849b04e2d8bfe8f0ed7936d`), from `flink-cdc-connect/flink-cdc-pipeline-connectors/flink-cdc-pipeline-connector-doris`. Its original Java packages, service registration, production classes and tests are retained. Maven coordinates are remapped to Yak Ops; the Doris Flink connector dependency remains `25.1.0` for Flink `1.20`, matching the upstream release tag. The single JUnit 4/5 bridge helper `ExternalResourceProxy` is copied into this module's test sources instead of introducing the unrelated upstream test-utility module.

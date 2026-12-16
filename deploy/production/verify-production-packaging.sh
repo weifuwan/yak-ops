@@ -13,7 +13,7 @@ FORBIDDEN_PATTERNS=(
   'yak-ops-connector-debezium-*.jar' 'yak-ops-connector-mysql-cdc-*.jar' 'yak-ops-connector-postgres-cdc-*.jar'
   'yak-ops-cdc-base-*.jar' 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'yak-ops-cdc-pipeline-connector-postgres-*.jar'
   'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'yak-ops-cdc-pipeline-connector-jdbc-core-*.jar'
-  'yak-ops-cdc-pipeline-connector-jdbc-mysql-*.jar' 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar'
+  'yak-ops-cdc-pipeline-connector-jdbc-mysql-*.jar' 'yak-ops-cdc-pipeline-connector-jdbc-postgres-*.jar' 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar'
   'yak-ops-connector-jdbc-*.jar' 'yak-ops-cdc-pipeline-connector-doris-*.jar'
   'debezium-api-*.jar' 'debezium-embedded-*.jar' 'debezium-core-*.jar' 'debezium-ddl-parser-*.jar'
   'debezium-connector-mysql-*.jar' 'debezium-connector-postgres-*.jar' 'antlr4-runtime-*.jar'

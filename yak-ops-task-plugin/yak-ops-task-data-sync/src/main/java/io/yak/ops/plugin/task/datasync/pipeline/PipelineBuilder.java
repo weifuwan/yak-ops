@@ -4,6 +4,7 @@ import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
+import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
@@ -54,6 +55,7 @@ public final class PipelineBuilder {
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
         SourceType.fromConnectorType(source.path("type").asText());
 
+        validateSinkRouteForTarget(definition, sinkResource);
         connectorConfigurationBuilder.validate(definition, sourceResource, sinkResource);
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
         ExecutionMode executionMode = executionMode(pipeline);
@@ -88,6 +90,7 @@ public final class PipelineBuilder {
         SourceType sourceType = SourceType.fromConnectorType(source.path("type").asText());
         DataSourceParameters sourceResource = resolve(context, PipelineValidator.datasourceId(source));
         DataSourceParameters sinkResource = resolve(context, PipelineValidator.datasourceId(sink));
+        validateSinkRouteForTarget(definition, sinkResource);
         int parallelism = pipeline.has("parallelism") ? pipeline.get("parallelism").asInt() : 1;
         ExecutionMode executionMode = executionMode(pipeline);
         connectorConfigurationBuilder.validate(definition, sourceResource, sinkResource);
@@ -121,6 +124,24 @@ public final class PipelineBuilder {
 
     public PipelineDef parse(String pipelineDefinition) throws Exception {
         return parser.parse(pipelineDefinition);
+    }
+
+    private static void validateSinkRouteForTarget(
+            JsonNode definition, DataSourceParameters sinkResource) {
+        if (sinkResource.getType() == DbType.POSTGRESQL) {
+            return;
+        }
+        JsonNode routes = definition.path("route");
+        if (!routes.isArray()) {
+            return;
+        }
+        for (JsonNode route : routes) {
+            String sinkTable = route.path("sink-table").asText("");
+            if (sinkTable.split("\\.", -1).length == 3) {
+                throw new IllegalArgumentException(
+                        "Three-part sink table routes (database.schema.table) require a PostgreSQL JDBC target");
+            }
+        }
     }
 
     private static void validateBuildContext(TaskExecutionContext context, SourceType sourceType) {

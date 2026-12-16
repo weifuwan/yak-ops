@@ -27,6 +27,12 @@ public final class JdbcSinkProvider implements SinkProvider {
         return "jdbc";
     }
 
+    @Override
+    public boolean supports(DbType type, String connectorType) {
+        return "jdbc".equalsIgnoreCase(connectorType)
+                && (type == DbType.MYSQL || type == DbType.POSTGRESQL);
+    }
+
     private static final List<ConnectorOption> OPTIONS = List.of(
             ConnectorOption.builder("connect.timeout", "连接超时时间")
                     .type(ConnectorOptionType.STRING).defaultValue("30s").placeholder("例如 30s")
@@ -61,7 +67,8 @@ public final class JdbcSinkProvider implements SinkProvider {
     public Map<String, String> connectionOptions(DataSourceParameters sink) {
         DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(sink.getType());
         if (processor == null) {
-            throw new IllegalStateException("MySQL datasource plugin is not installed");
+            throw new IllegalStateException(
+                    "Datasource plugin is not installed for JDBC sink: " + sink.getType());
         }
         ConnectionParam decoded = processor.createConnectionParams(sink.getConnectionParams());
         if (!(decoded instanceof BaseConnectionParam)) {
@@ -70,6 +77,9 @@ public final class JdbcSinkProvider implements SinkProvider {
         BaseConnectionParam params = (BaseConnectionParam) decoded;
         Map<String, String> options = new LinkedHashMap<>();
         options.put("url", processor.getJdbcUrl(decoded));
+        options.put("driver-class-name", sink.getType() == DbType.POSTGRESQL
+                ? "org.postgresql.Driver"
+                : "com.mysql.cj.jdbc.Driver");
         options.put("username", params.getUser());
         options.put("password", PasswordUtils.decodePassword(params.getPassword()));
         return options;

@@ -36,7 +36,7 @@ single_plugin_jar() {
 MYSQL_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
 POSTGRES_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
 # The JDBC plugin is intentionally made of exactly two sibling JARs:
-# the shaded Sink/runtime artifact and the bounded Source SPI component.
+# the shaded Sink/runtime artifact (including MySQL and PostgreSQL dialects) and the bounded Source SPI component.
 JDBC_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-[0-9]*.jar' 'JDBC Sink/runtime plugin')"
 JDBC_SOURCE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/jdbc" 'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar' 'JDBC source plugin component')"
 JDBC_PLUGIN_JARS=("${PLUGIN_ROOT}/jdbc"/*.jar)
@@ -58,6 +58,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 ENTRIES_FILE="${TMP_DIR}/entries.txt"
 SERVICE_FILE='META-INF/services/org.apache.flink.cdc.common.factories.Factory'
+JDBC_DIALECT_SERVICE_FILE='META-INF/services/org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialectFactory'
 
 check_service_provider() {
     local jar_file="$1"
@@ -73,6 +74,25 @@ check_service_provider() {
     local service_file="${extract_dir}/${SERVICE_FILE}"
     if [[ ! -f "${service_file}" ]] || ! grep -Fxq "${provider}" "${service_file}"; then
         echo "Connector packaging verification failed: ${jar_file} does not register ${provider}." >&2
+        exit 1
+    fi
+}
+
+
+check_dialect_provider() {
+    local jar_file="$1"
+    local provider="$2"
+    local extract_dir="${TMP_DIR}/jdbc-dialects"
+    mkdir -p "${extract_dir}"
+
+    if ! (cd "${extract_dir}" && jar xf "${jar_file}" "${JDBC_DIALECT_SERVICE_FILE}"); then
+        echo "Connector packaging verification failed: cannot extract JDBC dialect service descriptor from ${jar_file}." >&2
+        exit 1
+    fi
+
+    local service_file="${extract_dir}/${JDBC_DIALECT_SERVICE_FILE}"
+    if [[ ! -f "${service_file}" ]] || ! grep -Fxq "${provider}" "${service_file}"; then
+        echo "Connector packaging verification failed: ${jar_file} does not register JDBC dialect ${provider}." >&2
         exit 1
     fi
 }
@@ -113,6 +133,9 @@ check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/connector/jdbc/inter
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/source/JdbcSource.class'
 check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/config/JdbcSourceConfig.class'
 check_service_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.factory.JdbcDataSinkFactory'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/jdbc/postgres/dialect/PostgreSqlDialect.class'
+check_required_class "${JDBC_PLUGIN_JAR}" 'org/postgresql/Driver.class'
+check_dialect_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.postgres.factory.PostgreSqlJdbcDialectFactory'
 
 check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
 check_service_provider "${DORIS_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.doris.factory.DorisDataSinkFactory'
@@ -166,6 +189,7 @@ FORBIDDEN_RUNTIME_PATTERNS=(
     'yak-ops-cdc-pipeline-connector-jdbc-*.jar'
     'yak-ops-cdc-pipeline-connector-jdbc-core-*.jar'
     'yak-ops-cdc-pipeline-connector-jdbc-mysql-*.jar'
+    'yak-ops-cdc-pipeline-connector-jdbc-postgres-*.jar'
     'yak-ops-cdc-pipeline-connector-jdbc-source-*.jar'
     'yak-ops-connector-jdbc-*.jar'
     'yak-ops-cdc-pipeline-connector-doris-*.jar'
@@ -242,4 +266,4 @@ if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATAL
     exit 1
 fi
 
-echo "Connector packaging verified: MySQL, PostgreSQL, JDBC and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."
+echo "Connector packaging verified: MySQL, PostgreSQL, JDBC (MySQL/PostgreSQL sinks) and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."

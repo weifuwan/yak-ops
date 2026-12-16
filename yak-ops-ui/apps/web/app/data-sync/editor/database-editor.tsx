@@ -106,6 +106,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         source.database,
         editor.sinkDatasource?.database || "",
         sourceConnectorForDataSourceType(source.dbType),
+        editor.sinkDatasource?.dbType,
       );
     }
     editor.edit(next);
@@ -120,7 +121,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
       sinkConnectorForDataSourceType(target?.dbType),
     );
     if (target?.database) {
-      next = setPipelineSinkDatabase(next, target.database);
+      next = setPipelineSinkDatabase(next, target.database, target.dbType);
     }
     editor.edit(next);
   };

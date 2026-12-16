@@ -183,7 +183,7 @@ public final class PipelineValidator {
             String routeSource = text(route, "source-table");
             String routeSink = text(route, "sink-table");
             boolean validRoute = postgresSource
-                    ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, route)
+                    ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, text(sink, "type"), route)
                     : sourceTables.get(0).equals(routeSource)
                             && isDatabaseSinkPattern(routeSink)
                             && "<>".equals(text(route, "replace-symbol"));
@@ -209,9 +209,9 @@ public final class PipelineValidator {
                     throw new IllegalArgumentException(
                             "route[" + index + "].source-table must uniquely reference source.tables");
                 }
-                if (!isSinkTablePath(routeTarget)) {
+                if (!isSinkTablePath(routeTarget, text(sink, "type"))) {
                     throw new IllegalArgumentException(
-                            "route[" + index + "].sink-table: expected database.table");
+                            "route[" + index + "].sink-table: expected database.table or database.schema.table");
                 }
                 if (!routedTargets.add(routeTarget)) {
                     throw new IllegalArgumentException(
@@ -416,8 +416,9 @@ public final class PipelineValidator {
         return isTwoPartTablePath(value);
     }
 
-    private static boolean isSinkTablePath(String value) {
-        return isTwoPartTablePath(value);
+    private static boolean isSinkTablePath(String value, String sinkConnector) {
+        return isTwoPartTablePath(value)
+                || ("jdbc".equalsIgnoreCase(sinkConnector) && isThreePartTablePath(value));
     }
 
     private static boolean isTwoPartTablePath(String value) {
@@ -436,14 +437,21 @@ public final class PipelineValidator {
     }
 
     private static boolean isPostgresDatabaseRoute(
-            String sourcePattern, String routeSource, String routeSink, JsonNode route) {
+            String sourcePattern,
+            String routeSource,
+            String routeSink,
+            String sinkConnector,
+            JsonNode route) {
         int separator = sourcePattern.indexOf('.');
         if (separator <= 0 || !isPostgresDatabasePattern(sourcePattern)) {
             return false;
         }
         String expectedSource = sourcePattern.substring(0, separator) + ".(.*).(.*)";
+        boolean databaseEncodedSink = routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2");
+        boolean schemaPreservingSink = routeSink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2");
         return expectedSource.equals(routeSource)
-                && routeSink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
+                && (databaseEncodedSink
+                        || ("jdbc".equalsIgnoreCase(sinkConnector) && schemaPreservingSink))
                 && route.path("replace-symbol").isMissingNode();
     }
 

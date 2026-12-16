@@ -122,6 +122,7 @@
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-core</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-mysql</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-postgres</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-source</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-jdbc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</exclude>

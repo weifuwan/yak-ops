@@ -171,7 +171,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       sinkConnectorForDataSourceType(target?.dbType),
     );
     if (target?.database) {
-      next = setPipelineSinkDatabase(next, target.database);
+      next = setPipelineSinkDatabase(next, target.database, target.dbType);
     }
     edit(next);
   };
@@ -194,6 +194,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     next = setPipelineSinkDatabase(
       next,
       editor.sinkDatasource?.database || "",
+      editor.sinkDatasource?.dbType,
     );
     edit(next);
   };
@@ -359,6 +360,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
                     selectedSource,
                     editor.sinkDatasource?.database || "",
                     event.target.value,
+                    editor.sinkDatasource?.dbType,
                   ),
                 )
               }

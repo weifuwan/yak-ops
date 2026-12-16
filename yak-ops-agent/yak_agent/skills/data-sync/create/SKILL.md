@@ -1,6 +1,6 @@
 ---
 name: data-sync-create
-description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDBC BATCH Source → JDBC / Doris Sink 的 Pipeline definition、单表/多表路由、Transform 复用、数据源 ID 与常见校验错误。新建或修改同步任务、项目内没有现成任务可抄时使用。
+description: 数据同步任务创建/修改的参数结构——MySQL / PostgreSQL CDC、JDBC BATCH Source → MySQL / PostgreSQL JDBC、Doris Sink 的 Pipeline definition、单表/多表路由、Transform 复用、数据源 ID 与常见校验错误。新建或修改同步任务、项目内没有现成任务可抄时使用。
 ---
 
 # 数据同步任务创建
@@ -29,9 +29,9 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDB
 - `source` / `sink` / `route` / `pipeline` 都在 `definition` 内，不在 `parameters` 顶层，也不要再套 `pipeline.definition`。
 - `datasource-id` 必须是**字符串**（`"2"`，不是 `2`）。
 - 不允许写 `password` / `token` / `secret` 等凭据；连接信息由数据源 id 在运行时注入。
-- `source.type` 支持 `mysql`（CDC）或 `jdbc`（V1 全量离线读取）；`sink.type` 支持 `jdbc`（MySQL 目标端）或 `doris`（Doris 目标端）。
-- JDBC Source V1 使用一个通用 JDBC Source，支持已安装的 JDBC 数据源插件（不含 SSH）、显式单表或多表，不支持整库通配符、自定义 SQL、增量捕获；目标端可选择 JDBC 或 Doris Sink。
-- `route` 必须与 `source.tables` 一一对应：每个源表恰好一条映射，`sink-table` 不能重复。
+- `source.type` 支持 `mysql` / `postgres`（CDC）或 `jdbc`（V1 全量离线读取）；`sink.type` 支持 `jdbc`（MySQL / PostgreSQL 目标端）或 `doris`（Doris 目标端）。
+- JDBC Source V1 使用一个通用 JDBC Source，支持已安装的 JDBC 数据源插件（不含 SSH）、显式单表或多表，不支持整库通配符、自定义 SQL、增量捕获；目标端可选择 MySQL / PostgreSQL JDBC Sink 或 Doris Sink。
+- `route` 必须与 `source.tables` 一一对应：每个源表恰好一条映射，`sink-table` 不能重复。目标表路径支持 `database.table` 或 `database.schema.table`。
 
 ## 最小骨架（单表）
 
@@ -62,9 +62,19 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDB
 ```
 
 - `source.tables` / `route.source-table` 必须是 `database.table`。
-- `route.sink-table` 也是 `database.table`；目标表不存在时由 `schema.change.behavior=evolve` 自动建表。
+- `route.sink-table` 支持 `database.table` 或 `database.schema.table`；目标表不存在时由 `schema.change.behavior=evolve` 自动建表。PostgreSQL 使用 JDBC URL 选择目标数据库，二段路径默认写入 `public` Schema；三段路径可指定 Schema。
 - `sink.exclude.schema.changes` 可选，取值：`create.table` / `add.column` / `alter.column.type` / `rename.column` / `drop.column` / `truncate.table` / `drop.table` / `alter.table.comment`。
 - `pipeline.parallelism` 可选，1–128，默认 1。
+
+
+## PostgreSQL JDBC Sink
+
+当目标数据源是 PostgreSQL 时，仍然使用 `sink.type=jdbc`，将 `sink.datasource-id` 指向 PostgreSQL 数据源。运行时会自动选择 PostgreSQL JDBC Driver 和 PostgreSQL SQL Dialect，不要在 Pipeline 中手动填写 JDBC URL、用户名或密码。
+
+- 默认 `database.table` 路径写入目标数据库的 `public` Schema。
+- 如需指定目标 Schema，`sink-table` 使用 `database.schema.table`，例如 `analytics.sales.orders`；目标 Schema 需要预先创建。
+- PostgreSQL Upsert / Delete 需要主键；目标表创建时会同步主键定义。
+- JDBC Sink 继续复用统一的批量写入、Flush、重试和资源管理实现。
 
 ## Doris Sink
 
@@ -144,7 +154,7 @@ description: 数据同步任务创建/修改的参数结构——MySQL CDC / JDB
 - JDBC Source 是 Bounded Source，不得配置 `scan.startup.mode`、CDC chunk key 或 Streaming runtime mode。
 - V1 不承诺多个 JDBC Connection 之间的全局一致性快照；失败恢复按 Split 级别 At-Least-Once 处理。
 
-JDBC Source V1 示例默认使用 JDBC Sink。若目标数据源为 Doris，只需将示例中的 `sink.type` 改为 `doris`，并确保 `sink.datasource-id` 指向 Doris 数据源；其他 Source、Route、Transform 配置不变。
+JDBC Source V1 示例默认使用 JDBC Sink。目标数据源可以是 MySQL 或 PostgreSQL；若目标数据源为 Doris，只需将示例中的 `sink.type` 改为 `doris`，并确保 `sink.datasource-id` 指向 Doris 数据源；其他 Source、Route、Transform 配置不变。
 
 ## 多表 / 整库
 
@@ -214,6 +224,7 @@ JDBC Source V1 示例默认使用 JDBC Sink。若目标数据源为 Doris，只�
 | `datasource-id must be a positive integer string` | 写成了数字 `2`，应为字符串 `"2"` |
 | `source.tables: expected unique database.table values` | 少了库名前缀、表名重复，或格式不是 `db.table` |
 | `route: every source table must have exactly one target mapping` | `route` 条数与 `source.tables` 不一致 |
+| `PostgreSQL JDBC Sink requires a primary key` | PostgreSQL 目标表需要主键以保证 Upsert / Delete 语义 |
 | `route[0].sink-table: duplicate target mapping` | 两个源表映射到同一目标表 |
 | `pipeline.execution.runtime-mode does not match ...` | 启动模式与运行时模式不满足上面的矩阵 |
 | `Pipeline must reference Yak Ops datasources, not inline credentials` | 写了 `password` / `token` 等内联凭据 |

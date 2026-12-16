@@ -63,7 +63,7 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- MySQL JDBC Pipeline Sink -->
+        <!-- MySQL and PostgreSQL JDBC Pipeline Sink -->
         <dependency>
             <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-cdc-pipeline-connector-jdbc</artifactId>

@@ -71,7 +71,7 @@ Connector plugins are packaged separately from the application classpath:
 plugins/cdc/
 ├── mysql/       # MySQL CDC source and its shaded runtime
 ├── postgresql/  # PostgreSQL CDC source and its shaded runtime
-├── jdbc/        # JDBC source and sink
+├── jdbc/        # JDBC source and MySQL / PostgreSQL sinks
 └── doris/       # Doris sink
 ```
 
@@ -214,4 +214,6 @@ Only expose the HTTP entry point as required. Keep Master, Worker, and Alert por
 
 ## PostgreSQL
 
-The distribution includes the PostgreSQL DAO dialect and JDBC driver. To use PostgreSQL, set `DATABASE=postgresql` and provide a PostgreSQL `DB_URL`, username, and password in `conf/yak-ops_env.sh`. Initialize an empty database with `bin/init-schema.sh` before the first start.
+The distribution includes the PostgreSQL DAO dialect and JDBC driver. To use PostgreSQL as the Yak Ops application database, set `DATABASE=postgresql` and provide a PostgreSQL `DB_URL`, username, and password in `conf/yak-ops_env.sh`. Initialize an empty database with `bin/init-schema.sh` before the first start.
+
+The isolated JDBC Data Sync plugin also bundles the PostgreSQL JDBC driver and Sink dialect. PostgreSQL can therefore be selected independently as a synchronization target; the current editor route format writes to the target database's `public` schema, and PostgreSQL upsert/delete requires a primary key.

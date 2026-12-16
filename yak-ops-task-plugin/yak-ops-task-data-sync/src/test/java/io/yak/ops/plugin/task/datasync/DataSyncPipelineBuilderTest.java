@@ -269,6 +269,48 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void buildsPostgresJdbcSinkWithPostgresDriverFromDatasourceConfiguration() throws Exception {
+        TaskExecutionContext ctx = context();
+        DataSourceParameters target = (DataSourceParameters) ctx.getResourceParametersHelper()
+                .getResourceParameters(ResourceType.DATASOURCE, 2);
+        target.setType(DbType.POSTGRESQL);
+        target.setConnectionParams(JSONUtils.toJsonString(java.util.Map.of(
+                "jdbcUrl", "jdbc:postgresql://127.0.0.1:5432/dst_db",
+                "database", "dst_db",
+                "user", "writer",
+                "password", "secret_target")));
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition())
+                .putArray("route")
+                .addObject()
+                .put("source-table", "src_db.orders")
+                .put("sink-table", "dst_db.sales.orders");
+
+        String yaml = new PipelineBuilder().build(ctx, parameters);
+        new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
+        JsonNode sink = YAML.readTree(yaml).path("sink");
+
+        assertEquals("jdbc:postgresql://127.0.0.1:5432/dst_db", sink.path("url").asText());
+        assertEquals("org.postgresql.Driver", sink.path("driver-class-name").asText());
+        assertEquals("dst_db.sales.orders", YAML.readTree(yaml)
+                .path("route").get(0).path("sink-table").asText());
+    }
+
+    @Test
+    void rejectsSchemaQualifiedRouteForNonPostgresJdbcTarget() {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition())
+                .putArray("route")
+                .addObject()
+                .put("source-table", "src_db.orders")
+                .put("sink-table", "dst_db.sales.orders");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PipelineBuilder().build(context(), parameters));
+    }
+
+    @Test
     void buildsDorisStreamingSinkFromDatasourceConfiguration() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("sink"))

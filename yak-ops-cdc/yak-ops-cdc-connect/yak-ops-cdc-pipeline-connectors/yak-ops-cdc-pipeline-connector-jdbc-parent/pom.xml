@@ -12,6 +12,7 @@
     <modules>
         <module>yak-ops-cdc-pipeline-connector-jdbc-core</module>
         <module>yak-ops-cdc-pipeline-connector-jdbc-mysql</module>
+        <module>yak-ops-cdc-pipeline-connector-jdbc-postgres</module>
         <module>yak-ops-cdc-pipeline-connector-jdbc-source</module>
         <module>yak-ops-cdc-pipeline-connector-jdbc</module>
     </modules>
@@ -20,6 +21,7 @@
         <!-- Use the JDBC Connector release compiled for Flink 1.20. -->
         <flink.jdbc.connector.version>3.3.0-1.20</flink.jdbc.connector.version>
         <mysql.driver.version>8.0.27</mysql.driver.version>
+        <postgresql.driver.version>42.7.3</postgresql.driver.version>
     </properties>
 
     <artifactId>yak-ops-cdc-pipeline-connector-jdbc-parent</artifactId>
