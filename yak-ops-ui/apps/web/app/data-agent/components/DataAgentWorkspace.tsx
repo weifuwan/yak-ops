@@ -65,11 +65,14 @@ export function DataAgentWorkspace({
   } = useDataAgentConversation({ sessionId, pageContext, onSessionCreated });
 
   const activePageContext = pageContext ?? sessionPageContext;
-  const activeReturnTo = returnTo ?? (
+  const requestedReturnTo = returnTo ?? (
     activePageContext?.page === "data-sync.task.editor" && activePageContext.objectId
       ? "/data-sync/" + encodeURIComponent(activePageContext.objectId) + "/edit"
       : undefined
   );
+  const activeReturnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//")
+    ? requestedReturnTo
+    : undefined;
 
   const [selectedModel, setSelectedModel] = useState("DeepSeek");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -369,7 +372,7 @@ export function DataAgentWorkspace({
                     <button
                       type="button"
                       className="ml-3 cursor-pointer text-[#315b4c] hover:underline"
-                      onClick={() => window.history.back()}
+                      onClick={() => activeReturnTo && window.location.assign(activeReturnTo)}
                     >
                       返回原页面
                     </button>
