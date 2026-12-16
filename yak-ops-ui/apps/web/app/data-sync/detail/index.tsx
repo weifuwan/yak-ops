@@ -1,7 +1,7 @@
 import { Button, PageHeader, Spinner } from "@yak-ops/yak-ui";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { openDataAgentAssistant } from "@/app/data-agent/components/FloatingDataAgentAssistant";
 import { useWorkspace } from "@/hooks/use-workspace";
@@ -34,7 +34,6 @@ export function DataSyncTaskDetailPage() {
   const basePath = "/data-sync";
   const { id: taskId } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const { currentWorkspace } = useWorkspace();
   const scope = useDetailScope();
