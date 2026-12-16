@@ -347,10 +347,16 @@ export function DataAgentWorkspace({
                 {pageContext ? (
                 <div className="shrink-0 border-b border-[#ecefed] bg-[#fafbfb] px-4 py-2 text-xs text-[#66716f]">
                   <span className="font-medium text-[#303936]">
-                    {pageContext.objectName || pageContext.objectId}
+                    {pageContext.objectName || pageContext.objectId || "当前工作空间"}
                   </span>
                   <span className="mx-1.5 text-[#a1aaa6]">·</span>
-                  <span>{pageContext.page === "data-sync.task.editor" ? "同步任务编辑" : "同步任务详情"}</span>
+                  <span>{pageContext.page === "data-sync.task.editor"
+                    ? "同步任务编辑"
+                    : pageContext.page === "data-sync.task.list"
+                      ? "数据同步任务列表"
+                      : pageContext.page === "datasource.detail"
+                        ? "数据源详情"
+                        : "同步任务详情"}</span>
                   {returnTo ? (
                     <button
                       type="button"
