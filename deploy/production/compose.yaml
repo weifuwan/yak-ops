@@ -6,7 +6,10 @@ x-app-environment: &app-environment
   DB_USERNAME: ${DB_USERNAME:-yak_ops}
   DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the production .env file}
   API_BASE_URL: ${API_BASE_URL:-http://api:12345/yak-ops}
-  REGISTRY_ZOOKEEPER_CONNECT_STRING: ${REGISTRY_ZOOKEEPER_CONNECT_STRING:?Set REGISTRY_ZOOKEEPER_CONNECT_STRING in the production .env file}
+  REGISTRY_TYPE: ${REGISTRY_TYPE:-jdbc}
+  REGISTRY_HIKARI_CONFIG_JDBC_URL: ${REGISTRY_JDBC_URL:-${DB_URL}}
+  REGISTRY_HIKARI_CONFIG_USERNAME: ${REGISTRY_DB_USERNAME:-${DB_USERNAME:-yak_ops}}
+  REGISTRY_HIKARI_CONFIG_PASSWORD: ${REGISTRY_DB_PASSWORD:-${DB_PASSWORD}}
   SPRING_JACKSON_TIME_ZONE: ${SPRING_JACKSON_TIME_ZONE:-UTC}
   DOCKER: "true"
   LOG_BASE: /var/log/yak-ops
@@ -16,11 +19,7 @@ x-host-gateway: &host-gateway
 
 services:
   api:
-    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-api:${IMAGE_TAG:-2.0.0}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args: { SERVICE: api }
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-api:${IMAGE_TAG:-2.0.1}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -28,8 +27,7 @@ services:
       YAK_OPS_SERVICE: api
       API_JAVA_OPTS: ${API_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "12345"
-    ports:
-      - "${API_PORT:-12345}:12345"
+    expose: ["12345"]
     extra_hosts: *host-gateway
     healthcheck:
       test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:12345/yak-ops/actuator/health >/dev/null"]
@@ -39,11 +37,7 @@ services:
       start_period: 90s
 
   master:
-    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-master:${IMAGE_TAG:-2.0.0}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args: { SERVICE: master }
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-master:${IMAGE_TAG:-2.0.1}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -61,11 +55,7 @@ services:
       start_period: 90s
 
   worker:
-    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-worker:${IMAGE_TAG:-2.0.0}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args: { SERVICE: worker }
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-worker:${IMAGE_TAG:-2.0.1}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -84,11 +74,7 @@ services:
       start_period: 90s
 
   alert:
-    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-alert:${IMAGE_TAG:-2.0.0}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args: { SERVICE: alert }
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-alert:${IMAGE_TAG:-2.0.1}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -104,3 +90,57 @@ services:
       timeout: 5s
       retries: 5
       start_period: 90s
+
+  gateway:
+    image: nginx:1.28-alpine
+    environment:
+      API_PORT: ${API_PORT:-12345}
+      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:-}
+      NGINX_ENVSUBST_FILTER: "^(YAK_AGENT_SERVICE_TOKEN)$"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${API_PORT:-12345}:8080"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  agent:
+    profiles: ["agent"]
+    image: ${IMAGE_PREFIX:-yak-ops}/yak-ops-agent:${IMAGE_TAG:-2.0.1}
+    env_file:
+      - path: ../.env.agent
+        required: false
+    environment:
+      YAK_AGENT_HOST: 0.0.0.0
+      YAK_AGENT_PORT: "8090"
+      YAK_OPS_BASE_URL: http://api:12345/yak-ops
+      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:?Set YAK_AGENT_SERVICE_TOKEN in the production .env file}
+      YAK_AGENT_SESSION_DIR: /data/sessions
+      YAK_AGENT_MEMORY_DIR: /data/memory
+      YAK_AGENT_AUDIT_DIR: /data/audit
+      WEB_CONCURRENCY: "1"
+    volumes:
+      - ./data/agent:/data
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5).close()"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 60s
+
+networks:
+  default:
+    name: yak-ops-network
