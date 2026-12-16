@@ -365,7 +365,7 @@ export function DataAgentWorkspace({
                       : activePageContext.page === "datasource.detail"
                         ? "数据源详情"
                         : "同步任务详情"}</span>
-                  {returnTo ? (
+                  {activeReturnTo ? (
                     <button
                       type="button"
                       className="ml-3 cursor-pointer text-[#315b4c] hover:underline"
