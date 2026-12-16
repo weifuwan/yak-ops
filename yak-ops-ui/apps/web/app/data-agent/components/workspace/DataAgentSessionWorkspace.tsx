@@ -16,11 +16,11 @@ function getActivityDisplayName(activity: AgentActivity | null): string {
   if (!activity) return "Details";
   if (activity.kind !== "tool") return activity.title;
 
-  return (
-    TOOL_LABELS[activity.toolName ?? ""] ??
-    activity.toolName ??
-    activity.title
-  );
+  const rawToolName = activity.toolName ?? "";
+  const label = TOOL_LABELS[rawToolName] ?? rawToolName ?? activity.title;
+  return rawToolName && rawToolName !== label
+    ? label + " · " + rawToolName
+    : label;
 }
 
 type ActivitySelection = {
