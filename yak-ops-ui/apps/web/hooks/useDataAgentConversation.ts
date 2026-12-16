@@ -234,6 +234,7 @@ export function useDataAgentConversation({
   const [pendingConfirmation, setPendingConfirmation] =
     useState<PendingConfirmation | null>(null);
   const [formProposals, setFormProposals] = useState<AgentFormProposal[]>([]);
+  const [sessionPageContext, setSessionPageContext] = useState<AgentPageContext | null>(pageContext ?? null);
 
   const requestIdentityKey = requestIdentity
     ? requestIdentity.userId + ":" + requestIdentity.workspaceId
@@ -317,6 +318,7 @@ export function useDataAgentConversation({
 
       dispatch({ type: "HYDRATE_CONVERSATION", conversation });
       setFormProposals(status.proposals ?? []);
+      setSessionPageContext(status.pageContext ?? null);
       setSessionUsage(normalizeUsage(status.usage ?? history.usage));
 
       if (status.stale) {
@@ -640,6 +642,7 @@ export function useDataAgentConversation({
     setIsReconnecting(false);
     setPending(null);
     setFormProposals([]);
+    setSessionPageContext(pageContext ?? null);
     setConnectionError("");
     setSessionNotice("");
     setSessionUsage(EMPTY_USAGE);
@@ -872,6 +875,7 @@ export function useDataAgentConversation({
             controller.signal,
           );
           resolvedSessionId = created.sessionId;
+          setSessionPageContext(created.pageContext ?? pageContext ?? null);
           streamSessionIdRef.current = resolvedSessionId;
           setContextTokensBySession((current) => ({ ...current, [resolvedSessionId!]: 0 }));
           dispatch({ type: "SELECT_CONVERSATION", sessionId: resolvedSessionId });
@@ -1094,6 +1098,7 @@ export function useDataAgentConversation({
     sessionUsage,
     pendingConfirmation,
     formProposals,
+    sessionPageContext,
     resolveFormProposal,
     createConversation,
     selectConversation,
