@@ -190,7 +190,30 @@ export function DataSyncPage() {
   return (
     <>
       <div className="flex min-h-full flex-col bg-[var(--yak-color-hover)] text-[var(--yak-components-panel-text)]">
-        <PageHeader title="数据同步" bordered className="bg-white px-6 max-md:px-4" />
+        <PageHeader
+          title="数据同步"
+          bordered
+          className="bg-white px-6 max-md:px-4"
+          extra={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate("/data-agent/new", {
+                state: {
+                  initialPrompt: "请概览当前工作空间的数据同步任务，分析任务分布、运行状态和需要关注的异常。",
+                  pageContext: {
+                    page: "data-sync.task.list",
+                    objectType: "data-sync-task",
+                    objectName: "全部同步任务",
+                    tab: "list",
+                  },
+                },
+              })}
+            >
+              AI 分析
+            </Button>
+          }
+        />
         <div className="flex min-h-0 min-w-0 flex-1 px-6 pb-4 pt-5 max-md:px-4">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white p-4">
             <TaskFilters
