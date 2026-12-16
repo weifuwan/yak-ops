@@ -167,7 +167,11 @@ export function DataSyncTaskDetailPage() {
                         objectType: "data-sync-task",
                         objectId: taskId!,
                         objectName: task.name,
-                        tab: activeTab === "log" ? "logs" : "instances",
+                        tab: activeTab === "log"
+                          ? "logs"
+                          : activeTab === "offset"
+                            ? "definition"
+                            : "instances",
                       },
                       returnTo: location.pathname + location.search,
                     },
