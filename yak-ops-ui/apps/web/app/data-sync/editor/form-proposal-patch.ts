@@ -1,5 +1,17 @@
 import type { AgentFormPatch } from "@/service/data-agent";
 
+const ALLOWED_PATHS = [
+  /^\\/source\\/(type|datasource-id|tables|scan\\.startup\\.mode)$/,
+  /^\\/sink\\/(type|datasource-id)$/,
+  /^\\/route\\/\\d+\\/(source-table|sink-table)$/,
+  /^\\/pipeline\\/(execution\\.runtime-mode|parallelism)$/,
+  /^\\/transform\\/\\d+\\/(projection|filter|primary-keys)$/,
+];
+
+function isAllowedPath(path: string) {
+  return ALLOWED_PATHS.some((pattern) => pattern.test(path));
+}
+
 function decodePointer(path: string): string[] {
   if (!path.startsWith("/") || path.length > 512) throw new Error("修改建议包含无效字段路径");
   const segments = path.slice(1).split("/").map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"));
@@ -16,6 +28,7 @@ export function applyFormProposalPatch<T>(source: T, patches: AgentFormPatch[]):
   const result = structuredClone(source) as unknown;
 
   for (const patch of patches) {
+    if (!isAllowedPath(patch.path)) throw new Error("修改建议包含未授权字段：" + patch.path);
     const segments = decodePointer(patch.path);
     let target = result as Record<string, unknown> | unknown[];
     for (let index = 0; index < segments.length - 1; index += 1) {
