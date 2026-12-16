@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Modal, toast } from "@yak-ops/yak-ui";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { openDataAgentAssistant } from "@/app/data-agent/components/FloatingDataAgentAssistant";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { resolveAgentFormProposal } from "@/service/data-agent";
@@ -13,9 +14,7 @@ import { YamlPreview } from "./yaml-preview";
 import type { TaskEditorController } from "./use-task-editor-controller";
 import {
   applyFormProposalPatch,
-  captureFormProposalSnapshot,
   mergeFormProposalDefinition,
-  sanitizeFormProposalDefinition,
 } from "./form-proposal-patch";
 
 export function TaskEditorFrame({
@@ -32,7 +31,6 @@ export function TaskEditorFrame({
   onPreview: () => void;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const scrollRootRef = useRef<HTMLElement | null>(null);
@@ -61,6 +59,32 @@ export function TaskEditorFrame({
     root.addEventListener("scroll", update, { passive: true });
     return () => root.removeEventListener("scroll", update);
   }, [anchorItems]);
+
+  useEffect(() => {
+    const handleApplyProposal = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        taskId: string;
+        proposal: { page?: string; formId?: string; patch?: Array<{ path: string; value: unknown }> };
+        accepted: boolean;
+      }>).detail;
+      if (
+        !detail ||
+        detail.taskId !== String(editor.task?.id ?? "") ||
+        detail.proposal?.page !== "data-sync.task.editor" ||
+        detail.proposal?.formId !== "data-sync-task-editor" ||
+        !Array.isArray(detail.proposal.patch)
+      ) return;
+      try {
+        editor.edit(applyFormProposalPatch(editor.definition, detail.proposal.patch));
+        detail.accepted = true;
+        toast.success("AI 修改建议已应用到当前表单，请检查后手动保存");
+      } catch (failure) {
+        toast.error(failure instanceof Error ? failure.message : "AI 修改建议应用失败");
+      }
+    };
+    window.addEventListener("yak-ops:apply-agent-form-proposal", handleApplyProposal);
+    return () => window.removeEventListener("yak-ops:apply-agent-form-proposal", handleApplyProposal);
+  }, [editor.task?.id, editor.definition, editor.edit]);
 
   useEffect(() => {
     if (proposalHandledRef.current || !editor.task?.id || !currentUser?.id || !currentWorkspace?.id) return;
@@ -153,30 +177,17 @@ export function TaskEditorFrame({
         onProperties={editor.openProperties}
         onAgent={
           editor.task?.id
-            ? () => {
-                window.sessionStorage.setItem(
-                  "yak-ops:data-sync:agent-form-snapshot",
-                  JSON.stringify({
-                    taskId: String(editor.task!.id),
-                    definition: sanitizeFormProposalDefinition(editor.definition),
-                    values: captureFormProposalSnapshot(editor.definition),
-                  }),
-                );
-                navigate("/data-agent/new", {
-                  state: {
-                    initialPrompt:
-                      "请检查当前同步任务配置，指出配置问题和风险；如果需要调整，请生成可应用的表单建议。",
-                    pageContext: {
-                      page: "data-sync.task.editor",
-                      objectType: "data-sync-task",
-                      objectId: String(editor.task!.id),
-                      objectName: editor.authored.name,
-                      tab: activeTab,
-                    },
-                    returnTo: location.pathname + location.search,
-                  },
-                });
-              }
+            ? () => openDataAgentAssistant({
+                prompt: "请检查当前同步任务配置，指出配置问题和风险；如果需要调整，请生成可应用的表单建议。",
+                objectName: editor.authored.name,
+                pageContext: {
+                  page: "data-sync.task.editor",
+                  objectType: "data-sync-task",
+                  objectId: String(editor.task!.id),
+                  objectName: editor.authored.name,
+                  tab: activeTab,
+                },
+              })
             : undefined
         }
       />
