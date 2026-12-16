@@ -109,7 +109,7 @@ management:
       application: ${spring.application.name}
 
 registry:
-  type: zookeeper
+  type: ${REGISTRY_TYPE:jdbc}
   zookeeper:
     namespace: yak-ops
     connect-string: localhost:2181
