@@ -21,6 +21,39 @@ function decodePointer(path: string): string[] {
   return segments;
 }
 
+export function sanitizeFormProposalDefinition<T>(source: T): T {
+  const result = structuredClone(source) as Record<string, unknown>;
+  for (const key of ["source", "sink"]) {
+    const config = result[key];
+    if (config && typeof config === "object" && !Array.isArray(config)) {
+      delete (config as Record<string, unknown>).password;
+    }
+  }
+  return result as T;
+}
+
+export function mergeFormProposalDefinition<T>(current: T, snapshot: unknown): T {
+  const merge = (base: unknown, incoming: unknown): unknown => {
+    if (Array.isArray(incoming)) {
+      const existing = Array.isArray(base) ? base : [];
+      return incoming.map((item, index) => merge(existing[index], item));
+    }
+    if (incoming && typeof incoming === "object") {
+      const existing = base && typeof base === "object" && !Array.isArray(base)
+        ? base as Record<string, unknown>
+        : {};
+      const next: Record<string, unknown> = { ...existing };
+      for (const [key, value] of Object.entries(incoming as Record<string, unknown>)) {
+        if (key === "password") continue;
+        next[key] = merge(existing[key], value);
+      }
+      return next;
+    }
+    return incoming;
+  };
+  return merge(current, snapshot) as T;
+}
+
 export function captureFormProposalSnapshot(source: unknown): Record<string, unknown> {
   const paths = [
     "/source/type",
