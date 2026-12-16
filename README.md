@@ -7,6 +7,11 @@
 </p>
 
 <p align="center">
+  <a href="README_CN.md">简体中文</a> ·
+  <a href="README.md">English</a>
+</p>
+
+<p align="center">
   Unify data integration, development, workflow orchestration, data modeling, and operations in one platform.
 </p>
 <img width="1920" height="945" alt="image" src="https://github.com/user-attachments/assets/5580047e-b49f-4340-803f-e45059a0c9e5" />
