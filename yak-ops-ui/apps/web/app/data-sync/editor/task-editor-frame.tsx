@@ -11,7 +11,12 @@ import { EditorFooter, EditorHeader } from "./editor-footer";
 import { PropertiesDrawer } from "./properties-drawer";
 import { YamlPreview } from "./yaml-preview";
 import type { TaskEditorController } from "./use-task-editor-controller";
-import { applyFormProposalPatch, captureFormProposalSnapshot } from "./form-proposal-patch";
+import {
+  applyFormProposalPatch,
+  captureFormProposalSnapshot,
+  mergeFormProposalDefinition,
+  sanitizeFormProposalDefinition,
+} from "./form-proposal-patch";
 
 export function TaskEditorFrame({
   editor,
@@ -59,34 +64,71 @@ export function TaskEditorFrame({
 
   useEffect(() => {
     if (proposalHandledRef.current || !editor.task?.id || !currentUser?.id || !currentWorkspace?.id) return;
-    const raw = window.sessionStorage.getItem("yak-ops:data-sync:pending-form-proposal");
-    if (!raw) return;
+    const proposalRaw = window.sessionStorage.getItem("yak-ops:data-sync:pending-form-proposal");
+    const snapshotRaw = window.sessionStorage.getItem("yak-ops:data-sync:agent-form-snapshot");
+    if (!proposalRaw && !snapshotRaw) return;
     proposalHandledRef.current = true;
+
     try {
-      const payload = JSON.parse(raw) as {
-        taskId?: string;
-        sessionId?: string;
-        proposal?: { proposalId?: string; page?: string; formId?: string; patch?: Array<{ path: string; value: unknown }> };
-      };
-      if (
-        payload.taskId !== String(editor.task.id) ||
-        payload.proposal?.page !== "data-sync.task.editor" ||
-        payload.proposal?.formId !== "data-sync-task-editor" ||
-        !Array.isArray(payload.proposal.patch)
-      ) {
-        window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
-        toast.error("AI 修改建议与当前任务不匹配，已取消应用");
-        return;
+      let next = editor.definition;
+      let snapshotTaskMatches = false;
+      if (snapshotRaw) {
+        const snapshot = JSON.parse(snapshotRaw) as {
+          taskId?: string;
+          definition?: unknown;
+        };
+        snapshotTaskMatches = snapshot.taskId === String(editor.task.id);
+        if (snapshotTaskMatches && snapshot.definition && typeof snapshot.definition === "object") {
+          next = mergeFormProposalDefinition(next, snapshot.definition);
+        }
       }
-      const next = applyFormProposalPatch(editor.definition, payload.proposal.patch);
-      editor.edit(next);
+
+      let appliedProposal: {
+        sessionId?: string;
+        proposalId?: string;
+      } | undefined;
+      if (proposalRaw) {
+        const payload = JSON.parse(proposalRaw) as {
+          taskId?: string;
+          sessionId?: string;
+          proposal?: {
+            proposalId?: string;
+            page?: string;
+            formId?: string;
+            patch?: Array<{ path: string; value: unknown }>;
+          };
+        };
+        if (
+          payload.taskId === String(editor.task.id) &&
+          payload.proposal?.page === "data-sync.task.editor" &&
+          payload.proposal?.formId === "data-sync-task-editor" &&
+          Array.isArray(payload.proposal.patch)
+        ) {
+          next = applyFormProposalPatch(next, payload.proposal.patch);
+          appliedProposal = {
+            sessionId: payload.sessionId,
+            proposalId: payload.proposal.proposalId,
+          };
+        } else {
+          toast.error("AI 修改建议与当前任务不匹配，已取消应用");
+        }
+      }
+
+      if (snapshotTaskMatches || appliedProposal) {
+        editor.edit(next);
+        toast.success(
+          appliedProposal
+            ? "AI 修改建议已应用，请检查配置后手动保存"
+            : "已恢复离开编辑页前的未保存配置",
+        );
+      }
       window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
       window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
-      toast.success("AI 修改建议已应用，请检查配置后手动保存");
-      if (payload.sessionId && payload.proposal.proposalId) {
+
+      if (appliedProposal?.sessionId && appliedProposal.proposalId) {
         void resolveAgentFormProposal(
-          payload.sessionId,
-          payload.proposal.proposalId,
+          appliedProposal.sessionId,
+          appliedProposal.proposalId,
           "applied",
           {
             userId: String(currentUser.id),
@@ -96,6 +138,7 @@ export function TaskEditorFrame({
       }
     } catch (failure) {
       window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
+      window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
       toast.error(failure instanceof Error ? failure.message : "AI 修改建议应用失败");
     }
   }, [editor.task?.id, editor.definition, editor.edit, currentUser?.id, currentWorkspace?.id]);
@@ -115,6 +158,7 @@ export function TaskEditorFrame({
                   "yak-ops:data-sync:agent-form-snapshot",
                   JSON.stringify({
                     taskId: String(editor.task!.id),
+                    definition: sanitizeFormProposalDefinition(editor.definition),
                     values: captureFormProposalSnapshot(editor.definition),
                   }),
                 );
