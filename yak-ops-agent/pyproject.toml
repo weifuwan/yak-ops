@@ -57,6 +57,9 @@ include = ["yak_agent*"]
 
 [tool.setuptools.package-data]
 "yak_agent" = [
+    "pages.yaml",
+    "operations.yaml",
+    "agent-allowlist.yaml",
     "prompts/*.md",
     "prompts/pages/*.md",
     "prompts/domains/*.md",
