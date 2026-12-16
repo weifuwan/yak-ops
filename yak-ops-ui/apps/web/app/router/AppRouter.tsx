@@ -74,7 +74,8 @@ import { resolveDocumentTitle } from "../layout/document-title";
 import AppLoading from "./AppLoading";
 import WorkspaceGate from "./WorkspaceGate";
 
-const DEFAULT_AUTHENTICATED_PATH = "/overview";
+// The workflow development workbench is the default landing page after login.
+const DEFAULT_AUTHENTICATED_PATH = "/data-development";
 const AUTHENTICATED_PATHS = new Set([
   "/overview",
   "/data-development",
