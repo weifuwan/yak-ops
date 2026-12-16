@@ -282,6 +282,7 @@ export function DataAgentSessionWorkspace({
             <FormProposalCard
               key={proposal.proposalId}
               proposal={proposal}
+              taskId={pageContext?.objectId}
               onDismiss={async (proposalId) => {
                 await onResolveFormProposal(proposalId, "dismissed");
               }}
