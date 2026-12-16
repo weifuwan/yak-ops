@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { applyFormProposalPatch } from "../apps/web/app/data-sync/editor/form-proposal-patch.ts";
+import {
+  applyFormProposalPatch,
+  captureFormProposalSnapshot,
+} from "../apps/web/app/data-sync/editor/form-proposal-patch.ts";
 
 test("applies allowlisted scalar and route patches immutably", () => {
   const source = {
@@ -43,4 +46,19 @@ test("rejects invalid array indices and missing configuration fields", () => {
     () => applyFormProposalPatch(source, [{ path: "/route/2/sink-table", value: "dwd.orders" }]),
     /不存在/,
   );
+});
+
+test("captures only allowlisted values for before-and-after proposal diffs", () => {
+  const values = captureFormProposalSnapshot({
+    source: { type: "mysql", "datasource-id": "src", password: "do-not-capture" },
+    sink: { type: "doris", "datasource-id": "dst" },
+    route: [{ "source-table": "orders", "sink-table": "ods.orders" }],
+    pipeline: { "execution.runtime-mode": "streaming", parallelism: 2 },
+    transform: [{ projection: "*", filter: "" }],
+  });
+
+  assert.equal(values["/sink/datasource-id"], "dst");
+  assert.equal(values["/route/0/sink-table"], "ods.orders");
+  assert.equal(values["/pipeline/parallelism"], 2);
+  assert.equal(Object.keys(values).some((path) => path.includes("password")), false);
 });
