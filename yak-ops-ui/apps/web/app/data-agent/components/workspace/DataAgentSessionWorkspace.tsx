@@ -17,7 +17,7 @@ function getActivityDisplayName(activity: AgentActivity | null): string {
   if (activity.kind !== "tool") return activity.title;
 
   const rawToolName = activity.toolName ?? "";
-  const label = TOOL_LABELS[rawToolName] ?? rawToolName ?? activity.title;
+  const label = TOOL_LABELS[rawToolName] || rawToolName || activity.title;
   return rawToolName && rawToolName !== label
     ? label + " · " + rawToolName
     : label;
