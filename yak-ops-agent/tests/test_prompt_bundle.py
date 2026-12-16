@@ -35,6 +35,56 @@ class PromptBundleTests(unittest.TestCase):
         self.assertIn("能力边界", core)
         self.assertNotIn("数据同步助手", core)
 
+    def test_core_hides_tool_details_from_answer(self) -> None:
+        core = (DEFAULT_PROMPT_DIR / "AGENT.md").read_text(encoding="utf-8")
+
+        self.assertIn("## 回答规范", core)
+        self.assertIn("内部工具名", core)
+        self.assertIn("技能名称", core)
+        self.assertIn("过程面板", core)
+
+    def test_answer_rules_allow_requested_technical_content(self) -> None:
+        core = (DEFAULT_PROMPT_DIR / "AGENT.md").read_text(encoding="utf-8")
+
+        self.assertIn("除用户明确要求展示实现细节外", core)
+        self.assertIn("SQL、YAML/JSON 配置", core)
+        self.assertIn("接口参数", core)
+        self.assertIn("校验结果", core)
+
+    def test_answer_rules_constrain_domains_and_skills(self) -> None:
+        core = (DEFAULT_PROMPT_DIR / "AGENT.md").read_text(encoding="utf-8")
+
+        self.assertIn("本规范约束所有领域说明和技能的最终输出", core)
+        self.assertIn("不得覆盖或放宽本规范", core)
+
+    def test_answer_rules_survive_domain_composition(self) -> None:
+        prompt = compose_system_prompt(["data-sync"])
+
+        self.assertIn("## 回答规范", prompt)
+        self.assertIn("除用户明确要求展示实现细节外", prompt)
+        self.assertIn("本规范约束所有领域说明和技能的最终输出", prompt)
+        self.assertEqual(prompt.count("本规范约束所有领域说明和技能的最终输出"), 1)
+
+    def test_answer_rules_survive_multiple_domains_and_sections(self) -> None:
+        prompt = compose_system_prompt(
+            ["data-sync", "datasource"],
+            include_ptc=True,
+            include_workspace=True,
+        )
+
+        self.assertIn("## 回答规范", prompt)
+        self.assertIn("本规范约束所有领域说明和技能的最终输出", prompt)
+        self.assertIn("SQL、YAML/JSON 配置", prompt)
+        self.assertLess(prompt.index("## 回答规范"), prompt.index("# 数据同步领域"))
+
+    def test_page_prompts_keep_global_answer_rules(self) -> None:
+        for path in sorted((DEFAULT_PROMPT_DIR / "pages").glob("*.md")):
+            with self.subTest(page=path.name):
+                prompt = compose_system_prompt([], page_prompt=path.read_text(encoding="utf-8"))
+                self.assertIn("## 回答规范", prompt)
+                self.assertIn("本规范约束所有领域说明和技能的最终输出", prompt)
+                self.assertNotIn("证据：工具", prompt)
+
     def test_composition_follows_active_domains(self) -> None:
         data_sync_only = compose_system_prompt(["data-sync"])
 
