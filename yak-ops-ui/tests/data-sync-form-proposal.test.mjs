@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { applyFormProposalPatch } from "../apps/web/app/data-sync/editor/form-proposal-patch.ts";
+
+test("applies allowlisted scalar and route patches immutably", () => {
+  const source = {
+    source: { type: "mysql", "datasource-id": "src", tables: "orders", "scan.startup.mode": "initial" },
+    sink: { type: "doris", "datasource-id": "dst" },
+    route: [{ "source-table": "orders", "sink-table": "ods.orders" }],
+    pipeline: { "execution.runtime-mode": "streaming", parallelism: 2 },
+    transform: [{ projection: "*", filter: "" }],
+  };
+
+  const result = applyFormProposalPatch(source, [
+    { path: "/sink/datasource-id", value: "dst_prod" },
+    { path: "/route/0/sink-table", value: "dwd.orders" },
+    { path: "/pipeline/parallelism", value: 4 },
+  ]);
+
+  assert.equal(result.sink["datasource-id"], "dst_prod");
+  assert.equal(result.route[0]["sink-table"], "dwd.orders");
+  assert.equal(result.pipeline.parallelism, 4);
+  assert.equal(source.sink["datasource-id"], "dst");
+  assert.equal(source.route[0]["sink-table"], "ods.orders");
+});
+
+test("rejects sensitive and non-allowlisted paths", () => {
+  const source = { source: { password: "secret", type: "mysql" } };
+  assert.throws(
+    () => applyFormProposalPatch(source, [{ path: "/source/password", value: "changed" }]),
+    /未授权字段/,
+  );
+  assert.throws(
+    () => applyFormProposalPatch(source, [{ path: "/source/type/constructor", value: "x" }]),
+    /未授权字段/,
+  );
+});
+
+test("rejects invalid array indices and missing configuration fields", () => {
+  const source = { route: [{ "sink-table": "ods.orders" }] };
+  assert.throws(
+    () => applyFormProposalPatch(source, [{ path: "/route/2/sink-table", value: "dwd.orders" }]),
+    /不存在/,
+  );
+});
