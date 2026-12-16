@@ -1,11 +1,11 @@
 import type { AgentFormPatch } from "@/service/data-agent";
 
 const ALLOWED_PATHS = [
-  /^\\/source\\/(type|datasource-id|tables|scan\\.startup\\.mode)$/,
-  /^\\/sink\\/(type|datasource-id)$/,
-  /^\\/route\\/\\d+\\/(source-table|sink-table)$/,
-  /^\\/pipeline\\/(execution\\.runtime-mode|parallelism)$/,
-  /^\\/transform\\/\\d+\\/(projection|filter|primary-keys)$/,
+  /^\/source\/(type|datasource-id|tables|scan\.startup\.mode)$/,
+  /^\/sink\/(type|datasource-id)$/,
+  /^\/route\/\d+\/(source-table|sink-table)$/,
+  /^\/pipeline\/(execution\.runtime-mode|parallelism)$/,
+  /^\/transform\/\d+\/(projection|filter|primary-keys)$/,
 ];
 
 function isAllowedPath(path: string) {
