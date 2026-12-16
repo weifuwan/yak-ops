@@ -77,6 +77,14 @@ class PromptBundleTests(unittest.TestCase):
         self.assertIn("SQL、YAML/JSON 配置", prompt)
         self.assertLess(prompt.index("## 回答规范"), prompt.index("# 数据同步领域"))
 
+    def test_page_prompts_keep_global_answer_rules(self) -> None:
+        for path in sorted((DEFAULT_PROMPT_DIR / "pages").glob("*.md")):
+            with self.subTest(page=path.name):
+                prompt = compose_system_prompt([], page_prompt=path.read_text(encoding="utf-8"))
+                self.assertIn("## 回答规范", prompt)
+                self.assertIn("本规范约束所有领域说明和技能的最终输出", prompt)
+                self.assertNotIn("证据：工具", prompt)
+
     def test_composition_follows_active_domains(self) -> None:
         data_sync_only = compose_system_prompt(["data-sync"])
 
