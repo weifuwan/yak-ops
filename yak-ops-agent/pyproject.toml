@@ -58,6 +58,7 @@ include = ["yak_agent*"]
 [tool.setuptools.package-data]
 "yak_agent" = [
     "prompts/*.md",
+    "prompts/pages/*.md",
     "prompts/domains/*.md",
     "prompts/sections/*.md",
     "skills/*/*/SKILL.md",
