@@ -21,6 +21,12 @@ const TOOL_CATEGORIES: Record<string, ActivityGroupCategory> = {
   get_sync_overview: "exploring",
   list_sync_instances: "exploring",
   get_sync_instance_detail: "exploring",
+  get_current_time: "exploring",
+  list_data_sources: "exploring",
+  get_data_source: "exploring",
+  list_data_source_tables: "exploring",
+  list_data_source_columns: "exploring",
+  memory_search: "exploring",
   query_task_log: "exploring",
   download_task_log: "exploring",
   read_workspace_file: "exploring",
@@ -32,7 +38,9 @@ const TOOL_CATEGORIES: Record<string, ActivityGroupCategory> = {
   delete_sync_task: "changed",
   stop_task_instance: "changed",
   force_success_task_instance: "changed",
+  propose_form_patch: "changed",
   run_analysis_script: "ran",
+  run_sync_task: "ran",
 };
 
 const ATTENTION_STATUSES = new Set([
