@@ -53,6 +53,7 @@ export function DataAgentWorkspace({
     loadSessionContext,
     pendingConfirmation,
     formProposals,
+    sessionPageContext,
     resolveFormProposal,
     createConversation,
     selectConversation,
@@ -62,6 +63,13 @@ export function DataAgentWorkspace({
     renameConversation,
     deleteConversation,
   } = useDataAgentConversation({ sessionId, pageContext, onSessionCreated });
+
+  const activePageContext = pageContext ?? sessionPageContext;
+  const activeReturnTo = returnTo ?? (
+    activePageContext?.page === "data-sync.task.editor" && activePageContext.objectId
+      ? "/data-sync/" + encodeURIComponent(activePageContext.objectId) + "/edit"
+      : undefined
+  );
 
   const [selectedModel, setSelectedModel] = useState("DeepSeek");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -344,17 +352,17 @@ export function DataAgentWorkspace({
                   </button>
                 </div>
 
-                {pageContext ? (
+                {activePageContext ? (
                 <div className="shrink-0 border-b border-[#ecefed] bg-[#fafbfb] px-4 py-2 text-xs text-[#66716f]">
                   <span className="font-medium text-[#303936]">
-                    {pageContext.objectName || pageContext.objectId || "当前工作空间"}
+                    {activePageContext.objectName || activePageContext.objectId || "当前工作空间"}
                   </span>
                   <span className="mx-1.5 text-[#a1aaa6]">·</span>
-                  <span>{pageContext.page === "data-sync.task.editor"
+                  <span>{activePageContext.page === "data-sync.task.editor"
                     ? "同步任务编辑"
-                    : pageContext.page === "data-sync.task.list"
+                    : activePageContext.page === "data-sync.task.list"
                       ? "数据同步任务列表"
-                      : pageContext.page === "datasource.detail"
+                      : activePageContext.page === "datasource.detail"
                         ? "数据源详情"
                         : "同步任务详情"}</span>
                   {returnTo ? (
@@ -408,8 +416,8 @@ export function DataAgentWorkspace({
                 initialDraft={initialDraft}
                 onSubmit={handlePromptSubmit}
                 trailingActions={composerActions}
-                pageContext={pageContext}
-                returnTo={returnTo}
+                pageContext={activePageContext ?? undefined}
+                returnTo={activeReturnTo}
               />
             </main>
           )}
