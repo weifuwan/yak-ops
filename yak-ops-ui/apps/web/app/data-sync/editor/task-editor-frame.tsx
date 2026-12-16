@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Modal, toast } from "@yak-ops/yak-ui";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/use-auth";
+import { useWorkspace } from "@/hooks/use-workspace";
+import { resolveAgentFormProposal } from "@/service/data-agent";
 
 import { EditorAnchorStepper, type EditorAnchorItem } from "./anchor-stepper";
 import { AdvancedConfigDrawer } from "./advanced-config-drawer";
@@ -25,6 +28,8 @@ export function TaskEditorFrame({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { currentUser } = useAuth();
+  const { currentWorkspace } = useWorkspace();
   const scrollRootRef = useRef<HTMLElement | null>(null);
   const proposalHandledRef = useRef(false);
   const [activeTab, setActiveTab] = useState("basic");
@@ -53,14 +58,15 @@ export function TaskEditorFrame({
   }, [anchorItems]);
 
   useEffect(() => {
-    if (proposalHandledRef.current || !editor.task?.id) return;
+    if (proposalHandledRef.current || !editor.task?.id || !currentUser?.id || !currentWorkspace?.id) return;
     const raw = window.sessionStorage.getItem("yak-ops:data-sync:pending-form-proposal");
     if (!raw) return;
     proposalHandledRef.current = true;
     try {
       const payload = JSON.parse(raw) as {
         taskId?: string;
-        proposal?: { page?: string; formId?: string; patch?: Array<{ path: string; value: unknown }> };
+        sessionId?: string;
+        proposal?: { proposalId?: string; page?: string; formId?: string; patch?: Array<{ path: string; value: unknown }> };
       };
       if (
         payload.taskId !== String(editor.task.id) ||
@@ -72,10 +78,21 @@ export function TaskEditorFrame({
       editor.edit(next);
       window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
       toast.success("AI 修改建议已应用，请检查配置后手动保存");
+      if (payload.sessionId && payload.proposal.proposalId) {
+        void resolveAgentFormProposal(
+          payload.sessionId,
+          payload.proposal.proposalId,
+          "applied",
+          {
+            userId: String(currentUser.id),
+            workspaceId: String(currentWorkspace.id),
+          },
+        ).catch(() => toast.error("配置已应用，但 Agent 建议状态同步失败"));
+      }
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : "AI 修改建议应用失败");
     }
-  }, [editor.task?.id, editor.definition, editor.edit]);
+  }, [editor.task?.id, editor.definition, editor.edit, currentUser?.id, currentWorkspace?.id]);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--yak-components-panel-bg)] text-[var(--yak-components-panel-text)]">
