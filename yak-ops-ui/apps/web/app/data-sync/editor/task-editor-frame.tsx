@@ -39,7 +39,13 @@ export function TaskEditorFrame({
         const section = document.getElementById(item.id);
         if (section && section.getBoundingClientRect().top <= activationLine) current = item.id;
       }
-      setActiveTab(current);
+      setActiveTab(
+        current === "datasource" ? "basic"
+          : current === "source" ? "source"
+            : current === "target" ? "sink"
+              : current === "field-mapping" ? "transform"
+                : "basic",
+      );
     };
     update();
     root.addEventListener("scroll", update, { passive: true });
