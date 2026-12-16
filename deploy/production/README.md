@@ -151,35 +151,88 @@ API、Master、Worker 的 Task、Datasource、Storage SPI 实现进入各自服�
 
 ## 5. Docker 镜像
 
-发行目录内包含 Dockerfile 和 Compose 文件。先准备 Compose 环境配置：
+生产 Compose 默认使用 JDBC Registry，与 Yak Ops 业务服务共用同一套数据库，不要求额外部署 ZooKeeper。JDBC Registry 的四张表已包含在 MySQL/PostgreSQL 初始化 SQL 中；首次部署先执行数据库初始化，再启动服务。
+
+准备环境配置：
 
 ~~~bash
 cp .env.example .env
+chmod 600 .env
 ~~~
 
-编辑 .env，设置 DB_URL、DB_USERNAME、DB_PASSWORD 和 REGISTRY_ZOOKEEPER_CONNECT_STRING。
+编辑 .env，至少设置 DB_URL、DB_USERNAME、DB_PASSWORD。默认：
 
-首次启动前，需要先初始化数据库。在宿主机上编辑 conf/yak-ops_env.sh，确保 DB_URL 是宿主机能够访问的数据库地址，然后执行：
+~~~properties
+REGISTRY_TYPE=jdbc
+~~~
+
+JDBC Registry 默认复用 DB_URL、DB_USERNAME、DB_PASSWORD。如需独立注册中心数据源，可配置 REGISTRY_JDBC_URL、REGISTRY_DB_USERNAME、REGISTRY_DB_PASSWORD。无需再配置 REGISTRY_ZOOKEEPER_CONNECT_STRING。
+
+初始化数据库（宿主机可访问的连接地址）：
 
 ~~~bash
+vi conf/yak-ops_env.sh
 ./bin/init-schema.sh
 ~~~
 
-如果数据库地址对宿主机和容器不同，可以分别配置 conf/yak-ops_env.sh 与 .env：前者用于初始化，后者用于容器运行。
-
-构建并启动四个服务：
+先检查 Compose 配置并启动四个 Java 服务及 Nginx Gateway：
 
 ~~~bash
-docker compose -f docker/compose.yaml build
-docker compose -f docker/compose.yaml up -d
+docker compose --env-file .env -f docker/compose.yaml config
+docker compose --env-file .env -f docker/compose.yaml up -d
 ~~~
 
-Compose 只负责四个 Yak Ops 服务；MySQL/PostgreSQL 和 ZooKeeper 使用已有基础设施，不会额外启动一套数据库或注册中心。默认只向宿主机发布 API 端口，Master、Worker、Alert 的 RPC 和管理端口留在 Compose 内部网络。
+浏览器仍通过 API_PORT（默认 12345）访问。Gateway 将普通请求转发给 API，并将 /yak-ops/agent-api/ 的 SSE 请求转发给 Data Agent。Master、Worker、Alert 的 RPC 和管理端口不发布到宿主机。
+
+### 启用 Data Agent
+
+Data Agent 是独立 Python 服务，需要配置 OpenAI-compatible 模型。先创建私有配置文件：
+
+~~~bash
+cp .env.agent.example .env.agent
+chmod 600 .env.agent
+vi .env.agent
+~~~
+
+至少填写：
+
+~~~dotenv
+LLM_BASE_URL=https://你的模型服务/v1
+LLM_API_KEY=你的模型密钥
+LLM_MODEL=你的模型名称
+~~~
+
+在 .env 中生成并设置服务间代理令牌（例如使用 openssl rand -hex 32）：
+
+~~~bash
+YAK_AGENT_SERVICE_TOKEN=替换为随机长密钥
+~~~
+
+启动 Data Agent Profile：
+
+~~~bash
+docker compose --profile agent --env-file .env -f docker/compose.yaml up -d
+~~~
+
+检查状态和日志：
+
+~~~bash
+docker compose --profile agent --env-file .env -f docker/compose.yaml ps
+docker compose --profile agent --env-file .env -f docker/compose.yaml logs -f agent
+~~~
+
+Agent 不向宿主机发布独立端口；浏览器通过同源的 /yak-ops/agent-api/ 路径访问，Gateway 负责转发、会话头传递和 SSE 透传。Agent 会话、记忆和审计数据持久化在 docker/data/agent。
+
+停止 Agent 但保留会话数据：
+
+~~~bash
+docker compose --profile agent --env-file .env -f docker/compose.yaml stop agent
+~~~
 
 扩展 Worker：
 
 ~~~bash
-docker compose -f docker/compose.yaml up -d --scale worker=3
+docker compose --env-file .env -f docker/compose.yaml up -d --scale worker=3
 ~~~
 
 ## 6. Buildx 多架构镜像
@@ -203,6 +256,6 @@ IMAGE_PREFIX=ghcr.io/your-org PUSH=true PLATFORMS=linux/amd64,linux/arm64 ./buil
 ## 7. 构建边界
 
 - build-production.sh：生成 tar.gz 和完整发行目录。
-- build-production-images.sh：从同一份发行目录构建四个服务镜像。
+- build-production-images.sh：从同一份发行源码构建 API、Master、Worker、Alert 四个 Java 镜像及独立 Data Agent 镜像。
 - docker/compose.yaml：部署四个独立服务。
 - build-standalone.sh：继续用于 Standalone 测试/集成发行，不被生产发行流程替代。
