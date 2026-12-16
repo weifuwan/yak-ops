@@ -15,8 +15,11 @@ import {
   interruptAgentSession,
   listAgentSessions,
   renameAgentSession,
+  resolveAgentFormProposal,
   resumeAgentStream,
   sendAgentMessage,
+  type AgentFormProposal,
+  type AgentFormProposalStatus,
   type AgentPageContext,
   type AgentSessionContext,
   type AgentSessionQueueItem,
@@ -230,6 +233,7 @@ export function useDataAgentConversation({
   const [contextTokensBySession, setContextTokensBySession] = useState<Record<string, number>>({});
   const [pendingConfirmation, setPendingConfirmation] =
     useState<PendingConfirmation | null>(null);
+  const [formProposals, setFormProposals] = useState<AgentFormProposal[]>([]);
 
   const requestIdentityKey = requestIdentity
     ? requestIdentity.userId + ":" + requestIdentity.workspaceId
@@ -312,6 +316,7 @@ export function useDataAgentConversation({
       conversation = queuedTurns.conversation;
 
       dispatch({ type: "HYDRATE_CONVERSATION", conversation });
+      setFormProposals(status.proposals ?? []);
       setSessionUsage(normalizeUsage(status.usage ?? history.usage));
 
       if (status.stale) {
@@ -607,6 +612,12 @@ export function useDataAgentConversation({
               updatedAt,
             });
             break;
+          case "form_proposal":
+            setFormProposals((current) => {
+              const next = current.filter((item) => item.proposalId !== event.proposal.proposalId);
+              return event.proposal.status === "pending" ? [...next, event.proposal] : next;
+            });
+            break;
           case "confirm_required":
             break;
         }
@@ -628,6 +639,7 @@ export function useDataAgentConversation({
     setIsSending(false);
     setIsReconnecting(false);
     setPending(null);
+    setFormProposals([]);
     setConnectionError("");
     setSessionNotice("");
     setSessionUsage(EMPTY_USAGE);
@@ -969,6 +981,28 @@ export function useDataAgentConversation({
     [requestIdentity, setPending],
   );
 
+  const resolveFormProposal = useCallback(
+    async (
+      proposalId: string,
+      status: Extract<AgentFormProposalStatus, "applied" | "dismissed">,
+    ) => {
+      if (!requestIdentity || !activeConversationId) {
+        throw new Error("当前会话尚未就绪，无法处理修改建议");
+      }
+      const result = await resolveAgentFormProposal(
+        activeConversationId,
+        proposalId,
+        status,
+        requestIdentity,
+      );
+      setFormProposals((current) =>
+        current.filter((proposal) => proposal.proposalId !== proposalId),
+      );
+      return result;
+    },
+    [requestIdentity, activeConversationId],
+  );
+
   const loadSessionContext = useCallback(
     async (targetSessionId: string, signal?: AbortSignal): Promise<AgentSessionContext | null> => {
       if (!requestIdentity) throw new Error("请先登录并选择工作空间");
@@ -1059,6 +1093,8 @@ export function useDataAgentConversation({
     sessionNotice,
     sessionUsage,
     pendingConfirmation,
+    formProposals,
+    resolveFormProposal,
     createConversation,
     selectConversation,
     sendMessage,
