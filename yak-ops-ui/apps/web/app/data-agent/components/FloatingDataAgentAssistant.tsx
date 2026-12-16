@@ -131,7 +131,7 @@ export function FloatingDataAgentAssistant() {
         aria-label="打开 Data Agent 助手"
         title="Data Agent"
         onClick={() => open ? setOpen(false) : openDataAgentAssistant()}
-        className="fixed bottom-6 right-6 z-[80] flex size-14 cursor-pointer items-center justify-center rounded-full border border-white/70 bg-[#243c79] text-white shadow-[0_8px_28px_rgba(27,47,91,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1c3268] hover:shadow-[0_12px_32px_rgba(27,47,91,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5275c7] focus-visible:ring-offset-2"
+        className="fixed bottom-24 right-6 z-[80] flex size-14 cursor-pointer items-center justify-center rounded-full border border-white/70 bg-[#243c79] text-white shadow-[0_8px_28px_rgba(27,47,91,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1c3268] hover:shadow-[0_12px_32px_rgba(27,47,91,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5275c7] focus-visible:ring-offset-2"
       >
         <Sparkles size={22} />
       </button>
@@ -140,7 +140,7 @@ export function FloatingDataAgentAssistant() {
         aria-label="Data Agent 浮动聊天窗口"
         aria-hidden={!open}
         className={
-          "fixed bottom-[92px] right-6 z-[90] flex flex-col overflow-hidden rounded-2xl border border-[#e4e9e7] bg-white shadow-[0_18px_60px_rgba(18,31,28,0.2)] transition-[opacity,transform] duration-200 ease-out " +
+          "fixed bottom-[160px] right-6 z-[90] flex flex-col overflow-hidden rounded-2xl border border-[#e4e9e7] bg-white shadow-[0_18px_60px_rgba(18,31,28,0.2)] transition-[opacity,transform] duration-200 ease-out " +
           (expanded
             ? "inset-4 sm:inset-8 "
             : "h-[min(720px,calc(100dvh-132px))] w-[min(440px,calc(100vw-32px))] ") +
@@ -227,7 +227,15 @@ export function FloatingDataAgentAssistant() {
                     sessionId: agent.activeConversationId,
                     proposal: selected,
                   }));
-                  window.dispatchEvent(new CustomEvent("yak-ops:apply-agent-form-proposal", { detail: selected }));
+                  const detail = {
+                    taskId: request.pageContext.objectId,
+                    proposal: selected,
+                    accepted: false,
+                  };
+                  window.dispatchEvent(new CustomEvent("yak-ops:apply-agent-form-proposal", { detail }));
+                  if (!detail.accepted) {
+                    throw new Error("当前编辑页面未能接收这条修改建议，请确认仍停留在对应任务编辑页");
+                  }
                   await agent.resolveFormProposal(selected.proposalId, "applied");
                 }}
               />
