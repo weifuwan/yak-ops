@@ -4,6 +4,7 @@ import {
   DATA_AGENT_API_PREFIX,
   DataAgentApiError,
   DataAgentStreamError,
+  type AgentPage,
   type AgentRequestIdentity,
   type AgentStreamEvent,
   type AgentToolCallRequest,
@@ -226,7 +227,7 @@ export function parseAgentSseFrame(frame: string): AgentStreamEvent | null {
         type,
         proposal: {
           proposalId: proposal.proposalId,
-          page: proposal.page as "data-sync.task.editor",
+          page: proposal.page as AgentPage,
           formId: proposal.formId,
           mode: "update",
           version: numericValue(proposal.version),
