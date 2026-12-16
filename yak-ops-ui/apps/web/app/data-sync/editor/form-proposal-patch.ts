@@ -54,7 +54,7 @@ export function captureFormProposalSnapshot(source: unknown): Record<string, unk
     let current: unknown = source;
     for (const segment of decodePointer(path)) {
       if (Array.isArray(current)) {
-        current = /^\\d+$/.test(segment) ? current[Number(segment)] : undefined;
+        current = /^\d+$/.test(segment) ? current[Number(segment)] : undefined;
       } else if (current && typeof current === "object") {
         current = (current as Record<string, unknown>)[segment];
       } else {
