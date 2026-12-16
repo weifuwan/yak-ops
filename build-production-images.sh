@@ -22,4 +22,9 @@ for service in api master worker alert; do
   docker buildx build --platform "${PLATFORMS}" --build-arg "SERVICE=${service}" --tag "${image}" \
     --file "${DIST_DIR}/docker/Dockerfile" "${OUTPUT_ARGS[@]}" "${DIST_DIR}"
 done
-echo "Production images built successfully."
+
+agent_image="${IMAGE_PREFIX}/yak-ops-agent:${IMAGE_TAG}"
+echo "Building ${agent_image} for ${PLATFORMS}..."
+docker buildx build --platform "${PLATFORMS}" --tag "${agent_image}" \\
+  --file "${ROOT_DIR}/deploy/standalone/Dockerfile.agent" "${OUTPUT_ARGS[@]}" "${ROOT_DIR}"
+echo "Production images built successfully (including optional Data Agent)."
