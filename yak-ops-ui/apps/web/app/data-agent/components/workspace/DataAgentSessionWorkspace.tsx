@@ -300,16 +300,11 @@ export function DataAgentSessionWorkspace({
                   storageKey,
                   JSON.stringify({
                     taskId: pageContext.objectId,
+                    sessionId,
                     proposal: selected,
                   }),
                 );
-                try {
-                  await onResolveFormProposal(selected.proposalId, "applied");
-                  window.location.assign(returnTo);
-                } catch (error) {
-                  window.sessionStorage.removeItem(storageKey);
-                  throw error;
-                }
+                window.location.assign(returnTo);
               }}
             />
           ))}
