@@ -4,7 +4,6 @@ import {
   DATA_AGENT_API_PREFIX,
   DataAgentApiError,
   DataAgentStreamError,
-  type AgentPage,
   type AgentRequestIdentity,
   type AgentStreamEvent,
   type AgentToolCallRequest,
@@ -213,38 +212,6 @@ export function parseAgentSseFrame(frame: string): AgentStreamEvent | null {
         toolCalls: parseToolCalls(payload.toolCalls),
         ...metadata,
       };
-    case "form_proposal": {
-      const raw = payload.proposal;
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-      const proposal = raw as Record<string, unknown>;
-      if (
-        typeof proposal.proposalId !== "string" ||
-        typeof proposal.page !== "string" ||
-        typeof proposal.formId !== "string" ||
-        !Array.isArray(proposal.patch)
-      ) return null;
-      return {
-        type,
-        proposal: {
-          proposalId: proposal.proposalId,
-          page: proposal.page as AgentPage,
-          formId: proposal.formId,
-          mode: "update",
-          version: numericValue(proposal.version),
-          summary: typeof proposal.summary === "string" ? proposal.summary : "AI 修改建议",
-          patch: proposal.patch.flatMap((item) => {
-            if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-            const patch = item as Record<string, unknown>;
-            return typeof patch.path === "string" ? [{ path: patch.path, value: patch.value }] : [];
-          }),
-          warnings: Array.isArray(proposal.warnings) ? proposal.warnings.filter((item): item is string => typeof item === "string") : [],
-          status: proposal.status === "applied" || proposal.status === "dismissed" || proposal.status === "expired" ? proposal.status : "pending",
-          createdAt: typeof proposal.createdAt === "string" ? proposal.createdAt : new Date().toISOString(),
-          expiresAt: typeof proposal.expiresAt === "string" ? proposal.expiresAt : "",
-        },
-        ...metadata,
-      };
-    }
     case "queue_waiting":
       return {
         type,

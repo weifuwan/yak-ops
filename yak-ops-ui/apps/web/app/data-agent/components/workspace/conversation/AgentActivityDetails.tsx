@@ -141,15 +141,6 @@ export function AgentActivityDetails({
 
   return (
     <div className="flex min-w-0 flex-col gap-5 px-4 pb-5 pt-4">
-      {activity.kind === "tool" && activity.toolName ? (
-        <div className="rounded-lg bg-[#f7f8f8] px-3 py-2.5">
-          <div className="text-[11px] font-medium text-[#7d8883]">工具名称</div>
-          <div className="mt-1 break-all font-mono text-xs text-[#303936]">
-            {activity.toolName}
-          </div>
-        </div>
-      ) : null}
-
       {content ? (
         <DetailSection
           label="执行说明"

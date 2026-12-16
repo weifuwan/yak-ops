@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { FloatingDataAgentAssistant } from "@/app/data-agent/components/FloatingDataAgentAssistant";
 
 import AppShell from "./AppShell";
 import ProductSidebar from "./ProductSidebar";
@@ -53,7 +52,6 @@ export default function AppLayout({
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-white">
         <Outlet key={currentWorkspace?.id ?? "no-project"} />
       </main>
-      <FloatingDataAgentAssistant />
     </AppShell>
   );
 }

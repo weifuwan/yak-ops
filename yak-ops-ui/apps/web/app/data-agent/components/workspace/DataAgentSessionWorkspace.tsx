@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Activity, PanelRightClose } from "lucide-react";
 
 import type { AgentActivity, AgentMessage, PendingConfirmation } from "../../model/types";
-import type { AgentFormProposal, AgentPageContext, AgentSessionUsage } from "@/service/data-agent";
-import { FormProposalCard } from "../proposals/FormProposalCard";
+import type { AgentSessionUsage } from "@/service/data-agent";
 import { TOOL_LABELS } from "../../model/constants";
 import { AgentDetailsResizer } from "./conversation/AgentDetailsResizer";
 import { AgentDetailsPanel } from "./conversation/AgentDetailsPanel";
@@ -17,11 +16,11 @@ function getActivityDisplayName(activity: AgentActivity | null): string {
   if (!activity) return "Details";
   if (activity.kind !== "tool") return activity.title;
 
-  const rawToolName = activity.toolName ?? "";
-  const label = TOOL_LABELS[rawToolName] || rawToolName || activity.title;
-  return rawToolName && rawToolName !== label
-    ? label + " · " + rawToolName
-    : label;
+  return (
+    TOOL_LABELS[activity.toolName ?? ""] ??
+    activity.toolName ??
+    activity.title
+  );
 }
 
 type ActivitySelection = {
@@ -42,16 +41,12 @@ type DataAgentSessionWorkspaceProps = {
   messages: AgentMessage[];
   pendingConfirmation: PendingConfirmation | null;
   onResolveConfirmation: (approved: boolean) => void;
-  formProposals: AgentFormProposal[];
-  onResolveFormProposal: (proposalId: string, status: "applied" | "dismissed") => Promise<unknown>;
   scrollRef: RefObject<HTMLDivElement>;
   connectionError: string;
   composerKey: number;
   initialDraft: string;
   onSubmit: (content: string) => boolean | void;
   trailingActions: ReactNode;
-  pageContext?: AgentPageContext;
-  returnTo?: string;
 };
 
 function MobileDetailsHeader({
@@ -120,16 +115,12 @@ export function DataAgentSessionWorkspace({
   messages,
   pendingConfirmation,
   onResolveConfirmation,
-  formProposals,
-  onResolveFormProposal,
   scrollRef,
   connectionError,
   composerKey,
   initialDraft,
   onSubmit,
   trailingActions,
-  pageContext,
-  returnTo,
 }: DataAgentSessionWorkspaceProps) {
   const [selection, setSelection] = useState<ActivitySelection | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -242,73 +233,11 @@ export function DataAgentSessionWorkspace({
         onBackToLatest={handleBackToLatest}
       />
 
-      {pageContext ? (
-        <div className="flex shrink-0 items-center border-y border-[#ecefed] bg-[#fafbfb] px-4 py-2 text-xs text-[#66716f]">
-          <span className="font-medium text-[#303936]">
-            {pageContext.objectName || pageContext.objectId || "当前工作空间"}
-          </span>
-          <span className="mx-1.5 text-[#a1aaa6]">·</span>
-          <span>{pageContext.page === "data-sync.task.editor"
-                    ? "同步任务编辑"
-                    : pageContext.page === "data-sync.task.list"
-                      ? "数据同步任务列表"
-                      : pageContext.page === "datasource.detail"
-                        ? "数据源详情"
-                        : "同步任务详情"}</span>
-          {pageContext.tab ? (
-            <>
-              <span className="mx-1.5 text-[#a1aaa6]">·</span>
-              <span>{pageContext.tab}</span>
-            </>
-          ) : null}
-          {returnTo ? (
-            <button
-              type="button"
-              className="ml-auto cursor-pointer text-[#315b4c] hover:underline"
-              onClick={() => returnTo && window.location.assign(returnTo)}
-            >
-              返回原页面
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       <section
         ref={layoutRef}
         className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-white"
       >
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {formProposals.map((proposal) => (
-            <FormProposalCard
-              key={proposal.proposalId}
-              proposal={proposal}
-              taskId={pageContext?.objectId}
-              onDismiss={async (proposalId) => {
-                await onResolveFormProposal(proposalId, "dismissed");
-              }}
-              onApply={async (selected) => {
-                if (
-                  selected.page !== "data-sync.task.editor" ||
-                  !pageContext?.objectId ||
-                  !returnTo ||
-                  !returnTo.startsWith("/") ||
-                  returnTo.startsWith("//")
-                ) {
-                  throw new Error("当前建议无法返回对应的任务编辑页面");
-                }
-                const storageKey = "yak-ops:data-sync:pending-form-proposal";
-                window.sessionStorage.setItem(
-                  storageKey,
-                  JSON.stringify({
-                    taskId: pageContext.objectId,
-                    sessionId,
-                    proposal: selected,
-                  }),
-                );
-                window.location.assign(returnTo);
-              }}
-            />
-          ))}
           <ConversationPanel
             messages={messages}
             pendingConfirmation={pendingConfirmation}

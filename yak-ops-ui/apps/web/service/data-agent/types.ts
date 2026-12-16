@@ -3,53 +3,6 @@ export interface AgentRequestIdentity {
   workspaceId: string;
 }
 
-export type AgentPage =
-  | "datasource.detail"
-  | "data-sync.task.detail"
-  | "data-sync.task.editor"
-  | "data-sync.task.list";
-
-export type AgentPageObjectType = "datasource" | "data-sync-task";
-
-export interface AgentPageContext {
-  page: AgentPage;
-  objectType: AgentPageObjectType;
-  objectId?: string;
-  objectName?: string;
-  tab?: string;
-}
-
-export type AgentFormProposalStatus =
-  | "pending"
-  | "applied"
-  | "dismissed"
-  | "expired";
-
-export interface AgentFormPatch {
-  path: string;
-  value: unknown;
-}
-
-export interface AgentFormProposal {
-  proposalId: string;
-  page: AgentPage;
-  formId: string;
-  mode: "update";
-  version: number;
-  summary: string;
-  patch: AgentFormPatch[];
-  warnings: string[];
-  status?: AgentFormProposalStatus;
-  createdAt: string;
-  expiresAt: string;
-}
-
-export interface AgentSessionCreateResult {
-  sessionId: string;
-  created: boolean;
-  pageContext?: AgentPageContext | null;
-}
-
 export interface AgentSessionUsage {
   inputTokens: number;
   outputTokens: number;
@@ -81,10 +34,6 @@ export interface AgentSessionSummary {
   updatedAt: number;
   usage?: AgentSessionUsage;
   contextTokens?: number;
-  page?: AgentPage | null;
-  pageTitle?: string | null;
-  objectType?: AgentPageObjectType | null;
-  objectId?: string | null;
 }
 
 export type AgentSessionState =
@@ -114,8 +63,6 @@ export interface AgentSessionStatus {
   updatedAt?: number | null;
   usage?: AgentSessionUsage;
   context?: AgentSessionContext;
-  pageContext?: AgentPageContext | null;
-  proposals?: AgentFormProposal[];
 }
 
 export interface AgentSessionQueueItem {
@@ -248,10 +195,6 @@ type AgentStreamPayload =
       type: "confirm_required";
       replyId: string;
       toolCalls: AgentToolCallRequest[];
-    }
-  | {
-      type: "form_proposal";
-      proposal: AgentFormProposal;
     }
   | {
       type: "queue_waiting";

@@ -52,7 +52,6 @@ export function AgentToolActivity({
   );
   const toolLabel =
     TOOL_LABELS[activity.toolName ?? ""] ?? activity.toolName ?? "工具调用";
-  const rawToolName = activity.toolName ?? "";
   const runningLabel =
     activity.phase === "preparing"
       ? "生成参数"
@@ -64,13 +63,7 @@ export function AgentToolActivity({
     <button
       type="button"
       disabled={disabled}
-      aria-label={
-        "查看 " +
-        toolLabel +
-        (rawToolName && rawToolName !== toolLabel ? "（" + rawToolName + "）" : "") +
-        " 执行详情，" +
-        toolStatusLabel(status)
-      }
+      aria-label={"查看 " + toolLabel + " 执行详情，" + toolStatusLabel(status)}
       aria-expanded={selected}
       aria-controls="agent-details-panel"
       className={
@@ -84,19 +77,11 @@ export function AgentToolActivity({
       <Wrench size={14} strokeWidth={1.6} className="shrink-0 text-[#1f1f1f]" />
       <span
         className={
-          "flex min-w-0 flex-1 items-baseline truncate text-sm font-medium text-[#1f1f1f] " +
+          "min-w-0 flex-1 truncate text-sm font-medium text-[#1f1f1f] " +
           (status === "running" ? "agent-activity-shimmer" : "")
         }
       >
-        <span className="truncate">{toolLabel}</span>
-        {rawToolName && rawToolName !== toolLabel ? (
-          <span
-            title={rawToolName}
-            className="ml-1.5 truncate font-mono text-[11px] font-normal text-[#8b9591]"
-          >
-            {rawToolName}
-          </span>
-        ) : null}
+        {toolLabel}
       </span>
       <span
         className={

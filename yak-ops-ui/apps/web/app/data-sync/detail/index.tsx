@@ -2,8 +2,6 @@ import { Button, PageHeader, Spinner } from "@yak-ops/yak-ui";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { Sparkles } from "lucide-react";
-import { openDataAgentAssistant } from "@/app/data-agent/components/FloatingDataAgentAssistant";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { ScheduleDialog } from "@/app/schedule/dialog/schedule-dialog";
 import {
@@ -152,37 +150,10 @@ export function DataSyncTaskDetailPage() {
           className="shrink-0 bg-white px-6 max-md:px-4"
           extra={
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  openDataAgentAssistant({
-                    prompt:
-                      activeTab === "log"
-                        ? "请分析当前同步任务最近的运行日志，定位异常并给出处理建议。"
-                        : "请分析当前同步任务的配置和运行状态，指出问题、风险与优化建议。",
-                    objectName: task.name,
-                    pageContext: {
-                      page: "data-sync.task.detail",
-                      objectType: "data-sync-task",
-                      objectId: taskId!,
-                      objectName: task.name,
-                      tab: activeTab === "log"
-                        ? "logs"
-                        : activeTab === "offset"
-                          ? "offset"
-                          : "instances",
-                    },
-                  })
-                }
-              >
-                <Sparkles aria-hidden="true" size={14} />
-                询问 Agent
-              </Button>
               {supportsScheduling ? (
-                <Button
-                  variant="secondary"
+                <Button variant="secondary"
                   size="sm"
+                  isDisabled={Boolean(task.configurationError)}
                   onClick={() => {
                     setScheduleInitialTab("config");
                     setScheduleOpen(true);

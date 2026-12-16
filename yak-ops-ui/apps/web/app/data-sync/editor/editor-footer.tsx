@@ -1,16 +1,15 @@
 import { Badge, Button, PageHeader } from "@yak-ops/yak-ui";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { TaskDefinitionRecord } from "@/service/data-sync";
 
 export function EditorHeader({
-  name, locked, onBack, onAdvanced, onProperties, onAgent,
+  name, locked, onBack, onAdvanced, onProperties,
 }: {
   name: string;
   locked: boolean;
   onBack: () => void;
   onAdvanced: () => void;
   onProperties: () => void;
-  onAgent?: () => void;
 }) {
   return (
     <PageHeader
@@ -28,12 +27,6 @@ export function EditorHeader({
       className="shrink-0 bg-[var(--yak-components-panel-bg)] px-6 max-md:px-4"
       extra={
         <div className="flex items-center gap-2">
-          {onAgent ? (
-            <Button variant="secondary" size="sm" onClick={onAgent}>
-              <Sparkles aria-hidden="true" size={14} />
-              询问 Agent
-            </Button>
-          ) : null}
           <Button variant="secondary" size="sm" isDisabled={locked} onClick={onAdvanced}>高级配置</Button>
           <Button variant="secondary" size="sm" isDisabled={locked} onClick={onProperties}>属性</Button>
         </div>

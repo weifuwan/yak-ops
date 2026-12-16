@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PanelLeft } from "lucide-react";
 
 import { useDataAgentConversation } from "@/hooks/useDataAgentConversation";
-import type { AgentPageContext, AgentSessionContext } from "@/service/data-agent";
+import type { AgentSessionContext } from "@/service/data-agent";
 
 import { DataAgentSidebar } from "./DataAgentSidebar";
 import { DataAgentSidebarResizer } from "./DataAgentSidebarResizer";
@@ -19,8 +19,6 @@ import MagicPatternsParticleTransition, {
 type DataAgentWorkspaceProps = {
   sessionId: string | null;
   initialPrompt?: string;
-  pageContext?: AgentPageContext;
-  returnTo?: string;
   enableInitialParticleTransition?: boolean;
   onSessionCreated: (sessionId: string) => void;
   onNewConversation: () => void;
@@ -30,8 +28,6 @@ type DataAgentWorkspaceProps = {
 export function DataAgentWorkspace({
   sessionId,
   initialPrompt = "",
-  pageContext,
-  returnTo,
   enableInitialParticleTransition = false,
   onSessionCreated,
   onNewConversation,
@@ -52,9 +48,6 @@ export function DataAgentWorkspace({
     sessionUsage,
     loadSessionContext,
     pendingConfirmation,
-    formProposals,
-    sessionPageContext,
-    resolveFormProposal,
     createConversation,
     selectConversation,
     sendMessage,
@@ -62,19 +55,7 @@ export function DataAgentWorkspace({
     stopCurrentTurn,
     renameConversation,
     deleteConversation,
-  } = useDataAgentConversation({ sessionId, pageContext, onSessionCreated });
-
-  const activePageContext = pageContext ?? sessionPageContext;
-  const requestedReturnTo = returnTo ?? (
-    activePageContext?.page === "data-sync.task.editor" && activePageContext.objectId
-      ? "/data-sync/" + encodeURIComponent(activePageContext.objectId) + "/edit"
-      : activePageContext?.page === "data-sync.task.list"
-        ? "/data-sync"
-        : undefined
-  );
-  const activeReturnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//")
-    ? requestedReturnTo
-    : undefined;
+  } = useDataAgentConversation({ sessionId, onSessionCreated });
 
   const [selectedModel, setSelectedModel] = useState("DeepSeek");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -174,8 +155,6 @@ export function DataAgentWorkspace({
 
   function handleNewConversation() {
     if (isSending) return;
-    window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
-    window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
     particleTransitionRef.current?.cancel();
     initialParticleTransitionPendingRef.current = true;
     setShowInitialParticleTransition(true);
@@ -188,8 +167,6 @@ export function DataAgentWorkspace({
 
   function handleSelectConversation(id: string) {
     if (isSending) return;
-    window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
-    window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
     particleTransitionRef.current?.cancel();
     initialParticleTransitionPendingRef.current = false;
     setShowInitialParticleTransition(false);
@@ -361,31 +338,7 @@ export function DataAgentWorkspace({
                   </button>
                 </div>
 
-                {activePageContext ? (
-                <div className="shrink-0 border-b border-[#ecefed] bg-[#fafbfb] px-4 py-2 text-xs text-[#66716f]">
-                  <span className="font-medium text-[#303936]">
-                    {activePageContext.objectName || activePageContext.objectId || "当前工作空间"}
-                  </span>
-                  <span className="mx-1.5 text-[#a1aaa6]">·</span>
-                  <span>{activePageContext.page === "data-sync.task.editor"
-                    ? "同步任务编辑"
-                    : activePageContext.page === "data-sync.task.list"
-                      ? "数据同步任务列表"
-                      : activePageContext.page === "datasource.detail"
-                        ? "数据源详情"
-                        : "同步任务详情"}</span>
-                  {activeReturnTo ? (
-                    <button
-                      type="button"
-                      className="ml-3 cursor-pointer text-[#315b4c] hover:underline"
-                      onClick={() => activeReturnTo && window.location.assign(activeReturnTo)}
-                    >
-                      返回原页面
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              <DataAgentEmptyState
+                <DataAgentEmptyState
                   connectionError={connectionError}
                   sessionNotice={sessionNotice}
                   restored={Boolean(activeConversation?.restored)}
@@ -417,16 +370,12 @@ export function DataAgentWorkspace({
                 messages={messages}
                 pendingConfirmation={pendingConfirmation}
                 onResolveConfirmation={resolveConfirmation}
-                formProposals={formProposals}
-                onResolveFormProposal={resolveFormProposal}
                 scrollRef={messageScrollRef}
                 connectionError={connectionError}
                 composerKey={composerKey}
                 initialDraft={initialDraft}
                 onSubmit={handlePromptSubmit}
                 trailingActions={composerActions}
-                pageContext={activePageContext ?? undefined}
-                returnTo={activeReturnTo}
               />
             </main>
           )}
