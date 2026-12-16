@@ -286,18 +286,30 @@ export function DataAgentSessionWorkspace({
                 await onResolveFormProposal(proposalId, "dismissed");
               }}
               onApply={async (selected) => {
-                if (selected.page !== "data-sync.task.editor" || !returnTo) {
+                if (
+                  selected.page !== "data-sync.task.editor" ||
+                  !pageContext?.objectId ||
+                  !returnTo ||
+                  !returnTo.startsWith("/") ||
+                  returnTo.startsWith("//")
+                ) {
                   throw new Error("当前建议无法返回对应的任务编辑页面");
                 }
+                const storageKey = "yak-ops:data-sync:pending-form-proposal";
                 window.sessionStorage.setItem(
-                  "yak-ops:data-sync:pending-form-proposal",
+                  storageKey,
                   JSON.stringify({
-                    taskId: pageContext?.objectId,
+                    taskId: pageContext.objectId,
                     proposal: selected,
                   }),
                 );
-                await onResolveFormProposal(selected.proposalId, "applied");
-                window.location.assign(returnTo);
+                try {
+                  await onResolveFormProposal(selected.proposalId, "applied");
+                  window.location.assign(returnTo);
+                } catch (error) {
+                  window.sessionStorage.removeItem(storageKey);
+                  throw error;
+                }
               }}
             />
           ))}
