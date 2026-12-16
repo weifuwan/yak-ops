@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
   applyFormProposalPatch,
   captureFormProposalSnapshot,
+  mergeFormProposalDefinition,
+  sanitizeFormProposalDefinition,
 } from "../apps/web/app/data-sync/editor/form-proposal-patch.ts";
 
 test("applies allowlisted scalar and route patches immutably", () => {
@@ -61,4 +63,23 @@ test("captures only allowlisted values for before-and-after proposal diffs", () 
   assert.equal(values["/route/0/sink-table"], "ods.orders");
   assert.equal(values["/pipeline/parallelism"], 2);
   assert.equal(Object.keys(values).some((path) => path.includes("password")), false);
+});
+
+test("restores safe editor snapshots while retaining sensitive current values", () => {
+  const current = {
+    source: { type: "mysql", password: "keep-current-secret", tables: "persisted" },
+    sink: { type: "doris", password: "keep-current-sink-secret" },
+  };
+  const snapshot = sanitizeFormProposalDefinition({
+    source: { type: "postgres", password: "must-not-store", tables: "unsaved" },
+    sink: { type: "starrocks", password: "must-not-store-either" },
+  });
+  const restored = mergeFormProposalDefinition(current, snapshot);
+
+  assert.equal(restored.source.type, "postgres");
+  assert.equal(restored.source.tables, "unsaved");
+  assert.equal(restored.source.password, "keep-current-secret");
+  assert.equal(restored.sink.type, "starrocks");
+  assert.equal(restored.sink.password, "keep-current-sink-secret");
+  assert.equal("password" in snapshot.source, false);
 });
