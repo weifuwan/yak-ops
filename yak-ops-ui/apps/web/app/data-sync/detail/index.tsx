@@ -174,7 +174,20 @@ export function DataSyncTaskDetailPage() {
                           : "instances",
                     },
                   })
-                }                >
+                }
+              >
+                <Sparkles aria-hidden="true" size={14} />
+                询问 Agent
+              </Button>
+              {supportsScheduling ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setScheduleInitialTab("config");
+                    setScheduleOpen(true);
+                  }}
+                >
                   调度设置
                 </Button>
               ) : null}
