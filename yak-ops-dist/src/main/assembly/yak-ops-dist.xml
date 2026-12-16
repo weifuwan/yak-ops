@@ -37,10 +37,10 @@
             <includes><include>start-all.sh</include><include>stop-all.sh</include><include>status-all.sh</include><include>init-schema.sh</include></includes>
             <outputDirectory>bin</outputDirectory><fileMode>0755</fileMode>
         </fileSet>
-        <fileSet><directory>${project.basedir}/../deploy/production</directory><includes><include>Dockerfile</include><include>compose.yaml</include></includes><outputDirectory>docker</outputDirectory></fileSet>
+        <fileSet><directory>${project.basedir}/../deploy/production</directory><includes><include>Dockerfile</include><include>compose.yaml</include><include>nginx.conf.template</include></includes><outputDirectory>docker</outputDirectory></fileSet>
         <fileSet>
             <directory>${project.basedir}/../deploy/production</directory>
-            <includes><include>README.md</include><include>.env.example</include></includes>
+            <includes><include>README.md</include><include>.env.example</include><include>.env.agent.example</include></includes>
             <outputDirectory>.</outputDirectory><useDefaultExcludes>false</useDefaultExcludes>
         </fileSet>
     </fileSets>
