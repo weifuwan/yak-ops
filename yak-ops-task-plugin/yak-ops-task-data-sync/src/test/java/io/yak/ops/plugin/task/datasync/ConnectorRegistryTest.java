@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,8 @@ import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.connector.sink.JdbcSinkProvider;
 import io.yak.ops.spi.enums.DbType;
+
+import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -40,6 +43,30 @@ class ConnectorRegistryTest {
                 .contains("table.create.properties."));
         assertTrue(registry.sink(DbType.MYSQL, "jdbc").getCustomOptionPrefixes()
                 .contains("jdbc.properties."));
+    }
+
+    @Test
+    void advertisesOnlyDatabasesWithImplementedOfflineJdbcDialects() {
+        assertEquals(
+                List.of("MYSQL", "ORACLE", "POSTGRESQL"),
+                registry.supportedSourceTypes("jdbc"));
+    }
+
+    @Test
+    void rejectsOfflineJdbcSourcesWithoutImplementedDialects() {
+        for (DbType type : List.of(
+                DbType.SQLSERVER,
+                DbType.DB2,
+                DbType.DAMENG,
+                DbType.OCEANBASE,
+                DbType.CLICKHOUSE,
+                DbType.STARROCKS,
+                DbType.DORIS)) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> registry.source(type, "jdbc"),
+                    () -> "Expected offline JDBC source to be unavailable for " + type);
+        }
     }
 
     @Test
@@ -100,10 +127,10 @@ class ConnectorRegistryTest {
         parameters.setType(type);
         return parameters;
     }
+
     @Test
     void advertisesPostgresAsAJdbcSink() {
         assertTrue(registry.supportedSinkTypes().contains("POSTGRESQL"));
         assertTrue(registry.sink(DbType.POSTGRESQL, "jdbc") instanceof JdbcSinkProvider);
     }
-
 }
