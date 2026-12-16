@@ -174,6 +174,8 @@ export function DataAgentWorkspace({
 
   function handleNewConversation() {
     if (isSending) return;
+    window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
+    window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
     particleTransitionRef.current?.cancel();
     initialParticleTransitionPendingRef.current = true;
     setShowInitialParticleTransition(true);
@@ -186,6 +188,8 @@ export function DataAgentWorkspace({
 
   function handleSelectConversation(id: string) {
     if (isSending) return;
+    window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
+    window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
     particleTransitionRef.current?.cancel();
     initialParticleTransitionPendingRef.current = false;
     setShowInitialParticleTransition(false);
