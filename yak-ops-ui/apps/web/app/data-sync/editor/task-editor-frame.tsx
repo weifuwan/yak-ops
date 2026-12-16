@@ -11,7 +11,7 @@ import { EditorFooter, EditorHeader } from "./editor-footer";
 import { PropertiesDrawer } from "./properties-drawer";
 import { YamlPreview } from "./yaml-preview";
 import type { TaskEditorController } from "./use-task-editor-controller";
-import { applyFormProposalPatch } from "./form-proposal-patch";
+import { applyFormProposalPatch, captureFormProposalSnapshot } from "./form-proposal-patch";
 
 export function TaskEditorFrame({
   editor,
@@ -81,6 +81,7 @@ export function TaskEditorFrame({
       const next = applyFormProposalPatch(editor.definition, payload.proposal.patch);
       editor.edit(next);
       window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
+      window.sessionStorage.removeItem("yak-ops:data-sync:agent-form-snapshot");
       toast.success("AI 修改建议已应用，请检查配置后手动保存");
       if (payload.sessionId && payload.proposal.proposalId) {
         void resolveAgentFormProposal(
@@ -109,7 +110,14 @@ export function TaskEditorFrame({
         onProperties={editor.openProperties}
         onAgent={
           editor.task?.id
-            ? () =>
+            ? () => {
+                window.sessionStorage.setItem(
+                  "yak-ops:data-sync:agent-form-snapshot",
+                  JSON.stringify({
+                    taskId: String(editor.task!.id),
+                    values: captureFormProposalSnapshot(editor.definition),
+                  }),
+                );
                 navigate("/data-agent/new", {
                   state: {
                     initialPrompt:
@@ -123,7 +131,8 @@ export function TaskEditorFrame({
                     },
                     returnTo: location.pathname + location.search,
                   },
-                })
+                });
+              }
             : undefined
         }
       />
