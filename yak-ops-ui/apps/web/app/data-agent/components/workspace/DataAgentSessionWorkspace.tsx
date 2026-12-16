@@ -265,7 +265,7 @@ export function DataAgentSessionWorkspace({
             <button
               type="button"
               className="ml-auto cursor-pointer text-[#315b4c] hover:underline"
-              onClick={() => window.history.back()}
+              onClick={() => returnTo && window.location.assign(returnTo)}
             >
               返回原页面
             </button>
