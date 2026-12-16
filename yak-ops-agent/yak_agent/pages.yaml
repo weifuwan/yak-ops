@@ -29,7 +29,7 @@ pages:
     title: 同步任务详情
     object_types: [data-sync-task]
     object_id_required: true
-    tabs: [definition, instances, logs]
+    tabs: [definition, instances, logs, offset]
     prompt: data-sync-task-detail
     tools:
       - get_sync_task
