@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Alert, Button, Modal } from "@yak-ops/yak-ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, Button, Modal, toast } from "@yak-ops/yak-ui";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { EditorAnchorStepper, type EditorAnchorItem } from "./anchor-stepper";
@@ -8,6 +8,7 @@ import { EditorFooter, EditorHeader } from "./editor-footer";
 import { PropertiesDrawer } from "./properties-drawer";
 import { YamlPreview } from "./yaml-preview";
 import type { TaskEditorController } from "./use-task-editor-controller";
+import { applyFormProposalPatch } from "./form-proposal-patch";
 
 export function TaskEditorFrame({
   editor,
@@ -24,6 +25,51 @@ export function TaskEditorFrame({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const scrollRootRef = useRef<HTMLElement | null>(null);
+  const proposalHandledRef = useRef(false);
+  const [activeTab, setActiveTab] = useState("basic");
+
+  useEffect(() => {
+    const root = scrollRootRef.current;
+    if (!root) return;
+    const update = () => {
+      const activationLine = root.getBoundingClientRect().top + 36;
+      let current = anchorItems[0]?.id ?? "basic";
+      for (const item of anchorItems) {
+        const section = document.getElementById(item.id);
+        if (section && section.getBoundingClientRect().top <= activationLine) current = item.id;
+      }
+      setActiveTab(current);
+    };
+    update();
+    root.addEventListener("scroll", update, { passive: true });
+    return () => root.removeEventListener("scroll", update);
+  }, [anchorItems]);
+
+  useEffect(() => {
+    if (proposalHandledRef.current || !editor.task?.id) return;
+    const raw = window.sessionStorage.getItem("yak-ops:data-sync:pending-form-proposal");
+    if (!raw) return;
+    proposalHandledRef.current = true;
+    try {
+      const payload = JSON.parse(raw) as {
+        taskId?: string;
+        proposal?: { page?: string; formId?: string; patch?: Array<{ path: string; value: unknown }> };
+      };
+      if (
+        payload.taskId !== String(editor.task.id) ||
+        payload.proposal?.page !== "data-sync.task.editor" ||
+        payload.proposal?.formId !== "data-sync-task-editor" ||
+        !Array.isArray(payload.proposal.patch)
+      ) return;
+      const next = applyFormProposalPatch(editor.definition, payload.proposal.patch);
+      editor.edit(next);
+      window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
+      toast.success("AI 修改建议已应用，请检查配置后手动保存");
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "AI 修改建议应用失败");
+    }
+  }, [editor.task?.id, editor.definition, editor.edit]);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--yak-components-panel-bg)] text-[var(--yak-components-panel-text)]">
@@ -45,7 +91,7 @@ export function TaskEditorFrame({
                       objectType: "data-sync-task",
                       objectId: String(editor.task!.id),
                       objectName: editor.authored.name,
-                      tab: "basic",
+                      tab: activeTab,
                     },
                     returnTo: location.pathname + location.search,
                   },
@@ -54,7 +100,7 @@ export function TaskEditorFrame({
         }
       />
       <div className="flex min-h-0 flex-1 gap-4 px-4">
-        <main className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto pb-6 pt-4">
+        <main ref={scrollRootRef} className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto pb-6 pt-4">
           {editor.executionLocked ? (
             <Alert>
               {editor.executionLockMessage || "任务正在执行，暂不可编辑"}
