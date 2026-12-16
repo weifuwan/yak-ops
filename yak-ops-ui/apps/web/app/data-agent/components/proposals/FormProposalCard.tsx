@@ -4,6 +4,7 @@ import type { AgentFormProposal } from "@/service/data-agent";
 
 type Props = {
   proposal: AgentFormProposal;
+  taskId?: string;
   onApply: (proposal: AgentFormProposal) => Promise<void>;
   onDismiss: (proposalId: string) => Promise<void>;
 };
@@ -15,8 +16,19 @@ function displayValue(value: unknown) {
   return JSON.stringify(value);
 }
 
-export function FormProposalCard({ proposal, onApply, onDismiss }: Props) {
+export function FormProposalCard({ proposal, taskId, onApply, onDismiss }: Props) {
   const [expanded, setExpanded] = useState(true);
+  const [previousValues] = useState<Record<string, unknown>>(() => {
+    if (!taskId || typeof window === "undefined") return {};
+    try {
+      const raw = window.sessionStorage.getItem("yak-ops:data-sync:agent-form-snapshot");
+      if (!raw) return {};
+      const snapshot = JSON.parse(raw) as { taskId?: string; values?: Record<string, unknown> };
+      return snapshot.taskId === taskId && snapshot.values ? snapshot.values : {};
+    } catch {
+      return {};
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,8 +69,17 @@ export function FormProposalCard({ proposal, onApply, onDismiss }: Props) {
           <div className="space-y-2">
             {proposal.patch.map((item, index) => (
               <div key={item.path + ":" + index} className="rounded-lg bg-white px-3 py-2">
-                <div className="mb-1 break-all font-mono text-[11px] text-[#66756c]">{item.path}</div>
-                <div className="break-words text-sm font-medium text-[#26352e]">{displayValue(item.value)}</div>
+                <div className="mb-2 break-all font-mono text-[11px] text-[#66756c]">{item.path}</div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <div className="mb-1 text-[10px] font-medium text-[#929b97]">原值</div>
+                    <div className="break-words text-xs text-[#7a8580]">{displayValue(previousValues[item.path] ?? "未记录")}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="mb-1 text-[10px] font-medium text-[#28734c]">建议值</div>
+                    <div className="break-words text-sm font-semibold text-[#26352e]">{displayValue(item.value)}</div>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
