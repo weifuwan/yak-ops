@@ -190,9 +190,9 @@ export function FloatingDataAgentAssistant() {
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3" ref={scrollRef}>
+          <div className="relative min-h-0 flex-1 px-3 py-3">
             {agent.messages.length === 0 && !agent.isLoading ? (
-              <div className="flex h-full min-h-[220px] flex-col items-center justify-center px-4 text-center">
+              <div className="pointer-events-none absolute inset-0 z-[1] flex flex-col items-center justify-center px-4 text-center">
                 <span className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-[#f0f4ff] text-[#4866ad]">
                   <Sparkles size={20} />
                 </span>
@@ -203,7 +203,7 @@ export function FloatingDataAgentAssistant() {
               </div>
             ) : null}
             {agent.isLoading && agent.messages.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-[#8a9590]">正在连接 Data Agent…</div>
+              <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center text-xs text-[#8a9590]">正在连接 Data Agent…</div>
             ) : null}
             <MessageList
               messages={agent.messages}
