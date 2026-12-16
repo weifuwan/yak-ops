@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Alert, Button, Modal } from "@yak-ops/yak-ui";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { EditorAnchorStepper, type EditorAnchorItem } from "./anchor-stepper";
 import { AdvancedConfigDrawer } from "./advanced-config-drawer";
@@ -23,6 +23,7 @@ export function TaskEditorFrame({
   onPreview: () => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--yak-components-panel-bg)] text-[var(--yak-components-panel-text)]">
@@ -32,6 +33,25 @@ export function TaskEditorFrame({
         onBack={() => navigate("/data-sync")}
         onAdvanced={editor.openAdvanced}
         onProperties={editor.openProperties}
+        onAgent={
+          editor.task?.id
+            ? () =>
+                navigate("/data-agent/new", {
+                  state: {
+                    initialPrompt:
+                      "请检查当前同步任务配置，指出配置问题和风险；如果需要调整，请生成可应用的表单建议。",
+                    pageContext: {
+                      page: "data-sync.task.editor",
+                      objectType: "data-sync-task",
+                      objectId: String(editor.task!.id),
+                      objectName: editor.authored.name,
+                      tab: "basic",
+                    },
+                    returnTo: location.pathname + location.search,
+                  },
+                })
+            : undefined
+        }
       />
       <div className="flex min-h-0 flex-1 gap-4 px-4">
         <main className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto pb-6 pt-4">
