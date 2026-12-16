@@ -73,7 +73,11 @@ export function TaskEditorFrame({
         payload.proposal?.page !== "data-sync.task.editor" ||
         payload.proposal?.formId !== "data-sync-task-editor" ||
         !Array.isArray(payload.proposal.patch)
-      ) return;
+      ) {
+        window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
+        toast.error("AI 修改建议与当前任务不匹配，已取消应用");
+        return;
+      }
       const next = applyFormProposalPatch(editor.definition, payload.proposal.patch);
       editor.edit(next);
       window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
@@ -90,6 +94,7 @@ export function TaskEditorFrame({
         ).catch(() => toast.error("配置已应用，但 Agent 建议状态同步失败"));
       }
     } catch (failure) {
+      window.sessionStorage.removeItem("yak-ops:data-sync:pending-form-proposal");
       toast.error(failure instanceof Error ? failure.message : "AI 修改建议应用失败");
     }
   }, [editor.task?.id, editor.definition, editor.edit, currentUser?.id, currentWorkspace?.id]);
