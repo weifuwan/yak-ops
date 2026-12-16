@@ -1,5 +1,6 @@
 import { requestJson, sessionPath } from "./http.ts";
 import type {
+  AgentFormProposal,
   AgentFormProposalStatus,
   AgentPageContext,
   AgentRequestIdentity,
@@ -32,8 +33,8 @@ export async function resolveAgentFormProposal(
   status: Extract<AgentFormProposalStatus, "applied" | "dismissed">,
   identity: AgentRequestIdentity,
   signal?: AbortSignal,
-): Promise<{ proposalId: string; status: AgentFormProposalStatus }> {
-  return requestJson<{ proposalId: string; status: AgentFormProposalStatus }>(
+): Promise<{ proposal: AgentFormProposal }> {
+  return requestJson<{ proposal: AgentFormProposal }>(
     sessionPath(sessionId) + "/proposals/" + encodeURIComponent(proposalId),
     identity,
     {
