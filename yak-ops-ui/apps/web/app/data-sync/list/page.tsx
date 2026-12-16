@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Button, Modal, PageHeader, toast } from "@yak-ops/yak-ui";
+import { openDataAgentAssistant } from "@/app/data-agent/components/FloatingDataAgentAssistant";
 import { CreateSyncTaskDialog } from "../create/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
@@ -198,15 +199,14 @@ export function DataSyncPage() {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate("/data-agent/new", {
-                state: {
-                  initialPrompt: "请概览当前工作空间的数据同步任务，分析任务分布、运行状态和需要关注的异常。",
-                  pageContext: {
-                    page: "data-sync.task.list",
-                    objectType: "data-sync-task",
-                    objectName: "全部同步任务",
-                    tab: "list",
-                  },
+              onClick={() => openDataAgentAssistant({
+                prompt: "请概览当前工作空间的数据同步任务，分析任务分布、运行状态和需要关注的异常。",
+                objectName: "全部同步任务",
+                pageContext: {
+                  page: "data-sync.task.list",
+                  objectType: "data-sync-task",
+                  objectName: "全部同步任务",
+                  tab: "list",
                 },
               })}
             >
