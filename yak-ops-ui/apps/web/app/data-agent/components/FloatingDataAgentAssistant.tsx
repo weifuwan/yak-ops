@@ -190,7 +190,7 @@ export function FloatingDataAgentAssistant() {
             </div>
           ) : null}
 
-          <div className="relative min-h-0 flex-1 px-3 py-3">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3">
             {agent.messages.length === 0 && !agent.isLoading ? (
               <div className="pointer-events-none absolute inset-0 z-[1] flex flex-col items-center justify-center px-4 text-center">
                 <span className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-[#f0f4ff] text-[#4866ad]">
