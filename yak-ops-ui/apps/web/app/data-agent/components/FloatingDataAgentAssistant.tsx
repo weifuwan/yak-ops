@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bot, ChevronDown, Maximize2, Minimize2, Sparkles, X } from "lucide-react";
+import { Bot, Maximize2, Minimize2, Sparkles, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
 import { useDataAgentConversation } from "@/hooks/useDataAgentConversation";
@@ -79,6 +79,7 @@ export function FloatingDataAgentAssistant() {
         location.search,
         detail.pageContext?.page ?? "",
         detail.pageContext?.objectId ?? "",
+        detail.pageContext?.tab ?? "",
       ].join("|");
       if (lastContextKeyRef.current && lastContextKeyRef.current !== nextKey) {
         agent.createConversation();
