@@ -84,7 +84,7 @@ export function AgentToolActivity({
       <Wrench size={14} strokeWidth={1.6} className="shrink-0 text-[#1f1f1f]" />
       <span
         className={
-          "min-w-0 flex-1 truncate text-sm font-medium text-[#1f1f1f] " +
+          "flex min-w-0 flex-1 items-baseline truncate text-sm font-medium text-[#1f1f1f] " +
           (status === "running" ? "agent-activity-shimmer" : "")
         }
       >
