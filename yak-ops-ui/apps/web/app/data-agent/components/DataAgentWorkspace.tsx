@@ -52,6 +52,8 @@ export function DataAgentWorkspace({
     sessionUsage,
     loadSessionContext,
     pendingConfirmation,
+    formProposals,
+    resolveFormProposal,
     createConversation,
     selectConversation,
     sendMessage,
@@ -392,6 +394,8 @@ export function DataAgentWorkspace({
                 messages={messages}
                 pendingConfirmation={pendingConfirmation}
                 onResolveConfirmation={resolveConfirmation}
+                formProposals={formProposals}
+                onResolveFormProposal={resolveFormProposal}
                 scrollRef={messageScrollRef}
                 connectionError={connectionError}
                 composerKey={composerKey}
