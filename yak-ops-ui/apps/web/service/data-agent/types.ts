@@ -6,14 +6,15 @@ export interface AgentRequestIdentity {
 export type AgentPage =
   | "datasource.detail"
   | "data-sync.task.detail"
-  | "data-sync.task.editor";
+  | "data-sync.task.editor"
+  | "data-sync.task.list";
 
 export type AgentPageObjectType = "datasource" | "data-sync-task";
 
 export interface AgentPageContext {
   page: AgentPage;
   objectType: AgentPageObjectType;
-  objectId: string;
+  objectId?: string;
   objectName?: string;
   tab?: string;
 }
