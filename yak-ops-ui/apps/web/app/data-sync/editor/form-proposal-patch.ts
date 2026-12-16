@@ -21,6 +21,52 @@ function decodePointer(path: string): string[] {
   return segments;
 }
 
+export function captureFormProposalSnapshot(source: unknown): Record<string, unknown> {
+  const paths = [
+    "/source/type",
+    "/source/datasource-id",
+    "/source/tables",
+    "/source/scan.startup.mode",
+    "/sink/type",
+    "/sink/datasource-id",
+    "/pipeline/execution.runtime-mode",
+    "/pipeline/parallelism",
+  ];
+  const root = source as Record<string, unknown>;
+  if (Array.isArray(root.route)) {
+    root.route.forEach((_item, index) => {
+      paths.push("/route/" + index + "/source-table", "/route/" + index + "/sink-table");
+    });
+  }
+  if (Array.isArray(root.transform)) {
+    root.transform.forEach((_item, index) => {
+      paths.push(
+        "/transform/" + index + "/projection",
+        "/transform/" + index + "/filter",
+        "/transform/" + index + "/primary-keys",
+      );
+    });
+  }
+
+  const values: Record<string, unknown> = {};
+  for (const path of paths) {
+    if (!isAllowedPath(path)) continue;
+    let current: unknown = source;
+    for (const segment of decodePointer(path)) {
+      if (Array.isArray(current)) {
+        current = /^\\d+$/.test(segment) ? current[Number(segment)] : undefined;
+      } else if (current && typeof current === "object") {
+        current = (current as Record<string, unknown>)[segment];
+      } else {
+        current = undefined;
+      }
+      if (typeof current === "undefined") break;
+    }
+    if (typeof current !== "undefined") values[path] = current;
+  }
+  return values;
+}
+
 export function applyFormProposalPatch<T>(source: T, patches: AgentFormPatch[]): T {
   if (!Array.isArray(patches) || patches.length === 0 || patches.length > 100) {
     throw new Error("修改建议为空或超出允许的字段数量");
