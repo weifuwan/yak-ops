@@ -44,7 +44,7 @@ cd yak-ops-2.0.0-bin
 conf/yak-ops_env.sh
 ~~~
 
-至少配置数据库账号、密码、数据库类型和 ZooKeeper 地址。DB_URL 未显式配置时，会根据 DATABASE 自动选择本机 MySQL 或 PostgreSQL 默认连接地址。
+至少配置数据库账号、密码和数据库类型。默认使用 JDBC Registry，与业务数据库共用同一数据源，不需要 ZooKeeper。DB_URL 未显式配置时，会根据 DATABASE 自动选择本机 MySQL 或 PostgreSQL 默认连接地址。
 
 MySQL 示例：
 
@@ -53,7 +53,7 @@ DATABASE=mysql
 DB_USERNAME=yak_ops
 DB_PASSWORD=your-password
 DB_URL=jdbc:mysql://127.0.0.1:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
-REGISTRY_ZOOKEEPER_CONNECT_STRING=127.0.0.1:2181
+REGISTRY_TYPE=jdbc
 ~~~
 
 PostgreSQL 示例：
@@ -63,7 +63,7 @@ DATABASE=postgresql
 DB_USERNAME=yak_ops
 DB_PASSWORD=your-password
 DB_URL=jdbc:postgresql://127.0.0.1:5432/yak_ops
-REGISTRY_ZOOKEEPER_CONNECT_STRING=127.0.0.1:2181
+REGISTRY_TYPE=jdbc
 ~~~
 
 先初始化数据库：
