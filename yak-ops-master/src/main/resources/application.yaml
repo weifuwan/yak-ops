@@ -62,7 +62,7 @@ scheduler-plugin:
     # hikari:
 
 registry:
-  type: zookeeper
+  type: ${REGISTRY_TYPE:jdbc}
   zookeeper:
     namespace: yak-ops
     connect-string: localhost:2181
