@@ -317,7 +317,7 @@ export function useDataAgentConversation({
       conversation = queuedTurns.conversation;
 
       dispatch({ type: "HYDRATE_CONVERSATION", conversation });
-      setFormProposals(status.proposals ?? []);
+      setFormProposals((status.proposals ?? []).filter((proposal) => proposal.status === "pending"));
       setSessionPageContext(status.pageContext ?? null);
       setSessionUsage(normalizeUsage(status.usage ?? history.usage));
 
@@ -801,6 +801,7 @@ export function useDataAgentConversation({
     if (sendingRef.current) return;
     setIsRestoringSession(false);
     dispatch({ type: "SELECT_CONVERSATION", sessionId: null });
+    setSessionPageContext(null);
     setConnectionError("");
     setSessionNotice("");
     setPending(null);
