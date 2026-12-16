@@ -15,25 +15,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Generic bounded JDBC source connection provider for the supported relational databases. */
+/** Generic bounded JDBC source connection provider for databases with implemented source dialects. */
 public final class JdbcSourceProvider implements SourceProvider {
 
+    /**
+     * Keep this allowlist aligned with the database-specific JDBC source dialects registered by
+     * yak-ops-connector-jdbc. A generic fallback dialect is not sufficient to advertise a database
+     * as a supported offline source.
+     */
     private static final Set<DbType> SUPPORTED_TYPES =
             Set.of(
                     DbType.MYSQL,
                     DbType.POSTGRESQL,
-                    DbType.ORACLE,
-                    DbType.SQLSERVER,
-                    DbType.DB2,
-                    DbType.DAMENG,
-                    DbType.OCEANBASE,
-                    DbType.CLICKHOUSE,
-                    DbType.STARROCKS,
-                    DbType.DORIS);
+                    DbType.ORACLE);
 
     @Override
     public DbType getDbType() {
-        // The registry uses supports() for the other JDBC-capable database types.
+        // The registry uses supports() to resolve PostgreSQL and Oracle to this shared provider.
         return DbType.MYSQL;
     }
 
