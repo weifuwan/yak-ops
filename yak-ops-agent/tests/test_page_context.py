@@ -32,6 +32,17 @@ class PageContextTests(unittest.TestCase):
         self.assertEqual(get_page_registry().validate_context(context).id, "datasource.detail")
         self.assertEqual(context_key(context), "datasource.detail|datasource|12")
 
+    def test_accepts_data_sync_list_without_object_id(self) -> None:
+        context = PageContext(
+            page="data-sync.task.list",
+            objectType="data-sync-task",
+            objectName="全部同步任务",
+            tab="list",
+        )
+
+        self.assertEqual(get_page_registry().validate_context(context).id, "data-sync.task.list")
+        self.assertIsNone(context.object_id)
+
     def test_rejects_unknown_page_and_extra_fields(self) -> None:
         with self.assertRaises(InvalidPageContext):
             get_page_registry().validate_context(PageContext(page="missing.page"))
