@@ -205,6 +205,7 @@ class MySqlDialectTest {
         assertType(DataTypes.TIME(3).notNull(), "TIME(3)", false);
         assertType(DataTypes.TIMESTAMP(3).notNull(), "DATETIME(3)", false);
         assertType(DataTypes.TIMESTAMP_LTZ(3).notNull(), "TIMESTAMP(3)", false);
+        assertType(DataTypes.TIMESTAMP_TZ(3).notNull(), "TIMESTAMP(3)", false);
     }
 
     private static void assertType(DataType logicalType, String expectedType, boolean nullable) {
