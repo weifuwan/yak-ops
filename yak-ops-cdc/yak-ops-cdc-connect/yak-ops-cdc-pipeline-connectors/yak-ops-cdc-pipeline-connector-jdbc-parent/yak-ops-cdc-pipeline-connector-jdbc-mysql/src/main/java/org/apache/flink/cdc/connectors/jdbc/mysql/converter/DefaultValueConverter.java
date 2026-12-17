@@ -69,15 +69,14 @@ public final class DefaultValueConverter {
                         && precision.charAt(0) <= '6') {
                     return temporal(source, "CURRENT_TIMESTAMP(" + precision + ")", dataType);
                 }
-                return DefaultValueResult.unsupported(
-                        DefaultValueResult.Type.TEMPORAL, source,
-                        "MySQL CURRENT_TIMESTAMP precision must be between 0 and 6.");
+                return DefaultValueResult.invalid(
+                        source, "MySQL CURRENT_TIMESTAMP precision must be between 0 and 6.");
             }
             if (parsed instanceof CastExpression) {
                 CastExpression cast = (CastExpression) parsed;
                 if (!isCompatibleCast(cast.getColDataType().toString(), dataType.getTypeRoot())) {
-                    return DefaultValueResult.unsupported(
-                            DefaultValueResult.Type.UNKNOWN, source,
+                    return DefaultValueResult.invalid(
+                            source,
                             "PostgreSQL cast to "
                                     + cast.getColDataType()
                                     + " is not compatible with CDC type "
@@ -234,9 +233,8 @@ public final class DefaultValueConverter {
                                         || root == DataTypeRoot.TIMESTAMP_WITH_LOCAL_TIME_ZONE
                                         || root == DataTypeRoot.TIMESTAMP_WITH_TIME_ZONE));
         if (!compatible) {
-            return DefaultValueResult.unsupported(
-                    DefaultValueResult.Type.TEMPORAL, source,
-                    target + " is not compatible with CDC type " + root + ".");
+            return DefaultValueResult.invalid(
+                    source, target + " is not compatible with CDC type " + root + ".");
         }
         return DefaultValueResult.supported(DefaultValueResult.Type.TEMPORAL, source, target);
     }
@@ -248,8 +246,8 @@ public final class DefaultValueConverter {
                 || root == DataTypeRoot.INTEGER || root == DataTypeRoot.BIGINT
                 || root == DataTypeRoot.FLOAT || root == DataTypeRoot.DOUBLE
                 || root == DataTypeRoot.DECIMAL)) {
-            return DefaultValueResult.unsupported(
-                    type, source, "Numeric default is not compatible with CDC type " + root + ".");
+            return DefaultValueResult.invalid(
+                    source, "Numeric default is not compatible with CDC type " + root + ".");
         }
         new BigDecimal(value);
         return DefaultValueResult.supported(type, source, value);
