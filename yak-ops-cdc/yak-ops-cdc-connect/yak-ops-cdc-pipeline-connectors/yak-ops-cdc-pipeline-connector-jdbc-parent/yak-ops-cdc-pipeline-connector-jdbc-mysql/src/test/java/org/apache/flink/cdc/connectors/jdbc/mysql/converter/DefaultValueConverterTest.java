@@ -59,6 +59,16 @@ class DefaultValueConverterTest {
     }
 
     @Test
+    void supportsUuidCastAsStringLiteral() {
+        assertEquals(
+                "'f47ac10b-58cc-4372-a567-0e02b2c3d479'",
+                converter.convert(
+                                "'f47ac10b-58cc-4372-a567-0e02b2c3d479'::uuid",
+                                DataTypes.VARCHAR(36))
+                        .getExpression());
+    }
+
+    @Test
     void supportsNowAndNullExpressions() {
         assertEquals(
                 "CURRENT_TIMESTAMP",
