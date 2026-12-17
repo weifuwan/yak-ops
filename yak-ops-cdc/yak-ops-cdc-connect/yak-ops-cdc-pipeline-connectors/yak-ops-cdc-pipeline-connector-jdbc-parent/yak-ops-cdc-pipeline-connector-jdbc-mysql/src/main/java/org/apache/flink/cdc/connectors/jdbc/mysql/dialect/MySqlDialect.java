@@ -204,6 +204,19 @@ public class MySqlDialect implements JdbcDialect {
         if (StringUtils.isNullOrWhitespaceOnly(source)) {
             return;
         }
+
+        DefaultValueResult result = defaultValueConverter.convert(source, column.getType());
+        if (result.getStatus() == DefaultValueResult.Status.INVALID) {
+            throw new IllegalArgumentException(
+                    String.format(
+                            "Invalid default value '%s' for MySQL column '%s': %s",
+                            source, column.getName(), result.getReason()));
+        }
+        if (result.getStatus() == DefaultValueResult.Status.UNSUPPORTED) {
+            handleUnsupportedDefault(column, source, result.getReason());
+            return;
+        }
+
         String mysqlType = toMySqlType(column.getType());
         if (COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(mysqlType)
                 || mysqlType.contains("TEXT")
@@ -214,24 +227,9 @@ public class MySqlDialect implements JdbcDialect {
                     "MySQL column type " + mysqlType + " does not support this default definition.");
             return;
         }
-
-        DefaultValueResult result = defaultValueConverter.convert(source, column.getType());
-        if (result.getStatus() == DefaultValueResult.Status.SUPPORTED) {
-            if (result.getExpression() != null) {
-                sql.append(" DEFAULT ").append(result.getExpression());
-            }
-            return;
+        if (result.getExpression() != null) {
+            sql.append(" DEFAULT ").append(result.getExpression());
         }
-        String message =
-                String.format(
-                        "Cannot convert default value '%s' for MySQL column '%s': %s",
-                        source, column.getName(), result.getReason());
-        if (result.getStatus() == DefaultValueResult.Status.UNSUPPORTED
-                && "OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
-            LOG.warn("{}; default value is omitted from generated DDL.", message);
-            return;
-        }
-        throw new IllegalArgumentException(message);
     }
 
     private void handleUnsupportedDefault(Column column, String source, String reason) {
