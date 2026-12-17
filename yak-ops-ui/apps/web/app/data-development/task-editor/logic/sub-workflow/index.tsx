@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Workflow } from "lucide-react";
+import { CollapseSection } from "@yak-ops/yak-ui";
 
 import {
   listWorkflowDefinitions,
@@ -9,7 +10,7 @@ import {
 
 import { LogicTaskEditor, type LogicTaskFormProps } from "../shared/logic-task-editor";
 import { useGenericLogicTaskRunConfig } from "../shared/use-generic-logic-run-config";
-import { LogicField, LogicSection, LogicSelect } from "../shared/logic-form-controls";
+import { LogicField, LogicSelect } from "../shared/logic-form-controls";
 import { normalizeSubWorkflowTaskParams } from "./adapter";
 import { hasSubWorkflowCycle } from "./service";
 
@@ -32,72 +33,58 @@ function SubWorkflowForm({
 
   return (
     <div className="space-y-3">
-      <LogicSection
-        title="子工作流"
-        description="选择一个已有工作流作为当前节点的执行内容。离线同步工作流也可以直接引用；同步参数仍在原工作流中维护，这里只负责调用。子工作流运行完成后，当前节点才会结束。"
+      <CollapseSection
+        id="sub-workflow-reference"
+        title="工作流引用"
+        triggerClassName="!h-8 rounded-sm px-3"
+        contentClassName="space-y-3 pt-3"
       >
-        <div className="space-y-3">
-          <LogicField label="目标工作流" required>
-            <LogicSelect
-              id="sub-workflow-definition"
-              value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : ""}
-              options={workflows.map((workflow) => ({
-                value: String(workflow.code),
-                label: workflow.name + "（" + workflow.code + "）",
-              }))}
-              placeholder={
-                isLoading
-                  ? "正在加载工作流..."
-                  : isError
-                    ? "工作流列表加载失败"
-                    : "请选择子工作流"
-              }
-              disabled={disabled || isLoading || isError}
-              onChange={(value) => onChange({
-                ...params,
-                workflowDefinitionCode: Number(value),
-              })}
-            />
-          </LogicField>
+        <LogicField label="目标工作流" required>
+          <LogicSelect
+            id="sub-workflow-definition"
+            value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : ""}
+            options={workflows.map((workflow) => ({
+              value: String(workflow.code),
+              label: workflow.name + "（" + workflow.code + "）",
+            }))}
+            placeholder={
+              isLoading
+                ? "正在加载工作流..."
+                : isError
+                  ? "工作流列表加载失败"
+                  : "请选择子工作流"
+            }
+            disabled={disabled || isLoading || isError}
+            onChange={(value) => onChange({
+              ...params,
+              workflowDefinitionCode: Number(value),
+            })}
+          />
+        </LogicField>
 
-          {selectedWorkflow ? (
-            <div className="rounded-md border border-[#e4e7ec] bg-[#f9fafb] p-3">
-              <div className="flex items-center gap-2">
-                <Workflow size={15} className="text-[#475467]" />
-                <span className="text-xs font-semibold text-[#344054]">{selectedWorkflow.name}</span>
-                <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] text-[#667085]">
-                  {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
-                </span>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[#667085]">
-                <span>工作流编码：{selectedWorkflow.code}</span>
-                <span>版本：{selectedWorkflow.version}</span>
-              </div>
+        {selectedWorkflow ? (
+          <div className="rounded-sm bg-[var(--yak-components-panel-bg)] p-3">
+            <div className="flex items-center gap-2">
+              <Workflow size={15} className="text-[var(--yak-components-muted-text)]" />
+              <span className="text-xs font-semibold text-[var(--yak-components-panel-text)]">{selectedWorkflow.name}</span>
+              <span className="ml-auto text-[11px] text-[var(--yak-components-muted-text)]">
+                {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
+              </span>
             </div>
-          ) : (
-            <div className="rounded-md border border-dashed border-[#d0d5dd] bg-[#f9fafb] px-3 py-5 text-center text-xs text-[#667085]">
-              选择工作流后，这里会展示子工作流的版本与发布状态
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[var(--yak-components-muted-text)]">
+              <span>工作流编码：{selectedWorkflow.code}</span>
+              <span>版本：{selectedWorkflow.version}</span>
             </div>
-          )}
+          </div>
+        ) : null}
 
-          {selectedWorkflow?.releaseState !== "ONLINE" && selectedWorkflow ? (
-            <div className="flex items-start gap-2 rounded-md border border-[#fedf89] bg-[#fffaeb] px-3 py-2 text-[11px] leading-4 text-[#b54708]">
-              <AlertCircle size={14} className="mt-0.5 shrink-0" />
-              当前子工作流尚未发布。请确认该工作流已具备可执行版本后再发布父工作流。
-            </div>
-          ) : null}
-        </div>
-      </LogicSection>
-
-      <LogicSection title="执行说明">
-        <ul className="list-disc space-y-1 pl-4 text-[11px] leading-5 text-[#667085]">
-          <li>子工作流使用所选工作流的当前版本执行。</li>
-          <li>引用离线同步工作流时，同步配置在原工作流中维护，当前节点不提供重复配置入口。</li>
-          <li>父工作流的全局参数、启动参数和变量池由后端按现有机制传递。</li>
-          <li>子工作流完成后，当前节点沿普通输出端口继续执行。</li>
-          <li>不允许选择当前工作流，也不允许形成多层循环引用。</li>
-        </ul>
-      </LogicSection>
+        {selectedWorkflow?.releaseState !== "ONLINE" && selectedWorkflow ? (
+          <div className="flex items-start gap-2 rounded-sm bg-[var(--yak-components-panel-bg)] px-3 py-2 text-[11px] leading-4 text-[var(--yak-components-muted-text)]">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+            当前子工作流尚未发布，请先发布可执行版本。
+          </div>
+        ) : null}
+      </CollapseSection>
     </div>
   );
 }
