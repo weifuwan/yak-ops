@@ -68,7 +68,15 @@ public final class DefaultValueConverter {
                 return convert(cast.getLeftExpression().toString(), dataType);
             }
             if (parsed instanceof StringValue) {
-                requireRoot(dataType, DataTypeRoot.CHAR, DataTypeRoot.VARCHAR);
+                requireRoot(
+                        dataType,
+                        DataTypeRoot.CHAR,
+                        DataTypeRoot.VARCHAR,
+                        DataTypeRoot.DATE,
+                        DataTypeRoot.TIME_WITHOUT_TIME_ZONE,
+                        DataTypeRoot.TIMESTAMP_WITHOUT_TIME_ZONE,
+                        DataTypeRoot.TIMESTAMP_WITH_LOCAL_TIME_ZONE,
+                        DataTypeRoot.TIMESTAMP_WITH_TIME_ZONE);
                 String value = ((StringValue) parsed).getValue();
                 return DefaultValueResult.supported(
                         DefaultValueResult.Type.STRING, source, quoteString(value));
@@ -153,13 +161,12 @@ public final class DefaultValueConverter {
             case DATE:
                 return type.equals("date");
             case TIME_WITHOUT_TIME_ZONE:
-                return type.startsWith("time");
+                return type.equals("time") || type.startsWith("time without time zone");
             case TIMESTAMP_WITHOUT_TIME_ZONE:
-                return type.startsWith("timestamp without time zone")
-                        || type.equals("timestamp");
+                return type.startsWith("timestamp") && !type.contains("with time zone");
             case TIMESTAMP_WITH_TIME_ZONE:
             case TIMESTAMP_WITH_LOCAL_TIME_ZONE:
-                return type.startsWith("timestamp with time zone")
+                return type.startsWith("timestamp") && type.contains("with time zone")
                         || type.equals("timestamptz");
             default:
                 return false;
