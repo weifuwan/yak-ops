@@ -59,7 +59,7 @@ function SubWorkflowForm({
     const dataSyncTaskName = dataSyncWorkflowNamesByCode.get(String(workflow.code))?.trim();
     if (dataSyncTaskName) return dataSyncTaskName;
 
-    const generatedName = /^data_sync_(\\d+)(?:-\\d+)?$/i.exec(workflow.name.trim());
+    const generatedName = /^data_sync_(\d+)(?:-\d+)?$/i.exec(workflow.name.trim());
     if (generatedName) return "数据同步任务 #" + generatedName[1];
 
     return workflow.name;
