@@ -5,6 +5,7 @@ import { Alert, Button, Input } from "@yak-ops/yak-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
+  listDataSourceCatalogChildren,
   listDataSourceCatalogColumns,
   listDataSourceColumns,
   pageDataSourceTables,
@@ -16,6 +17,7 @@ import {
   sameNameFieldMappings,
 } from "@/service/data-sync/field-mapping";
 import {
+  pipelineTableMappings,
   setPipelineTransformValue,
   targetTableName,
   transformValue,
@@ -44,9 +46,14 @@ export function FieldMappingSection({
 
   const sourceDataSourceId = definition.source["datasource-id"];
   const targetDataSourceId = definition.sink["datasource-id"];
-  const targetCatalogDatabase = source.schema
-    ? targetDatabase + "_" + source.schema
-    : targetDatabase;
+  const targetPath = pipelineTableMappings(definition).find(
+    (mapping) =>
+      mapping.source.database === source.database &&
+      mapping.source.schema === source.schema &&
+      mapping.source.table === source.table,
+  )?.target;
+  const targetCatalogDatabase = targetPath?.database || targetDatabase;
+  const targetCatalogSchema = targetPath?.schema;
   const targetTable = targetTableName(definition, source);
   const ready = Boolean(
     sourceDataSourceId &&
@@ -90,10 +97,27 @@ export function FieldMappingSection({
       currentWorkspace?.id,
       targetDataSourceId,
       targetCatalogDatabase,
+      targetCatalogSchema,
       targetTable,
     ],
-    queryFn: ({ signal }) =>
-      pageDataSourceTables(
+    queryFn: async ({ signal }) => {
+      if (targetCatalogSchema) {
+        const page = await listDataSourceCatalogChildren(targetDataSourceId, {
+          nodeType: "TABLE_GROUP",
+          database: targetCatalogDatabase,
+          schema: targetCatalogSchema,
+          keyword: targetTable,
+          pageNo: 1,
+          pageSize: 100,
+        }, signal);
+        return {
+          items: page.items
+            .filter((item) => item.nodeType === "TABLE")
+            .map((item) => ({ name: item.name })),
+          total: page.total,
+        };
+      }
+      return pageDataSourceTables(
         targetDataSourceId,
         {
           database: targetCatalogDatabase,
@@ -102,7 +126,8 @@ export function FieldMappingSection({
           limit: 100,
         },
         signal,
-      ),
+      );
+    },
     enabled: ready,
     retry: false,
   });
@@ -118,14 +143,21 @@ export function FieldMappingSection({
       currentWorkspace?.id,
       targetDataSourceId,
       targetCatalogDatabase,
+      targetCatalogSchema,
       targetTable,
     ],
-    queryFn: ({ signal }) =>
-      listDataSourceColumns(
-        targetDataSourceId,
-        { database: targetCatalogDatabase, table: targetTable },
-        signal,
-      ),
+    queryFn: ({ signal }) => targetCatalogSchema
+      ? listDataSourceCatalogColumns(targetDataSourceId, {
+          database: targetCatalogDatabase,
+          schema: targetCatalogSchema,
+          objectName: targetTable,
+          objectType: "TABLE",
+        }, signal)
+      : listDataSourceColumns(
+          targetDataSourceId,
+          { database: targetCatalogDatabase, table: targetTable },
+          signal,
+        ),
     enabled: ready && targetTableQuery.isSuccess && targetExists,
     retry: false,
   });
@@ -219,9 +251,9 @@ export function FieldMappingSection({
         </div>
       ) : (
         <>
-          {source.schema ? (
+          {targetPath?.schema ? (
             <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
-              目标位置：{targetCatalogDatabase}.{targetTable || "表名"}
+              目标位置：{targetCatalogDatabase}.{targetPath.schema}.{targetTable || "表名"}
             </div>
           ) : null}
           <ContentField label="目标同步主键">
