@@ -135,7 +135,7 @@ export function DataSyncSearchableSelect({
                 {option.icon}
               </span>
             ) : null}
-            <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="inline-flex min-w-0 items-center gap-2">
               <SelectItemText>{option.label}</SelectItemText>
               {option.status ? (
                 <span
