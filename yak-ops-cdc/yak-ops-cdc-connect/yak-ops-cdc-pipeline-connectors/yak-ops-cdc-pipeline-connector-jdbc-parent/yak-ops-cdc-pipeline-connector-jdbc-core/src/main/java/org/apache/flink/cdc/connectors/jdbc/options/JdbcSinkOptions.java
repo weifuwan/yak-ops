@@ -94,7 +94,13 @@ public class JdbcSinkOptions {
                     .withDescription(
                             "Number of additional batch execution attempts after the initial attempt.");
 
-    public static final ConfigOption<String> DEFAULT_VALUE_FAILURE_POLICY =\n            ConfigOptions.key("default-value.failure-policy")\n                    .stringType()\n                    .defaultValue("FAIL")\n                    .withDescription("Policy for source default expressions unsupported by the MySQL sink: FAIL or OMIT_WITH_WARNING.");\n\n    public static final String JDBC_PROPERTIES_PROP_PREFIX = "jdbc.properties.";
+    public static final ConfigOption<String> DEFAULT_VALUE_FAILURE_POLICY =
+            ConfigOptions.key("default-value.failure-policy")
+                    .stringType()
+                    .defaultValue("FAIL")
+                    .withDescription("Policy for source default expressions unsupported by the MySQL sink: FAIL or OMIT_WITH_WARNING.");
+
+    public static final String JDBC_PROPERTIES_PROP_PREFIX = "jdbc.properties.";
 
     public static Map<String, String> getPropertiesByPrefix(
             Configuration tableOptions, String prefix) {
