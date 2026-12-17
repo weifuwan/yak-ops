@@ -35,9 +35,6 @@ public final class DefaultValueConverter {
                     || "CURRENT_TIMESTAMP(0)".equals(normalized)) {
                 return temporal(source, "CURRENT_TIMESTAMP", dataType);
             }
-            if (normalized.matches("CURRENT_TIMESTAMP\\([1-6]\\)")) {
-                return temporal(source, normalized, dataType);
-            }
             if ("CURRENT_DATE".equals(normalized)) {
                 return temporal(source, "CURRENT_DATE", dataType);
             }
@@ -46,6 +43,19 @@ public final class DefaultValueConverter {
             }
 
             Expression parsed = CCJSqlParserUtil.parseExpression(source);
+            if (parsed instanceof Function
+                    && "CURRENT_TIMESTAMP".equalsIgnoreCase(((Function) parsed).getName())) {
+                String precision = functionArgument((Function) parsed);
+                if (precision == null) {
+                    return temporal(source, "CURRENT_TIMESTAMP", dataType);
+                }
+                if (precision.length() == 1 && precision.charAt(0) >= '1' && precision.charAt(0) <= '6') {
+                    return temporal(source, "CURRENT_TIMESTAMP(" + precision + ")", dataType);
+                }
+                return DefaultValueResult.unsupported(
+                        DefaultValueResult.Type.TEMPORAL, source,
+                        "MySQL CURRENT_TIMESTAMP precision must be between 0 and 6.");
+            }
             if (parsed instanceof StringValue) {
                 requireRoot(dataType, DataTypeRoot.CHAR, DataTypeRoot.VARCHAR);
                 String value = ((StringValue) parsed).getValue();
@@ -53,22 +63,22 @@ public final class DefaultValueConverter {
                         DefaultValueResult.Type.STRING, source, quoteString(value));
             }
             if (parsed instanceof LongValue) {
-                return numeric(source, ((LongValue) parsed).getStringValue(), dataType,
+                return numeric(source, parsed.toString(), dataType,
                         DefaultValueResult.Type.INTEGER);
             }
             if (parsed instanceof DoubleValue) {
-                return numeric(source, ((DoubleValue) parsed).getValue().toPlainString(), dataType,
+                return numeric(source, parsed.toString(), dataType,
                         DefaultValueResult.Type.DECIMAL);
             }
             if (parsed instanceof SignedExpression) {
                 SignedExpression signed = (SignedExpression) parsed;
                 String sign = String.valueOf(signed.getSign());
                 if (signed.getExpression() instanceof LongValue) {
-                    return numeric(source, sign + ((LongValue) signed.getExpression()).getStringValue(),
+                    return numeric(source, sign + ((LongValue) signed.getExpression()).toString(),
                             dataType, DefaultValueResult.Type.INTEGER);
                 }
                 if (signed.getExpression() instanceof DoubleValue) {
-                    return numeric(source, sign + ((DoubleValue) signed.getExpression()).getValue().toPlainString(),
+                    return numeric(source, sign + signed.toString(),
                             dataType, DefaultValueResult.Type.DECIMAL);
                 }
             }
@@ -103,7 +113,7 @@ public final class DefaultValueConverter {
         }
     }
 
-    private DefaultValueResult temporal(String source, String target, DataType dataType) {
+    private String functionArgument(Function function) {\n        if (function.getParameters() == null\n                || function.getParameters().getExpressions().size() != 1) {\n            return null;\n        }\n        return function.getParameters().getExpressions().get(0).toString();\n    }\n\n    private DefaultValueResult temporal(String source, String target, DataType dataType) {
         DataTypeRoot root = dataType.getTypeRoot();
         boolean compatible =
                 ("CURRENT_DATE".equals(target) && root == DataTypeRoot.DATE)
