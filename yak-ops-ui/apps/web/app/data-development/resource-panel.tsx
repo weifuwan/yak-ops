@@ -375,7 +375,10 @@ export function DataDevelopmentResourcePanel({ width }: { width: number }) {
 
     return workflowCandidates.filter((workflow) => {
       const tasks = workflowTaskMap[String(workflow.code)] ?? [];
-      return !tasks.some((task) => !isVisibleWorkflowTaskType(task.taskType));
+      const isStandaloneDataSyncWorkflow =
+        tasks.length > 0 &&
+        tasks.every((task) => !isVisibleWorkflowTaskType(task.taskType));
+      return !isStandaloneDataSyncWorkflow;
     });
   }, [workflowCandidates, workflowTaskMap]);
   const hiddenWorkflowCount = workflowCandidates.length - workflows.length;
