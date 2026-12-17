@@ -17,6 +17,8 @@ export interface DataSyncSearchableSelectOption {
   value: string;
   label: string;
   searchText?: string;
+  status?: string;
+  statusTone?: "success" | "warning" | "muted";
   icon?: ReactNode;
 }
 
@@ -53,7 +55,7 @@ export function DataSyncSearchableSelect({
 }: DataSyncSearchableSelectProps) {
   const [keyword, setKeyword] = useState("");
   const items = useMemo(
-    () => Object.fromEntries(options.map((option) => [option.value, option.label])),
+    () => Object.fromEntries(options.map((option) => [option.value, [option.label, option.status].filter(Boolean).join(" ")])),
     [options],
   );
   const selectedOption = options.find((option) => option.value === value);
@@ -133,7 +135,23 @@ export function DataSyncSearchableSelect({
                 {option.icon}
               </span>
             ) : null}
-            <SelectItemText>{option.label}</SelectItemText>
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <SelectItemText>{option.label}</SelectItemText>
+              {option.status ? (
+                <span
+                  className={[
+                    "shrink-0 text-xs",
+                    option.statusTone === "success"
+                      ? "text-emerald-600"
+                      : option.statusTone === "warning"
+                        ? "text-amber-600"
+                        : "text-[var(--yak-components-muted-text)]",
+                  ].join(" ")}
+                >
+                  {option.status}
+                </span>
+              ) : null}
+            </span>
             <SelectItemIndicator />
           </SelectItem>
         ))}
