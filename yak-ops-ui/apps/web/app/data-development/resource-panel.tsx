@@ -857,7 +857,7 @@ export function DataDevelopmentResourcePanel({ width }: { width: number }) {
         )}
       </div>
 
-      {hiddenWorkflowCount > 0 ? (
+      {workflowTaskMapQuery.isSuccess && hiddenWorkflowCount > 0 ? (
         <div className="shrink-0 border-t border-[var(--yak-components-border)] px-3 py-2 text-center text-[11px] text-[var(--yak-components-muted-text)]">
           已隐藏 {hiddenWorkflowCount} 个数据同步工作流
         </div>
