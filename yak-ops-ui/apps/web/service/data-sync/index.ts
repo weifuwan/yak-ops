@@ -97,6 +97,40 @@ export const listDataSyncTasks = async (
  * The workflow instance name is system-generated, so run history must use this
  * lightweight task projection instead.
  */
+/**
+ * Load task-code/name pairs for workflow selectors.
+ * DATA_SYNC workflow names are generated as data_sync_<taskCode>, so the
+ * stable association is the task definition code rather than workflowCode.
+ */
+export const listDataSyncTaskNames = async (
+  signal?: AbortSignal,
+): Promise<Array<{ taskCode: string; name: string }>> => {
+  const pageSize = 200;
+  const fetchPage = (pageNo: number) =>
+    HttpUtils.getData<PageInfo<TaskDefinitionRecord>>(
+      url("/tasks?" + qp({ pageNo, pageSize })),
+      { signal },
+    );
+
+  const firstPage = await fetchPage(1);
+  const remainingPages =
+    firstPage.totalPage > 1
+      ? await Promise.all(
+          Array.from({ length: firstPage.totalPage - 1 }, (_, index) =>
+            fetchPage(index + 2),
+          ),
+        )
+      : [];
+
+  return [firstPage, ...remainingPages].flatMap((page) =>
+    page.totalList.flatMap((task) =>
+      task.id && task.name
+        ? [{ taskCode: String(task.id), name: task.name }]
+        : [],
+    ),
+  );
+};
+
 export const listDataSyncWorkflowNames = async (
   signal?: AbortSignal,
   syncType?: "OFFLINE" | "REALTIME",
