@@ -35,6 +35,7 @@ import org.apache.flink.cdc.common.types.TimestampType;
 import org.apache.flink.cdc.common.types.TinyIntType;
 import org.apache.flink.cdc.common.types.VarBinaryType;
 import org.apache.flink.cdc.common.types.VarCharType;
+import org.apache.flink.cdc.common.types.ZonedTimestampType;
 
 /** Maps CDC logical types to PostgreSQL column types. */
 public final class PostgreSqlTypeTransformer extends DataTypeDefaultVisitor<String> {
@@ -128,6 +129,13 @@ public final class PostgreSqlTypeTransformer extends DataTypeDefaultVisitor<Stri
 
     @Override
     public String visit(LocalZonedTimestampType type) {
+        return type.getPrecision() > 0
+                ? String.format("TIMESTAMP(%d) WITH TIME ZONE", type.getPrecision())
+                : "TIMESTAMP WITH TIME ZONE";
+    }
+
+    @Override
+    public String visit(ZonedTimestampType type) {
         return type.getPrecision() > 0
                 ? String.format("TIMESTAMP(%d) WITH TIME ZONE", type.getPrecision())
                 : "TIMESTAMP WITH TIME ZONE";
