@@ -67,6 +67,9 @@ class DefaultValueConverterTest {
         assertEquals(
                 "'2025-01-01'",
                 converter.convert("'2025-01-01'::date", DataTypes.DATE()).getExpression());
+        assertEquals(
+                "42",
+                converter.convert("42::integer", DataTypes.INT()).getExpression());
     }
 
     @Test
