@@ -2,6 +2,9 @@ package org.apache.flink.cdc.connectors.jdbc.mysql.converter;
 
 import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
+import org.apache.flink.cdc.common.types.LocalZonedTimestampType;
+import org.apache.flink.cdc.common.types.TimestampType;
+import org.apache.flink.cdc.common.types.ZonedTimestampType;
 
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.DoubleValue;
@@ -33,7 +36,11 @@ public final class DefaultValueConverter {
         try {
             if ("CURRENT_TIMESTAMP".equals(normalized)
                     || "CURRENT_TIMESTAMP(0)".equals(normalized)) {
-                return temporal(source, "CURRENT_TIMESTAMP", dataType);
+                return temporal(source, currentTimestampExpression(dataType), dataType);
+            }
+            if (normalized.matches("CURRENT_TIMESTAMP\\s*\\([1-6]\\)")) {
+                String precision = normalized.substring(normalized.indexOf('(') + 1, normalized.length() - 1);
+                return temporal(source, "CURRENT_TIMESTAMP(" + precision + ")", dataType);
             }
             if ("CURRENT_DATE".equals(normalized)) {
                 return temporal(source, "CURRENT_DATE", dataType);
@@ -52,7 +59,7 @@ public final class DefaultValueConverter {
                     && "CURRENT_TIMESTAMP".equalsIgnoreCase(((Function) parsed).getName())) {
                 String precision = functionArgument((Function) parsed);
                 if (precision == null) {
-                    return temporal(source, "CURRENT_TIMESTAMP", dataType);
+                    return temporal(source, currentTimestampExpression(dataType), dataType);
                 }
                 if (precision.length() == 1
                         && precision.charAt(0) >= '1'
@@ -128,7 +135,7 @@ public final class DefaultValueConverter {
                 if ("now".equalsIgnoreCase(function.getName())
                         && (function.getParameters() == null
                                 || function.getParameters().getExpressions().isEmpty())) {
-                    return temporal(source, "CURRENT_TIMESTAMP", dataType);
+                    return temporal(source, currentTimestampExpression(dataType), dataType);
                 }
                 return DefaultValueResult.unsupported(
                         DefaultValueResult.Type.FUNCTION, source,
@@ -144,6 +151,24 @@ public final class DefaultValueConverter {
             return DefaultValueResult.invalid(
                     source, "Cannot parse source default expression: " + e.getMessage());
         }
+    }
+
+    private String currentTimestampExpression(DataType dataType) {
+        int precision = 0;
+        switch (dataType.getTypeRoot()) {
+            case TIMESTAMP_WITHOUT_TIME_ZONE:
+                precision = ((TimestampType) dataType).getPrecision();
+                break;
+            case TIMESTAMP_WITH_LOCAL_TIME_ZONE:
+                precision = ((LocalZonedTimestampType) dataType).getPrecision();
+                break;
+            case TIMESTAMP_WITH_TIME_ZONE:
+                precision = ((ZonedTimestampType) dataType).getPrecision();
+                break;
+            default:
+                break;
+        }
+        return precision > 0 ? "CURRENT_TIMESTAMP(" + precision + ")" : "CURRENT_TIMESTAMP";
     }
 
     private boolean isCompatibleCast(String castType, DataTypeRoot root) {
