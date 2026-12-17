@@ -183,6 +183,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
         editor.definition,
         selected,
         editor.sinkDatasource?.database || "",
+        editor.sinkDatasource?.dbType,
       );
       edit(next);
       setSourceChecked([]);
