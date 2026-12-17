@@ -9,7 +9,6 @@ import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.DataSyncDefinitionService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
-import io.yak.ops.api.service.WorkflowInstanceService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
 import io.yak.ops.api.vo.DataSyncConnectorOptionsVO;
@@ -89,7 +88,6 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     private final WorkflowInstanceDao workflowInstanceDao;
     private final WorkflowTaskRelationDao workflowTaskRelationDao;
     private final WorkflowDefinitionService workflowDefinitionService;
-    private final WorkflowInstanceService workflowInstanceService;
     private final ConnectorRegistry connectorRegistry = new ConnectorRegistry();
     private final PipelineBuilder pipelineBuilder = new PipelineBuilder(connectorRegistry);
 
@@ -447,7 +445,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTask(User user, long projectCode, long taskCode) {
         authorizeWrite(user, projectCode);
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
@@ -456,12 +454,12 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
         TaskDefinition definition = requireTask(projectCode, taskCode);
+        workflowDefinitionService.deleteWorkflowDefinitionByCode(user, workflow.getCode());
         releasePostgresReplicationSlot(definition, workflow, projectCode);
-        archiveTask(definition, workflow);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTasks(User user, long projectCode, String taskCodes) {
         authorizeWrite(user, projectCode);
         if (taskCodes == null || taskCodes.trim().isEmpty()) {
@@ -497,9 +495,11 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             workflows.add(workflow);
         }
 
+        for (WorkflowDefinition workflow : workflows) {
+            workflowDefinitionService.deleteWorkflowDefinitionByCode(user, workflow.getCode());
+        }
         for (int i = 0; i < definitions.size(); i++) {
             releasePostgresReplicationSlot(definitions.get(i), workflows.get(i), projectCode);
-            archiveTask(definitions.get(i), workflows.get(i));
         }
 
         log.info("Batch deleted {} data sync tasks, projectCode: {}", uniqueTaskCodes.size(), projectCode);
@@ -525,9 +525,9 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             connectorRegistry.source(dataSource.getType(), "postgres")
                     .releaseResources(parameters, workflow.getCode(), sourceDatabase(source));
         } catch (RuntimeException exception) {
-            // Archiving the task must not be blocked by an unavailable PostgreSQL server.
+            // Deleting the task must not be blocked by an unavailable PostgreSQL server.
             // The stable slot name is logged so an administrator can remove it manually if needed.
-            log.warn("Could not release PostgreSQL replication slot for archived DATA_SYNC task, "
+            log.warn("Could not release PostgreSQL replication slot for deleted DATA_SYNC task, "
                             + "taskCode={}, workflowCode={}",
                     definition.getCode(), workflow.getCode(), exception);
         }
@@ -558,18 +558,6 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         }
         int separator = tables.indexOf('.');
         return separator > 0 ? tables.substring(0, separator) : "";
-    }
-
-    private void archiveTask(TaskDefinition definition, WorkflowDefinition workflow) {
-        workflowInstanceService.deleteWorkflowInstanceByWorkflowDefinitionCode(workflow.getCode());
-        definition.setFlag(Flag.NO);
-        workflow.setFlag(Flag.NO);
-        if (!taskDefinitionDao.updateById(definition)) {
-            throw new ServiceException(Status.UPDATE_TASK_DEFINITION_ERROR);
-        }
-        if (!workflowDefinitionDao.updateById(workflow)) {
-            throw new ServiceException(Status.UPDATE_WORKFLOW_DEFINITION_ERROR);
-        }
     }
 
     @Override
