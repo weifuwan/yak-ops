@@ -48,8 +48,8 @@ import {
   type WorkflowDefinitionRecord,
   type WorkflowTaskRecord,
 } from "@/service/workflow/definition";
-import { copyTextToClipboard } from "@/utils/clipboard";
 import { isVisibleWorkflowTaskType } from "@/service/workflow/task-type";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 import {
   VirtualTree,
