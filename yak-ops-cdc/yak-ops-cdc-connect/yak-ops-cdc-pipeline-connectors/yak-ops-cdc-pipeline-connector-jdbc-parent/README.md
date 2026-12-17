@@ -65,6 +65,22 @@ SchemaChangeEvent -> JdbcMetadataApplier -> JdbcCatalog -> JdbcDialect (DDL SQL)
   successfully. It is not the number of distinct keys or the net number of
   physical rows changed in the target table.
 
+## Default value conversion
+
+The MySQL dialect converts PostgreSQL source default expressions through an
+AST-based whitelist. It supports string, numeric and boolean literals, nullable
+`NULL`, `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `now()`, and
+compatible PostgreSQL literal casts such as `::character varying`, `::date`
+and `::uuid`. Timestamp functions retain the CDC column's fractional precision
+when the source expression does not specify one.
+
+Unknown functions such as `nextval()`, `gen_random_uuid()` and custom functions
+are not translated or copied into MySQL DDL. The default
+`default-value.failure-policy=FAIL` stops schema application with the original
+expression and reason. Set `default-value.failure-policy=OMIT_WITH_WARNING`
+only when deliberately accepting a target column without that default; the
+omission is logged. Invalid syntax and type mismatches still fail.
+
 ## Delivery and transaction semantics
 
 This sink currently provides **at-least-once** delivery. It uses Flink JDBC's
@@ -100,7 +116,7 @@ Run the targeted JDBC tests manually (they are intentionally excluded from the
 normal backend CI):
 
 ```bash
-bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,PostgreSqlCatalogTest,PostgreSqlJdbcDialectFactoryTest,PostgreSqlDialectTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest -Dsurefire.failIfNoSpecifiedTests=false test
+bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,PostgreSqlCatalogTest,PostgreSqlJdbcDialectFactoryTest,PostgreSqlDialectTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest,DefaultValueConverterTest,MySqlDefaultValueIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 To include the live MySQL catalog test, first load
