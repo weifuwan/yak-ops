@@ -72,6 +72,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
       editor.definition,
       tables,
       editor.sinkDatasource?.database || "",
+      editor.sinkDatasource?.dbType,
     );
     if (next.source.tables !== editor.definition.source.tables) {
       editor.edit(next);
