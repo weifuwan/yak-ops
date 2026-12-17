@@ -37,7 +37,7 @@ export function DataSyncTaskDetailPage() {
   const scope = useDetailScope();
   const { task, taskLoading, dataSources, updatedBy } = useTaskInformation(taskId, scope);
   const realtime = task?.syncType === "REALTIME";
-  const supportsScheduling = task?.syncType === "OFFLINE" && !task?.archived;
+  const supportsScheduling = task?.syncType === "OFFLINE";
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
   const [runDialogOpen, setRunDialogOpen] = useState(false);
@@ -65,7 +65,7 @@ export function DataSyncTaskDetailPage() {
   } = useActiveTaskInstance(scope, taskId, task?.workflowCode);
   const activeWorkflow = Boolean(workflow && isWorkflowActive(workflow.state));
   const canStart =
-    !task?.archived && !task?.configurationError && !activeWorkflow &&
+    !task?.configurationError && !activeWorkflow &&
     canManageTaskDefinition(instancesReady, activeInstance);
   const {
     executionId,
@@ -234,7 +234,7 @@ export function DataSyncTaskDetailPage() {
               onRefresh={() => void refreshExecution()}
               activeWorkflowInstanceId={activeWorkflow ? workflow?.id : undefined}
               scheduleTimeZone={scheduleQuery.data?.timezoneId}
-              taskOnline={task.status === "ONLINE" && !task.archived && !task.configurationError}
+              taskOnline={task.status === "ONLINE" && !task.configurationError}
               instanceActionPending={instanceActionPending}
               onRequestInstanceAction={setPendingInstanceAction}
               onViewScheduleHistory={validWorkflowCode ? () => {
