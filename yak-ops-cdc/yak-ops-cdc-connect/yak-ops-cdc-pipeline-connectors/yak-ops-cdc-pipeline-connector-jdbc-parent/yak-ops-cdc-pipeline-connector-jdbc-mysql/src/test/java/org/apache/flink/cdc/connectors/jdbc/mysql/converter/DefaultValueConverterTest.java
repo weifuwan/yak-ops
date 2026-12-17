@@ -40,6 +40,14 @@ class DefaultValueConverterTest {
                 converter.convert("CURRENT_TIMESTAMP(3)", DataTypes.TIMESTAMP(3))
                         .getExpression());
         assertEquals(
+                "CURRENT_TIMESTAMP(3)",
+                converter.convert("CURRENT_TIMESTAMP", DataTypes.TIMESTAMP(3))
+                        .getExpression());
+        assertEquals(
+                "CURRENT_TIMESTAMP",
+                converter.convert("CURRENT_TIMESTAMP(0)", DataTypes.TIMESTAMP(3))
+                        .getExpression());
+        assertEquals(
                 "CURRENT_DATE",
                 converter.convert("CURRENT_DATE", DataTypes.DATE()).getExpression());
         assertEquals(
@@ -74,7 +82,7 @@ class DefaultValueConverterTest {
     @Test
     void supportsNowAndNullExpressions() {
         assertEquals(
-                "CURRENT_TIMESTAMP",
+                "CURRENT_TIMESTAMP(3)",
                 converter.convert("now()", DataTypes.TIMESTAMP(3)).getExpression());
         assertEquals(
                 "NULL",
