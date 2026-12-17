@@ -70,8 +70,7 @@ SchemaChangeEvent -> JdbcMetadataApplier -> JdbcCatalog -> JdbcDialect (DDL SQL)
 The MySQL dialect converts PostgreSQL source default expressions through an
 AST-based whitelist. It supports string, numeric and boolean literals, nullable
 `NULL`, `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `now()`, and
-compatible PostgreSQL literal casts such as `::character varying`, `::date`
-and `::uuid`. Timestamp functions retain the CDC column's fractional precision
+compatible PostgreSQL literal casts such as `::character varying` and `::date`. Timestamp functions retain the CDC column's fractional precision
 when the source expression does not specify one.
 
 Unknown functions such as `nextval()`, `gen_random_uuid()` and custom functions
