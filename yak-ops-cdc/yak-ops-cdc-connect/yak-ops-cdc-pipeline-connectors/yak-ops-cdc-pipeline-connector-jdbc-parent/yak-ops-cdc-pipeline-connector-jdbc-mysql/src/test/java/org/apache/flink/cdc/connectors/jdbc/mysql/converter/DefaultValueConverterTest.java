@@ -112,6 +112,16 @@ class DefaultValueConverterTest {
     }
 
     @Test
+    void rejectsNumericAndTemporalTypeMismatches() {
+        assertEquals(
+                DefaultValueResult.Status.INVALID,
+                converter.convert("12", DataTypes.VARCHAR(20)).getStatus());
+        assertEquals(
+                DefaultValueResult.Status.INVALID,
+                converter.convert("CURRENT_DATE", DataTypes.TIMESTAMP(3)).getStatus());
+    }
+
+    @Test
     void rejectsTypeMismatchedLiteral() {
         DefaultValueResult result =
                 converter.convert("'not-a-number'", DataTypes.INT());
