@@ -250,6 +250,20 @@ class MySqlDialectTest {
     }
 
     @Test
+    void omitPolicyDoesNotHideInvalidTextDefaultSyntax() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new MySqlDialect("OMIT_WITH_WARNING")
+                                .buildColumnStmt(
+                                        Column.physicalColumn(
+                                                "description",
+                                                DataTypes.STRING(),
+                                                null,
+                                                "'unterminated")));
+    }
+
+    @Test
     void unsupportedTextDefaultIsNotSilentlyDiscarded() {
         assertThrows(
                 IllegalArgumentException.class,
