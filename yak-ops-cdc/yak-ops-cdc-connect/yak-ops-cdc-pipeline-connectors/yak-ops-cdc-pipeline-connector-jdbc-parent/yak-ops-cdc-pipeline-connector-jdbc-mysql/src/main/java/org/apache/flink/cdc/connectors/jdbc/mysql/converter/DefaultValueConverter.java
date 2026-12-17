@@ -78,7 +78,7 @@ public final class DefaultValueConverter {
                             dataType, DefaultValueResult.Type.INTEGER);
                 }
                 if (signed.getExpression() instanceof DoubleValue) {
-                    return numeric(source, sign + signed.toString(),
+                    return numeric(source, sign + signed.getExpression().toString(),
                             dataType, DefaultValueResult.Type.DECIMAL);
                 }
             }
