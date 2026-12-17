@@ -64,12 +64,9 @@ function SubWorkflowForm({
             value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : null}
             options={workflows.map((workflow) => ({
               value: String(workflow.code),
-              label:
-                workflow.name +
-                "（" +
-                workflow.code +
-                "） · " +
-                (workflow.releaseState === "ONLINE" ? "已发布" : "未发布"),
+              label: workflow.name + "（" + workflow.code + "）",
+              status: workflow.releaseState === "ONLINE" ? "已发布" : "未发布",
+              statusTone: workflow.releaseState === "ONLINE" ? "success" : "warning",
               searchText: workflow.name + " " + workflow.code,
               icon: <Workflow size={14} className="text-[var(--yak-components-muted-text)]" />,
             }))}
