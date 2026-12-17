@@ -8,9 +8,9 @@ import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.utils.StringUtils;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.JdbcRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
-import org.apache.flink.cdc.connectors.jdbc.mysql.converter.MySqlRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.mysql.converter.DefaultValueConverter;
 import org.apache.flink.cdc.connectors.jdbc.mysql.converter.DefaultValueResult;
+import org.apache.flink.cdc.connectors.jdbc.mysql.converter.MySqlRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.mysql.type.MySqlTypeTransformer;
 
 import org.apache.flink.shaded.guava31.com.google.common.collect.ImmutableSet;
@@ -39,8 +39,10 @@ public class MySqlDialect implements JdbcDialect {
     }
 
     public MySqlDialect(String defaultValueFailurePolicy) {
-        this.defaultValueFailurePolicy = defaultValueFailurePolicy == null
-                ? "FAIL" : defaultValueFailurePolicy.toUpperCase(java.util.Locale.ROOT);
+        this.defaultValueFailurePolicy =
+                defaultValueFailurePolicy == null
+                        ? "FAIL"
+                        : defaultValueFailurePolicy.toUpperCase(java.util.Locale.ROOT);
     }
 
     @Override
@@ -220,9 +222,10 @@ public class MySqlDialect implements JdbcDialect {
             }
             return;
         }
-        String message = String.format(
-                "Cannot convert default value '%s' for MySQL column '%s': %s",
-                source, column.getName(), result.getReason());
+        String message =
+                String.format(
+                        "Cannot convert default value '%s' for MySQL column '%s': %s",
+                        source, column.getName(), result.getReason());
         if (result.getStatus() == DefaultValueResult.Status.UNSUPPORTED
                 && "OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
             LOG.warn("{}; default value is omitted from generated DDL.", message);
@@ -232,9 +235,10 @@ public class MySqlDialect implements JdbcDialect {
     }
 
     private void handleUnsupportedDefault(Column column, String source, String reason) {
-        String message = String.format(
-                "Cannot convert default value '%s' for MySQL column '%s': %s",
-                source, column.getName(), reason);
+        String message =
+                String.format(
+                        "Cannot convert default value '%s' for MySQL column '%s': %s",
+                        source, column.getName(), reason);
         if ("OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
             LOG.warn("{}; default value is omitted from generated DDL.", message);
             return;
