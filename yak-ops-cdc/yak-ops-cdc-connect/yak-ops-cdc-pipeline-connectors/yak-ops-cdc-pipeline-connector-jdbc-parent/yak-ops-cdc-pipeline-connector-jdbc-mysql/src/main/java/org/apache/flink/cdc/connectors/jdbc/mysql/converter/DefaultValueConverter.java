@@ -183,7 +183,16 @@ public final class DefaultValueConverter {
                         || type.startsWith("character")
                         || type.startsWith("char")
                         || type.equals("text")
-                        || type.equals("uuid");
+                        || type.equals("uuid")
+                        || type.equals("json")
+                        || type.equals("jsonb")
+                        || type.equals("xml")
+                        || type.equals("inet")
+                        || type.equals("cidr")
+                        || type.equals("macaddr")
+                        || type.equals("macaddr8")
+                        || type.equals("citext")
+                        || type.equals("hstore");
             case TINYINT:
             case SMALLINT:
             case INTEGER:
