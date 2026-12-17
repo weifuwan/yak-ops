@@ -121,7 +121,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 syncType == null ? null : syncType.toTaskExecuteType());
         List<DataSyncTaskVO> rows = page.getRecords().stream()
                 .map(row -> toTaskVO(row, ReleaseState.getEnum(row.getWorkflowReleaseState()),
-                        row.getWorkflowCode(), false))
+                        row.getWorkflowCode()))
                 .collect(Collectors.toList());
         PageInfo<DataSyncTaskVO> result = PageInfo.of(pageNo, pageSize);
         result.setTotalList(rows);
@@ -340,8 +340,8 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Override
     public DataSyncTaskVO getTask(User user, long projectCode, long taskCode) {
         authorizeRead(user, projectCode);
-        TaskDefinition definition = requireTask(projectCode, taskCode, true);
-        return toTaskVO(definition, requireWorkflow(projectCode, taskCode, true));
+        TaskDefinition definition = requireTask(projectCode, taskCode);
+        return toTaskVO(definition, requireWorkflow(projectCode, taskCode));
     }
 
     @Override
@@ -563,7 +563,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Override
     public DataSyncTaskVersionVO getVersion(User user, long projectCode, long taskCode, int version) {
         authorizeRead(user, projectCode);
-        requireTask(projectCode, taskCode, true);
+        requireTask(projectCode, taskCode);
         TaskDefinition historical = taskDefinitionDao.findTaskDefinition(taskCode, version);
         if (historical == null) {
             throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
@@ -590,19 +590,15 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     }
 
     private TaskDefinition requireTask(long projectCode, long taskCode) {
-        return requireTask(projectCode, taskCode, false);
-    }
-
-    private TaskDefinition requireTask(long projectCode, long taskCode, boolean includeArchived) {
         TaskDefinition task = taskDefinitionDao.queryByCode(taskCode);
         if (task == null || task.getProjectCode() != projectCode || !TASK_TYPE.equals(task.getTaskType())
-                || (!includeArchived && task.getFlag() == Flag.NO)) {
+                || task.getFlag() == Flag.NO) {
             throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
         }
         return task;
     }
 
-    private WorkflowDefinition findWorkflow(long projectCode, long taskCode, boolean includeArchived) {
+    private WorkflowDefinition findWorkflow(long projectCode, long taskCode) {
         WorkflowDefinition result = null;
         for (WorkflowTaskRelation relation : workflowTaskRelationDao.queryByTaskCode(taskCode)) {
             if (relation.getProjectCode() != projectCode || relation.getPreTaskCode() != 0
@@ -612,7 +608,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(
                     relation.getWorkflowDefinitionCode()).orElse(null);
             if (workflow == null || workflow.getProjectCode() != projectCode
-                    || (!includeArchived && workflow.getFlag() == Flag.NO)
+                    || workflow.getFlag() == Flag.NO
                     || !("data_sync_" + taskCode).equals(workflow.getName())) {
                 continue;
             }
@@ -630,11 +626,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     }
 
     private WorkflowDefinition requireWorkflow(long projectCode, long taskCode) {
-        return requireWorkflow(projectCode, taskCode, false);
-    }
-
-    private WorkflowDefinition requireWorkflow(long projectCode, long taskCode, boolean includeArchived) {
-        WorkflowDefinition workflow = findWorkflow(projectCode, taskCode, includeArchived);
+        WorkflowDefinition workflow = findWorkflow(projectCode, taskCode);
         if (workflow == null) {
             throw new ServiceException(Status.WORKFLOW_TASK_RELATION_NOT_EXIST, taskCode);
         }
@@ -649,12 +641,10 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     }
 
     private static DataSyncTaskVO toTaskVO(TaskDefinition task, WorkflowDefinition workflow) {
-        return toTaskVO(task, workflow.getReleaseState(), workflow.getCode(),
-                task.getFlag() == Flag.NO || workflow.getFlag() == Flag.NO);
+        return toTaskVO(task, workflow.getReleaseState(), workflow.getCode());
     }
 
-    private static DataSyncTaskVO toTaskVO(TaskDefinition task, ReleaseState status, long workflowCode,
-                                           boolean archived) {
+    private static DataSyncTaskVO toTaskVO(TaskDefinition task, ReleaseState status, long workflowCode) {
         boolean published = status == ReleaseState.ONLINE;
         return DataSyncTaskVO.builder()
                 .id(String.valueOf(task.getCode()))
@@ -662,7 +652,6 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 .taskType(TASK_TYPE)
                 .status(status)
                 .workflowCode(String.valueOf(workflowCode))
-                .archived(archived)
                 .definitionVersion(task.getVersion())
                 .revision(task.getVersion())
                 .publishedVersion(published ? task.getVersion() : null)
