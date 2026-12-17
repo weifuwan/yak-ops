@@ -113,13 +113,21 @@ public final class DefaultValueConverter {
         }
     }
 
-    private String functionArgument(Function function) {\n        if (function.getParameters() == null\n                || function.getParameters().getExpressions().size() != 1) {\n            return null;\n        }\n        return function.getParameters().getExpressions().get(0).toString();\n    }\n\n    private DefaultValueResult temporal(String source, String target, DataType dataType) {
+    private String functionArgument(Function function) {
+        if (function.getParameters() == null
+                || function.getParameters().getExpressions().size() != 1) {
+            return null;
+        }
+        return function.getParameters().getExpressions().get(0).toString();
+    }
+
+    private DefaultValueResult temporal(String source, String target, DataType dataType) {
         DataTypeRoot root = dataType.getTypeRoot();
         boolean compatible =
                 ("CURRENT_DATE".equals(target) && root == DataTypeRoot.DATE)
-                        || ("CURRENT_TIME".equals(target) && root == DataTypeRoot.TIME)
+                        || ("CURRENT_TIME".equals(target) && root == DataTypeRoot.TIME_WITHOUT_TIME_ZONE)
                         || (target.startsWith("CURRENT_TIMESTAMP")
-                                && (root == DataTypeRoot.TIMESTAMP
+                                && (root == DataTypeRoot.TIMESTAMP_WITHOUT_TIME_ZONE
                                         || root == DataTypeRoot.TIMESTAMP_WITH_LOCAL_TIME_ZONE
                                         || root == DataTypeRoot.TIMESTAMP_WITH_TIME_ZONE));
         if (!compatible) {
