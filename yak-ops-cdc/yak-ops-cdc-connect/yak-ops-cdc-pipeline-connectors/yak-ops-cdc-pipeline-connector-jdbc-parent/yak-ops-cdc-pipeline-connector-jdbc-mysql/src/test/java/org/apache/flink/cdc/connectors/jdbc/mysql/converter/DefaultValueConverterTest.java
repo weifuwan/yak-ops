@@ -43,6 +43,9 @@ class DefaultValueConverterTest {
                 "CURRENT_DATE",
                 converter.convert("CURRENT_DATE", DataTypes.DATE()).getExpression());
         assertEquals(
+                "CURRENT_TIME",
+                converter.convert("CURRENT_TIME", DataTypes.TIME(0)).getExpression());
+        assertEquals(
                 DefaultValueResult.Status.UNSUPPORTED,
                 converter.convert("CURRENT_DATE", DataTypes.TIMESTAMP(3)).getStatus());
     }
@@ -85,6 +88,12 @@ class DefaultValueConverterTest {
 
         assertEquals(DefaultValueResult.Status.UNSUPPORTED, result.getStatus());
         assertNotNull(result.getReason());
+        assertEquals(
+                DefaultValueResult.Status.UNSUPPORTED,
+                converter.convert("nextval('orders_id_seq'::regclass)", DataTypes.BIGINT()).getStatus());
+        assertEquals(
+                DefaultValueResult.Status.UNSUPPORTED,
+                converter.convert("gen_random_uuid()", DataTypes.VARCHAR(36)).getStatus());
     }
 
     @Test
