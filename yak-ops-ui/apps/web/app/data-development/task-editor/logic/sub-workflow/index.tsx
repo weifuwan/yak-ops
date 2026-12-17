@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { AlertCircle, Workflow } from "lucide-react";
 import { CollapseSection } from "@yak-ops/yak-ui";
+import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
 
 import {
   listWorkflowDefinitions,
@@ -11,7 +12,6 @@ import {
 
 import { LogicTaskEditor, type LogicTaskFormProps } from "../shared/logic-task-editor";
 import { useGenericLogicTaskRunConfig } from "../shared/use-generic-logic-run-config";
-import { LogicSelect } from "../shared/logic-form-controls";
 import { normalizeSubWorkflowTaskParams } from "./adapter";
 import { hasSubWorkflowCycle } from "./service";
 
@@ -60,9 +60,8 @@ function SubWorkflowForm({
         contentClassName="space-y-3 pt-3"
       >
         <SubWorkflowField label="目标工作流" required>
-          <LogicSelect
-            id="sub-workflow-definition"
-            value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : ""}
+          <DataSyncSearchableSelect
+            value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : null}
             options={workflows.map((workflow) => ({
               value: String(workflow.code),
               label:
@@ -71,6 +70,8 @@ function SubWorkflowForm({
                 workflow.code +
                 "） · " +
                 (workflow.releaseState === "ONLINE" ? "已发布" : "未发布"),
+              searchText: workflow.name + " " + workflow.code,
+              icon: <Workflow size={14} className="text-[var(--yak-components-muted-text)]" />,
             }))}
             placeholder={
               isLoading
@@ -79,8 +80,10 @@ function SubWorkflowForm({
                   ? "工作流列表加载失败"
                   : "请选择子工作流"
             }
+            searchPlaceholder="搜索工作流名称或编码"
+            emptyText="没有找到匹配的工作流"
             disabled={disabled || isLoading || isError}
-            onChange={(value) => onChange({
+            onValueChange={(value) => onChange({
               ...params,
               workflowDefinitionCode: Number(value),
             })}
