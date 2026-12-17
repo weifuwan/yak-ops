@@ -142,7 +142,7 @@ test("rejects a draft when the selected target type and Pipeline sink disagree",
 });
 
 
-test("builds a PostgreSQL database-wide route with schema-specific target databases", () => {
+test("builds a PostgreSQL database-wide route without changing a MySQL target database", () => {
   const definition = createPipelineDefinition(
     ["SCHEMA", "FULL", "INCREMENTAL"],
     "postgres",
@@ -164,6 +164,18 @@ test("builds a PostgreSQL database-wide route with schema-specific target databa
     schemaAware: true,
   });
   assert.equal(sourceConnectorForDataSourceType("POSTGRE_SQL"), "postgres");
+
+  const changedTarget = setPipelineSinkDatabase(
+    databaseDefinition,
+    "next_db",
+    "MYSQL",
+  );
+  assert.equal(changedTarget.route[0]["sink-table"], "next_db.$2");
+  assert.deepEqual(pipelineDatabaseRoute(changedTarget), {
+    sourceDatabase: "src_db",
+    targetDatabase: "next_db",
+    schemaAware: true,
+  });
 });
 
 test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () => {
