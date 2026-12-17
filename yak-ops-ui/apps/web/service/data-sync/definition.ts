@@ -34,7 +34,6 @@ export function toSyncTaskRecord(task: TaskDefinitionRecord): DataSyncTaskRecord
     name: task.name,
     remark: task.remark,
     status: task.status,
-    archived: task.archived,
     definitionVersion: task.definitionVersion,
     revision: task.revision,
     publishedVersion: task.publishedVersion,
