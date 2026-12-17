@@ -106,28 +106,23 @@ export const listDataSyncTaskNames = async (
   signal?: AbortSignal,
 ): Promise<Array<{ taskCode: string; name: string }>> => {
   const pageSize = 200;
-  const fetchPage = (pageNo: number) =>
-    HttpUtils.getData<PageInfo<TaskDefinitionRecord>>(
-      url("/tasks?" + qp({ pageNo, pageSize })),
-      { signal },
-    );
-
-  const firstPage = await fetchPage(1);
+  const firstPage = await listDataSyncTasks({ pageNo: 1, pageSize }, signal);
   const remainingPages =
     firstPage.totalPage > 1
       ? await Promise.all(
           Array.from({ length: firstPage.totalPage - 1 }, (_, index) =>
-            fetchPage(index + 2),
+            listDataSyncTasks({ pageNo: index + 2, pageSize }, signal),
           ),
         )
       : [];
 
+  // Use exactly the same task-list endpoint and projection as the Data Sync
+  // page. Both readable and unreadable rows retain the real task code/name.
   return [firstPage, ...remainingPages].flatMap((page) =>
-    page.totalList.flatMap((task) =>
-      task.id && task.name
-        ? [{ taskCode: String(task.id), name: task.name }]
-        : [],
-    ),
+    page.totalList.map((task) => ({
+      taskCode: String(task.id),
+      name: task.name,
+    })),
   );
 };
 
