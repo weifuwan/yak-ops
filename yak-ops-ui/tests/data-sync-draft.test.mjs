@@ -156,7 +156,7 @@ test("builds a PostgreSQL database-wide route with schema-specific target databa
 
   assert.equal(databaseDefinition.source.tables, "src_db.\\.*.\\.*");
   assert.equal(databaseDefinition.route[0]["source-table"], "src_db.(.*).(.*)");
-  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db_$1.$2");
+  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db.$2");
   assert.equal(pipelineScope(databaseDefinition), "DATABASE");
   assert.deepEqual(pipelineDatabaseRoute(databaseDefinition), {
     sourceDatabase: "src_db",
@@ -286,7 +286,46 @@ test("routes an explicitly selected PostgreSQL table to its schema-specific targ
 
   assert.equal(mappedDefinition.source.tables, "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["source-table"], "src_db.public.orders");
-  assert.equal(mappedDefinition.route[0]["sink-table"], "dst_db_public.orders");
+  assert.equal(mappedDefinition.route[0]["sink-table"], "dst_db.orders");
+});
+
+test("routes PostgreSQL source schemas without changing a MySQL sink database", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const source = {
+    database: "src_db",
+    schema: "public",
+    table: "employee",
+  };
+  const selected = setPipelineSourceTable(definition, source);
+  const configured = setPipelineSinkDatabase(selected, "yak_e2e_target", "MYSQL");
+
+  assert.equal(configured.route[0]["sink-table"], "yak_e2e_target.employee");
+  const renamed = setPipelineTargetTableName(
+    configured,
+    source,
+    "yak_e2e_target",
+    "employee_copy",
+    "MYSQL",
+  );
+  assert.equal(renamed.route[0]["sink-table"], "yak_e2e_target.employee_copy");
+});
+
+test("maps PostgreSQL source schemas to a PostgreSQL target schema without database suffixes", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const selected = setPipelineSourceTable(definition, {
+    database: "src_db",
+    schema: "public",
+    table: "employee",
+  });
+  const configured = setPipelineSinkDatabase(selected, "target_db", "POSTGRE_SQL");
+
+  assert.equal(configured.route[0]["sink-table"], "target_db.public.employee");
 });
 
 test("creates, validates and restores an OceanBase realtime sync draft", () => {
