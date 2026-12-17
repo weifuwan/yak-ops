@@ -14,6 +14,7 @@ import {
 } from "@/service/data-sync/native-draft";
 import {
   pipelineSteps,
+  setPipelineSinkDatabase,
   validatePipelineDefinition,
   type PipelineDefinition,
 } from "@/service/data-sync/native-pipeline";
@@ -98,6 +99,18 @@ export function useTaskEditorController(
   const sinkId = definition.sink["datasource-id"];
   const sourceDatasource = dataSources.find((item) => item.id === sourceId);
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
+
+  useEffect(() => {
+    if (!sinkId || !sinkDatasource?.database) return;
+    const normalized = setPipelineSinkDatabase(
+      definition,
+      sinkDatasource.database,
+      sinkDatasource.dbType,
+    );
+    if (JSON.stringify(normalized.route) === JSON.stringify(definition.route)) return;
+    setAuthored((current) => ({ ...current, definition: normalized }));
+  }, [definition, sinkId, sinkDatasource?.database, sinkDatasource?.dbType]);
+
   const sourceType = sourceDatasource?.dbType || initialDraft?.sourceType || "MYSQL";
   const sinkType = sinkDatasource?.dbType || initialDraft?.targetType || "MYSQL";
   const supportedSourceTypes = (definition.source.type === "jdbc"
