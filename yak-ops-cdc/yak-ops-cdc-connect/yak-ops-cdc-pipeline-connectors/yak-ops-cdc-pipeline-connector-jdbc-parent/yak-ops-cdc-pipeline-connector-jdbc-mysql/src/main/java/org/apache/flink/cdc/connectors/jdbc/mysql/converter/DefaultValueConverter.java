@@ -74,11 +74,11 @@ public final class DefaultValueConverter {
             }
             if (parsed instanceof CastExpression) {
                 CastExpression cast = (CastExpression) parsed;
-                if (!isCompatibleCast(cast.getColDataType().toString(), dataType.getTypeRoot())) {
+                if (!isCompatibleCast(cast.getType().toString(), dataType.getTypeRoot())) {
                     return DefaultValueResult.invalid(
                             source,
                             "PostgreSQL cast to "
-                                    + cast.getColDataType()
+                                    + cast.getType()
                                     + " is not compatible with CDC type "
                                     + dataType.getTypeRoot()
                                     + ".");
