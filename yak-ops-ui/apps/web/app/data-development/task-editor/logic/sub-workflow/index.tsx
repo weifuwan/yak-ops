@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { AlertCircle, Workflow } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { CollapseSection } from "@yak-ops/yak-ui";
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
 
@@ -68,8 +68,8 @@ function SubWorkflowForm({
               status: workflow.releaseState === "ONLINE" ? "已发布" : "未发布",
               statusTone: workflow.releaseState === "ONLINE" ? "success" : "warning",
               searchText: workflow.name + " " + workflow.code,
-              icon: <Workflow size={14} className="text-[var(--yak-components-muted-text)]" />,
             }))}
+            showStatusInValue={false}
             placeholder={
               isLoading
                 ? "正在加载工作流..."
@@ -93,15 +93,12 @@ function SubWorkflowForm({
             <div className="min-w-0 max-w-[760px]">
               <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-[var(--yak-components-panel-bg)] px-3 py-2.5">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <Workflow size={15} className="shrink-0 text-[var(--yak-components-muted-text)]" />
                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--yak-components-panel-text)]">
                     {selectedWorkflow.name}
                   </span>
                   <span
                     className={
-                      selectedWorkflow.releaseState === "ONLINE"
-                        ? "shrink-0 rounded-sm bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700"
-                        : "shrink-0 rounded-sm bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700"
+                      "shrink-0 text-[11px] text-[var(--yak-components-muted-text)]"
                     }
                   >
                     {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
