@@ -1,3 +1,4 @@
+import { toBackendType } from "@/service/datasource/adapter";
 import HttpUtils from "@/service/http/HttpUtils";
 import type { PageInfo } from "@/service/http/page-info";
 import { BizError } from "@/service/http/request";
@@ -65,7 +66,7 @@ export const getDataSyncConnectorOptions = (
   signal?: AbortSignal,
 ): Promise<DataSyncConnectorOptions> =>
   HttpUtils.getData<DataSyncConnectorOptions>(
-    url("/connectors/options?" + qp({ direction, dbType, connectorType })),
+    url("/connectors/options?" + qp({ direction, dbType: toBackendType(dbType), connectorType })),
     { signal },
   );
 

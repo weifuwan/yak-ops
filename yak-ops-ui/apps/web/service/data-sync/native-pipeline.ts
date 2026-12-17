@@ -1,3 +1,4 @@
+import { toBackendType } from "../datasource/adapter.ts";
 import type {
   DataSyncPipelineDefinition,
   DataSyncOfflinePipelineDefinition,
@@ -42,18 +43,22 @@ export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 export type PipelineSourceConnector = "mysql" | "postgres" | "oceanbase" | "jdbc";
 export type PipelineSinkConnector = "jdbc" | "doris";
 
+const SOURCE_CONNECTORS: Readonly<Record<string, PipelineSourceConnector>> = {
+  MYSQL: "mysql",
+  POSTGRESQL: "postgres",
+  OCEANBASE: "oceanbase",
+};
+
+const SINK_CONNECTORS: Readonly<Record<string, PipelineSinkConnector>> = {
+  DORIS: "doris",
+};
+
 export function sourceConnectorForDataSourceType(dbType?: string): PipelineSourceConnector {
-  const normalized = String(dbType || "").trim().toUpperCase();
-  if (normalized === "POSTGRE_SQL" || normalized === "POSTGRESQL" || normalized === "POSTGRES") {
-    return "postgres";
-  }
-  if (normalized === "MYSQL") return "mysql";
-  if (normalized === "OCEANBASE") return "oceanbase";
-  return "jdbc";
+  return SOURCE_CONNECTORS[toBackendType(dbType ?? "")] ?? "jdbc";
 }
 
 export function sinkConnectorForDataSourceType(dbType?: string): PipelineSinkConnector {
-  return String(dbType || "").trim().toUpperCase() === "DORIS" ? "doris" : "jdbc";
+  return SINK_CONNECTORS[toBackendType(dbType ?? "")] ?? "jdbc";
 }
 
 export function setPipelineSinkConnector(
@@ -160,10 +165,7 @@ function parsePostgresDatabaseSinkPattern(value: unknown): string | undefined {
 }
 
 function isPostgresDataSourceType(value?: string): boolean {
-  const normalized = String(value || "").trim().toUpperCase();
-  return normalized === "POSTGRE_SQL"
-    || normalized === "POSTGRESQL"
-    || normalized === "POSTGRES";
+  return toBackendType(value ?? "") === "POSTGRESQL";
 }
 
 function sourceTablePathForConnector(value: string, connector: string): boolean {

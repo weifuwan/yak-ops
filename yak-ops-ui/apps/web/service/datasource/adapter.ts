@@ -59,6 +59,15 @@ const CODE_TYPES: Record<number, string> = {
   17: "SSH",
   23: "DORIS",
 };
+const UI_TYPE_MAP: Readonly<Record<string, string>> = {
+  POSTGRESQL: "POSTGRE_SQL",
+  POSTGRES: "POSTGRE_SQL",
+};
+
+const BACKEND_TYPE_MAP: Readonly<Record<string, string>> = {
+  POSTGRE_SQL: "POSTGRESQL",
+};
+
 const SECRET_QUERY_PARAM = /([?&](?:password|pwd|token|secret|accessKey)=)[^&]*/gi;
 
 export const normalizeBackendType = (type: unknown): string => {
@@ -68,12 +77,13 @@ export const normalizeBackendType = (type: unknown): string => {
     return normalizeBackendType(entry.name ?? entry.code);
   }
   const value = String(type ?? "").trim().toUpperCase();
-  if (value === "POSTGRESQL" || value === "POSTGRES") return "POSTGRE_SQL";
-  return value;
+  return UI_TYPE_MAP[value] ?? value;
 };
 
-export const toBackendType = (type: string) =>
-  normalizeBackendType(type) === "POSTGRE_SQL" ? "POSTGRESQL" : normalizeBackendType(type);
+export function toBackendType(type: string): string {
+  const normalized = normalizeBackendType(type);
+  return BACKEND_TYPE_MAP[normalized] ?? normalized;
+}
 
 export function parseOracleJdbcUrl(url: string): {
   host: string;

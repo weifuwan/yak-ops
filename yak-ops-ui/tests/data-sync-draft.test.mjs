@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { normalizeBackendType, toBackendType } from "../apps/web/service/datasource/adapter.ts";
 
 import {
   readNativeDraft,
@@ -21,6 +22,7 @@ import {
   setPipelineSourceTable,
   setPipelineTargetTableName,
   sourceConnectorForDataSourceType,
+  sinkConnectorForDataSourceType,
 } from "../apps/web/service/data-sync/native-pipeline.ts";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -73,6 +75,28 @@ function createRealtimeDraft(targetType, sinkConnector) {
     },
   };
 }
+
+test("normalizes datasource types at the API boundary", () => {
+  for (const alias of ["POSTGRE_SQL", "POSTGRESQL", " postgres "]) {
+    assert.equal(normalizeBackendType(alias), "POSTGRE_SQL");
+    assert.equal(toBackendType(alias), "POSTGRESQL");
+  }
+  for (const type of ["MYSQL", "OCEANBASE", "ORACLE", "DB2", "DORIS", "DAMENG"]) {
+    assert.equal(toBackendType(type.toLowerCase()), type);
+  }
+});
+
+test("selects source and sink connectors using canonical datasource types", () => {
+  for (const alias of ["POSTGRE_SQL", "POSTGRESQL", " postgres "]) {
+    assert.equal(sourceConnectorForDataSourceType(alias), "postgres");
+    assert.equal(sinkConnectorForDataSourceType(alias), "jdbc");
+  }
+  assert.equal(sourceConnectorForDataSourceType(" mysql "), "mysql");
+  assert.equal(sourceConnectorForDataSourceType(" oceanbase "), "oceanbase");
+  assert.equal(sourceConnectorForDataSourceType("ORACLE"), "jdbc");
+  assert.equal(sinkConnectorForDataSourceType("MYSQL"), "jdbc");
+  assert.equal(sinkConnectorForDataSourceType("DORIS"), "doris");
+});
 
 test("keeps offline JDBC definitions free of CDC schema-evolution settings", () => {
   const definition = createPipelineDefinition(["SCHEMA", "FULL"], "jdbc");
