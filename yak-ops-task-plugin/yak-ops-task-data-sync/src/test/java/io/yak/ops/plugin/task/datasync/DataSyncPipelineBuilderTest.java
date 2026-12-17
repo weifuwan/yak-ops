@@ -80,8 +80,14 @@ class DataSyncPipelineBuilderTest {
         assertEquals(2881, pipeline.path("source").path("port").asInt());
         assertEquals("src_db.orders", pipeline.path("source").path("tables").asText());
         assertEquals("cdc_reader", pipeline.path("source").path("username").asText());
-        assertTrue(java.util.ServiceLoader.load(org.apache.flink.cdc.common.factories.Factory.class)
-                .stream().anyMatch(provider -> "oceanbase".equals(provider.get().identifier())));
+        var factories = java.util.ServiceLoader.load(org.apache.flink.cdc.common.factories.Factory.class)
+                .stream().map(java.util.ServiceLoader.Provider::get).toList();
+        assertEquals(1L, factories.stream().filter(factory ->
+                "oceanbase".equals(factory.identifier())
+                        && factory instanceof org.apache.flink.cdc.common.factories.DataSourceFactory).count());
+        assertEquals(1L, factories.stream().filter(factory ->
+                "oceanbase".equals(factory.identifier())
+                        && factory instanceof org.apache.flink.cdc.common.factories.DataSinkFactory).count());
         assertThrows(IllegalArgumentException.class,
                 () -> new PipelineBuilder().build(oceanBaseContext("oracle"), parameters));
     }

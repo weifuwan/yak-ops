@@ -21,9 +21,13 @@
                 <!-- CDC connector implementations are isolated under worker-server/plugins/cdc. -->
                 <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-oceanbase-cdc</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-postgres-cdc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-base</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</exclude>
+                <exclude>com.oceanbase:flink-connector-oceanbase*</exclude>
+                <exclude>com.oceanbase:oceanbase-client</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc*</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-jdbc</exclude>
@@ -41,7 +45,10 @@
         <dependencySet>
             <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
             <scope>runtime</scope><outputDirectory>plugins/cdc/mysql</outputDirectory>
-            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include></includes>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</include>
+            </includes>
         </dependencySet>
         <dependencySet>
             <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
