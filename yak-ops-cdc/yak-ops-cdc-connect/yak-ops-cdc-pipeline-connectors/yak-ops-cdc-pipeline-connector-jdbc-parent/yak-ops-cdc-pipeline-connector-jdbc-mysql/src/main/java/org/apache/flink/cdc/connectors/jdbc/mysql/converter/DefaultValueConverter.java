@@ -145,7 +145,8 @@ public final class DefaultValueConverter {
                         || type.startsWith("varchar")
                         || type.startsWith("character")
                         || type.startsWith("char")
-                        || type.equals("text");
+                        || type.equals("text")
+                        || type.equals("uuid");
             case TINYINT:
             case SMALLINT:
             case INTEGER:
