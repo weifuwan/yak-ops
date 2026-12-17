@@ -155,7 +155,6 @@ export interface DataSyncUnreadableTaskRecord {
   id: string;
   name: string;
   status: DataSyncTaskStatus | string;
-  archived?: boolean;
   definitionVersion: number;
   revision: number;
   publishedVersion: number | null;
@@ -240,7 +239,6 @@ export interface TaskDefinitionRecord {
   name: string;
   taskType: string;
   status: DataSyncTaskStatus | string;
-  archived?: boolean;
   definitionVersion: number;
   revision: number;
   publishedVersion: number | null;
