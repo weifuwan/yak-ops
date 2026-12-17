@@ -50,7 +50,9 @@ public final class DefaultValueConverter {
                 if (precision == null) {
                     return temporal(source, "CURRENT_TIMESTAMP", dataType);
                 }
-                if (precision.length() == 1 && precision.charAt(0) >= '1' && precision.charAt(0) <= '6') {
+                if (precision.length() == 1
+                        && precision.charAt(0) >= '1'
+                        && precision.charAt(0) <= '6') {
                     return temporal(source, "CURRENT_TIMESTAMP(" + precision + ")", dataType);
                 }
                 return DefaultValueResult.unsupported(
@@ -62,8 +64,11 @@ public final class DefaultValueConverter {
                 if (!isCompatibleCast(cast.getColDataType().toString(), dataType.getTypeRoot())) {
                     return DefaultValueResult.unsupported(
                             DefaultValueResult.Type.UNKNOWN, source,
-                            "PostgreSQL cast to " + cast.getColDataType()
-                                    + " is not compatible with CDC type " + dataType.getTypeRoot() + ".");
+                            "PostgreSQL cast to "
+                                    + cast.getColDataType()
+                                    + " is not compatible with CDC type "
+                                    + dataType.getTypeRoot()
+                                    + ".");
                 }
                 return convert(cast.getLeftExpression().toString(), dataType);
             }
@@ -82,23 +87,29 @@ public final class DefaultValueConverter {
                         DefaultValueResult.Type.STRING, source, quoteString(value));
             }
             if (parsed instanceof LongValue) {
-                return numeric(source, parsed.toString(), dataType,
-                        DefaultValueResult.Type.INTEGER);
+                return numeric(
+                        source, parsed.toString(), dataType, DefaultValueResult.Type.INTEGER);
             }
             if (parsed instanceof DoubleValue) {
-                return numeric(source, parsed.toString(), dataType,
-                        DefaultValueResult.Type.DECIMAL);
+                return numeric(
+                        source, parsed.toString(), dataType, DefaultValueResult.Type.DECIMAL);
             }
             if (parsed instanceof SignedExpression) {
                 SignedExpression signed = (SignedExpression) parsed;
                 String sign = String.valueOf(signed.getSign());
                 if (signed.getExpression() instanceof LongValue) {
-                    return numeric(source, sign + ((LongValue) signed.getExpression()).toString(),
-                            dataType, DefaultValueResult.Type.INTEGER);
+                    return numeric(
+                            source,
+                            sign + ((LongValue) signed.getExpression()).toString(),
+                            dataType,
+                            DefaultValueResult.Type.INTEGER);
                 }
                 if (signed.getExpression() instanceof DoubleValue) {
-                    return numeric(source, sign + signed.getExpression().toString(),
-                            dataType, DefaultValueResult.Type.DECIMAL);
+                    return numeric(
+                            source,
+                            sign + signed.getExpression().toString(),
+                            dataType,
+                            DefaultValueResult.Type.DECIMAL);
                 }
             }
             if (parsed instanceof BooleanValue) {
@@ -132,7 +143,8 @@ public final class DefaultValueConverter {
         } catch (IllegalArgumentException e) {
             return DefaultValueResult.invalid(source, e.getMessage());
         } catch (Exception e) {
-            return DefaultValueResult.invalid(source, "Cannot parse source default expression: " + e.getMessage());
+            return DefaultValueResult.invalid(
+                    source, "Cannot parse source default expression: " + e.getMessage());
         }
     }
 
