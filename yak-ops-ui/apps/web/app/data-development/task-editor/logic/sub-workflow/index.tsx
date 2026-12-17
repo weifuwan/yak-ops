@@ -65,7 +65,12 @@ function SubWorkflowForm({
             value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : ""}
             options={workflows.map((workflow) => ({
               value: String(workflow.code),
-              label: workflow.name + "（" + workflow.code + "）",
+              label:
+                workflow.name +
+                "（" +
+                workflow.code +
+                "） · " +
+                (workflow.releaseState === "ONLINE" ? "已发布" : "未发布"),
             }))}
             placeholder={
               isLoading
@@ -92,7 +97,13 @@ function SubWorkflowForm({
                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--yak-components-panel-text)]">
                     {selectedWorkflow.name}
                   </span>
-                  <span className="shrink-0 rounded-sm bg-white px-2 py-0.5 text-[10px] text-[var(--yak-components-muted-text)]">
+                  <span
+                    className={
+                      selectedWorkflow.releaseState === "ONLINE"
+                        ? "shrink-0 rounded-sm bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700"
+                        : "shrink-0 rounded-sm bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700"
+                    }
+                  >
                     {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
                   </span>
                 </div>
@@ -103,7 +114,7 @@ function SubWorkflowForm({
                 {selectedWorkflow.releaseState !== "ONLINE" ? (
                   <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-4 text-[var(--yak-components-muted-text)]">
                     <AlertCircle size={13} className="shrink-0" />
-                    <span>当前子工作流尚未发布，请先发布可执行版本。</span>
+                    <span>可以先保存此引用；发布父工作流前，需要先发布该子工作流。</span>
                   </div>
                 ) : null}
               </div>
