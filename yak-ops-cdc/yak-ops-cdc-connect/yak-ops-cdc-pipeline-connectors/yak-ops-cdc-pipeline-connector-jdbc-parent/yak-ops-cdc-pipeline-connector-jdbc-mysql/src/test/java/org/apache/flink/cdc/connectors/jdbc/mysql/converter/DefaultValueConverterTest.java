@@ -78,6 +78,13 @@ class DefaultValueConverterTest {
     }
 
     @Test
+    void rejectsNullDefaultForNotNullColumn() {
+        assertEquals(
+                DefaultValueResult.Status.INVALID,
+                converter.convert("NULL", DataTypes.VARCHAR(20).notNull()).getStatus());
+    }
+
+    @Test
     void rejectsTypeMismatchedLiteral() {
         DefaultValueResult result =
                 converter.convert("'not-a-number'", DataTypes.INT());
