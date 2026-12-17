@@ -116,7 +116,6 @@ export interface DataSyncTaskRecord {
   name: string;
   remark?: string;
   status: DataSyncTaskStatus | string;
-  archived?: boolean;
   configurationError?: string;
   definitionVersion: number;
   revision: number;
