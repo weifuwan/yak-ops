@@ -18,6 +18,7 @@ import org.apache.flink.cdc.common.types.TimestampType;
 import org.apache.flink.cdc.common.types.TinyIntType;
 import org.apache.flink.cdc.common.types.VarBinaryType;
 import org.apache.flink.cdc.common.types.VarCharType;
+import org.apache.flink.cdc.common.types.ZonedTimestampType;
 
 import com.mysql.cj.MysqlType;
 
@@ -126,6 +127,14 @@ public final class MySqlTypeTransformer extends DataTypeDefaultVisitor<String> {
 
     @Override
     public String visit(LocalZonedTimestampType type) {
+        return type.getPrecision() > 0
+                ? String.format("TIMESTAMP(%d)", type.getPrecision())
+                : "TIMESTAMP";
+    }
+
+    @Override
+    public String visit(ZonedTimestampType type) {
+        // MySQL has no offset-preserving timestamp type; TIMESTAMP stores the instant.
         return type.getPrecision() > 0
                 ? String.format("TIMESTAMP(%d)", type.getPrecision())
                 : "TIMESTAMP";
