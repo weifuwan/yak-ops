@@ -162,9 +162,7 @@ export function DataSyncTaskDetailPage() {
                   调度设置
                 </Button>
               ) : null}
-              {task.archived ? (
-                <span className="text-sm text-[var(--yak-components-muted-text)]">已归档 · 仅可查看历史</span>
-              ) : task.status === "ONLINE" ? (
+              {task.status === "ONLINE" ? (
                 activeWorkflow || activeInstance || pendingWorkflowInstanceId ? (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-[var(--yak-components-muted-text)]">
