@@ -32,6 +32,7 @@ import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONNE
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONNECT_TIMEOUT;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONN_URL;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.DRIVER_CLASS_NAME;
+import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.DEFAULT_VALUE_FAILURE_POLICY;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.JDBC_PROPERTIES_PROP_PREFIX;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.PASSWORD;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.SERVER_TIME_ZONE;
@@ -73,7 +74,8 @@ public class JdbcDataSinkFactory implements DataSinkFactory {
                 .writeBatchSize(config.get(WRITE_BATCH_SIZE))
                 .writeMaxOpenTables(config.get(WRITE_MAX_OPEN_TABLES))
                 .writeMaxRetries(config.get(WRITE_MAX_RETRIES))
-                .driverClassName(config.get(DRIVER_CLASS_NAME));
+                .driverClassName(config.get(DRIVER_CLASS_NAME))
+                .defaultValueFailurePolicy(config.get(DEFAULT_VALUE_FAILURE_POLICY));
 
         Properties properties = new Properties();
         Map<String, String> jdbcProperties =
@@ -133,6 +135,7 @@ public class JdbcDataSinkFactory implements DataSinkFactory {
     public Set<ConfigOption<?>> optionalOptions() {
         Set<ConfigOption<?>> options = new HashSet<>();
         options.add(DRIVER_CLASS_NAME);
+        options.add(DEFAULT_VALUE_FAILURE_POLICY);
         options.add(SERVER_TIME_ZONE);
         options.add(CONNECT_TIMEOUT);
         options.add(CONNECTION_POOL_SIZE);
