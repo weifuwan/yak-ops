@@ -46,8 +46,8 @@ export function MultiTableMapping({
           {sources.some((source) => source.schema) ? (
             <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
               {postgresTarget
-                ? "来源 Schema 将保留为目标 PostgreSQL Schema，目标表名保持不变。"
-                : `来源 Schema 会映射为独立目标库（${targetDatabase}_来源 Schema），目标表名保持不变。`}
+                ? "来源 Schema 将作为目标 PostgreSQL Schema，目标表名保持不变。"
+                : "目标端使用所选数据源配置的数据库，来源 Schema 不会拼接到目标库名中。"}
             </div>
           ) : null}
           <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
