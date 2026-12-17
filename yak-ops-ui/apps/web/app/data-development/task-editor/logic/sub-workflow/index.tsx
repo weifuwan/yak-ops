@@ -34,7 +34,7 @@ function SubWorkflowForm({
     <div className="space-y-3">
       <LogicSection
         title="子工作流"
-        description="选择一个已有工作流作为当前节点的执行内容。子工作流运行完成后，当前节点才会结束。"
+        description="选择一个已有工作流作为当前节点的执行内容。离线同步工作流也可以直接引用；同步参数仍在原工作流中维护，这里只负责调用。子工作流运行完成后，当前节点才会结束。"
       >
         <div className="space-y-3">
           <LogicField label="目标工作流" required>
@@ -92,6 +92,7 @@ function SubWorkflowForm({
       <LogicSection title="执行说明">
         <ul className="list-disc space-y-1 pl-4 text-[11px] leading-5 text-[#667085]">
           <li>子工作流使用所选工作流的当前版本执行。</li>
+          <li>引用离线同步工作流时，同步配置在原工作流中维护，当前节点不提供重复配置入口。</li>
           <li>父工作流的全局参数、启动参数和变量池由后端按现有机制传递。</li>
           <li>子工作流完成后，当前节点沿普通输出端口继续执行。</li>
           <li>不允许选择当前工作流，也不允许形成多层循环引用。</li>

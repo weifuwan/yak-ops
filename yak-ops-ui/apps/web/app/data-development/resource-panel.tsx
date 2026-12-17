@@ -48,6 +48,7 @@ import {
   type WorkflowDefinitionRecord,
   type WorkflowTaskRecord,
 } from "@/service/workflow/definition";
+import { isVisibleWorkflowTaskType } from "@/service/workflow/task-type";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 import {
@@ -434,7 +435,9 @@ export function DataDevelopmentResourcePanel({ width }: { width: number }) {
         continue;
       }
 
-      const tasks = taskQuery.data ?? [];
+      const tasks = (taskQuery.data ?? []).filter((task) =>
+        isVisibleWorkflowTaskType(task.taskType),
+      );
       if (tasks.length === 0) {
         items.push({
           ...childBase,
