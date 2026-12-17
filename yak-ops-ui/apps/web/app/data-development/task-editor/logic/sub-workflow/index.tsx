@@ -10,9 +10,28 @@ import {
 
 import { LogicTaskEditor, type LogicTaskFormProps } from "../shared/logic-task-editor";
 import { useGenericLogicTaskRunConfig } from "../shared/use-generic-logic-run-config";
-import { LogicField, LogicSelect } from "../shared/logic-form-controls";
+import { LogicSelect } from "../shared/logic-form-controls";
 import { normalizeSubWorkflowTaskParams } from "./adapter";
 import { hasSubWorkflowCycle } from "./service";
+
+function SubWorkflowField({
+  label,
+  required = false,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[148px_minmax(0,1fr)] items-center gap-3 max-md:grid-cols-1">
+      <span className="text-xs text-[var(--yak-components-field-label)]">
+        {label}{required ? <span className="ml-1 text-[var(--yak-color-danger)]">*</span> : null}
+      </span>
+      <div className="min-w-0 max-w-[760px]">{children}</div>
+    </div>
+  );
+}
 
 function SubWorkflowForm({
   params,
@@ -39,7 +58,7 @@ function SubWorkflowForm({
         triggerClassName="!h-8 rounded-sm px-3"
         contentClassName="space-y-3 pt-3"
       >
-        <LogicField label="目标工作流" required>
+        <SubWorkflowField label="目标工作流" required>
           <LogicSelect
             id="sub-workflow-definition"
             value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : ""}
@@ -60,7 +79,7 @@ function SubWorkflowForm({
               workflowDefinitionCode: Number(value),
             })}
           />
-        </LogicField>
+        </SubWorkflowField>
 
         {selectedWorkflow ? (
           <div className="rounded-sm bg-[var(--yak-components-panel-bg)] p-3">
