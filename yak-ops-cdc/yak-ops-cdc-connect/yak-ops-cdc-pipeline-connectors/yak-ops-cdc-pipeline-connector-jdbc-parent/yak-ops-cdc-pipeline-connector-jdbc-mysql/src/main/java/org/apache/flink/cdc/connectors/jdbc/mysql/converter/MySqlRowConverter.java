@@ -6,14 +6,12 @@ import org.apache.flink.cdc.connectors.jdbc.internal.converter.DefaultJdbcRowCon
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
-import java.sql.Types;
-
-/** MySQL drivers expose TIMESTAMP_LTZ as JDBC TIMESTAMP, not TIMESTAMP_WITH_TIMEZONE. */
+/** Binds CDC timestamp-with-zone roots through MySQL's timezone-normalizing TIMESTAMP. */
 public class MySqlRowConverter extends DefaultJdbcRowConverter {
     @Override
     protected int jdbcType(DataTypeRoot root) {
@@ -26,19 +24,21 @@ public class MySqlRowConverter extends DefaultJdbcRowConverter {
 
     @Override
     protected void setJdbcParameter(
-            PreparedStatement statement, int index, Object value,
+            PreparedStatement statement,
+            int index,
+            Object value,
             org.apache.flink.cdc.common.types.DataType dataType)
             throws SQLException {
         if (value != null && dataType != null
                 && dataType.getTypeRoot() == DataTypeRoot.TIMESTAMP_WITH_TIME_ZONE) {
             if (value instanceof OffsetDateTime) {
-                statement.setTimestamp(index,
-                        Timestamp.from(((OffsetDateTime) value).toInstant()));
+                statement.setTimestamp(
+                        index, Timestamp.from(((OffsetDateTime) value).toInstant()));
                 return;
             }
             if (value instanceof ZonedDateTime) {
-                statement.setTimestamp(index,
-                        Timestamp.from(((ZonedDateTime) value).toInstant()));
+                statement.setTimestamp(
+                        index, Timestamp.from(((ZonedDateTime) value).toInstant()));
                 return;
             }
             if (value instanceof Instant) {
