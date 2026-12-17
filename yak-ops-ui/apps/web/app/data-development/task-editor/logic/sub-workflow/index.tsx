@@ -96,9 +96,12 @@ function SubWorkflowForm({
                     {selectedWorkflow.name}
                   </span>
                   <span
-                    className={
-                      "shrink-0 text-[11px] text-[var(--yak-components-muted-text)]"
-                    }
+                    className={[
+                      "shrink-0 text-[11px]",
+                      selectedWorkflow.releaseState === "ONLINE"
+                        ? "text-emerald-600"
+                        : "text-amber-600",
+                    ].join(" ")}
                   >
                     {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
                   </span>
@@ -107,12 +110,12 @@ function SubWorkflowForm({
                   <span>工作流编码 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.code}</span></span>
                   <span>版本 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.version}</span></span>
                 </div>
-                {selectedWorkflow.releaseState !== "ONLINE" ? (
-                  <Alert className="mt-2">
-                    可以先保存此引用；发布父工作流前，需要先发布该子工作流。
-                  </Alert>
-                ) : null}
               </div>
+              {selectedWorkflow.releaseState !== "ONLINE" ? (
+                <Alert className="mt-2">
+                  可以先保存此引用；发布父工作流前，需要先发布该子工作流。
+                </Alert>
+              ) : null}
             </div>
           </div>
         ) : null}
