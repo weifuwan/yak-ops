@@ -203,7 +203,9 @@ public class MySqlDialect implements JdbcDialect {
             return;
         }
         String mysqlType = toMySqlType(column.getType());
-        if (COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(mysqlType)) {
+        if (COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(mysqlType)
+                || mysqlType.contains("TEXT")
+                || mysqlType.contains("BLOB")) {
             return;
         }
 
