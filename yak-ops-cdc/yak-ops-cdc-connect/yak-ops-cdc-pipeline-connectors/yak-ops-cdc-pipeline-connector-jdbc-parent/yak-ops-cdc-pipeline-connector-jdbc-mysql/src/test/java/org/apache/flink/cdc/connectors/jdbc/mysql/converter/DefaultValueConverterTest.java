@@ -48,6 +48,27 @@ class DefaultValueConverterTest {
     }
 
     @Test
+    void convertsPostgresTypedStringLiterals() {
+        assertEquals(
+                "'Yak'",
+                converter.convert("'Yak'::character varying", DataTypes.VARCHAR(40))
+                        .getExpression());
+        assertEquals(
+                "'2025-01-01'",
+                converter.convert("'2025-01-01'::date", DataTypes.DATE()).getExpression());
+    }
+
+    @Test
+    void supportsNowAndNullExpressions() {
+        assertEquals(
+                "CURRENT_TIMESTAMP",
+                converter.convert("now()", DataTypes.TIMESTAMP(3)).getExpression());
+        assertEquals(
+                "NULL",
+                converter.convert("NULL", DataTypes.VARCHAR(20)).getExpression());
+    }
+
+    @Test
     void rejectsUnknownFunctionsInsteadOfCopyingThemToDdl() {
         DefaultValueResult result =
                 converter.convert("uuid_generate_v4()", DataTypes.VARCHAR(36));
