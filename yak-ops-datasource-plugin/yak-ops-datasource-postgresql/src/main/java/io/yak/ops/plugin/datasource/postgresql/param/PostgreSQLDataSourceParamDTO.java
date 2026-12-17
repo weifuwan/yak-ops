@@ -5,6 +5,16 @@ import io.yak.ops.spi.enums.DbType;
 
 public class PostgreSQLDataSourceParamDTO extends BaseDataSourceParamDTO {
 
+    private String schema;
+
+    public String getSchema() {
+        return schema;
+    }
+
+    public void setSchema(String schema) {
+        this.schema = schema;
+    }
+
     @Override
     public String toString() {
         return "PostgreSQLDataSourceParamDTO{"

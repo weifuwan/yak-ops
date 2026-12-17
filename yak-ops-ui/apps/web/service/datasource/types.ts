@@ -35,6 +35,7 @@ export interface DataSourceConnectionParams {
   /** Doris FE HTTP port used by the Pipeline Sink; defaults to 8030. */
   httpPort?: number;
   database?: string;
+  schema?: string;
   username: string;
   password: string;
   /** Provider-owned JDBC driver selection id. Only MySQL currently exposes this field. */

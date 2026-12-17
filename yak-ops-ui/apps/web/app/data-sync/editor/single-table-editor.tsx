@@ -66,10 +66,13 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
 
   useEffect(() => {
     if (!postgresSource || sourceSchema || !sourceCatalog.schemas.length) return;
+    const preferredSchema = editor.sourceDatasource?.schema;
     setSourceSchema(
-      sourceCatalog.schemas.includes("public") ? "public" : sourceCatalog.schemas[0],
+      preferredSchema && sourceCatalog.schemas.includes(preferredSchema)
+        ? preferredSchema
+        : sourceCatalog.schemas.includes("public") ? "public" : sourceCatalog.schemas[0],
     );
-  }, [postgresSource, sourceSchema, sourceCatalog.schemas]);
+  }, [postgresSource, sourceSchema, sourceCatalog.schemas, editor.sourceDatasource?.schema]);
 
   const selectedMetadataQuery = useQuery({
     queryKey: [

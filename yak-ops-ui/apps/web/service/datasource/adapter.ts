@@ -15,6 +15,7 @@ export interface BackendDataSourceParam {
   host: string;
   port: number;
   database: string;
+  schema?: string;
   userName: string;
   password: string;
   other: Record<string, string>;
@@ -32,6 +33,7 @@ export interface BackendDataSourceRecord {
   host?: string;
   port?: number;
   database?: string;
+  schema?: string;
   userName?: string;
   password?: string;
   passwordConfigured?: boolean;
@@ -121,6 +123,7 @@ export function toBackendDataSource(
     host: endpoint.host,
     port: endpoint.port,
     database: endpoint.database,
+    ...(type === "POSTGRESQL" ? { schema: params.schema?.trim() || "" } : {}),
     userName: params.username.trim(),
     // Empty password on UPDATE intentionally retains the old server-side password.
     password: params.password === "******" ? "" : params.password,
@@ -200,6 +203,7 @@ export function fromBackendDataSource(raw: BackendDataSourceRecord): DataSourceR
   const port = raw.port ?? numberField(stored.port) ??
     (addressMatch ? Number(addressMatch[2]) : undefined);
   const database = raw.database || stringField(stored.database);
+  const schema = type === "POSTGRE_SQL" ? raw.schema ?? stringField(stored.schema) : undefined;
   const username = raw.userName || stringField(stored.user);
   const connectType = raw.connectType || stringField(stored.connectType) || "ORACLE_SERVICE_NAME";
   const compatibleMode = raw.compatibleMode || stringField(stored.compatibleMode) || "mysql";
@@ -210,6 +214,7 @@ export function fromBackendDataSource(raw: BackendDataSourceRecord): DataSourceR
     host,
     port,
     database,
+    schema,
     username,
     password: "",
     properties,
@@ -225,6 +230,7 @@ export function fromBackendDataSource(raw: BackendDataSourceRecord): DataSourceR
     name: raw.name,
     dbType: type,
     database,
+    schema,
     jdbcUrl: displayUrl,
     displayJdbcUrl: displayUrl,
     remark: raw.note || "",

@@ -29,6 +29,7 @@ export interface FormValues {
   port: string;
   httpPort: string;
   database: string;
+  schema: string;
   username: string;
   password: string;
   driverId: MySqlDriverId;
@@ -122,6 +123,7 @@ export const EMPTY_FORM: FormValues = {
   port: defaultPort("MYSQL"),
   httpPort: "8030",
   database: "",
+  schema: "",
   username: "",
   password: "",
   driverId: "AUTO",
@@ -167,6 +169,7 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
     const jdbc = parseJdbcUrl(dbType, recordJdbcUrl);
     return {
       ...jdbc,
+      schema: dbType === "POSTGRE_SQL" ? record?.schema : undefined,
       port: jdbc.port || defaultPort(dbType),
       ...(dbType === "DORIS" ? { httpPort: "8030" } : {}),
     };
@@ -207,6 +210,10 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
         typeof value.database === "string" && value.database.trim()
           ? value.database
           : jdbc.database,
+      schema:
+        dbType === "POSTGRE_SQL"
+          ? typeof value.schema === "string" ? value.schema : record.schema
+          : undefined,
       username: typeof value.username === "string" ? value.username : undefined,
       password: typeof value.password === "string" ? value.password : undefined,
       driverId: normalizeMySqlDriverId(value.driverId),
@@ -226,6 +233,7 @@ export const parseOriginalJson = (record?: DataSourceRecord): Partial<FormValues
     const jdbc = parseJdbcUrl(dbType, recordJdbcUrl);
     return {
       ...jdbc,
+      schema: dbType === "POSTGRE_SQL" ? record?.schema : undefined,
       port: jdbc.port || defaultPort(dbType),
       ...(dbType === "DORIS" ? { httpPort: "8030" } : {}),
     };
@@ -269,7 +277,18 @@ export const buildJdbcPreview = (values: FormValues) => {
       jdbcUrl = "jdbc:mysql://" + authority + "/" + database;
   }
 
-  const query = values.properties
+  const schema =
+    normalizeDataSourceType(values.dbType) === "POSTGRE_SQL" ? values.schema.trim() : "";
+  const searchPath = /^[a-z_][a-z0-9_]*$/.test(schema)
+    ? schema
+    : '"' + schema.replaceAll('"', '""') + '"';
+  const properties = schema
+    ? [
+        ...values.properties.filter((property) => property.key.trim() !== "currentSchema"),
+        { key: "currentSchema", value: searchPath },
+      ]
+    : values.properties;
+  const query = properties
     .filter((property) => property.key.trim())
     .map(
       (property) =>

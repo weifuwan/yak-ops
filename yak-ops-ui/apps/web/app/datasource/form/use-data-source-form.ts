@@ -77,6 +77,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
       port: original.port || defaultPort(dbType),
       httpPort: original.httpPort || (dbType === "DORIS" ? "8030" : ""),
       database: original.database || "",
+      schema: original.schema || "",
       username: original.username || "",
       password: original.password || "",
       driverId: original.driverId || "AUTO",
@@ -344,6 +345,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
       port: Number(values.port),
       ...(isDoris ? { httpPort: Number(values.httpPort) } : {}),
       database: isSSH ? "" : values.database.trim(),
+      ...(normalizeDataSourceType(values.dbType) === "POSTGRE_SQL" ? { schema: values.schema.trim() } : {}),
       username: values.username.trim(),
       password: values.password,
       ...(normalizeDataSourceType(values.dbType) === "MYSQL" ? { driverId: values.driverId } : {}),
@@ -355,6 +357,15 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
 
   const handleTest = async () => {
     if (busy || !validate()) return;
+    if (
+      record?.id &&
+      normalizeDataSourceType(values.dbType) === "POSTGRE_SQL" &&
+      values.schema.trim() !== (parseOriginalJson(record).schema || "").trim() &&
+      !values.password.trim()
+    ) {
+      toast.warning(intl.formatMessage({ id: "pages.datasource.form.schemaTestPassword" }));
+      return;
+    }
     setTesting(true);
     const signal = AbortSignal.timeout(CONNECTION_TEST_TIMEOUT_MS);
     try {
@@ -435,6 +446,7 @@ export function useDataSourceForm({ open, record, onOpenChange, onSaved }: DataS
             port: defaultPort(normalizedType),
             httpPort: normalizedType === "DORIS" ? "8030" : "",
             database: "",
+            schema: "",
             username: "",
             password: "",
             driverId: "AUTO",

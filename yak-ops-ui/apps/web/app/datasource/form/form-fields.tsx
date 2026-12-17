@@ -187,6 +187,22 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
     </Field>
   );
 
+  const schemaField = (
+    <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
+      <FieldLabel htmlFor="datasource-schema" className="pt-1.5 text-xs leading-4">
+        {intl.formatMessage({ id: "pages.datasource.form.schema" })}
+      </FieldLabel>
+      <Input
+        id="datasource-schema"
+        size="small"
+        variant="outlined"
+        value={values.schema}
+        placeholder={intl.formatMessage({ id: "pages.datasource.form.schemaPlaceholder" })}
+        onChange={(event) => patch("schema", event.target.value)}
+      />
+    </Field>
+  );
+
   const accessIdentityField = (
     <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-3">
       <span className="pt-1.5 text-xs font-medium text-[var(--yak-components-field-label)]">
@@ -382,6 +398,7 @@ export function DataSourceFormFields({ form }: { form: ReturnType<typeof useData
       {connectionAddressField}
       {isDoris ? dorisHttpPortField : null}
       {databaseField}
+      {normalizeDataSourceType(values.dbType) === "POSTGRE_SQL" ? schemaField : null}
       {isOceanBase ? oceanBaseModeField : null}
       {accessIdentityField}
       {usernameField}

@@ -16,15 +16,18 @@ import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import com.alibaba.druid.sql.parser.SQLParserUtils;
 import com.google.auto.service.AutoService;
+import com.google.common.net.UrlEscapers;
 
 @AutoService(DataSourceProcessor.class)
 public class PostgreSQLDataSourceProcessor extends AbstractDataSourceProcessor {
@@ -51,6 +54,7 @@ public class PostgreSQLDataSourceProcessor extends AbstractDataSourceProcessor {
         PostgreSQLConnectionParam connectionParams = (PostgreSQLConnectionParam) createConnectionParams(connectionJson);
         PostgreSQLDataSourceParamDTO postgreSqlDatasourceParamDTO = new PostgreSQLDataSourceParamDTO();
         postgreSqlDatasourceParamDTO.setDatabase(connectionParams.getDatabase());
+        postgreSqlDatasourceParamDTO.setSchema(connectionParams.getSchema());
         postgreSqlDatasourceParamDTO.setUserName(connectionParams.getUser());
         postgreSqlDatasourceParamDTO.setOther(connectionParams.getOther());
 
@@ -74,11 +78,17 @@ public class PostgreSQLDataSourceProcessor extends AbstractDataSourceProcessor {
         postgreSqlConnectionParam.setJdbcUrl(jdbcUrl);
         postgreSqlConnectionParam.setAddress(address);
         postgreSqlConnectionParam.setDatabase(postgreSqlParam.getDatabase());
+        postgreSqlConnectionParam.setSchema(StringUtils.trimToNull(postgreSqlParam.getSchema()));
         postgreSqlConnectionParam.setUser(postgreSqlParam.getUserName());
         postgreSqlConnectionParam.setPassword(PasswordUtils.encodePassword(postgreSqlParam.getPassword()));
         postgreSqlConnectionParam.setDriverClassName(getDatasourceDriver());
         postgreSqlConnectionParam.setValidationQuery(getValidationQuery());
-        postgreSqlConnectionParam.setOther(postgreSqlParam.getOther());
+        Map<String, String> other = postgreSqlParam.getOther();
+        if (postgreSqlConnectionParam.getSchema() != null && MapUtils.isNotEmpty(other)) {
+            other = new LinkedHashMap<>(other);
+            other.remove("currentSchema");
+        }
+        postgreSqlConnectionParam.setOther(other);
 
         return postgreSqlConnectionParam;
     }
@@ -101,11 +111,29 @@ public class PostgreSQLDataSourceProcessor extends AbstractDataSourceProcessor {
     @Override
     public String getJdbcUrl(ConnectionParam connectionParam) {
         PostgreSQLConnectionParam postgreSqlConnectionParam = (PostgreSQLConnectionParam) connectionParam;
-        if (MapUtils.isNotEmpty(postgreSqlConnectionParam.getOther())) {
-            return String.format("%s?%s", postgreSqlConnectionParam.getJdbcUrl(),
-                    transformOther(postgreSqlConnectionParam.getOther()));
+        Map<String, String> other = postgreSqlConnectionParam.getOther();
+        String schema = StringUtils.trimToNull(postgreSqlConnectionParam.getSchema());
+        if (schema != null) {
+            Map<String, String> properties = new LinkedHashMap<>();
+            if (MapUtils.isNotEmpty(other)) {
+                properties.putAll(other);
+            }
+            String searchPath = schema.matches("[a-z_][a-z0-9_]*")
+                    ? schema : "\"" + schema.replace("\"", "\"\"") + "\"";
+            properties.put("currentSchema", UrlEscapers.urlFormParameterEscaper().escape(searchPath));
+            other = properties;
+        }
+        if (MapUtils.isNotEmpty(other)) {
+            return String.format("%s?%s", postgreSqlConnectionParam.getJdbcUrl(), transformOther(other));
         }
         return postgreSqlConnectionParam.getJdbcUrl();
+    }
+
+    @Override
+    public String getDatasourceUniqueId(ConnectionParam connectionParam, DbType dbType) {
+        String id = super.getDatasourceUniqueId(connectionParam, dbType);
+        String schema = StringUtils.trimToNull(((PostgreSQLConnectionParam) connectionParam).getSchema());
+        return schema == null ? id : id + "@currentSchema=" + UrlEscapers.urlFormParameterEscaper().escape(schema);
     }
 
     @Override
