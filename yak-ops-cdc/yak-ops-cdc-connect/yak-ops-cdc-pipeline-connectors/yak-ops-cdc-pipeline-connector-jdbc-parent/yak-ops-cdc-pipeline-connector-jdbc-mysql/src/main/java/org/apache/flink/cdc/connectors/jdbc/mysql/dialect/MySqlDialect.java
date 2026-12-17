@@ -31,8 +31,6 @@ public class MySqlDialect implements JdbcDialect {
     private static final Set<String> COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE =
             ImmutableSet.of("BLOB", "TEXT", "GEOMETRY", "JSON");
 
-    // Stateless converter shared by dialect instances; keeping it static avoids serializing it
-    // as part of the Flink operator's serialized JdbcDialect.
     private static final DefaultValueConverter DEFAULT_VALUE_CONVERTER = new DefaultValueConverter();
     private final String defaultValueFailurePolicy;
 
