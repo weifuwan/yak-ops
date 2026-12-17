@@ -63,6 +63,10 @@ class PostgreSqlDialectTest {
                 Column.physicalColumn("payload_bytes", DataTypes.BYTES())).contains("\"payload_bytes\" BYTEA"));
         assertTrue(ddl.contains("PRIMARY KEY (\"id\")"), ddl);
         assertFalse(ddl.contains("target_db"), ddl);
+        assertTrue(
+                DIALECT.buildColumnStatement(
+                                Column.physicalColumn("zoned_at", DataTypes.TIMESTAMP_TZ(3)))
+                        .contains("\\\"zoned_at\\\" TIMESTAMP(3) WITH TIME ZONE"));
     }
 
     @Test
