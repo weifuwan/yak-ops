@@ -9,9 +9,14 @@ import org.apache.flink.cdc.common.utils.StringUtils;
 import org.apache.flink.cdc.connectors.jdbc.internal.converter.JdbcRowConverter;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect;
 import org.apache.flink.cdc.connectors.jdbc.mysql.converter.MySqlRowConverter;
+import org.apache.flink.cdc.connectors.jdbc.mysql.converter.DefaultValueConverter;
+import org.apache.flink.cdc.connectors.jdbc.mysql.converter.DefaultValueResult;
 import org.apache.flink.cdc.connectors.jdbc.mysql.type.MySqlTypeTransformer;
 
 import org.apache.flink.shaded.guava31.com.google.common.collect.ImmutableSet;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Set;
@@ -20,10 +25,23 @@ import java.util.stream.Collectors;
 /** MySQL SQL dialect and JDBC type mapping. */
 public class MySqlDialect implements JdbcDialect {
 
+    private static final Logger LOG = LoggerFactory.getLogger(MySqlDialect.class);
     private static final String RENAME_DDL = "ALTER TABLE %s RENAME COLUMN `%s` TO `%s`;";
     private static final String DROP_COLUMN_DDL = "ALTER TABLE %s DROP COLUMN `%s`;";
     private static final Set<String> COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE =
             ImmutableSet.of("BLOB", "TEXT", "GEOMETRY", "JSON");
+
+    private final DefaultValueConverter defaultValueConverter = new DefaultValueConverter();
+    private final String defaultValueFailurePolicy;
+
+    public MySqlDialect() {
+        this("FAIL");
+    }
+
+    public MySqlDialect(String defaultValueFailurePolicy) {
+        this.defaultValueFailurePolicy = defaultValueFailurePolicy == null
+                ? "FAIL" : defaultValueFailurePolicy.toUpperCase(java.util.Locale.ROOT);
+    }
 
     @Override
     public String dialectName() {
@@ -147,11 +165,7 @@ public class MySqlDialect implements JdbcDialect {
         if (!StringUtils.isNullOrWhitespaceOnly(column.getComment())) {
             sql.append(String.format(" COMMENT '%s'", column.getComment()));
         }
-        String type = toMySqlType(column.getType());
-        if (!COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(type)
-                && !StringUtils.isNullOrWhitespaceOnly(column.getDefaultValueExpression())) {
-            sql.append(String.format(" DEFAULT '%s'", column.getDefaultValueExpression()));
-        }
+        appendDefaultValue(sql, column);
         return sql.toString();
     }
 
@@ -165,6 +179,7 @@ public class MySqlDialect implements JdbcDialect {
         if (column.getComment() != null) {
             sql.append(" COMMENT '").append(column.getComment()).append("'");
         }
+        appendDefaultValue(sql, column);
         switch (position.getPosition()) {
             case FIRST:
                 sql.append(" FIRST");
@@ -180,6 +195,34 @@ public class MySqlDialect implements JdbcDialect {
                 break;
         }
         return sql.toString();
+    }
+
+    private void appendDefaultValue(StringBuilder sql, Column column) {
+        String source = column.getDefaultValueExpression();
+        if (StringUtils.isNullOrWhitespaceOnly(source)) {
+            return;
+        }
+        String mysqlType = toMySqlType(column.getType());
+        if (COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(mysqlType)) {
+            return;
+        }
+
+        DefaultValueResult result = defaultValueConverter.convert(source, column.getType());
+        if (result.getStatus() == DefaultValueResult.Status.SUPPORTED) {
+            if (result.getExpression() != null) {
+                sql.append(" DEFAULT ").append(result.getExpression());
+            }
+            return;
+        }
+        String message = String.format(
+                "Cannot convert default value '%s' for MySQL column '%s': %s",
+                source, column.getName(), result.getReason());
+        if (result.getStatus() == DefaultValueResult.Status.UNSUPPORTED
+                && "OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
+            LOG.warn("{}; default value is omitted from generated DDL.", message);
+            return;
+        }
+        throw new IllegalArgumentException(message);
     }
 
     private static String columnTypeDefinition(DataType type) {
