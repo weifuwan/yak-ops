@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { AlertCircle, Workflow } from "lucide-react";
 import { CollapseSection } from "@yak-ops/yak-ui";
 
@@ -21,7 +22,7 @@ function SubWorkflowField({
 }: {
   label: string;
   required?: boolean;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="grid grid-cols-[148px_minmax(0,1fr)] items-center gap-3 max-md:grid-cols-1">
