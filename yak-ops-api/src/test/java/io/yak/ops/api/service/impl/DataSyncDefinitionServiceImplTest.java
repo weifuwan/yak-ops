@@ -308,6 +308,20 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
     }
 
     @Test
+    void legacyArchivedTaskCannotBeLoadedOrVersioned() {
+        TaskDefinition task = taskDefinition(99L);
+        task.setFlag(Flag.NO);
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
+
+        assertThrows(ServiceException.class,
+                () -> definitionService.getTask(new User(), PROJECT_CODE, 99L));
+        assertThrows(ServiceException.class,
+                () -> definitionService.getVersion(new User(), PROJECT_CODE, 99L, 1));
+
+        verifyNoInteractions(workflowTaskRelationDao);
+    }
+
+    @Test
     void batchDeleteRejectsMalformedTaskCodeListBeforeQueryingTasks() {
         assertThrows(ServiceException.class,
                 () -> definitionService.deleteTasks(new User(), PROJECT_CODE, "99,,100"));
