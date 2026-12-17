@@ -66,7 +66,7 @@ class PostgreSqlDialectTest {
         assertTrue(
                 DIALECT.buildColumnStatement(
                                 Column.physicalColumn("zoned_at", DataTypes.TIMESTAMP_TZ(3)))
-                        .contains("\\\"zoned_at\\\" TIMESTAMP(3) WITH TIME ZONE"));
+                        .contains("\"zoned_at\" TIMESTAMP(3) WITH TIME ZONE"));
     }
 
     @Test
