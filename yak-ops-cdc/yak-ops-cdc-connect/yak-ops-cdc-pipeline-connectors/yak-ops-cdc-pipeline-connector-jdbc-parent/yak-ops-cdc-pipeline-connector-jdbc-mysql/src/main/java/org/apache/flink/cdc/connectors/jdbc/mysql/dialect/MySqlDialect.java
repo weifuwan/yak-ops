@@ -206,6 +206,10 @@ public class MySqlDialect implements JdbcDialect {
         if (COLUMN_TYPES_THAT_DO_NOT_SUPPORT_DEFAULT_VALUE.contains(mysqlType)
                 || mysqlType.contains("TEXT")
                 || mysqlType.contains("BLOB")) {
+            handleUnsupportedDefault(
+                    column,
+                    source,
+                    "MySQL column type " + mysqlType + " does not support this default definition.");
             return;
         }
 
@@ -221,6 +225,17 @@ public class MySqlDialect implements JdbcDialect {
                 source, column.getName(), result.getReason());
         if (result.getStatus() == DefaultValueResult.Status.UNSUPPORTED
                 && "OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
+            LOG.warn("{}; default value is omitted from generated DDL.", message);
+            return;
+        }
+        throw new IllegalArgumentException(message);
+    }
+
+    private void handleUnsupportedDefault(Column column, String source, String reason) {
+        String message = String.format(
+                "Cannot convert default value '%s' for MySQL column '%s': %s",
+                source, column.getName(), reason);
+        if ("OMIT_WITH_WARNING".equals(defaultValueFailurePolicy)) {
             LOG.warn("{}; default value is omitted from generated DDL.", message);
             return;
         }
