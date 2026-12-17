@@ -96,8 +96,8 @@
         select
             code, name, version
         from t_yak_ops_workflow_definition
-        where 1=1
-        AND project_code = #{projectCode}
+        where project_code = #{projectCode}
+          and flag = 1
         <if test="codes != null and codes.size() != 0">
             and code in
             <foreach collection="codes" index="index" item="i" open="(" separator="," close=")">
