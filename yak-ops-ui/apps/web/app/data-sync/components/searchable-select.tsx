@@ -30,6 +30,7 @@ interface DataSyncSearchableSelectProps {
   searchPlaceholder?: string;
   emptyText?: string;
   triggerClassName?: string;
+  showStatusInValue?: boolean;
   disabled?: boolean;
   refreshing?: boolean;
   footer?: ReactNode;
@@ -46,6 +47,7 @@ export function DataSyncSearchableSelect({
   searchPlaceholder = "请输入关键字",
   emptyText = "暂无选项",
   triggerClassName,
+  showStatusInValue = true,
   disabled = false,
   refreshing = false,
   footer,
@@ -55,8 +57,8 @@ export function DataSyncSearchableSelect({
 }: DataSyncSearchableSelectProps) {
   const [keyword, setKeyword] = useState("");
   const items = useMemo(
-    () => Object.fromEntries(options.map((option) => [option.value, [option.label, option.status].filter(Boolean).join(" ")])),
-    [options],
+    () => Object.fromEntries(options.map((option) => [option.value, showStatusInValue ? [option.label, option.status].filter(Boolean).join(" ") : option.label])),
+    [options, showStatusInValue],
   );
   const selectedOption = options.find((option) => option.value === value);
   const filteredOptions = useMemo(() => {
