@@ -250,6 +250,16 @@ class MySqlDialectTest {
     }
 
     @Test
+    void unsupportedTextDefaultIsNotSilentlyDiscarded() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        DIALECT.buildColumnStmt(
+                                Column.physicalColumn(
+                                        "description", DataTypes.STRING(), null, "'description'")));
+    }
+
+    @Test
     void unsupportedDefaultCanBeOmittedWithWarning() {
         String ddl =
                 new MySqlDialect("OMIT_WITH_WARNING")
