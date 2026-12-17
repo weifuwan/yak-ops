@@ -55,13 +55,22 @@ function SubWorkflowForm({
   const dataSyncTaskNamesByCode = new Map(
     (dataSyncTaskNames ?? []).map((item) => [item.taskCode, item.name]),
   );
+  const getDataSyncTaskCode = (workflow: WorkflowDefinitionRecord) =>
+    /^data_sync_(\d+)(?:-\d+)?$/i.exec(workflow.name.trim())?.[1] ?? null;
+  const isOrphanedDataSyncWorkflow = (workflow: WorkflowDefinitionRecord) => {
+    const taskCode = getDataSyncTaskCode(workflow);
+    return taskCode !== null && !dataSyncTaskNamesByCode.has(taskCode);
+  };
   const getWorkflowDisplayName = (workflow: WorkflowDefinitionRecord) => {
-    const generatedName = /^data_sync_(\d+)(?:-\d+)?$/i.exec(workflow.name.trim());
-    if (generatedName) {
-      return dataSyncTaskNamesByCode.get(generatedName[1])?.trim() || workflow.name;
+    const taskCode = getDataSyncTaskCode(workflow);
+    if (taskCode) {
+      return dataSyncTaskNamesByCode.get(taskCode)?.trim() || "数据同步任务（原任务不存在）";
     }
     return workflow.name;
   };
+  const selectableWorkflows = workflows.filter(
+    (workflow) => !isOrphanedDataSyncWorkflow(workflow),
+  );
 
   return (
     <div className="space-y-3">
@@ -74,7 +83,7 @@ function SubWorkflowForm({
         <SubWorkflowField label="目标工作流" required>
           <DataSyncSearchableSelect
             value={normalized.workflowDefinitionCode > 0 ? String(normalized.workflowDefinitionCode) : null}
-            options={workflows.map((workflow) => ({
+            options={selectableWorkflows.map((workflow) => ({
               value: String(workflow.code),
               label: getWorkflowDisplayName(workflow) + "（" + workflow.code + "）",
               status: workflow.releaseState === "ONLINE" ? "已发布" : "未发布",
@@ -124,7 +133,11 @@ function SubWorkflowForm({
                   <span>版本 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.version}</span></span>
                 </div>
               </div>
-              {selectedWorkflow.releaseState !== "ONLINE" ? (
+              {isOrphanedDataSyncWorkflow(selectedWorkflow) ? (
+                <Alert className="mt-2">
+                  该数据同步任务已不存在，当前工作流引用已失效，请重新选择子工作流。
+                </Alert>
+              ) : selectedWorkflow.releaseState !== "ONLINE" ? (
                 <Alert className="mt-2">
                   可以先保存此引用；发布父工作流前，需要先发布该子工作流。
                 </Alert>
@@ -193,8 +206,8 @@ export function SubWorkflowEditor({
         <SubWorkflowForm
           {...formProps}
           workflows={workflows}
-          isLoading={workflowsQuery.isPending}
-          isError={workflowsQuery.isError}
+          isLoading={workflowsQuery.isPending || dataSyncTaskNamesQuery.isPending}
+          isError={workflowsQuery.isError || dataSyncTaskNamesQuery.isError}
           dataSyncTaskNames={dataSyncTaskNamesQuery.data ?? []}
         />
       )}
