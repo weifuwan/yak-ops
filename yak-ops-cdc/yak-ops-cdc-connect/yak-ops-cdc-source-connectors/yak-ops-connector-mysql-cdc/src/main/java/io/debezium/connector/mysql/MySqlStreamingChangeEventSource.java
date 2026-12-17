@@ -422,7 +422,13 @@ public class MySqlStreamingChangeEventSource
             eventDispatcher.dispatchHeartbeatEvent(partition, offsetContext);
 
             // Capture that we've completed another event ...
-            offsetContext.completeEvent();
+            // OceanBase Binlog Service heartbeat events must not advance the consumed event offset.
+            // Ported from Flink CDC release-3.7.0's OceanBase source connector.
+            if (eventType != EventType.HEARTBEAT
+                    || !"true".equalsIgnoreCase(
+                            connectorConfig.getConfig().getString("yak.oceanbase.binlog-service"))) {
+                offsetContext.completeEvent();
+            }
 
             // update last offset used for logging
             lastOffset = offsetContext.getOffset();

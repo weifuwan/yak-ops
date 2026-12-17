@@ -73,7 +73,9 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const normalizedSinkTypes = (capabilities?.sinkTypes ?? []).map(normalizeDataSourceType);
   const sourceOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
     normalizedSourceTypes.includes(option.value),
-  );
+  ).map((option) => option.value === "OCEANBASE"
+    ? { ...option, label: "OceanBase (MySQL)" }
+    : option);
   const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
     normalizedSinkTypes.includes(option.value),
   );

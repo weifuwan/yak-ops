@@ -4,6 +4,7 @@ package io.yak.ops.plugin.task.datasync.pipeline.common;
 public enum SourceType {
     JDBC("jdbc", false),
     MYSQL_CDC("mysql", true),
+    OCEANBASE_CDC("oceanbase", true),
     POSTGRES_CDC("postgres", true);
 
     private final String connectorType;

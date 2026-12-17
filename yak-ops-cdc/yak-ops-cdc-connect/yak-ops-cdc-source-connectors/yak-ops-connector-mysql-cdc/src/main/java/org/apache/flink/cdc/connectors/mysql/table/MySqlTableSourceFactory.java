@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -109,7 +110,11 @@ public class MySqlTableSourceFactory implements DynamicTableSourceFactory {
                     MySqlSourceOptions.CONNECT_TIMEOUT, connectTimeout, Duration.ofMillis(250));
         }
 
-        OptionUtils.printOptions(IDENTIFIER, config.toMap());
+        OptionUtils.printOptions(factoryIdentifier(), config.toMap());
+
+        Properties debeziumProperties = getDebeziumProperties(context.getCatalogTable().getOptions());
+        debeziumProperties.setProperty("yak.oceanbase.binlog-service",
+                Boolean.toString("oceanbase-cdc".equals(factoryIdentifier())));
 
         return new MySqlTableSource(
                 physicalSchema,
@@ -120,7 +125,7 @@ public class MySqlTableSourceFactory implements DynamicTableSourceFactory {
                 username,
                 password,
                 serverTimeZone,
-                getDebeziumProperties(context.getCatalogTable().getOptions()),
+                debeziumProperties,
                 serverId,
                 enableParallelRead,
                 splitSize,

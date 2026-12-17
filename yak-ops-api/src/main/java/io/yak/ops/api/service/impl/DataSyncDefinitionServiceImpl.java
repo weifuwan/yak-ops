@@ -135,6 +135,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         Set<String> realtimeSources = new LinkedHashSet<>(
                 connectorRegistry.supportedSourceTypes("mysql"));
         realtimeSources.addAll(connectorRegistry.supportedSourceTypes("postgres"));
+        realtimeSources.addAll(connectorRegistry.supportedSourceTypes("oceanbase"));
         return DataSyncCapabilitiesVO.builder()
                 .realtimeSourceTypes(new ArrayList<>(realtimeSources))
                 .offlineSourceTypes(connectorRegistry.supportedSourceTypes("jdbc"))

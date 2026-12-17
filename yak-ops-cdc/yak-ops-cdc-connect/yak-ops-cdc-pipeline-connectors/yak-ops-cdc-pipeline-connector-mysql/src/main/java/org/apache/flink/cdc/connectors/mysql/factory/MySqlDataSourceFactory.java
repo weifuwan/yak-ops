@@ -163,7 +163,9 @@ public class MySqlDataSourceFactory implements DataSourceFactory {
         validateDistributionFactorLower(distributionFactorLower);
 
         Map<String, String> configMap = config.toMap();
-        OptionUtils.printOptions(IDENTIFIER, config.toMap());
+        configMap.put(DEBEZIUM_OPTIONS_PREFIX + "yak.oceanbase.binlog-service",
+                Boolean.toString("oceanbase".equals(identifier())));
+        OptionUtils.printOptions(identifier(), config.toMap());
         if (includeComments) {
             // set debezium config 'include.schema.comments' to true
             configMap.put(

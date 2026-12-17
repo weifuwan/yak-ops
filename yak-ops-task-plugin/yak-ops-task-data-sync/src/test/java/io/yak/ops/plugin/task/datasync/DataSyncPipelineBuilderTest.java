@@ -67,6 +67,26 @@ class DataSyncPipelineBuilderTest {
     }
 
     @Test
+    void buildsOceanBasePipelineAndRejectsOracleMode() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("source"))
+                .put("type", "oceanbase");
+
+        String yaml = new PipelineBuilder().build(oceanBaseContext("mysql"), parameters);
+        new YamlPipelineDefinitionParser().parse(yaml, new Configuration());
+        JsonNode pipeline = YAML.readTree(yaml);
+        assertEquals("oceanbase", pipeline.path("source").path("type").asText());
+        assertEquals("127.0.0.1", pipeline.path("source").path("hostname").asText());
+        assertEquals(2881, pipeline.path("source").path("port").asInt());
+        assertEquals("src_db.orders", pipeline.path("source").path("tables").asText());
+        assertEquals("cdc_reader", pipeline.path("source").path("username").asText());
+        assertTrue(java.util.ServiceLoader.load(org.apache.flink.cdc.common.factories.Factory.class)
+                .stream().anyMatch(provider -> "oceanbase".equals(provider.get().identifier())));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PipelineBuilder().build(oceanBaseContext("oracle"), parameters));
+    }
+
+    @Test
     void buildsPostgresPipelineWithStableLogicalReplicationSlot() throws Exception {
         DataSyncParameters parameters = DataSyncParametersTest.valid();
         com.fasterxml.jackson.databind.node.ObjectNode definition =
@@ -484,6 +504,26 @@ class DataSyncPipelineBuilderTest {
         return context;
     }
 
+
+    private static TaskExecutionContext oceanBaseContext(String mode) {
+        ResourceParametersHelper helper = new ResourceParametersHelper();
+        DataSourceParameters source = new DataSourceParameters();
+        source.setType(DbType.OCEANBASE);
+        source.setConnectionParams(JSONUtils.toJsonString(java.util.Map.of(
+                "jdbcUrl", "jdbc:oceanbase://127.0.0.1:2881/src_db",
+                "user", "cdc_reader",
+                "password", "secret_source",
+                "database", "src_db",
+                "compatibleMode", mode)));
+        helper.put(ResourceType.DATASOURCE, 1, source);
+        helper.put(ResourceType.DATASOURCE, 2,
+                datasource("jdbc:mysql://127.0.0.1:3307/dst_db", "writer", "secret_target"));
+        TaskExecutionContext context = new TaskExecutionContext();
+        context.setTaskName("oceanbase_sync");
+        context.setTaskInstanceId(41);
+        context.setResourceParametersHelper(helper);
+        return context;
+    }
 
     private static TaskExecutionContext postgresContext() {
         ResourceParametersHelper helper = new ResourceParametersHelper();
