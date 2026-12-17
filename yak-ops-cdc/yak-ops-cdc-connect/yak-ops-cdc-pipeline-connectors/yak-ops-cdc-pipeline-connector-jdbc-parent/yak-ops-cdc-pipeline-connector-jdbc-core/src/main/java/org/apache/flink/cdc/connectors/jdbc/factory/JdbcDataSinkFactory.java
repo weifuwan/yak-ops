@@ -31,8 +31,8 @@ import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONNE
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONNECT_MAX_RETRIES;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONNECT_TIMEOUT;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.CONN_URL;
-import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.DRIVER_CLASS_NAME;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.DEFAULT_VALUE_FAILURE_POLICY;
+import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.DRIVER_CLASS_NAME;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.JDBC_PROPERTIES_PROP_PREFIX;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.PASSWORD;
 import static org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions.SERVER_TIME_ZONE;
