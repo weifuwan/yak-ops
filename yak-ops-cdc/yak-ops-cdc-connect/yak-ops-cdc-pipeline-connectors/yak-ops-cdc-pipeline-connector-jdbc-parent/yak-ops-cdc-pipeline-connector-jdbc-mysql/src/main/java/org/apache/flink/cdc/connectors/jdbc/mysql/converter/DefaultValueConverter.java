@@ -108,6 +108,10 @@ public final class DefaultValueConverter {
                         ((BooleanValue) parsed).getValue() ? "TRUE" : "FALSE");
             }
             if (parsed instanceof NullValue) {
+                if (!dataType.isNullable()) {
+                    return DefaultValueResult.invalid(
+                            source, "NULL default is not compatible with a NOT NULL column.");
+                }
                 return DefaultValueResult.supported(DefaultValueResult.Type.NULL, source, "NULL");
             }
             if (parsed instanceof Function) {
