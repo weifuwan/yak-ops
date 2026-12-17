@@ -4,6 +4,7 @@ import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
 
 import net.sf.jsqlparser.expression.BooleanValue;
+import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
@@ -55,6 +56,16 @@ public final class DefaultValueConverter {
                 return DefaultValueResult.unsupported(
                         DefaultValueResult.Type.TEMPORAL, source,
                         "MySQL CURRENT_TIMESTAMP precision must be between 0 and 6.");
+            }
+            if (parsed instanceof CastExpression) {
+                CastExpression cast = (CastExpression) parsed;
+                if (!isCompatibleCast(cast.getColDataType().toString(), dataType.getTypeRoot())) {
+                    return DefaultValueResult.unsupported(
+                            DefaultValueResult.Type.UNKNOWN, source,
+                            "PostgreSQL cast to " + cast.getColDataType()
+                                    + " is not compatible with CDC type " + dataType.getTypeRoot() + ".");
+                }
+                return convert(cast.getLeftExpression().toString(), dataType);
             }
             if (parsed instanceof StringValue) {
                 requireRoot(dataType, DataTypeRoot.CHAR, DataTypeRoot.VARCHAR);
@@ -110,6 +121,48 @@ public final class DefaultValueConverter {
             return DefaultValueResult.invalid(source, e.getMessage());
         } catch (Exception e) {
             return DefaultValueResult.invalid(source, "Cannot parse source default expression: " + e.getMessage());
+        }
+    }
+
+    private boolean isCompatibleCast(String castType, DataTypeRoot root) {
+        String type = castType.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        switch (root) {
+            case CHAR:
+            case VARCHAR:
+                return type.startsWith("character varying")
+                        || type.startsWith("varchar")
+                        || type.startsWith("character")
+                        || type.startsWith("char")
+                        || type.equals("text");
+            case TINYINT:
+            case SMALLINT:
+            case INTEGER:
+            case BIGINT:
+                return type.startsWith("smallint")
+                        || type.startsWith("integer")
+                        || type.equals("int")
+                        || type.startsWith("bigint");
+            case FLOAT:
+                return type.equals("real") || type.startsWith("float");
+            case DOUBLE:
+                return type.startsWith("double precision") || type.equals("float8");
+            case DECIMAL:
+                return type.startsWith("numeric") || type.startsWith("decimal");
+            case BOOLEAN:
+                return type.equals("boolean") || type.equals("bool");
+            case DATE:
+                return type.equals("date");
+            case TIME_WITHOUT_TIME_ZONE:
+                return type.startsWith("time");
+            case TIMESTAMP_WITHOUT_TIME_ZONE:
+                return type.startsWith("timestamp without time zone")
+                        || type.equals("timestamp");
+            case TIMESTAMP_WITH_TIME_ZONE:
+            case TIMESTAMP_WITH_LOCAL_TIME_ZONE:
+                return type.startsWith("timestamp with time zone")
+                        || type.equals("timestamptz");
+            default:
+                return false;
         }
     }
 
