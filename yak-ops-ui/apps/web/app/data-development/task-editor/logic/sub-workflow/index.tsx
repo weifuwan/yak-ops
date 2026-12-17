@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Alert, CollapseSection } from "@yak-ops/yak-ui";
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
-import { listDataSyncWorkflowNames } from "@/service/data-sync";
+import { listDataSyncTaskNames } from "@/service/data-sync";
 
 import {
   listWorkflowDefinitions,
@@ -41,27 +41,25 @@ function SubWorkflowForm({
   workflows,
   isLoading,
   isError,
-  dataSyncWorkflowNames,
+  dataSyncTaskNames,
 }: LogicTaskFormProps & {
   workflows: WorkflowDefinitionRecord[];
   isLoading: boolean;
   isError: boolean;
-  dataSyncWorkflowNames: Array<{ workflowCode: string; name: string }>;
+  dataSyncTaskNames: Array<{ taskCode: string; name: string }>;
 }) {
   const normalized = normalizeSubWorkflowTaskParams(params);
   const selectedWorkflow = workflows.find(
     (workflow) => workflow.code === normalized.workflowDefinitionCode,
   );
-  const dataSyncWorkflowNamesByCode = new Map(
-    (dataSyncWorkflowNames ?? []).map((item) => [item.workflowCode, item.name]),
+  const dataSyncTaskNamesByCode = new Map(
+    (dataSyncTaskNames ?? []).map((item) => [item.taskCode, item.name]),
   );
   const getWorkflowDisplayName = (workflow: WorkflowDefinitionRecord) => {
-    const dataSyncTaskName = dataSyncWorkflowNamesByCode.get(String(workflow.code))?.trim();
-    if (dataSyncTaskName) return dataSyncTaskName;
-
     const generatedName = /^data_sync_(\d+)(?:-\d+)?$/i.exec(workflow.name.trim());
-    if (generatedName) return "数据同步任务 #" + generatedName[1];
-
+    if (generatedName) {
+      return dataSyncTaskNamesByCode.get(generatedName[1])?.trim() || workflow.name;
+    }
     return workflow.name;
   };
 
@@ -165,9 +163,9 @@ export function SubWorkflowEditor({
   const workflows = (workflowsQuery.data?.totalList ?? []).filter(
     (workflow) => workflow.code !== workflowCode,
   );
-  const dataSyncWorkflowNamesQuery = useQuery({
-    queryKey: ["workflow-logic-sub-workflow-data-sync-names", task.projectCode],
-    queryFn: ({ signal }) => listDataSyncWorkflowNames(signal),
+  const dataSyncTaskNamesQuery = useQuery({
+    queryKey: ["workflow-logic-sub-workflow-data-sync-task-names", task.projectCode],
+    queryFn: ({ signal }) => listDataSyncTaskNames(signal),
     enabled: task.projectCode > 0,
     staleTime: 30_000,
   });
@@ -197,7 +195,7 @@ export function SubWorkflowEditor({
           workflows={workflows}
           isLoading={workflowsQuery.isPending}
           isError={workflowsQuery.isError}
-          dataSyncWorkflowNames={dataSyncWorkflowNamesQuery.data ?? []}
+          dataSyncTaskNames={dataSyncTaskNamesQuery.data ?? []}
         />
       )}
     </LogicTaskEditor>
