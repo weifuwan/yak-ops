@@ -3,7 +3,6 @@ package org.apache.flink.cdc.connectors.jdbc.mysql.converter;
 import org.apache.flink.cdc.common.types.DataType;
 import org.apache.flink.cdc.common.types.DataTypeRoot;
 
-import net.sf.jsqlparser.expression.BooleanValue;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
@@ -38,6 +37,11 @@ public final class DefaultValueConverter {
             }
             if ("CURRENT_DATE".equals(normalized)) {
                 return temporal(source, "CURRENT_DATE", dataType);
+            }
+            if ("TRUE".equals(normalized) || "FALSE".equals(normalized)) {
+                requireRoot(dataType, DataTypeRoot.BOOLEAN);
+                return DefaultValueResult.supported(
+                        DefaultValueResult.Type.BOOLEAN, source, normalized);
             }
             if ("CURRENT_TIME".equals(normalized)) {
                 return temporal(source, "CURRENT_TIME", dataType);
@@ -111,12 +115,6 @@ public final class DefaultValueConverter {
                             dataType,
                             DefaultValueResult.Type.DECIMAL);
                 }
-            }
-            if (parsed instanceof BooleanValue) {
-                requireRoot(dataType, DataTypeRoot.BOOLEAN);
-                return DefaultValueResult.supported(
-                        DefaultValueResult.Type.BOOLEAN, source,
-                        ((BooleanValue) parsed).getValue() ? "TRUE" : "FALSE");
             }
             if (parsed instanceof NullValue) {
                 if (!dataType.isNullable()) {
