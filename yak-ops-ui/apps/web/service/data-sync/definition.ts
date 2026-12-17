@@ -71,7 +71,6 @@ export function projectSyncTaskPage(
           id: definition.id,
           name: definition.name,
           status: definition.status,
-          archived: definition.archived,
           definitionVersion: definition.definitionVersion,
           revision: definition.revision,
           publishedVersion: definition.publishedVersion,
