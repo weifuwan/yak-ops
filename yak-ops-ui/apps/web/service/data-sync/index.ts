@@ -102,19 +102,29 @@ export const listDataSyncWorkflowNames = async (
   syncType?: "OFFLINE" | "REALTIME",
 ): Promise<Array<{ workflowCode: string; name: string }>> => {
   const pageSize = 200;
-  const firstPage = await listDataSyncTasks({ pageNo: 1, pageSize, syncType }, signal);
+  const fetchPage = (pageNo: number) =>
+    HttpUtils.getData<PageInfo<TaskDefinitionRecord>>(
+      url("/tasks?" + qp({ pageNo, pageSize, syncType })),
+      { signal },
+    );
+
+  // Read the lightweight task projection directly. Do not pass it through
+  // projectSyncTaskPage/toSyncTaskRecord: an invalid or legacy Pipeline must
+  // not hide the task name needed by workflow selectors and run history.
+  const firstPage = await fetchPage(1);
   const remainingPages =
     firstPage.totalPage > 1
       ? await Promise.all(
           Array.from({ length: firstPage.totalPage - 1 }, (_, index) =>
-            listDataSyncTasks({ pageNo: index + 2, pageSize, syncType }, signal),
+            fetchPage(index + 2),
           ),
         )
       : [];
+
   return [firstPage, ...remainingPages].flatMap((page) =>
     page.totalList.flatMap((task) =>
-      "workflowCode" in task && task.workflowCode
-        ? [{ workflowCode: task.workflowCode, name: task.name }]
+      task.workflowCode
+        ? [{ workflowCode: String(task.workflowCode), name: task.name }]
         : [],
     ),
   );
