@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
-import { CollapseSection } from "@yak-ops/yak-ui";
+import { Alert, CollapseSection } from "@yak-ops/yak-ui";
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
 
 import {
@@ -109,10 +108,9 @@ function SubWorkflowForm({
                   <span>版本 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.version}</span></span>
                 </div>
                 {selectedWorkflow.releaseState !== "ONLINE" ? (
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-4 text-[var(--yak-components-muted-text)]">
-                    <AlertCircle size={13} className="shrink-0" />
-                    <span>可以先保存此引用；发布父工作流前，需要先发布该子工作流。</span>
-                  </div>
+                  <Alert className="mt-2">
+                    可以先保存此引用；发布父工作流前，需要先发布该子工作流。
+                  </Alert>
                 ) : null}
               </div>
             </div>
