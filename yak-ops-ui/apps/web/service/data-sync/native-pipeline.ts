@@ -762,7 +762,7 @@ export function setPipelineSinkDatabase(
         "sink-table": database
           ? isPostgresDataSourceType(targetDatabaseType)
             ? database + ".$1.$2"
-            : database + "_$1.$2"
+            : database + ".$2"
           : "",
       } as PipelineDefinition["route"][number];
       delete next["replace-symbol"];
