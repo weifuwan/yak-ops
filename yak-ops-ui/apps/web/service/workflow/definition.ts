@@ -180,6 +180,14 @@ export const listWorkflowTasks = (
     { signal },
   );
 
+export const listWorkflowTaskMap = (
+  workflowCodes: number[],
+  signal?: AbortSignal,
+): Promise<Record<string, WorkflowTaskRecord[]>> =>
+  HttpUtils.getData<Record<string, WorkflowTaskRecord[]>>(
+    baseUrl() + "/batch-query-tasks?" + qp({ codes: workflowCodes.join(",") }),
+    { signal },
+  );
 
 export const getWorkflowDefinition = (
   workflowCode: number,
