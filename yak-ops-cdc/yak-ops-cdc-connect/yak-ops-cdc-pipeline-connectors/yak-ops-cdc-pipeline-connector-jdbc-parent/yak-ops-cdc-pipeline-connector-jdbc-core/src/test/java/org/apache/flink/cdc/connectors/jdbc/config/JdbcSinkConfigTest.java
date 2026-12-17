@@ -70,6 +70,26 @@ class JdbcSinkConfigTest {
     }
 
     @Test
+    void defaultValueFailurePolicyDefaultsToFailAndValidatesValues() {
+        JdbcSinkConfig defaults =
+                new JdbcSinkConfig.Builder().connUrl("jdbc:mysql://localhost:3306").build();
+        assertEquals("FAIL", defaults.getDefaultValueFailurePolicy());
+
+        JdbcSinkConfig omit =
+                new JdbcSinkConfig.Builder()
+                        .connUrl("jdbc:mysql://localhost:3306")
+                        .defaultValueFailurePolicy("omit_with_warning")
+                        .build();
+        assertEquals("OMIT_WITH_WARNING", omit.getDefaultValueFailurePolicy());
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new JdbcSinkConfig.Builder()
+                                .defaultValueFailurePolicy("IGNORE")
+                                .build());
+    }
+
+    @Test
     void rejectsMissingOrInvalidJdbcUrl() {
         assertThrows(IllegalArgumentException.class, () -> new JdbcSinkConfig.Builder().build());
         assertThrows(
