@@ -1,0 +1,150 @@
+package org.apache.flink.cdc.connectors.jdbc.mysql.converter;
+
+import org.apache.flink.cdc.common.types.DataType;
+import org.apache.flink.cdc.common.types.DataTypeRoot;
+
+import net.sf.jsqlparser.expression.BooleanValue;
+import net.sf.jsqlparser.expression.DoubleValue;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.Function;
+import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.NullValue;
+import net.sf.jsqlparser.expression.SignedExpression;
+import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+
+import java.math.BigDecimal;
+import java.util.Locale;
+
+/**
+ * Converts the deliberately small, semantics-preserving subset of PostgreSQL default expressions
+ * understood by the MySQL JDBC sink. Unknown expressions are never copied into generated DDL.
+ */
+public final class DefaultValueConverter {
+
+    public DefaultValueResult convert(String expression, DataType dataType) {
+        if (expression == null || expression.trim().isEmpty()) {
+            return DefaultValueResult.supported(
+                    DefaultValueResult.Type.UNKNOWN, expression, null);
+        }
+
+        String source = expression.trim();
+        String normalized = source.toUpperCase(Locale.ROOT);
+        try {
+            if ("CURRENT_TIMESTAMP".equals(normalized)
+                    || "CURRENT_TIMESTAMP(0)".equals(normalized)) {
+                return temporal(source, "CURRENT_TIMESTAMP", dataType);
+            }
+            if (normalized.matches("CURRENT_TIMESTAMP\\([1-6]\\)")) {
+                return temporal(source, normalized, dataType);
+            }
+            if ("CURRENT_DATE".equals(normalized)) {
+                return temporal(source, "CURRENT_DATE", dataType);
+            }
+            if ("CURRENT_TIME".equals(normalized)) {
+                return temporal(source, "CURRENT_TIME", dataType);
+            }
+
+            Expression parsed = CCJSqlParserUtil.parseExpression(source);
+            if (parsed instanceof StringValue) {
+                requireRoot(dataType, DataTypeRoot.CHAR, DataTypeRoot.VARCHAR);
+                String value = ((StringValue) parsed).getValue();
+                return DefaultValueResult.supported(
+                        DefaultValueResult.Type.STRING, source, quoteString(value));
+            }
+            if (parsed instanceof LongValue) {
+                return numeric(source, ((LongValue) parsed).getStringValue(), dataType,
+                        DefaultValueResult.Type.INTEGER);
+            }
+            if (parsed instanceof DoubleValue) {
+                return numeric(source, ((DoubleValue) parsed).getValue().toPlainString(), dataType,
+                        DefaultValueResult.Type.DECIMAL);
+            }
+            if (parsed instanceof SignedExpression) {
+                SignedExpression signed = (SignedExpression) parsed;
+                String sign = String.valueOf(signed.getSign());
+                if (signed.getExpression() instanceof LongValue) {
+                    return numeric(source, sign + ((LongValue) signed.getExpression()).getStringValue(),
+                            dataType, DefaultValueResult.Type.INTEGER);
+                }
+                if (signed.getExpression() instanceof DoubleValue) {
+                    return numeric(source, sign + ((DoubleValue) signed.getExpression()).getValue().toPlainString(),
+                            dataType, DefaultValueResult.Type.DECIMAL);
+                }
+            }
+            if (parsed instanceof BooleanValue) {
+                requireRoot(dataType, DataTypeRoot.BOOLEAN);
+                return DefaultValueResult.supported(
+                        DefaultValueResult.Type.BOOLEAN, source,
+                        ((BooleanValue) parsed).getValue() ? "TRUE" : "FALSE");
+            }
+            if (parsed instanceof NullValue) {
+                return DefaultValueResult.supported(DefaultValueResult.Type.NULL, source, "NULL");
+            }
+            if (parsed instanceof Function) {
+                Function function = (Function) parsed;
+                if ("now".equalsIgnoreCase(function.getName())
+                        && (function.getParameters() == null
+                                || function.getParameters().getExpressions().isEmpty())) {
+                    return temporal(source, "CURRENT_TIMESTAMP", dataType);
+                }
+                return DefaultValueResult.unsupported(
+                        DefaultValueResult.Type.FUNCTION, source,
+                        "Function " + function.getName() + " has no approved MySQL equivalent.");
+            }
+            return DefaultValueResult.unsupported(
+                    DefaultValueResult.Type.UNKNOWN, source,
+                    "Expression type " + parsed.getClass().getSimpleName()
+                            + " is not in the supported default-expression whitelist.");
+        } catch (IllegalArgumentException e) {
+            return DefaultValueResult.invalid(source, e.getMessage());
+        } catch (Exception e) {
+            return DefaultValueResult.invalid(source, "Cannot parse source default expression: " + e.getMessage());
+        }
+    }
+
+    private DefaultValueResult temporal(String source, String target, DataType dataType) {
+        DataTypeRoot root = dataType.getTypeRoot();
+        boolean compatible =
+                ("CURRENT_DATE".equals(target) && root == DataTypeRoot.DATE)
+                        || ("CURRENT_TIME".equals(target) && root == DataTypeRoot.TIME)
+                        || (target.startsWith("CURRENT_TIMESTAMP")
+                                && (root == DataTypeRoot.TIMESTAMP
+                                        || root == DataTypeRoot.TIMESTAMP_WITH_LOCAL_TIME_ZONE
+                                        || root == DataTypeRoot.TIMESTAMP_WITH_TIME_ZONE));
+        if (!compatible) {
+            return DefaultValueResult.unsupported(
+                    DefaultValueResult.Type.TEMPORAL, source,
+                    target + " is not compatible with CDC type " + root + ".");
+        }
+        return DefaultValueResult.supported(DefaultValueResult.Type.TEMPORAL, source, target);
+    }
+
+    private DefaultValueResult numeric(
+            String source, String value, DataType dataType, DefaultValueResult.Type type) {
+        DataTypeRoot root = dataType.getTypeRoot();
+        if (!(root == DataTypeRoot.TINYINT || root == DataTypeRoot.SMALLINT
+                || root == DataTypeRoot.INTEGER || root == DataTypeRoot.BIGINT
+                || root == DataTypeRoot.FLOAT || root == DataTypeRoot.DOUBLE
+                || root == DataTypeRoot.DECIMAL)) {
+            return DefaultValueResult.unsupported(
+                    type, source, "Numeric default is not compatible with CDC type " + root + ".");
+        }
+        new BigDecimal(value);
+        return DefaultValueResult.supported(type, source, value);
+    }
+
+    private void requireRoot(DataType dataType, DataTypeRoot... roots) {
+        for (DataTypeRoot root : roots) {
+            if (dataType.getTypeRoot() == root) {
+                return;
+            }
+        }
+        throw new IllegalArgumentException(
+                "Default value is not compatible with CDC type " + dataType.getTypeRoot() + ".");
+    }
+
+    private String quoteString(String value) {
+        return "'" + value.replace("'", "''") + "'";
+    }
+}
