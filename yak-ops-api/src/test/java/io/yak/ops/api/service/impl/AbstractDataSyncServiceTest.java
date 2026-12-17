@@ -84,7 +84,7 @@ abstract class AbstractDataSyncServiceTest {
                 workflowDefinitionService, workflowInstanceDao, executorService);
         definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,
                 taskInstanceDao, workflowDefinitionDao, workflowInstanceDao, workflowTaskRelationDao,
-                workflowDefinitionService, workflowInstanceService);
+                workflowDefinitionService);
         instanceService = new DataSyncInstanceServiceImpl(projectService, taskDefinitionDao, taskInstanceDao,
                 workflowDefinitionDao, workflowInstanceDao, dataSyncExecutionReportService,
                 dataSyncRecoveryPointDao, dataSyncExecutorService);
