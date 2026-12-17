@@ -10,6 +10,8 @@ import org.apache.flink.cdc.connectors.jdbc.mysql.type.MySqlTypeTransformer;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectOutputStream;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,6 +25,16 @@ class MySqlDialectTest {
     private static final MySqlDialect DIALECT = new MySqlDialect();
     private static final TableId TABLE_ID =
             TableId.tableId("yak_e2e_target", "orders_flink_cdc");
+
+    @Test
+    void dialectCanBeSerializedForFlinkOperators() throws Exception {
+        try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+            output.writeObject(DIALECT);
+            output.flush();
+            assertTrue(bytes.size() > 0);
+        }
+    }
 
     @Test
     void createTablePreservesOrdersSchema() {
