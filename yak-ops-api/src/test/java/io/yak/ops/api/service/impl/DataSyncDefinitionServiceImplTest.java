@@ -220,11 +220,12 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
     }
 
     @Test
-    void archiveHidesTaskAndDeletesHistoricalInstances() {
+    void deleteTaskPhysicallyDeletesWorkflowAndItsExecutionHistory() {
         TaskDefinition task = taskDefinition(99L);
         task.setTaskParams("{}");
         WorkflowDefinition workflow = workflow(101L, 99L);
         WorkflowTaskRelation relation = relation(101L, 99L);
+        User user = testUser();
         when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
         when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(relation));
         when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
@@ -232,22 +233,17 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(workflow));
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any()))
                 .thenReturn(Collections.emptyList());
-        when(taskDefinitionDao.updateById(task)).thenReturn(true);
-        when(workflowDefinitionDao.updateById(workflow)).thenReturn(true);
 
-        definitionService.deleteTask(new User(), PROJECT_CODE, 99L);
+        definitionService.deleteTask(user, PROJECT_CODE, 99L);
 
-        assertEquals(Flag.NO, task.getFlag());
-        assertEquals(Flag.NO, workflow.getFlag());
-        assertTrue(definitionService.getTask(new User(), PROJECT_CODE, 99L).isArchived());
-        assertThrows(ServiceException.class, () -> definitionService.publish(new User(), PROJECT_CODE, 99L,
-                publication(1)));
-        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(101L);
-        verifyNoInteractions(workflowDefinitionService, taskInstanceDao);
+        verify(workflowDefinitionService).deleteWorkflowDefinitionByCode(user, 101L);
+        verify(taskDefinitionDao, never()).updateById(any(TaskDefinition.class));
+        verify(workflowDefinitionDao, never()).updateById(any(WorkflowDefinition.class));
+        verifyNoInteractions(workflowInstanceService, taskInstanceDao);
     }
 
     @Test
-    void batchDeleteArchivesEveryTaskAfterAllTasksPassValidation() {
+    void batchDeletePhysicallyDeletesEveryWorkflowAfterAllTasksPassValidation() {
         TaskDefinition firstTask = taskDefinition(99L);
         TaskDefinition secondTask = taskDefinition(100L);
         WorkflowDefinition firstWorkflow = workflow(101L, 99L);
@@ -269,28 +265,19 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
                 .thenReturn(Collections.emptyList());
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(102L), any()))
                 .thenReturn(Collections.emptyList());
-        when(taskDefinitionDao.updateById(firstTask)).thenReturn(true);
-        when(taskDefinitionDao.updateById(secondTask)).thenReturn(true);
-        when(workflowDefinitionDao.updateById(firstWorkflow)).thenReturn(true);
-        when(workflowDefinitionDao.updateById(secondWorkflow)).thenReturn(true);
+        User user = testUser();
+        definitionService.deleteTasks(user, PROJECT_CODE, "99,100");
 
-        definitionService.deleteTasks(new User(), PROJECT_CODE, "99,100");
-
-        assertEquals(Flag.NO, firstTask.getFlag());
-        assertEquals(Flag.NO, secondTask.getFlag());
-        assertEquals(Flag.NO, firstWorkflow.getFlag());
-        assertEquals(Flag.NO, secondWorkflow.getFlag());
-        verify(taskDefinitionDao).updateById(firstTask);
-        verify(taskDefinitionDao).updateById(secondTask);
-        verify(workflowDefinitionDao).updateById(firstWorkflow);
-        verify(workflowDefinitionDao).updateById(secondWorkflow);
-        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(101L);
-        verify(workflowInstanceService).deleteWorkflowInstanceByWorkflowDefinitionCode(102L);
-        verifyNoInteractions(workflowDefinitionService, taskInstanceDao);
+        org.mockito.InOrder deletionOrder = org.mockito.Mockito.inOrder(workflowDefinitionService);
+        deletionOrder.verify(workflowDefinitionService).deleteWorkflowDefinitionByCode(user, 101L);
+        deletionOrder.verify(workflowDefinitionService).deleteWorkflowDefinitionByCode(user, 102L);
+        verify(taskDefinitionDao, never()).updateById(any(TaskDefinition.class));
+        verify(workflowDefinitionDao, never()).updateById(any(WorkflowDefinition.class));
+        verifyNoInteractions(workflowInstanceService, taskInstanceDao);
     }
 
     @Test
-    void batchDeleteValidatesEveryTaskBeforeArchivingAnyTask() {
+    void batchDeleteValidatesEveryTaskBeforePhysicallyDeletingAnyTask() {
         TaskDefinition firstTask = taskDefinition(99L);
         WorkflowDefinition firstWorkflow = workflow(101L, 99L);
         WorkflowDefinition secondWorkflow = workflow(102L, 100L);
@@ -317,7 +304,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         assertEquals(Status.WORKFLOW_INSTANCE_EXIST.getCode(), error.getCode());
         verify(taskDefinitionDao, never()).updateById(any(TaskDefinition.class));
         verify(workflowDefinitionDao, never()).updateById(any(WorkflowDefinition.class));
-        verifyNoInteractions(workflowInstanceService);
+        verifyNoInteractions(workflowDefinitionService, workflowInstanceService);
     }
 
     @Test
