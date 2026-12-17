@@ -13,6 +13,8 @@ import {
   pipelineScope,
   setPipelineDatabaseExcludedTables,
   setPipelineDatabaseScope,
+  setPipelineDatabaseTables,
+  addPipelineSourceTables,
   setPipelineSinkDatabase,
   setPipelineSteps,
   validatePipelineDefinition,
@@ -299,6 +301,42 @@ test("routes an explicitly selected PostgreSQL table to its schema-specific targ
   assert.equal(mappedDefinition.source.tables, "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["source-table"], "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["sink-table"], "dst_db.orders");
+});
+
+test("maps multi-table PostgreSQL sources to the configured target database", () => {
+  const definition = createPipelineDefinition(
+    ["SCHEMA", "FULL", "INCREMENTAL"],
+    "postgres",
+  );
+  const tables = [{
+    database: "src_db",
+    schema: "public",
+    table: "employee",
+  }];
+
+  const mysqlDatabaseMapping = setPipelineDatabaseTables(
+    definition,
+    tables,
+    "target_db",
+    "MYSQL",
+  );
+  assert.equal(mysqlDatabaseMapping.route[0]["sink-table"], "target_db.employee");
+
+  const postgresDatabaseMapping = setPipelineDatabaseTables(
+    definition,
+    tables,
+    "target_db",
+    "POSTGRE_SQL",
+  );
+  assert.equal(postgresDatabaseMapping.route[0]["sink-table"], "target_db.public.employee");
+
+  const mysqlMultiTableMapping = addPipelineSourceTables(
+    definition,
+    tables,
+    "target_db",
+    "MYSQL",
+  );
+  assert.equal(mysqlMultiTableMapping.route[0]["sink-table"], "target_db.employee");
 });
 
 test("routes PostgreSQL source schemas without changing a MySQL sink database", () => {
