@@ -83,7 +83,7 @@ public final class PipelineValidator {
         }
         boolean jdbcSource = profile.isJdbc();
         boolean postgresSource = profile == SourceType.POSTGRES_CDC;
-        boolean mysqlSource = profile == SourceType.MYSQL_CDC;
+        boolean mysqlSource = profile == SourceType.MYSQL_CDC || profile == SourceType.OCEANBASE_CDC;
         String sinkType = text(sink, "type").toLowerCase(Locale.ROOT);
         if (!Set.of("jdbc", "doris").contains(sinkType)) {
             throw new IllegalArgumentException("sink.type: unsupported value");
@@ -132,7 +132,7 @@ public final class PipelineValidator {
         if (!excludedTablesNode.isMissingNode()) {
             if (jdbcSource || !databaseScope) {
                 throw new IllegalArgumentException(
-                        "source.tables.exclude is only supported for MySQL / PostgreSQL database sync");
+                        "source.tables.exclude is only supported for MySQL / PostgreSQL / OceanBase database sync");
             }
             if (!excludedTablesNode.isTextual() || excludedTablesNode.asText().trim().isEmpty()) {
                 throw new IllegalArgumentException(
@@ -264,7 +264,7 @@ public final class PipelineValidator {
                 source.path("scan.incremental.snapshot.chunk.key-column");
         if (!mysqlSource && !chunkKeyColumn.isMissingNode()) {
             throw new IllegalArgumentException(
-                    "source.scan.incremental.snapshot.chunk.key-column is only supported by MySQL CDC");
+                    "source.scan.incremental.snapshot.chunk.key-column is only supported by MySQL / OceanBase CDC");
         }
         if (databaseScope && !chunkKeyColumn.isMissingNode()) {
             throw new IllegalArgumentException(

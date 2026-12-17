@@ -224,7 +224,7 @@ export type DataSyncOfflinePipelineDefinition =
 export type DataSyncRealtimePipelineDefinition =
   Omit<DataSyncPipelineDefinition, "source"> & {
     source: Omit<DataSyncPipelineDefinition["source"], "type"> & {
-      type: "mysql" | "postgres";
+      type: "mysql" | "postgres" | "oceanbase";
     };
   };
 

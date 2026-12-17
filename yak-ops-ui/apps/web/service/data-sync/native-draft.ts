@@ -40,7 +40,7 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
         !draft.definition ||
         (syncType === "OFFLINE" && (draft.definition.source?.type !== "jdbc" ||
           draft.steps.includes("INCREMENTAL"))) ||
-        (syncType === "REALTIME" && (draft.definition.source?.type !== "mysql" ||
+        (syncType === "REALTIME" && (!["mysql", "postgres", "oceanbase"].includes(draft.definition.source?.type) ||
           !draft.steps.includes("INCREMENTAL")))) return undefined;
     return { ...draft, syncType } as NativeSyncDraft;
   } catch {

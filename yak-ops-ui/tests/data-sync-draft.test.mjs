@@ -185,6 +185,8 @@ test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () 
     targetDatabase: "dst_db",
     schemaAware: true,
   });
+  databaseDefinition.source["datasource-id"] = "1";
+  databaseDefinition.sink["datasource-id"] = "2";
   validatePipelineDefinition(databaseDefinition, "DATABASE");
 
   const changedTarget = setPipelineSinkDatabase(
@@ -230,6 +232,8 @@ test("persists and validates excluded MySQL tables for database sync", () => {
     "src_db.sys_log",
     "src_db.temp_data",
   ]);
+  excluded.source["datasource-id"] = "1";
+  excluded.sink["datasource-id"] = "2";
   validatePipelineDefinition(excluded, "DATABASE");
 
   const cleared = setPipelineDatabaseExcludedTables(excluded, []);
@@ -249,6 +253,8 @@ test("persists PostgreSQL exclusions with database, schema and table paths", () 
   ]);
 
   assert.equal(excluded.source["tables.exclude"], "src_db.public.sys_log");
+  excluded.source["datasource-id"] = "1";
+  excluded.sink["datasource-id"] = "2";
   validatePipelineDefinition(excluded, "DATABASE");
 });
 
@@ -281,4 +287,26 @@ test("routes an explicitly selected PostgreSQL table to its schema-specific targ
   assert.equal(mappedDefinition.source.tables, "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["source-table"], "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["sink-table"], "dst_db_public.orders");
+});
+
+test("creates, validates and restores an OceanBase realtime sync draft", () => {
+  installSessionStorage();
+  assert.equal(sourceConnectorForDataSourceType("OCEANBASE"), "oceanbase");
+  const steps = ["SCHEMA", "FULL", "INCREMENTAL"];
+  const definition = setPipelineDatabaseScope(
+    createPipelineDefinition(steps, "oceanbase"), "src_db", "dst_db", "oceanbase",
+  );
+  const excluded = setPipelineDatabaseExcludedTables(definition, ["src_db.sys_log"]);
+  excluded.source["datasource-id"] = "1";
+  excluded.sink["datasource-id"] = "2";
+  validatePipelineDefinition(excluded, "DATABASE");
+  assert.equal(excluded.source.type, "oceanbase");
+  assert.equal(excluded.source["scan.startup.mode"], "initial");
+  assert.equal(excluded.source["tables.exclude"], "src_db.sys_log");
+  const draft = { ...createRealtimeDraft("MYSQL", "jdbc"), sourceType: "OCEANBASE",
+    scope: "DATABASE", definition: excluded };
+  writeNativeDraft("draft", draft);
+  assert.equal(readNativeDraft("draft")?.definition.source.type, "oceanbase");
+  assert.equal(setPipelineSteps(excluded, ["SCHEMA", "INCREMENTAL"], "oceanbase")
+    .source["scan.startup.mode"], "latest-offset");
 });

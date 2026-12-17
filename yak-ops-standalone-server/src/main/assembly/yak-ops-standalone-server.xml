@@ -115,9 +115,13 @@
                 -->
                 <exclude>io.yak.ops:yak-ops-connector-debezium</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-mysql-cdc</exclude>
+                <exclude>io.yak.ops:yak-ops-connector-oceanbase-cdc</exclude>
                 <exclude>io.yak.ops:yak-ops-connector-postgres-cdc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-base</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</exclude>
+                <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</exclude>
+                <exclude>com.oceanbase:flink-connector-oceanbase*</exclude>
+                <exclude>com.oceanbase:oceanbase-client</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</exclude>
                 <exclude>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-core</exclude>
@@ -155,6 +159,7 @@
             <outputDirectory>plugins/cdc/mysql</outputDirectory>
             <includes>
                 <include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</include>
             </includes>
         </dependencySet>
 

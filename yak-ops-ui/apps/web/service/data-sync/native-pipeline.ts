@@ -39,7 +39,7 @@ export function normalizePipelineDefinition(
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 
-export type PipelineSourceConnector = "mysql" | "postgres" | "jdbc";
+export type PipelineSourceConnector = "mysql" | "postgres" | "oceanbase" | "jdbc";
 export type PipelineSinkConnector = "jdbc" | "doris";
 
 export function sourceConnectorForDataSourceType(dbType?: string): PipelineSourceConnector {
@@ -48,6 +48,7 @@ export function sourceConnectorForDataSourceType(dbType?: string): PipelineSourc
     return "postgres";
   }
   if (normalized === "MYSQL") return "mysql";
+  if (normalized === "OCEANBASE") return "oceanbase";
   return "jdbc";
 }
 
@@ -168,7 +169,7 @@ function isPostgresDataSourceType(value?: string): boolean {
 function sourceTablePathForConnector(value: string, connector: string): boolean {
   const parts = value.split(".");
   if (connector === "postgres") return parts.length === 3 && TABLE_PATH.test(value);
-  if (connector === "mysql") return parts.length === 2 && TABLE_PATH.test(value);
+  if (connector === "mysql" || connector === "oceanbase") return parts.length === 2 && TABLE_PATH.test(value);
   return (parts.length === 2 || parts.length === 3) && TABLE_PATH.test(value);
 }
 
@@ -281,7 +282,7 @@ export function setPipelineSteps(
     return withDefaultCheckpointConfig(next);
   }
   const startupMode = startupModeFromSteps(steps);
-  if (connector !== "mysql" && connector !== "postgres") {
+  if (connector !== "mysql" && connector !== "postgres" && connector !== "oceanbase") {
     throw new Error("不支持的实时 Source Connector");
   }
   next.source.type = connector;
@@ -587,12 +588,12 @@ export function setPipelineDatabaseExcludedTables(
   const sourceDatabase = sourcePatterns.length === 1
     ? (next.source.type === "postgres"
         ? parsePostgresDatabasePattern(sourcePatterns[0])
-        : next.source.type === "mysql"
+        : next.source.type === "mysql" || next.source.type === "oceanbase"
           ? parseDatabasePattern(sourcePatterns[0])
           : undefined)
     : undefined;
   if (!sourceDatabase) {
-    throw new Error("排除表仅支持 MySQL / PostgreSQL 实时整库同步");
+    throw new Error("排除表仅支持 MySQL / PostgreSQL / OceanBase 实时整库同步");
   }
 
   const paths = Array.from(new Set(tablePaths.map((item) => item.trim()).filter(Boolean)));
@@ -829,7 +830,7 @@ function rejectCredentials(value: unknown): void {
   }
 }
 
-/** Validates the enabled MySQL / PostgreSQL CDC and bounded JDBC Source profiles. */
+/** Validates the enabled MySQL / PostgreSQL / OceanBase CDC and bounded JDBC Source profiles. */
 export function validatePipelineDefinition(
   definition: unknown,
   explicitScope?: DataSyncScope,
@@ -894,7 +895,7 @@ export function validatePipelineDefinition(
   const runtimeMode = pipeline["execution.runtime-mode"];
   const jdbcSource = source.type === "jdbc";
   const postgresSource = source.type === "postgres";
-  const cdcSource = source.type === "mysql" || postgresSource;
+  const cdcSource = source.type === "mysql" || source.type === "oceanbase" || postgresSource;
   const supportedStartupMode =
     startupMode === "initial" || startupMode === "snapshot" || startupMode === "latest-offset";
   const supportedRuntimeMode = jdbcSource
@@ -905,7 +906,7 @@ export function validatePipelineDefinition(
   const supportedSink = sink.type === "jdbc" || sink.type === "doris";
   if ((!cdcSource && !jdbcSource) || !supportedSink ||
       !supportedRuntimeMode || (!jdbcSource && !supportedStartupMode)) {
-    throw new Error("MySQL / PostgreSQL CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
+    throw new Error("MySQL / PostgreSQL / OceanBase CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
   }
   if (jdbcSource) {
     for (const key of ["scan.fetch-size", "scan.split-size"] as const) {
@@ -954,7 +955,7 @@ export function validatePipelineDefinition(
   const excludedTablesValue = source["tables.exclude"];
   if (excludedTablesValue !== undefined) {
     if (jdbcSource || !databasePattern) {
-      throw new Error("排除表仅支持 MySQL / PostgreSQL 实时整库同步");
+      throw new Error("排除表仅支持 MySQL / PostgreSQL / OceanBase 实时整库同步");
     }
     if (typeof excludedTablesValue !== "string" || !excludedTablesValue.trim()) {
       throw new Error("排除表配置无效");
@@ -1080,7 +1081,7 @@ export function validatePipelineDefinition(
 
   const chunkKey = source["scan.incremental.snapshot.chunk.key-column"];
   if (jdbcSource && chunkKey !== undefined) {
-    throw new Error("快照切分列是 MySQL CDC 专用配置，JDBC Source 使用自动主键分片");
+    throw new Error("快照切分列是 MySQL / OceanBase CDC 专用配置，JDBC Source 使用自动主键分片");
   }
   if (chunkKey !== undefined) {
     if (typeof chunkKey !== "string" || !chunkKey.trim()) {

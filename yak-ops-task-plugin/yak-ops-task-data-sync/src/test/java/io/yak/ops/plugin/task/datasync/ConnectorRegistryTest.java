@@ -46,6 +46,14 @@ class ConnectorRegistryTest {
     }
 
     @Test
+    void advertisesOceanBaseOnlyAsRealtimeSource() {
+        assertEquals(List.of("OCEANBASE"), registry.supportedSourceTypes("oceanbase"));
+        assertEquals(registry.source(DbType.MYSQL, "mysql").getOptions(),
+                registry.source(DbType.OCEANBASE, "oceanbase").getOptions());
+        assertThrows(IllegalArgumentException.class, () -> registry.source(DbType.OCEANBASE, "jdbc"));
+    }
+
+    @Test
     void advertisesOnlyDatabasesWithImplementedOfflineJdbcDialects() {
         assertEquals(
                 List.of("MYSQL", "ORACLE", "POSTGRESQL"),
