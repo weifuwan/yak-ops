@@ -34,12 +34,15 @@ public final class DefaultValueConverter {
         String source = expression.trim();
         String normalized = source.toUpperCase(Locale.ROOT);
         try {
-            if ("CURRENT_TIMESTAMP".equals(normalized)
-                    || "CURRENT_TIMESTAMP(0)".equals(normalized)) {
+            if ("CURRENT_TIMESTAMP".equals(normalized)) {
                 return temporal(source, currentTimestampExpression(dataType), dataType);
             }
+            if ("CURRENT_TIMESTAMP(0)".equals(normalized)) {
+                return temporal(source, "CURRENT_TIMESTAMP", dataType);
+            }
             if (normalized.matches("CURRENT_TIMESTAMP\\s*\\([1-6]\\)")) {
-                String precision = normalized.substring(normalized.indexOf('(') + 1, normalized.length() - 1);
+                String precision =
+                        normalized.substring(normalized.indexOf('(') + 1, normalized.length() - 1);
                 return temporal(source, "CURRENT_TIMESTAMP(" + precision + ")", dataType);
             }
             if ("CURRENT_DATE".equals(normalized)) {
