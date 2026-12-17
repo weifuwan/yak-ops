@@ -18,6 +18,7 @@ import { Input, toast } from "@yak-ops/yak-ui";
 import { useWorkspace } from "@/hooks/use-workspace";
 
 import {
+  isVisibleWorkflowTaskType,
   listWorkflowTaskTypes,
   type WorkflowTaskTypeRecord,
 } from "@/service/workflow/task-type";
@@ -224,7 +225,9 @@ function WorkflowNodePicker({
   const favorites = useWorkflowTaskFavorites(Boolean(request));
 
   const favoriteTasks = useMemo(() => {
-    const source = query.data ?? [];
+    const source = (query.data ?? []).filter((item) =>
+      isVisibleWorkflowTaskType(item.taskType),
+    );
     return source.filter((item) =>
       favorites.favoriteTaskTypes.has(item.taskType) &&
       (!deferredSearch || item.taskType.toLowerCase().includes(deferredSearch)),
@@ -232,7 +235,9 @@ function WorkflowNodePicker({
   }, [deferredSearch, favorites.favoriteTaskTypes, query.data]);
 
   const grouped = useMemo(() => {
-    const source = query.data ?? [];
+    const source = (query.data ?? []).filter((item) =>
+      isVisibleWorkflowTaskType(item.taskType),
+    );
     const filtered = deferredSearch
       ? source.filter((item) =>
           item.taskType
