@@ -14,8 +14,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Regression tests for MySQL DDL column types and nullability. */
 class MySqlDialectTest {
@@ -208,7 +208,6 @@ class MySqlDialectTest {
         assertType(DataTypes.TIMESTAMP_LTZ(3).notNull(), "TIMESTAMP(3)", false);
         assertType(DataTypes.TIMESTAMP_TZ(3).notNull(), "TIMESTAMP(3)", false);
     }
-
 
     @Test
     void createTableConvertsTypedDefaultExpressions() {
