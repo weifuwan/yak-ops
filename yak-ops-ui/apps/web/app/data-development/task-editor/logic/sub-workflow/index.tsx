@@ -83,25 +83,31 @@ function SubWorkflowForm({
         </SubWorkflowField>
 
         {selectedWorkflow ? (
-          <div className="rounded-sm bg-[var(--yak-components-panel-bg)] p-3">
-            <div className="flex items-center gap-2">
-              <Workflow size={15} className="text-[var(--yak-components-muted-text)]" />
-              <span className="text-xs font-semibold text-[var(--yak-components-panel-text)]">{selectedWorkflow.name}</span>
-              <span className="ml-auto text-[11px] text-[var(--yak-components-muted-text)]">
-                {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
-              </span>
+          <div className="grid grid-cols-[148px_minmax(0,1fr)] gap-3 max-md:grid-cols-1">
+            <div />
+            <div className="min-w-0 max-w-[760px]">
+              <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-[var(--yak-components-panel-bg)] px-3 py-2.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <Workflow size={15} className="shrink-0 text-[var(--yak-components-muted-text)]" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--yak-components-panel-text)]">
+                    {selectedWorkflow.name}
+                  </span>
+                  <span className="shrink-0 rounded-sm bg-white px-2 py-0.5 text-[10px] text-[var(--yak-components-muted-text)]">
+                    {selectedWorkflow.releaseState === "ONLINE" ? "已发布" : "未发布"}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--yak-components-panel-border)] pt-2 text-[11px] text-[var(--yak-components-muted-text)]">
+                  <span>工作流编码 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.code}</span></span>
+                  <span>版本 <span className="ml-1 font-medium text-[var(--yak-components-panel-text)]">{selectedWorkflow.version}</span></span>
+                </div>
+                {selectedWorkflow.releaseState !== "ONLINE" ? (
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-4 text-[var(--yak-components-muted-text)]">
+                    <AlertCircle size={13} className="shrink-0" />
+                    <span>当前子工作流尚未发布，请先发布可执行版本。</span>
+                  </div>
+                ) : null}
+              </div>
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[var(--yak-components-muted-text)]">
-              <span>工作流编码：{selectedWorkflow.code}</span>
-              <span>版本：{selectedWorkflow.version}</span>
-            </div>
-          </div>
-        ) : null}
-
-        {selectedWorkflow?.releaseState !== "ONLINE" && selectedWorkflow ? (
-          <div className="flex items-start gap-2 rounded-sm bg-[var(--yak-components-panel-bg)] px-3 py-2 text-[11px] leading-4 text-[var(--yak-components-muted-text)]">
-            <AlertCircle size={14} className="mt-0.5 shrink-0" />
-            当前子工作流尚未发布，请先发布可执行版本。
           </div>
         ) : null}
       </CollapseSection>
