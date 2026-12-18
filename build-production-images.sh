@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)"
-DIST_DIR="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin"
+DIST_DIR="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin/yak-ops-${VERSION}-bin"
 if [[ ! -f "${DIST_DIR}/docker/Dockerfile" ]]; then echo "Production distribution not found. Run ./build-production.sh first." >&2; exit 1; fi
 if ! docker buildx version >/dev/null 2>&1; then echo "Docker Buildx is required to build production images." >&2; exit 1; fi
 IMAGE_PREFIX="${IMAGE_PREFIX:-yak-ops}"
