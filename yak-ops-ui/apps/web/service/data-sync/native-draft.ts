@@ -1,3 +1,4 @@
+import { registeredConnectors, sourceProfile } from "./connectors/registry.ts";
 import type { PipelineDefinition } from "./native-pipeline";
 import type { DataSyncScope, DataSyncStep, DataSyncType } from "./types";
 
@@ -22,26 +23,20 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     if (!stored) return undefined;
     const value = JSON.parse(stored);
     const draft = value?.draft;
-    const syncType: DataSyncType =
-      draft?.syncType || (draft?.definition?.source?.type === "jdbc" ? "OFFLINE" : "REALTIME");
-    const targetType =
-      typeof draft?.targetType === "string" ? draft.targetType.trim().toUpperCase() : "";
-    const expectedSinkConnector = targetType === "DORIS" ? "doris" : "jdbc";
-    if (syncType !== "OFFLINE" && syncType !== "REALTIME") return undefined;
     if ((value?.version !== 2 && value?.version !== 3) || !draft ||
-        typeof draft.sourceType !== "string" || !draft.sourceType.trim() ||
-        draft.sourceType.trim().toUpperCase() === "SSH" ||
-        !targetType || targetType === "SSH" ||
-        draft.definition?.sink?.type !== expectedSinkConnector ||
+        typeof draft.sourceType !== "string" || typeof draft.targetType !== "string" ||
         !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(draft.scope) ||
         !Array.isArray(draft.steps) ||
         !draft.steps.includes("SCHEMA") ||
         (!draft.steps.includes("FULL") && !draft.steps.includes("INCREMENTAL")) ||
-        !draft.definition ||
-        (syncType === "OFFLINE" && (draft.definition.source?.type !== "jdbc" ||
-          draft.steps.includes("INCREMENTAL"))) ||
-        (syncType === "REALTIME" && (!["mysql", "postgres", "oceanbase"].includes(draft.definition.source?.type) ||
-          !draft.steps.includes("INCREMENTAL")))) return undefined;
+        !draft.definition?.source || !draft.definition.sink) return undefined;
+    const source = sourceProfile(draft.definition.source.type);
+    const syncType = draft.syncType ?? source.mode;
+    if (syncType !== source.mode ||
+        registeredConnectors.source(draft.sourceType, syncType)?.type !== source.type ||
+        registeredConnectors.sink(draft.targetType)?.type !== draft.definition.sink.type ||
+        !draft.definition.sink.type ||
+        (syncType === "REALTIME") !== draft.steps.includes("INCREMENTAL")) return undefined;
     return { ...draft, syncType } as NativeSyncDraft;
   } catch {
     return undefined;

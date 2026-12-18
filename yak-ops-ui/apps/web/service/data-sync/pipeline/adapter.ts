@@ -1,7 +1,7 @@
 import type { DataSyncParameters, DataSyncScope } from "../types";
 import type { PipelineDefinition } from "./types";
 import { object } from "./types.ts";
-import { isJdbcSourceDefinition, withDefaultCheckpointConfig } from "./builder.ts";
+import { isOfflineSourceDefinition, withDefaultCheckpointConfig } from "./builder.ts";
 import { validatePipelineDefinition } from "./validator.ts";
 
 /** Removes CDC-only settings from legacy JDBC task definitions. */
@@ -9,7 +9,7 @@ export function normalizePipelineDefinition(
   definition: PipelineDefinition,
 ): PipelineDefinition {
   const next = structuredClone(definition);
-  if (isJdbcSourceDefinition(next)) {
+  if (isOfflineSourceDefinition(next)) {
     delete next.pipeline["schema.change.behavior"];
     delete next.sink["exclude.schema.changes"];
   }

@@ -17,7 +17,7 @@ import { DataSourceSection } from "./data-source-section";
 import { TaskEditorFrame } from "./task-editor-frame";
 import { useTaskEditorController } from "./use-task-editor-controller";
 import type { TaskEditorProps } from "./editor-types";
-import { tablePathLabel } from "./table-catalog";
+import { tablePathLabel } from "./connectors/catalog/table-catalog";
 import { DatabaseExcludeTablesDialog } from "./database-exclude-tables-dialog";
 
 const ANCHORS = [
@@ -28,7 +28,7 @@ const ANCHORS = [
 
 export function DatabaseTaskEditor(props: TaskEditorProps) {
   const editor = useTaskEditorController(props, "DATABASE");
-  const offline = editor.definition.source.type === "jdbc";
+  const { offline } = editor;
   const [replaceTableList, setReplaceTableList] = useState(!editor.task && !editor.definition.source.tables);
   const [excludeDialogOpen, setExcludeDialogOpen] = useState(false);
   const excludedTablePaths = databaseExcludedTablePaths(editor.definition);

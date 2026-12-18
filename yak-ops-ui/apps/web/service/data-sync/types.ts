@@ -1,3 +1,4 @@
+import type { SourceType } from "./connectors/registry";
 import type { TaskInstanceRecord, TaskInstanceStatus } from "../task-execution/types";
 import type { DataSyncWorkflowInstance } from "./workflow";
 
@@ -208,7 +209,7 @@ export interface DataSyncPipelineDefinition {
 
 export type DataSyncOfflinePipelineDefinition =
   Omit<DataSyncPipelineDefinition, "source" | "sink" | "pipeline"> & {
-    source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: "jdbc" };
+    source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: SourceType<"OFFLINE"> };
     sink: Omit<DataSyncPipelineDefinition["sink"], "exclude.schema.changes"> & {
       "exclude.schema.changes"?: never;
     };
@@ -224,7 +225,7 @@ export type DataSyncOfflinePipelineDefinition =
 export type DataSyncRealtimePipelineDefinition =
   Omit<DataSyncPipelineDefinition, "source"> & {
     source: Omit<DataSyncPipelineDefinition["source"], "type"> & {
-      type: "mysql" | "postgres" | "oceanbase";
+      type: SourceType<"REALTIME">;
     };
   };
 

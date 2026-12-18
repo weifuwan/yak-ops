@@ -15,7 +15,7 @@ import {
   tableKey,
   tablePathLabel,
   type DataSyncTablePath,
-} from "./table-catalog";
+} from "./connectors/catalog/table-catalog";
 
 interface Props {
   dataSourceId: string;

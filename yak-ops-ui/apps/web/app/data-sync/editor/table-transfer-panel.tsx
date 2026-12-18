@@ -1,8 +1,8 @@
 import { Button, Input, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
-import type { DataSyncTablePath } from "./table-catalog";
-import { tableKey, tablePathLabel } from "./table-catalog";
+import type { DataSyncTablePath } from "./connectors/catalog/table-catalog";
+import { tableKey, tablePathLabel } from "./connectors/catalog/table-catalog";
 
 export function TableTransferPanel({
   title,

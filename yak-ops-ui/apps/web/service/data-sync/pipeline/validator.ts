@@ -1,3 +1,4 @@
+import { sourceProfile, sinkProfile } from "../connectors/registry.ts";
 import type { DataSyncScope, DataSyncSchemaChangeBehavior, DataSyncSchemaChangeEvent } from "../types";
 import type { PipelineDefinition } from "./types";
 import { object } from "./types.ts";
@@ -48,7 +49,6 @@ function rejectCredentials(value: unknown): void {
   }
 }
 
-/** Validates the enabled MySQL / PostgreSQL / OceanBase CDC and bounded JDBC Source profiles. */
 export function validatePipelineDefinition(
   definition: unknown,
   explicitScope?: DataSyncScope,
@@ -65,7 +65,7 @@ export function validatePipelineDefinition(
   validateConnectors(source, sink, pipeline);
   const tables = validateRoutes(definition as unknown as PipelineDefinition, explicitScope);
   validateTableOptions(definition, source, tables);
-  validateSchemaChanges(source.type === "jdbc", sink, pipeline);
+  validateSchemaChanges(sourceProfile(source.type).mode === "OFFLINE", sink, pipeline);
 }
 
 type Options = Record<string, unknown>;
@@ -131,30 +131,16 @@ function validateRuntime(pipeline: Options) {
 function validateConnectors(source: Options, sink: Options, pipeline: Options) {
   const startupMode = source["scan.startup.mode"];
   const runtimeMode = pipeline["execution.runtime-mode"];
-  const jdbcSource = source.type === "jdbc";
-  const postgresSource = source.type === "postgres";
-  const cdcSource = source.type === "mysql" || source.type === "oceanbase" || postgresSource;
-  const supportedStartupMode =
-    startupMode === "initial" || startupMode === "snapshot" || startupMode === "latest-offset";
-  const supportedRuntimeMode = jdbcSource
+  const profile = sourceProfile(source.type);
+  sinkProfile(sink.type);
+  const offline = profile.mode === "OFFLINE";
+  const supportedRuntimeMode = offline
     ? startupMode === undefined && runtimeMode === "BATCH"
     : (startupMode === "snapshot" && runtimeMode === "BATCH") ||
       ((startupMode === "initial" || startupMode === "latest-offset") &&
         runtimeMode === "STREAMING");
-  const supportedSink = sink.type === "jdbc" || sink.type === "doris";
-  if ((!cdcSource && !jdbcSource) || !supportedSink ||
-      !supportedRuntimeMode || (!jdbcSource && !supportedStartupMode)) {
-    throw new Error("MySQL / PostgreSQL / OceanBase CDC 或 JDBC BATCH Source → JDBC / Doris Sink 配置无效");
-  }
-  if (jdbcSource) {
-    for (const key of ["scan.fetch-size", "scan.split-size"] as const) {
-      const value = source[key];
-      if (value !== undefined &&
-          (typeof value !== "number" || !Number.isInteger(value) || value < 1)) {
-        throw new Error(key + " 必须是正整数");
-      }
-    }
-  }
+  if (!supportedRuntimeMode) throw new Error("来源连接器的启动模式与运行模式不匹配");
+  profile.validateOptions?.(source);
 
   for (const endpoint of [source, sink]) {
     const id = endpoint["datasource-id"];
@@ -167,20 +153,20 @@ function validateConnectors(source: Options, sink: Options, pipeline: Options) {
 
 function validateRoutes(definition: PipelineDefinition, explicitScope?: DataSyncScope) {
   const { source } = definition;
-  const postgresSource = source.type === "postgres";
-  const jdbcSource = source.type === "jdbc";
+  const profile = sourceProfile(source.type);
+  const offline = profile.mode === "OFFLINE";
   if (typeof source.tables !== "string") {
     throw new Error("请选择有效的来源表");
   }
   const tables = source.tables.split(",").map((item) => item.trim()).filter(Boolean);
   const sourceSet = new Set(tables);
   const databasePattern = tables.length === 1 ? databaseScope(tables[0]) : undefined;
-  if (databasePattern && postgresSource !== Boolean(databasePattern.schema || databasePattern.legacy)) {
+  if (databasePattern && (profile.schema === "required") !== Boolean(databasePattern.schema || databasePattern.legacy)) {
     throw new Error("来源表匹配规则与数据源类型不一致");
   }
   if (explicitScope) {
     const scopeMatches = explicitScope === "DATABASE"
-      ? (jdbcSource ? !databasePattern && tables.length > 0 : Boolean(databasePattern))
+      ? (offline ? !databasePattern && tables.length > 0 : Boolean(databasePattern))
       : explicitScope === "MULTI_TABLE"
         ? !databasePattern && tables.length >= 2
         : !databasePattern && tables.length === 1;
@@ -188,13 +174,13 @@ function validateRoutes(definition: PipelineDefinition, explicitScope?: DataSync
       throw new Error("同步范围与来源表清单不一致");
     }
   }
-  if (jdbcSource && databasePattern) {
-    throw new Error("JDBC Source V1 需要明确选择来源表，暂不支持整库模式");
+  if (offline && databasePattern) {
+    throw new Error("离线整库同步需要明确的来源表清单");
   }
   const excludedTablesValue = source["tables.exclude"];
   if (excludedTablesValue !== undefined) {
-    if (jdbcSource || !databasePattern) {
-      throw new Error("排除表仅支持 MySQL / PostgreSQL / OceanBase 实时整库同步");
+    if (offline || !databasePattern) {
+      throw new Error("排除表仅支持实时整库同步");
     }
     if (typeof excludedTablesValue !== "string" || !excludedTablesValue.trim()) {
       throw new Error("排除表配置无效");
@@ -248,7 +234,7 @@ function validateTableRoutes(definition: PipelineDefinition, tables: string[], s
     if (
       typeof routeTarget !== "string"
       || !TABLE_PATH.test(routeTarget)
-      || (definition.sink.type !== "jdbc" && routeTarget.split(".").length !== 2)
+      || (!sinkProfile(definition.sink.type).schemaPath && routeTarget.split(".").length !== 2)
     ) {
       throw new Error("请配置有效的目标表映射（database.table 或 database.schema.table）");
     }
@@ -289,8 +275,8 @@ function validateTableOptions(definition: Options, source: Options, sourceSet: S
   }
 
   const chunkKey = source["scan.incremental.snapshot.chunk.key-column"];
-  if (source.type === "jdbc" && chunkKey !== undefined) {
-    throw new Error("快照切分列是 MySQL / OceanBase CDC 专用配置，JDBC Source 使用自动主键分片");
+  if (chunkKey !== undefined && !sourceProfile(source.type).chunkKeyColumn) {
+    throw new Error("当前来源连接器不支持快照切分列");
   }
   if (chunkKey !== undefined) {
     if (typeof chunkKey !== "string" || !chunkKey.trim()) {
@@ -309,9 +295,9 @@ function validateTableOptions(definition: Options, source: Options, sourceSet: S
   }
 }
 
-function validateSchemaChanges(jdbcSource: boolean, sink: Options, pipeline: Options) {
+function validateSchemaChanges(offline: boolean, sink: Options, pipeline: Options) {
   const excludedSchemaChanges = sink["exclude.schema.changes"];
-  if (!jdbcSource && excludedSchemaChanges !== undefined &&
+  if (!offline && excludedSchemaChanges !== undefined &&
       (!Array.isArray(excludedSchemaChanges) ||
        excludedSchemaChanges.some((event) =>
          typeof event !== "string" ||
@@ -319,7 +305,7 @@ function validateSchemaChanges(jdbcSource: boolean, sink: Options, pipeline: Opt
     throw new Error("包含不支持的 Schema 变更类型");
   }
   const change = pipeline["schema.change.behavior"];
-  if (!jdbcSource && change !== undefined &&
+  if (!offline && change !== undefined &&
       (typeof change !== "string" ||
        !SCHEMA_CHANGE_BEHAVIORS.includes(change as DataSyncSchemaChangeBehavior))) {
     throw new Error("不支持的 Schema 变更策略");

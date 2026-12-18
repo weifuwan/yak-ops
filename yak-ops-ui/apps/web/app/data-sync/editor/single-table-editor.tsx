@@ -1,13 +1,7 @@
 import { scopePaths } from "../routes";
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
-import {
-  getDataSourceCatalogObject,
-  listDataSourceTableMetadata,
-} from "@/service/datasource";
-import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
   chunkKeyColumn,
   setPipelineChunkKeyColumn,
@@ -15,18 +9,16 @@ import {
   setPipelineSourceTable,
   setPipelineTargetTableName,
   setPipelineTransformValue,
-  sourceTables,
   targetTableName,
   transformValue,
 } from "@/service/data-sync/native-pipeline";
 import { DataSyncSearchableSelect } from "../components/searchable-select";
-import { catalogPath, tableKey } from "./table-catalog";
 import { ContentField, ContentSection } from "./content-layout";
 import { DataSourceSection } from "./data-source-section";
 import type { TaskEditorProps } from "./editor-types";
 import { FieldMappingSection } from "./field-mapping-section";
 import { TaskEditorFrame } from "./task-editor-frame";
-import { useCatalogOptions } from "./use-catalog-options";
+import { useSourceTables } from "./connectors/catalog/use-source-tables";
 import { useTaskEditorController } from "./use-task-editor-controller";
 
 const ANCHORS = [
@@ -40,94 +32,15 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const editor = useTaskEditorController(props, "SINGLE_TABLE");
   const [sourceTableSearch, setSourceTableSearch] = useState("");
   const [sourceTableKeyword, setSourceTableKeyword] = useState("");
-  const sourceSchema = editor.sourceDatasource?.schema;
-
-  const sources = sourceTables(editor.definition);
-  const postgresSource = normalizeDataSourceType(editor.sourceDatasource?.dbType) === "POSTGRE_SQL";
-  const selectedTableNames = useMemo(
-    () => sources.map((source) => source.table),
-    [editor.definition.source.tables],
-  );
-
-  const sourceCatalog = useCatalogOptions(
-    editor.sourceId,
-    editor.sourceDatasource?.database || "",
-    sourceTableKeyword,
-    1,
-    100,
-    Boolean(editor.sourceId),
-    editor.sourceDatasource?.dbType,
-    sourceSchema,
-  );
-
-  const selectedMetadataQuery = useQuery({
-    queryKey: [
-      "data-sync-selected-table-metadata",
-      editor.sourceId,
-      editor.sourceDatasource?.database,
-      sources.map((source) => [source.database, source.schema || "", source.table]),
-    ],
-    queryFn: async ({ signal }) => {
-      if (postgresSource) {
-        return Promise.all(sources.map(async (source) => {
-          const object = await getDataSourceCatalogObject(editor.sourceId, {
-            database: source.database,
-            schema: source.schema,
-            objectName: source.table,
-            objectType: "TABLE",
-          }, signal);
-          return {
-            database: source.database,
-            schema: source.schema,
-            name: source.table,
-            remarks: object.comment || undefined,
-            primaryKeys: object.primaryKeys || [],
-          };
-        }));
-      }
-      return listDataSourceTableMetadata(
-        editor.sourceId,
-        editor.sourceDatasource?.database || "",
-        selectedTableNames,
-        signal,
-      );
-    },
-    enabled: Boolean(
-      editor.sourceId &&
-        editor.sourceDatasource?.database &&
-        sources.length &&
-        (!postgresSource || sources.every((source) => source.schema)),
-    ),
+  const sourceCatalog = useSourceTables(editor, {
+    keyword: sourceTableKeyword, pageNo: 1, pageSize: 100, single: true,
   });
-
-  const sourceMetadata = new Map(
-    [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-      (table) => [postgresSource ? tableKey(catalogPath(table)) : table.name, table],
-    ),
-  );
-
-  const selectedSourceBase = sources[0];
-  const selectedSource = selectedSourceBase
-    ? {
-        ...selectedSourceBase,
-        primaryKeys: sourceMetadata.get(
-          postgresSource ? tableKey(selectedSourceBase) : selectedSourceBase.table,
-        )?.primaryKeys,
-      }
-    : undefined;
-
-  const sourceTableOptions = useMemo(() => {
-    const tables = new Map(
-      [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-        (table) => [postgresSource ? tableKey(catalogPath(table)) : table.name, table],
-      ),
-    );
-    return Array.from(tables.values()).map((table) => ({
-      value: postgresSource ? tableKey(catalogPath(table)) : table.name,
-      label: table.name,
-      searchText: [table.name, table.schema, table.remarks].filter(Boolean).join(" "),
-    }));
-  }, [sourceCatalog.tables, selectedMetadataQuery.data, postgresSource]);
+  const selectedSource = sourceCatalog.selectedTables[0];
+  const sourceTableOptions = Array.from(sourceCatalog.metadata, ([value, table]) => ({
+    value,
+    label: table.name,
+    searchText: [table.name, table.schema, table.remarks].filter(Boolean).join(" "),
+  }));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -147,11 +60,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const changeSourceTable = (tableValue: string) => {
     const database = editor.sourceDatasource?.database || "";
     if (!database) return;
-    const selected = sourceCatalog.tables.find((table) =>
-      postgresSource
-        ? tableKey(catalogPath(table)) === tableValue
-        : table.name === tableValue,
-    );
+    const selected = sourceCatalog.metadata.get(tableValue);
     if (!selected) return;
 
     let next = setPipelineSourceTable(editor.definition, {
@@ -167,16 +76,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     if (!selectedSource) {
       throw new Error("请选择来源表");
     }
-    if (
-      editor.definition.source.type !== "jdbc" &&
-      selectedSource.primaryKeys !== undefined &&
-      selectedSource.primaryKeys.length === 0 &&
-      !chunkKeyColumn(editor.definition, selectedSource)
-    ) {
-      throw new Error(
-        "来源表 " + selectedSource.table + " 无主键，请配置快照切分列",
-      );
-    }
+    sourceCatalog.validateChunkKeys();
   };
 
   return (
@@ -202,22 +102,21 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
       />
 
       <ContentSection id="source" title="来源表">
-        {postgresSource && (
+        {sourceCatalog.schemaAware && (
           <ContentField label="Schema">
-            <span>{selectedSource?.schema || sourceSchema || "未配置"}</span>
+            <span>{selectedSource?.schema || sourceCatalog.schema || "未配置"}</span>
           </ContentField>
         )}
         <ContentField label="表" required>
           <DataSyncSearchableSelect
             value={selectedSource
-              ? postgresSource ? tableKey(selectedSource) : selectedSource.table
+              ? sourceCatalog.identity(selectedSource)
               : null}
             options={sourceTableOptions}
             placeholder={editor.sourceId ? "请选择来源表" : "请先选择来源数据源"}
             searchPlaceholder="搜索表名"
             emptyText={sourceCatalog.loading ? "正在加载表..." : "没有匹配的表"}
-            disabled={!editor.sourceId || !editor.sourceDatasource?.database ||
-              (postgresSource && !sourceSchema)}
+            disabled={!sourceCatalog.enabled}
             refreshing={sourceCatalog.loading}
             onRefresh={sourceCatalog.refresh}
             onSearchChange={setSourceTableSearch}
@@ -225,18 +124,10 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
           />
         </ContentField>
 
-        {sourceCatalog.error || selectedMetadataQuery.isError ? (
+        {sourceCatalog.error ? (
           <Alert>
-            {sourceCatalog.error ||
-              (selectedMetadataQuery.isError ? "来源表元数据加载失败" : "")}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                sourceCatalog.refresh();
-                void selectedMetadataQuery.refetch();
-              }}
-            >
+            {sourceCatalog.error}
+            <Button variant="secondary" size="sm" onClick={sourceCatalog.refresh}>
               刷新
             </Button>
           </Alert>
@@ -244,7 +135,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
 
         {selectedSource ? (
           <>
-{editor.definition.source.type !== "jdbc" ? (
+            {editor.sourceConnector.chunkKeyColumn ? (
               <ContentField label="快照切分列">
                 <Input
                   size="small"
@@ -266,12 +157,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
                   }
                 />
               </ContentField>
-            ) : (
-              <div className="text-xs text-[var(--yak-components-muted-text)]">
-                JDBC Source 使用自身的 Split 策略，无需配置 MySQL CDC 快照切分列。
-              </div>
-            )}
-
+            ) : null}
 
             <ContentField label="数据过滤" wide>
               <Input

@@ -2,11 +2,13 @@ import { scopeLabels } from "../routes";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@yak-ops/yak-ui";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { getDataSyncCapabilities, type DataSyncScope } from "@/service/data-sync";
+import { sourceProfile } from "@/service/data-sync/connectors/registry";
+import { useConnectors } from "./connectors/use-connectors";
+import type { DataSyncScope } from "@/service/data-sync";
 import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
   clearNativeDraft,
@@ -73,49 +75,33 @@ export function useTaskEditorController(
   const [error, setError] = useState("");
   const { dataSources, dataSourcesLoading, dataSourcesError, loadDataSources } =
     useEditorDataSources(connections);
-  const capabilitiesQuery = useQuery({
-    queryKey: ["data-sync-capabilities", currentUser?.id],
-    queryFn: getDataSyncCapabilities,
-    enabled: Boolean(currentUser?.id),
-  });
+  const { registry, query: capabilitiesQuery } = useConnectors();
 
   const definition = authored.definition;
   const steps = useMemo(() => pipelineSteps(definition), [definition]);
   const hasFull = steps.includes("FULL");
   const hasIncremental = steps.includes("INCREMENTAL");
   const scopeLabel = scopeLabels[scope];
-  const modeLabel = definition.source.type === "jdbc"
+  const sourceConnector = sourceProfile(definition.source.type);
+  const offline = sourceConnector.mode === "OFFLINE";
+  const modeLabel = offline
     ? "一次性全量"
     : hasFull && hasIncremental ? "全量 + 增量" : hasFull ? "全量" : "增量";
-  const sourceLabel = definition.source.type === "jdbc"
-    ? "JDBC 离线"
-    : definition.source.type === "postgres"
-      ? "PostgreSQL CDC"
-      : "MySQL CDC";
-  const syncPlan = `${sourceLabel} · ${scopeLabel} · ${modeLabel}`;
+  const syncPlan = `${sourceConnector.label} · ${scopeLabel} · ${modeLabel}`;
 
   const sourceId = definition.source["datasource-id"];
   const sinkId = definition.sink["datasource-id"];
   const sourceDatasource = dataSources.find((item) => item.id === sourceId);
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
 
-  const sourceType = sourceDatasource?.dbType || initialDraft?.sourceType || "MYSQL";
-  const sinkType = sinkDatasource?.dbType || initialDraft?.targetType || "MYSQL";
-  const supportedSourceTypes = (definition.source.type === "jdbc"
-    ? capabilitiesQuery.data?.offlineSourceTypes ?? []
-    : capabilitiesQuery.data?.realtimeSourceTypes ?? []).map(normalizeDataSourceType);
-  const supportedSinkTypes = (capabilitiesQuery.data?.sinkTypes ?? []).map(normalizeDataSourceType);
-  const normalizedSourceType = normalizeDataSourceType(sourceType);
-  const sourceDataSources = dataSources.filter((item) => {
-    const dataSourceType = normalizeDataSourceType(item.dbType);
-    return supportedSourceTypes.includes(dataSourceType) &&
-      dataSourceType === normalizedSourceType;
-  });
-  const normalizedSinkType = normalizeDataSourceType(sinkType);
-  const targetDataSources = dataSources.filter((item) => {
-    const dataSourceType = normalizeDataSourceType(item.dbType);
-    return supportedSinkTypes.includes(dataSourceType) && dataSourceType === normalizedSinkType;
-  });
+  const sourceType = normalizeDataSourceType(sourceDatasource?.dbType || initialDraft?.sourceType);
+  const sinkType = normalizeDataSourceType(sinkDatasource?.dbType || initialDraft?.targetType);
+  const sourceSupported = registry.source(sourceType, sourceConnector.mode)?.type === sourceConnector.type;
+  const sinkSupported = registry.sink(sinkType)?.type === definition.sink.type;
+  const sourceDataSources = dataSources.filter((item) =>
+    sourceSupported && normalizeDataSourceType(item.dbType) === sourceType);
+  const targetDataSources = dataSources.filter((item) =>
+    sinkSupported && normalizeDataSourceType(item.dbType) === sinkType);
   const refreshDataSources = () => {
     void loadDataSources();
     void capabilitiesQuery.refetch();
@@ -141,7 +127,7 @@ export function useTaskEditorController(
       targetType: sinkType,
       scope,
       steps,
-      syncType: authored.definition.source.type === "jdbc" ? "OFFLINE" : "REALTIME",
+      syncType: sourceConnector.mode,
       definition: authored.definition,
     });
   }, [
@@ -152,6 +138,7 @@ export function useTaskEditorController(
     sourceType,
     sinkType,
     scope,
+    sourceConnector.mode,
     steps,
   ]);
 
@@ -164,7 +151,7 @@ export function useTaskEditorController(
   const changeSource = (id: string) => {
     const source = dataSources.find((item) => item.id === id);
     const next = setPipelineDatasource(definition, "source", id, source?.dbType);
-    if (scope !== "DATABASE" || next.source.type === "jdbc" || !source || !endpointNamespace(source)) {
+    if (scope !== "DATABASE" || offline || !source || !endpointNamespace(source)) {
       edit(next);
       return;
     }
@@ -199,6 +186,9 @@ export function useTaskEditorController(
     setPropertiesOpen((current) => (current === false ? undefined : current));
 
   const validate = (validateMode: EditorValidator) => {
+    if (!sourceSupported || !sinkSupported) {
+      throw new Error("当前环境不支持所选来源或目标连接器，请检查数据源和连接器能力");
+    }
     validateMode();
     validatePipelineDefinition(definition, scope);
   };
@@ -249,12 +239,6 @@ export function useTaskEditorController(
     if (!authored.name.trim()) {
       setError("请输入任务名称");
       openProperties();
-      return;
-    }
-    const supportedSourceType = supportedSourceTypes.includes(normalizedSourceType);
-    const supportedSinkType = supportedSinkTypes.includes(normalizeDataSourceType(sinkType));
-    if (!supportedSourceType || !supportedSinkType) {
-      setError("当前 Runtime 未安装所选数据源对应的同步 Connector，请检查连接器能力");
       return;
     }
     try {
@@ -325,6 +309,8 @@ export function useTaskEditorController(
     definition,
     steps,
     syncPlan,
+    sourceConnector,
+    offline,
     sourceId,
     sinkId,
     sourceDatasource,
@@ -336,8 +322,8 @@ export function useTaskEditorController(
     dataSources,
     dataSourcesLoading: dataSourcesLoading || capabilitiesQuery.isPending,
     dataSourcesError: dataSourcesError || (capabilitiesQuery.isError ? "同步连接器能力加载失败，请重试" : "")
-      || (sourceDatasource?.database && !endpointNamespace(sourceDatasource) ? "请在来源数据源中配置 PostgreSQL Schema" : "")
-      || (sinkDatasource?.database && !endpointNamespace(sinkDatasource) ? "请在目标数据源中配置 PostgreSQL Schema" : ""),
+      || (sourceDatasource?.database && !endpointNamespace(sourceDatasource) ? "请在来源数据源中配置 Schema" : "")
+      || (sinkDatasource?.database && !endpointNamespace(sinkDatasource) ? "请在目标数据源中配置 Schema" : ""),
     changeSource,
     changeSink,
     loadDataSources: refreshDataSources,

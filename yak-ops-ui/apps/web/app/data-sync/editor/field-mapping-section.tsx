@@ -4,12 +4,7 @@ import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
-import {
-  listDataSourceCatalogChildren,
-  listDataSourceCatalogColumns,
-  listDataSourceColumns,
-  pageDataSourceTables,
-} from "@/service/datasource";
+import { listColumns, pageTables } from "./connectors/catalog/catalog";
 import {
   fieldProjection,
   mappedSourcePrimaryKeys,
@@ -74,18 +69,7 @@ export function FieldMappingSection({
       source.schema,
       source.table,
     ],
-    queryFn: ({ signal }) => source.schema
-      ? listDataSourceCatalogColumns(sourceDataSourceId, {
-          database: source.database,
-          schema: source.schema,
-          objectName: source.table,
-          objectType: "TABLE",
-        }, signal)
-      : listDataSourceColumns(
-          sourceDataSourceId,
-          { database: source.database, table: source.table },
-          signal,
-        ),
+    queryFn: ({ signal }) => listColumns(sourceDataSourceId, source, signal),
     enabled: ready,
     retry: false,
   });
@@ -100,34 +84,13 @@ export function FieldMappingSection({
       targetCatalogSchema,
       targetTable,
     ],
-    queryFn: async ({ signal }) => {
-      if (targetCatalogSchema) {
-        const page = await listDataSourceCatalogChildren(targetDataSourceId, {
-          nodeType: "TABLE_GROUP",
-          database: targetCatalogDatabase,
-          schema: targetCatalogSchema,
-          keyword: targetTable,
-          pageNo: 1,
-          pageSize: 100,
-        }, signal);
-        return {
-          items: page.items
-            .filter((item) => item.nodeType === "TABLE")
-            .map((item) => ({ name: item.name })),
-          total: page.total,
-        };
-      }
-      return pageDataSourceTables(
-        targetDataSourceId,
-        {
-          database: targetCatalogDatabase,
-          keyword: targetTable,
-          offset: 0,
-          limit: 100,
-        },
-        signal,
-      );
-    },
+    queryFn: ({ signal }) => pageTables(targetDataSourceId, {
+      database: targetCatalogDatabase,
+      schema: targetCatalogSchema,
+      keyword: targetTable,
+      pageNo: 1,
+      pageSize: 100,
+    }, signal),
     enabled: ready,
     retry: false,
   });
@@ -146,18 +109,11 @@ export function FieldMappingSection({
       targetCatalogSchema,
       targetTable,
     ],
-    queryFn: ({ signal }) => targetCatalogSchema
-      ? listDataSourceCatalogColumns(targetDataSourceId, {
-          database: targetCatalogDatabase,
-          schema: targetCatalogSchema,
-          objectName: targetTable,
-          objectType: "TABLE",
-        }, signal)
-      : listDataSourceColumns(
-          targetDataSourceId,
-          { database: targetCatalogDatabase, table: targetTable },
-          signal,
-        ),
+    queryFn: ({ signal }) => listColumns(targetDataSourceId, {
+      database: targetCatalogDatabase,
+      schema: targetCatalogSchema,
+      table: targetTable,
+    }, signal),
     enabled: ready && targetTableQuery.isSuccess && targetExists,
     retry: false,
   });

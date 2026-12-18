@@ -1,12 +1,13 @@
+import { defaultSink, defaultSource, sourceProfile } from "../connectors/registry.ts";
 import type { DataSyncScope, DataSyncStep, DataSyncType } from "../types";
 import type { PipelineDefinition, PipelineSourceConnector, PipelineStartupMode } from "./types";
 import { object } from "./types.ts";
 import { databaseScope, sourcePaths } from "./route.ts";
 
-export function isJdbcSourceDefinition(
+export function isOfflineSourceDefinition(
   definition: PipelineDefinition,
 ): boolean {
-  return definition.source.type === "jdbc";
+  return sourceProfile(definition.source.type).mode === "OFFLINE";
 }
 
 function startupModeFromSteps(steps: readonly DataSyncStep[]): PipelineStartupMode {
@@ -19,7 +20,7 @@ function startupModeFromSteps(steps: readonly DataSyncStep[]): PipelineStartupMo
 }
 
 export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
-  if (definition.source.type === "jdbc") return ["SCHEMA", "FULL"];
+  if (isOfflineSourceDefinition(definition)) return ["SCHEMA", "FULL"];
   const mode = definition.source["scan.startup.mode"];
   if (mode === "snapshot") return ["SCHEMA", "FULL"];
   if (mode === "latest-offset") return ["SCHEMA", "INCREMENTAL"];
@@ -47,11 +48,12 @@ export function setPipelineSteps(
 ): PipelineDefinition {
   const next = structuredClone(definition);
   const connector = sourceConnector || next.source.type;
-  if (connector === "jdbc") {
+  const profile = sourceProfile(connector);
+  if (profile.mode === "OFFLINE") {
     if (!steps.includes("FULL") || steps.includes("INCREMENTAL")) {
-      throw new Error("JDBC Source V1 仅支持全量离线同步");
+      throw new Error("离线来源仅支持全量同步");
     }
-    next.source.type = "jdbc";
+    next.source.type = connector;
     delete next.source["tables.exclude"];
     delete next.source["scan.startup.mode"];
     next.pipeline["execution.runtime-mode"] = "BATCH";
@@ -60,9 +62,6 @@ export function setPipelineSteps(
     return withDefaultCheckpointConfig(next);
   }
   const startupMode = startupModeFromSteps(steps);
-  if (connector !== "mysql" && connector !== "postgres" && connector !== "oceanbase") {
-    throw new Error("不支持的实时 Source Connector");
-  }
   next.source.type = connector;
   next.source["scan.startup.mode"] = startupMode;
   next.pipeline["execution.runtime-mode"] =
@@ -123,21 +122,21 @@ export function createPipelineDefinition(
   steps: readonly DataSyncStep[] = ["SCHEMA", "FULL", "INCREMENTAL"],
   sourceConnector?: PipelineSourceConnector,
 ): PipelineDefinition {
-  const connector = sourceConnector || (steps.includes("INCREMENTAL") ? "mysql" : "jdbc");
-  if (connector === "jdbc") {
+  const connector = sourceConnector ?? defaultSource[steps.includes("INCREMENTAL") ? "REALTIME" : "OFFLINE"];
+  const profile = sourceProfile(connector);
+  if (profile.mode === "OFFLINE") {
     if (!steps.includes("FULL") || steps.includes("INCREMENTAL")) {
-      throw new Error("JDBC Source V1 仅支持全量离线同步");
+      throw new Error("离线来源仅支持全量同步");
     }
     return {
       source: {
-        type: "jdbc",
+        type: connector,
         "datasource-id": "",
         tables: "",
-        "scan.fetch-size": 1000,
-        "scan.split-size": 100000,
+        ...profile.defaults,
       },
       sink: {
-        type: "jdbc",
+        type: defaultSink,
         "datasource-id": "",
       },
       route: [],
@@ -156,7 +155,7 @@ export function createPipelineDefinition(
       "scan.startup.mode": startupMode,
     },
     sink: {
-      type: "jdbc",
+      type: defaultSink,
       "datasource-id": "",
       "exclude.schema.changes": ["drop.column", "truncate.table", "drop.table"],
     },

@@ -1,3 +1,4 @@
+import { sourceProfile, sinkProfile } from "../connectors/registry.ts";
 import type { PipelineDefinition, PipelineTable, PipelineTableMapping } from "./types";
 import { endpointNamespace, type SyncEndpoint } from "./connector.ts";
 
@@ -21,10 +22,9 @@ function parseTablePath(value: unknown): PipelineTable | undefined {
 }
 
 export function sourceTablePathForConnector(value: string, connector: string): boolean {
-  const parts = value.split(".");
-  if (connector === "postgres") return parts.length === 3 && TABLE_PATH.test(value);
-  if (connector === "mysql" || connector === "oceanbase") return parts.length === 2 && TABLE_PATH.test(value);
-  return (parts.length === 2 || parts.length === 3) && TABLE_PATH.test(value);
+  const { schema } = sourceProfile(connector);
+  return TABLE_PATH.test(value) && (schema === "optional" ||
+    value.split(".").length === (schema === "required" ? 3 : 2));
 }
 
 export function sourcePaths(definition: PipelineDefinition): string[] {
@@ -88,12 +88,12 @@ export function pipelineDatabaseRoute(definition: PipelineDefinition) {
   if (scope.legacy) {
     if (rule["source-table"] !== scope.database + ".(.*).(.*)" || rule["replace-symbol"] !== undefined) return undefined;
     const match = /^([A-Za-z0-9_$-]+)([_.])\$1\.\$2$/.exec(target);
-    if (!match || (match[2] === "." && sink.type !== "jdbc")) return undefined;
+    if (!match || (match[2] === "." && !sinkProfile(sink.type).schemaPath)) return undefined;
     return { sourceDatabase: scope.database, targetDatabase: match[1], schemaAware: true };
   }
   if (rule["source-table"] !== source.tables || rule["replace-symbol"] !== "<>") return undefined;
   const match = /^([A-Za-z0-9_$-]+)(?:\.([A-Za-z0-9_$-]+))?\.<>$/.exec(target);
-  if (!match || (match[2] && sink.type !== "jdbc")) return undefined;
+  if (!match || (match[2] && !sinkProfile(sink.type).schemaPath)) return undefined;
   return { sourceDatabase: scope.database, targetDatabase: match[1] };
 }
 
@@ -127,7 +127,7 @@ export function databaseExcludedTablePaths(definition: PipelineDefinition): stri
 
 export function validateExclusions(pattern: string, connector: string, paths: string[]) {
   const scope = databaseScope(pattern);
-  if (!scope || connector === "jdbc") throw new Error("排除表仅支持实时整库同步");
+  if (!scope || sourceProfile(connector).mode === "OFFLINE") throw new Error("排除表仅支持实时整库同步");
   if (new Set(paths).size !== paths.length || paths.some((path) =>
     !sourceTablePathForConnector(path, connector) || !path.startsWith(scope.namespace + ".")
   )) throw new Error("排除表必须是当前同步范围内不重复的表");

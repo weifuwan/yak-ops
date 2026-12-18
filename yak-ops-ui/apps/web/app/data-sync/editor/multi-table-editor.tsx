@@ -1,26 +1,18 @@
 import { scopePaths } from "../routes";
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
 import {
-  getDataSourceCatalogObject,
-  listDataSourceTableMetadata,
-} from "@/service/datasource";
-import { normalizeDataSourceType } from "@/app/datasource/constants";
-import {
   addPipelineSourceTables,
-  chunkKeyColumn,
-  sourceTables,
 } from "@/service/data-sync/native-pipeline";
-import { catalogPath, tableKey } from "./table-catalog";
+import { catalogPath, tableKey } from "./connectors/catalog/table-catalog";
 import { ContentSection } from "./content-layout";
 import { DataSourceSection } from "./data-source-section";
 import type { TaskEditorProps } from "./editor-types";
 import { MultiTableMapping } from "./multi-table-mapping";
 import { TableTransferPanel } from "./table-transfer-panel";
 import { TaskEditorFrame } from "./task-editor-frame";
-import { useCatalogOptions } from "./use-catalog-options";
+import { useSourceTables } from "./connectors/catalog/use-source-tables";
 import { useTaskEditorController } from "./use-task-editor-controller";
 
 const ANCHORS = [
@@ -37,75 +29,11 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
   const [sourcePageNo, setSourcePageNo] = useState(1);
   const [sourcePageSize, setSourcePageSize] = useState(100);
   const [sourceChecked, setSourceChecked] = useState<string[]>([]);
-  const sourceSchema = editor.sourceDatasource?.schema;
-
-  const sources = sourceTables(editor.definition);
-  const postgresSource = normalizeDataSourceType(editor.sourceDatasource?.dbType) === "POSTGRE_SQL";
-  const sourceCatalog = useCatalogOptions(
-    editor.sourceId,
-    editor.sourceDatasource?.database || "",
-    sourceTableKeyword,
-    sourcePageNo,
-    sourcePageSize,
-    Boolean(editor.sourceId),
-    editor.sourceDatasource?.dbType,
-    sourceSchema,
-  );
-
-  const selectedTableNames = useMemo(
-    () => sources.map((source) => source.table).sort(),
-    [editor.definition.source.tables],
-  );
-
-  const selectedMetadataQuery = useQuery({
-    queryKey: [
-      "data-sync-selected-table-metadata",
-      editor.sourceId,
-      editor.sourceDatasource?.database,
-      sources.map((source) => [source.database, source.schema || "", source.table]).sort(),
-    ],
-    queryFn: async ({ signal }) => {
-      if (postgresSource) {
-        return Promise.all(sources.map(async (source) => {
-          const object = await getDataSourceCatalogObject(editor.sourceId, {
-            database: source.database,
-            schema: source.schema,
-            objectName: source.table,
-            objectType: "TABLE",
-          }, signal);
-          return {
-            database: source.database,
-            schema: source.schema,
-            name: source.table,
-            primaryKeys: object.primaryKeys || [],
-          };
-        }));
-      }
-      return listDataSourceTableMetadata(
-        editor.sourceId,
-        editor.sourceDatasource?.database || "",
-        selectedTableNames,
-        signal,
-      );
-    },
-    enabled: Boolean(
-      editor.sourceId &&
-        editor.sourceDatasource?.database &&
-        sources.length &&
-        (!postgresSource || sources.every((source) => source.schema)),
-    ),
+  const sourceCatalog = useSourceTables(editor, {
+    keyword: sourceTableKeyword, pageNo: sourcePageNo, pageSize: sourcePageSize,
   });
-
-  const sourceMetadata = new Map(
-    [...sourceCatalog.tables, ...(selectedMetadataQuery.data ?? [])].map(
-      (table) => [tableKey(catalogPath(table)), table],
-    ),
-  );
   const catalogTables = sourceCatalog.tables.map(catalogPath);
-  const selectedTables = sources.map((source) => ({
-    ...source,
-    primaryKeys: sourceMetadata.get(tableKey(source))?.primaryKeys,
-  }));
+  const { selectedTables } = sourceCatalog;
   const selectedTableKeys = new Set(selectedTables.map(tableKey));
 
   useEffect(() => {
@@ -164,18 +92,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       throw new Error("多表同步至少选择两张来源表");
     }
 
-    for (const table of selectedTables) {
-      if (
-        editor.definition.source.type !== "jdbc" &&
-        table.primaryKeys !== undefined &&
-        table.primaryKeys.length === 0 &&
-        !chunkKeyColumn(editor.definition, table)
-      ) {
-        throw new Error(
-          "来源表 " + table.table + " 无主键，请配置快照切分列",
-        );
-      }
-    }
+    sourceCatalog.validateChunkKeys();
   };
 
   return (
@@ -201,8 +118,8 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       />
 
       <ContentSection id="source" title="来源表">
-        {postgresSource && (
-          <div className="mb-3 text-sm">来源 Schema　{sourceSchema || "未配置"}</div>
+        {sourceCatalog.schemaAware && (
+          <div className="mb-3 text-sm">来源 Schema　{sourceCatalog.schema || "未配置"}</div>
         )}
         <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <TableTransferPanel
@@ -242,13 +159,9 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
           />
         </div>
 
-        {sourceCatalog.error ||
-        selectedMetadataQuery.isError ||
-        catalogError ? (
+        {sourceCatalog.error || catalogError ? (
           <Alert>
-            {sourceCatalog.error ||
-              (selectedMetadataQuery.isError ? "主键元数据加载失败" : "") ||
-              catalogError}
+            {sourceCatalog.error || catalogError}
             <Button
               variant="secondary"
               size="sm"
@@ -263,7 +176,8 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       <MultiTableMapping
         definition={editor.definition}
         sources={selectedTables}
-          sink={editor.sinkDatasource}
+        showChunkKey={editor.sourceConnector.chunkKeyColumn}
+        sink={editor.sinkDatasource}
         onChange={edit}
       />
     </TaskEditorFrame>

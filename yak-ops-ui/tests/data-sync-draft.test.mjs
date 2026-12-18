@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { fromBackendDataSource, normalizeBackendType, toBackendType } from "../apps/web/service/datasource/adapter.ts";
 
+import { connectorRegistry } from "../apps/web/service/data-sync/connectors/registry.ts";
 import {
   readNativeDraft,
   writeNativeDraft,
@@ -98,6 +99,22 @@ test("selects source and sink connectors using canonical datasource types", () =
   assert.equal(sourceConnectorForDataSourceType("ORACLE"), "jdbc");
   assert.equal(sinkConnectorForDataSourceType("MYSQL"), "jdbc");
   assert.equal(sinkConnectorForDataSourceType("DORIS"), "doris");
+});
+
+test("resolves connectors by direction and mode without falling back to JDBC", () => {
+  const registry = connectorRegistry({
+    realtimeSourceTypes: ["POSTGRESQL", "OCEANBASE", "UNKNOWN"],
+    offlineSourceTypes: ["POSTGRESQL"],
+    sinkTypes: ["DORIS", "UNKNOWN"],
+  });
+  assert.equal(registry.source("POSTGRE_SQL", "OFFLINE").type, "jdbc");
+  assert.equal(registry.source("POSTGRE_SQL", "REALTIME").chunkKeyColumn, false);
+  assert.equal(registry.source("OCEANBASE", "REALTIME").chunkKeyColumn, true);
+  assert.equal(registry.source("MYSQL", "REALTIME"), undefined);
+  assert.equal(registry.sink("POSTGRESQL"), undefined);
+  assert.equal(registry.sink("DORIS").type, "doris");
+  assert.equal(registry.source("UNKNOWN", "REALTIME"), undefined);
+  assert.throws(() => sinkConnectorForDataSourceType("UNKNOWN"));
 });
 
 test("keeps offline JDBC definitions free of CDC schema-evolution settings", () => {

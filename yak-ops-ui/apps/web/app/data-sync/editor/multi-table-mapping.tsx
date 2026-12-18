@@ -12,22 +12,23 @@ import {
   type PipelineDefinition,
   type PipelineTable,
 } from "@/service/data-sync/native-pipeline";
-import { tablePathLabel, type DataSyncTablePath } from "./table-catalog";
+import { tablePathLabel, type DataSyncTablePath } from "./connectors/catalog/table-catalog";
 import { ContentSection } from "./content-layout";
 
 export function MultiTableMapping({
   definition,
   sources,
+  showChunkKey,
   sink,
   onChange,
 }: {
   definition: PipelineDefinition;
+  showChunkKey: boolean;
   sources: Array<PipelineTable & Pick<DataSyncTablePath, "primaryKeys">>;
   sink?: SyncEndpoint;
   onChange: (definition: PipelineDefinition) => void;
 }) {
-  const jdbcSource = definition.source.type === "jdbc";
-  const gridColumns = jdbcSource
+  const gridColumns = !showChunkKey
     ? "grid-cols-[220px_180px_180px_220px_220px_72px]"
     : "grid-cols-[220px_180px_180px_180px_220px_220px_72px]";
 
@@ -45,7 +46,7 @@ export function MultiTableMapping({
               <div className="px-3 py-2">来源表</div>
               <div className="px-3 py-2">目标表</div>
               <div className="px-3 py-2">目标同步主键</div>
-              {!jdbcSource ? <div className="px-3 py-2">快照切分列</div> : null}
+              {showChunkKey ? <div className="px-3 py-2">快照切分列</div> : null}
               <div className="px-3 py-2">字段映射</div>
               <div className="px-3 py-2">数据过滤</div>
               <div className="px-3 py-2 text-center">操作</div>
@@ -118,7 +119,7 @@ export function MultiTableMapping({
                     />
                   </div>
 
-{!jdbcSource ? (
+                  {showChunkKey ? (
                     <div className="px-3 py-2">
                       <Input
                         size="small"

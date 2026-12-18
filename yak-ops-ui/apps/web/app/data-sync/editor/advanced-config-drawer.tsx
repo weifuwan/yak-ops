@@ -25,7 +25,7 @@ import { CircleHelp } from "lucide-react";
 import {
   SCHEMA_CHANGE_BEHAVIORS,
   SCHEMA_CHANGE_EVENTS,
-  isJdbcSourceDefinition,
+  isOfflineSourceDefinition,
   type PipelineDefinition,
 } from "@/service/data-sync/native-pipeline";
 import type {
@@ -142,7 +142,7 @@ export function AdvancedConfigDrawer({
     onDirtyChange(false);
   }, [open]);
 
-  const offline = isJdbcSourceDefinition(form);
+  const offline = isOfflineSourceDefinition(form);
 
   useEffect(() => {
     if (offline && mainTab === "ddl") {

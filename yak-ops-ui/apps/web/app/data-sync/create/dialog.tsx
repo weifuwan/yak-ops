@@ -1,6 +1,6 @@
 import { scopePaths, scopeLabels } from "../routes";
 import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
-import { useQuery } from "@tanstack/react-query";
+import { useConnectors } from "../editor/connectors/use-connectors";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { COMMON_DB_OPTIONS, normalizeDataSourceType } from "@/app/datasource/constants";
@@ -9,12 +9,9 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   createPipelineDefinition,
   setPipelineSinkConnector,
-  sinkConnectorForDataSourceType,
-  sourceConnectorForDataSourceType,
   setPipelineSteps,
 } from "@/service/data-sync/native-pipeline";
 import {
-  getDataSyncCapabilities,
   type DataSyncScope,
   type DataSyncStep,
   type DataSyncType,
@@ -40,12 +37,10 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
   const key = nativeDraftKey(currentUser!.id);
   const previous = useRef(readNativeDraft(key));
-  const initialSyncType: DataSyncType =
-    previous.current?.syncType ||
-    (previous.current?.definition.source.type === "jdbc" ? "OFFLINE" : "REALTIME");
+  const initialSyncType = previous.current?.syncType ?? "REALTIME";
   const [syncType, setSyncType] = useState<DataSyncType>(initialSyncType);
-  const [sourceType, setSourceType] = useState(previous.current?.sourceType || "MYSQL");
-  const [targetType, setTargetType] = useState(previous.current?.targetType || "MYSQL");
+  const [sourceType, setSourceType] = useState(normalizeDataSourceType(previous.current?.sourceType));
+  const [targetType, setTargetType] = useState(normalizeDataSourceType(previous.current?.targetType));
   const [scope, setScope] = useState<DataSyncScope>(previous.current?.scope || "DATABASE");
   const [steps, setSteps] = useState<DataSyncStep[]>(
     previous.current?.steps ||
@@ -55,44 +50,25 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   );
   const [name, setName] = useState(previous.current?.name || "");
   const navigate = useNavigate();
-  const capabilitiesQuery = useQuery({
-    queryKey: ["data-sync-capabilities", currentUser?.id],
-    queryFn: getDataSyncCapabilities,
-    enabled: Boolean(currentUser?.id),
+  const { query: capabilitiesQuery, registry } = useConnectors();
+  const sourceOptions = COMMON_DB_OPTIONS_WITH_ICONS.flatMap((option) => {
+    const profile = registry.source(option.value, syncType);
+    return profile ? [{ ...option, label: profile.databaseLabel ?? option.label }] : [];
   });
+  const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) => registry.sink(option.value));
+  const source = registry.source(sourceType, syncType);
+  const sink = registry.sink(targetType);
+  const supported = Boolean(source && sink);
+  const ready = supported && (syncType === "OFFLINE"
+    ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
+    : steps.includes("INCREMENTAL"));
 
-  const capabilities = capabilitiesQuery.data;
-  const allowedSourceTypes = syncType === "REALTIME"
-    ? capabilities?.realtimeSourceTypes ?? []
-    : capabilities?.offlineSourceTypes ?? [];
-  const normalizedSourceTypes = allowedSourceTypes.map(normalizeDataSourceType);
-  const allowedSourceTypesKey = normalizedSourceTypes.join("|");
-  const normalizedSinkTypes = (capabilities?.sinkTypes ?? []).map(normalizeDataSourceType);
-  const sourceOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    normalizedSourceTypes.includes(option.value),
-  ).map((option) => option.value === "OCEANBASE"
-    ? { ...option, label: "OceanBase (MySQL)" }
-    : option);
-  const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
-    normalizedSinkTypes.includes(option.value),
-  );
-  const supported = Boolean(
-    capabilities &&
-      normalizedSourceTypes.includes(normalizeDataSourceType(sourceType)) &&
-      normalizedSinkTypes.includes(normalizeDataSourceType(targetType)),
-  );
-  const ready = supported && (
-    syncType === "OFFLINE"
-      ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
-      : steps.includes("INCREMENTAL")
-  );
-
+  const firstSource = sourceOptions[0]?.value;
+  const firstTarget = targetOptions[0]?.value;
   useEffect(() => {
-    const sourceTypes = allowedSourceTypesKey.split("|").filter(Boolean);
-    if (sourceTypes.length && !sourceTypes.includes(sourceType)) {
-      setSourceType(sourceTypes[0]);
-    }
-  }, [allowedSourceTypesKey, sourceType]);
+    if (!source && firstSource) setSourceType(firstSource);
+    if (!sink && firstTarget) setTargetType(firstTarget);
+  }, [source, sink, firstSource, firstTarget]);
 
   const changeSyncType = (value: DataSyncType) => {
     setSyncType(value);
@@ -108,10 +84,8 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   };
 
   const next = () => {
-    if (!ready || !name.trim()) return;
-    const connector = syncType === "REALTIME"
-      ? sourceConnectorForDataSourceType(sourceType)
-      : "jdbc";
+    if (!ready || !name.trim() || !source || !sink) return;
+    const connector = source.type;
     const canReuse = Boolean(
       previous.current &&
       previous.current.syncType === syncType &&
@@ -124,7 +98,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       : createPipelineDefinition(steps, connector);
     const definition = setPipelineSinkConnector(
       baseDefinition,
-      sinkConnectorForDataSourceType(targetType),
+      sink.type,
     );
     const draft: NativeSyncDraft = {
       name: name.trim(),
