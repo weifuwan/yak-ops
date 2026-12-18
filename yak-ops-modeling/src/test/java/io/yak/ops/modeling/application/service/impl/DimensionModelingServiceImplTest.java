@@ -38,6 +38,7 @@ import io.yak.ops.dao.repository.modeling.VersionManagementDao;
 import io.yak.ops.modeling.api.dto.dimension.DimensionTableDTO;
 import io.yak.ops.modeling.api.dto.dimension.DimensionTableFieldDTO;
 import io.yak.ops.modeling.api.vo.dimension.DimensionTableVO;
+import io.yak.ops.modeling.api.vo.dimension.DimensionTableFieldVO;
 import io.yak.ops.modeling.api.vo.dwlayer.DwLayerVO;
 import io.yak.ops.modeling.application.service.DimensionTreeBuilder;
 import io.yak.ops.modeling.application.service.DwLayerService;
@@ -129,7 +130,7 @@ class DimensionModelingServiceImplTest {
         when(versionManagementDao.queryOne(any())).thenReturn(version);
         DimensionTableFieldDTO field = indicatorField();
         field.setOrdinal(0);
-        var result = service.createField("table-id", field);
+        DimensionTableFieldVO result = service.createField("table-id", field);
         assertEquals("indicator-id", result.getIndicatorId());
         assertEquals("DERIVATIVE", result.getIndicatorType());
         assertEquals(2, result.getIndicatorVersion());
