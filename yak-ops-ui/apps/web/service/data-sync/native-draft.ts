@@ -15,7 +15,8 @@ export interface NativeSyncDraft {
 
 const PREFIX = "yak.data-sync.native-draft:";
 
-export const nativeDraftKey = (userId: string) => PREFIX + encodeURIComponent(userId);
+export const nativeDraftKey = (userId: string, projectId: string) =>
+  PREFIX + encodeURIComponent(userId) + ":" + encodeURIComponent(projectId);
 
 export function readNativeDraft(key: string): NativeSyncDraft | undefined {
   try {

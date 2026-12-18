@@ -5,10 +5,10 @@ import {
   databaseScope,
   setPipelineDatabaseExcludedTables,
 } from "@/service/data-sync/native-pipeline";
-import type { TaskEditorController } from "../../use-task-editor-controller";
+import type { EditorSession } from "../../core/use-editor-session";
 import { DatabaseExcludeTablesDialog } from "./database-exclude-tables-dialog";
 
-export function RealtimeDatabase({ editor }: { editor: TaskEditorController }) {
+export function RealtimeDatabase({ editor }: { editor: EditorSession }) {
   const [excludeDialogOpen, setExcludeDialogOpen] = useState(false);
   const excludedTablePaths = databaseExcludedTablePaths(editor.definition);
   const scope = databaseScope(editor.definition.source.tables);

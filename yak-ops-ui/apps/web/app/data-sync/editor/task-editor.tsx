@@ -2,7 +2,7 @@ import { pipelineScope } from "@/service/data-sync/native-pipeline";
 import { DatabaseTaskEditor } from "./scopes/database";
 import { MultiTableTaskEditor } from "./scopes/multi-table";
 import { SingleTableTaskEditor } from "./scopes/single-table";
-import type { TaskEditorProps } from "./editor-types";
+import type { TaskEditorProps } from "./core/editor-types";
 
 export function TaskEditor(props: TaskEditorProps) {
   const definition = props.initialDefinition || props.initialDraft!.definition;

@@ -3,8 +3,8 @@ import { OfflineDatabase } from "./offline-database";
 import { RealtimeDatabase } from "./realtime-database";
 import { ContentSection } from "../../layout/content-layout";
 import { TaskEditorFrame } from "../../layout/task-editor-frame";
-import { useTaskEditorController } from "../../use-task-editor-controller";
-import type { TaskEditorProps } from "../../editor-types";
+import { useEditorSession } from "../../core/use-editor-session";
+import type { TaskEditorProps } from "../../core/editor-types";
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
   { id: "source", label: "同步范围" },
@@ -12,7 +12,7 @@ const ANCHORS = [
 ];
 
 export function DatabaseTaskEditor(props: TaskEditorProps) {
-  const editor = useTaskEditorController(props, "DATABASE");
+  const editor = useEditorSession(props, "DATABASE");
   const offline = editor.mode.database === "fixed";
   const source = editor.sourceDatasource;
   const scope = databaseScope(editor.definition.source.tables);

@@ -60,10 +60,18 @@ function createRegistry(capabilities?: DataSyncCapabilities) {
   };
   const targets = indexByDatabase(sinks, capabilities?.sinkTypes);
   return {
-    source: (db: string, mode: DataSyncType): ReturnType<typeof sourceProfile> | undefined =>
-      byMode[mode].get(toBackendType(db)),
-    sink: (db: string): ReturnType<typeof sinkProfile> | undefined =>
-      targets.get(toBackendType(db)),
+    source(
+      db: string,
+      mode: DataSyncType,
+      type?: string,
+    ): ReturnType<typeof sourceProfile> | undefined {
+      const match = byMode[mode].get(toBackendType(db));
+      return !type || match?.type === type ? match : undefined;
+    },
+    sink(db: string, type?: string): ReturnType<typeof sinkProfile> | undefined {
+      const match = targets.get(toBackendType(db));
+      return !type || match?.type === type ? match : undefined;
+    },
   };
 }
 

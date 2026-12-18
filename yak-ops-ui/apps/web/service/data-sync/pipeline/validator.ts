@@ -49,21 +49,41 @@ function rejectCredentials(value: unknown): void {
   }
 }
 
+export function assertReadableDefinition(value: unknown): asserts value is PipelineDefinition {
+  if (
+    !object(value) ||
+    !object(value.source) ||
+    !object(value.sink) ||
+    !object(value.pipeline) ||
+    !Array.isArray(value.route) ||
+    !value.route.every(
+      (item) =>
+        object(item) &&
+        typeof item["source-table"] === "string" &&
+        typeof item["sink-table"] === "string",
+    ) ||
+    typeof value.source.tables !== "string" ||
+    typeof value.source.type !== "string" ||
+    typeof value.sink.type !== "string" ||
+    typeof value.source["datasource-id"] !== "string" ||
+    typeof value.sink["datasource-id"] !== "string" ||
+    (value.transform !== undefined &&
+      (!Array.isArray(value.transform) || !value.transform.every(object)))
+  ) {
+    throw new Error("无效的 Pipeline 配置结构");
+  }
+  rejectCredentials(value);
+}
+
 export function validatePipelineDefinition(
   definition: unknown,
   explicitScope?: DataSyncScope,
 ): asserts definition is PipelineDefinition {
-  if (!object(definition) || !object(definition.source) ||
-      !object(definition.sink) || !object(definition.pipeline) ||
-      !Array.isArray(definition.route)) {
-    throw new Error("无效的 Pipeline 配置结构");
-  }
-
-  rejectCredentials(definition);
+  assertReadableDefinition(definition);
   const { source, sink, pipeline } = definition;
   validateRuntime(pipeline);
   validateConnectors(source, sink, pipeline);
-  const tables = validateRoutes(definition as unknown as PipelineDefinition, explicitScope);
+  const tables = validateRoutes(definition, explicitScope);
   validateTableOptions(definition, source, tables);
   validateSchemaChanges(sourceProfile(source.type).mode === "OFFLINE", sink, pipeline);
 }
@@ -246,7 +266,7 @@ function validateTableRoutes(definition: PipelineDefinition, tables: string[], s
   }
 }
 
-function validateTableOptions(definition: Options, source: Options, sourceSet: Set<string>) {
+function validateTableOptions(definition: PipelineDefinition, source: Options, sourceSet: Set<string>) {
   if (definition.transform !== undefined) {
     if (!Array.isArray(definition.transform)) {
       throw new Error("Transform 配置无效");

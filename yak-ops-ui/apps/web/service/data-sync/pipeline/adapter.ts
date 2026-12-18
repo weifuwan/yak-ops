@@ -1,8 +1,8 @@
 import type { DataSyncParameters, DataSyncScope } from "../types";
 import type { PipelineDefinition } from "./types";
 import { object } from "./types.ts";
-import { isOfflineSourceDefinition, withDefaultCheckpointConfig } from "./builder.ts";
-import { validatePipelineDefinition } from "./validator.ts";
+import { isOfflineSourceDefinition, pipelineSteps, withDefaultCheckpointConfig } from "./builder.ts";
+import { assertReadableDefinition } from "./validator.ts";
 
 /** Removes CDC-only settings from legacy JDBC task definitions. */
 export function normalizePipelineDefinition(
@@ -20,16 +20,15 @@ export function readPipelineDefinition(parameters: unknown): PipelineDefinition 
   if (!object(parameters) || !object(parameters.definition)) {
     throw new Error("缺少 Flink CDC Pipeline definition");
   }
-  const definition = normalizePipelineDefinition(
-    parameters.definition as unknown as PipelineDefinition,
-  );
+  assertReadableDefinition(parameters.definition);
+  const definition = normalizePipelineDefinition(parameters.definition);
   const rawScope = parameters.scope;
   const validScopes = ["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"];
   if (rawScope !== undefined && !validScopes.includes(String(rawScope))) {
     throw new Error("同步范围配置无效");
   }
   withDefaultCheckpointConfig(definition);
-  validatePipelineDefinition(definition, rawScope as DataSyncScope | undefined);
+  pipelineSteps(definition);
   return definition;
 }
 
@@ -38,7 +37,6 @@ export function pipelineParameters(
   scope: DataSyncScope,
 ): DataSyncParameters {
   const normalized = normalizePipelineDefinition(definition);
-  validatePipelineDefinition(normalized, scope);
   return { scope, definition: normalized };
 }
 

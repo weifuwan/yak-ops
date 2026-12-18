@@ -40,16 +40,16 @@ export function DataSyncTaskEditorPage() {
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   if (!currentUser || !currentWorkspace) return <TaskEditorSkeleton />;
-  const key = nativeDraftKey(currentUser.id);
+  const key = nativeDraftKey(currentUser.id, currentWorkspace.id);
   if (id)
     return (
-      <ExistingTask key={currentWorkspace.id + ":" + id} id={id} projectId={currentWorkspace.id} />
+      <ExistingTask key={key + ":" + id} id={id} projectId={currentWorkspace.id} />
     );
   const draft = readNativeDraft(key);
   if (!draft) return <Navigate replace to="/data-sync?create=1" />;
   const path = scopePaths[draft.scope];
   if (pathname !== path) return <Navigate replace to={path} />;
-  return <TaskEditor key={currentWorkspace.id + key + path} initialDraft={draft} />;
+  return <TaskEditor key={key + path} initialDraft={draft} />;
 }
 
 function ExistingTask({ id, projectId }: { id: string; projectId: string }) {

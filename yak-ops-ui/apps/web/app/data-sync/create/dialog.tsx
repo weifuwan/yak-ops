@@ -1,3 +1,4 @@
+import { useWorkspace } from "@/hooks/use-workspace";
 import { modes } from "../editor/modes";
 import { scopePaths, scopeLabels } from "../routes";
 import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
@@ -36,7 +37,8 @@ type RealtimeStrategy = "FULL_INCREMENTAL" | "INCREMENTAL_ONLY";
 
 export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const { currentUser } = useAuth();
-  const key = nativeDraftKey(currentUser!.id);
+  const { currentWorkspace } = useWorkspace();
+  const key = nativeDraftKey(currentUser!.id, currentWorkspace!.id);
   const previous = useRef(readNativeDraft(key));
   const initialSyncType = previous.current?.syncType ?? "REALTIME";
   const [syncType, setSyncType] = useState<DataSyncType>(initialSyncType);

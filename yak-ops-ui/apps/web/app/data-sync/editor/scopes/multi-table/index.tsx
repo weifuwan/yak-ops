@@ -6,12 +6,12 @@ import {
 } from "@/service/data-sync/native-pipeline";
 import { catalogPath, tableKey } from "../../connectors/catalog/table-catalog";
 import { ContentSection } from "../../layout/content-layout";
-import type { TaskEditorProps } from "../../editor-types";
+import type { TaskEditorProps } from "../../core/editor-types";
 import { MultiTableMapping } from "./multi-table-mapping";
 import { TableTransferPanel } from "./table-transfer-panel";
 import { TaskEditorFrame } from "../../layout/task-editor-frame";
 import { useSourceTables } from "../../connectors/catalog/use-source-tables";
-import { useTaskEditorController } from "../../use-task-editor-controller";
+import { useEditorSession } from "../../core/use-editor-session";
 
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
@@ -20,7 +20,7 @@ const ANCHORS = [
 ];
 
 export function MultiTableTaskEditor(props: TaskEditorProps) {
-  const editor = useTaskEditorController(props, "MULTI_TABLE");
+  const editor = useEditorSession(props, "MULTI_TABLE");
   const [catalogError, setCatalogError] = useState("");
   const [sourceTableFilter, setSourceTableFilter] = useState("");
   const [sourceTableKeyword, setSourceTableKeyword] = useState("");

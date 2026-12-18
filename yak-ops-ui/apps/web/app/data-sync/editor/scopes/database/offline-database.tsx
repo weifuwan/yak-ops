@@ -9,9 +9,9 @@ import {
   setPipelineDatabaseTables,
   sourceTables,
 } from "@/service/data-sync/native-pipeline";
-import type { TaskEditorController } from "../../use-task-editor-controller";
+import type { EditorSession } from "../../core/use-editor-session";
 import { tableKey, tablePathLabel } from "../../connectors/catalog/table-catalog";
-export function OfflineDatabase({ editor }: { editor: TaskEditorController }) {
+export function OfflineDatabase({ editor }: { editor: EditorSession }) {
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const source = editor.sourceDatasource;

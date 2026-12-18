@@ -9,7 +9,7 @@ import { AdvancedConfigDrawer } from "../advanced/drawer";
 import { EditorFooter, EditorHeader } from "./editor-footer";
 import { PropertiesDrawer } from "../components/properties-drawer";
 import { YamlPreview } from "../components/yaml-preview";
-import type { TaskEditorController } from "../use-task-editor-controller";
+import type { EditorSession } from "../core/use-editor-session";
 
 export function TaskEditorFrame({
   editor,
@@ -18,7 +18,7 @@ export function TaskEditorFrame({
   validate,
   onSourceChange,
 }: {
-  editor: TaskEditorController;
+  editor: EditorSession;
   anchorItems: EditorAnchorItem[];
   children: ReactNode;
   validate: () => void;
@@ -86,9 +86,9 @@ export function TaskEditorFrame({
         locked={editor.locked}
         saving={editor.saving}
         previewing={editor.previewing}
-        onSave={() => void editor.save(false, validate)}
-        onPreview={() => void editor.preview(validate)}
-        onPublish={() => void editor.save(true, validate)}
+        onSave={() => void editor.submit("save", validate)}
+        onPreview={() => void editor.submit("preview", validate)}
+        onPublish={() => void editor.submit("publish", validate)}
       />
 
       {editor.previewYaml !== undefined ? (

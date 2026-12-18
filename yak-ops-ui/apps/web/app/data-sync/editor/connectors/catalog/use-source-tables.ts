@@ -3,12 +3,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { usesSchema } from "@/service/data-sync/connectors/catalog";
 import { sourceTables, chunkKeyColumn } from "@/service/data-sync/native-pipeline";
-import type { useTaskEditorController } from "../../use-task-editor-controller";
+import type { useEditorSession } from "../../core/use-editor-session";
 import { pageTables, selectedMetadata } from "./catalog";
 import { catalogPath, tableKey, type DataSyncTablePath } from "./table-catalog";
 
 type Editor = Pick<
-  ReturnType<typeof useTaskEditorController>,
+  ReturnType<typeof useEditorSession>,
   "sourceId" | "sourceDatasource" | "sourceConnector" | "definition"
 >;
 

@@ -13,11 +13,11 @@ import {
 } from "@/service/data-sync/native-pipeline";
 import { DataSyncSearchableSelect } from "../../../components/searchable-select";
 import { ContentField, ContentSection } from "../../layout/content-layout";
-import type { TaskEditorProps } from "../../editor-types";
+import type { TaskEditorProps } from "../../core/editor-types";
 import { FieldMappingSection } from "../../mapping/field-mapping-section";
 import { TaskEditorFrame } from "../../layout/task-editor-frame";
 import { useSourceTables } from "../../connectors/catalog/use-source-tables";
-import { useTaskEditorController } from "../../use-task-editor-controller";
+import { useEditorSession } from "../../core/use-editor-session";
 
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
@@ -27,7 +27,7 @@ const ANCHORS = [
 ];
 
 export function SingleTableTaskEditor(props: TaskEditorProps) {
-  const editor = useTaskEditorController(props, "SINGLE_TABLE");
+  const editor = useEditorSession(props, "SINGLE_TABLE");
   const [sourceTableSearch, setSourceTableSearch] = useState("");
   const [sourceTableKeyword, setSourceTableKeyword] = useState("");
   const sourceCatalog = useSourceTables(editor, {
