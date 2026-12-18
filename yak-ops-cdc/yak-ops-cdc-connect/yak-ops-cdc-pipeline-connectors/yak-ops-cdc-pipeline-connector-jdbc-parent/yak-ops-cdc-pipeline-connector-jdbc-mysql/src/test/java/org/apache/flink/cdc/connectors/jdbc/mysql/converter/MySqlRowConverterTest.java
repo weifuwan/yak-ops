@@ -52,7 +52,7 @@ class MySqlRowConverterTest {
                                 RowKind.INSERT,
                                 TableId.tableId("db", "events"),
                                 schema,
-                                value));
+                                new Object[] {value}));
 
         assertEquals(1, parameters.size());
         assertEquals(
