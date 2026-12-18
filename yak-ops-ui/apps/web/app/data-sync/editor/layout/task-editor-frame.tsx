@@ -1,26 +1,28 @@
+import { scopePaths } from "../../routes";
+import { DataSourceSection } from "../connectors/data-source-section";
 import type { ReactNode } from "react";
 import { Alert, Button, Modal } from "@yak-ops/yak-ui";
 import { useNavigate } from "react-router-dom";
 
 import { EditorAnchorStepper, type EditorAnchorItem } from "./anchor-stepper";
-import { AdvancedConfigDrawer } from "./advanced-config-drawer";
+import { AdvancedConfigDrawer } from "../advanced-config-drawer";
 import { EditorFooter, EditorHeader } from "./editor-footer";
-import { PropertiesDrawer } from "./properties-drawer";
-import { YamlPreview } from "./yaml-preview";
-import type { TaskEditorController } from "./use-task-editor-controller";
+import { PropertiesDrawer } from "../components/properties-drawer";
+import { YamlPreview } from "../components/yaml-preview";
+import type { TaskEditorController } from "../use-task-editor-controller";
 
 export function TaskEditorFrame({
   editor,
   anchorItems,
   children,
-  onSave,
-  onPreview,
+  validate,
+  onSourceChange,
 }: {
   editor: TaskEditorController;
   anchorItems: EditorAnchorItem[];
   children: ReactNode;
-  onSave: (publish: boolean) => void;
-  onPreview: () => void;
+  validate: () => void;
+  onSourceChange: (id: string) => void;
 }) {
   const navigate = useNavigate();
 
@@ -36,9 +38,7 @@ export function TaskEditorFrame({
       <div className="flex min-h-0 flex-1 gap-4 px-4">
         <main className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto pb-6 pt-4">
           {editor.executionLocked ? (
-            <Alert>
-              {editor.executionLockMessage || "任务正在执行，暂不可编辑"}
-            </Alert>
+            <Alert>{editor.executionLockMessage || "任务正在执行，暂不可编辑"}</Alert>
           ) : null}
           {editor.task?.status === "ONLINE" ? (
             <Alert>请先下线任务，再修改或重新发布配置。</Alert>
@@ -51,16 +51,27 @@ export function TaskEditorFrame({
           {editor.dataSourcesError ? (
             <Alert>
               {editor.dataSourcesError}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={editor.loadDataSources}
-              >
+              <Button variant="secondary" size="sm" onClick={editor.loadDataSources}>
                 重试
               </Button>
             </Alert>
           ) : null}
           <fieldset disabled={editor.locked} className="min-w-0 space-y-3">
+            <DataSourceSection
+              id={editor.task?.id}
+              newTaskPath={scopePaths[editor.scope]}
+              sourceType={editor.sourceType}
+              targetType={editor.sinkType}
+              sourceDataSources={editor.sourceDataSources}
+              targetDataSources={editor.targetDataSources}
+              sourceDataSourceId={editor.sourceId}
+              targetDataSourceId={editor.sinkId}
+              loading={editor.dataSourcesLoading}
+              onRefresh={editor.loadDataSources}
+              onSourceChange={onSourceChange}
+              onTargetChange={editor.changeSink}
+            />
+
             {children}
           </fieldset>
         </main>
@@ -75,9 +86,9 @@ export function TaskEditorFrame({
         locked={editor.locked}
         saving={editor.saving}
         previewing={editor.previewing}
-        onSave={() => onSave(false)}
-        onPreview={onPreview}
-        onPublish={() => onSave(true)}
+        onSave={() => void editor.save(false, validate)}
+        onPreview={() => void editor.preview(validate)}
+        onPublish={() => void editor.save(true, validate)}
       />
 
       {editor.previewYaml !== undefined ? (
@@ -89,11 +100,7 @@ export function TaskEditorFrame({
           onClose={() => editor.setPreviewYaml(undefined)}
           footer={
             <div className="flex items-center justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void editor.copyPreviewYaml()}
-              >
+              <Button variant="secondary" size="sm" onClick={() => void editor.copyPreviewYaml()}>
                 复制
               </Button>
               <Button

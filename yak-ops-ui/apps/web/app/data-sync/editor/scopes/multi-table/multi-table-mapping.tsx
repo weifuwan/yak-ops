@@ -12,8 +12,8 @@ import {
   type PipelineDefinition,
   type PipelineTable,
 } from "@/service/data-sync/native-pipeline";
-import { tablePathLabel, type DataSyncTablePath } from "./connectors/catalog/table-catalog";
-import { ContentSection } from "./content-layout";
+import { tablePathLabel, type DataSyncTablePath } from "../../connectors/catalog/table-catalog";
+import { ContentSection } from "../../layout/content-layout";
 
 export function MultiTableMapping({
   definition,

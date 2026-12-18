@@ -1,3 +1,4 @@
+import { modes } from "./modes";
 import { scopeLabels } from "../routes";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@yak-ops/yak-ui";
@@ -32,7 +33,7 @@ import {
 } from "@/service/data-sync/native-definition";
 import { pipelineFingerprint } from "@/service/data-sync/versions";
 import { copyTextToClipboard } from "@/utils/clipboard";
-import { useEditorDataSources } from "./use-editor-data-sources";
+import { useEditorDataSources } from "./connectors/use-editor-data-sources";
 import type { AuthoredTask, EditorValidator, TaskEditorProps } from "./editor-types";
 
 export function useTaskEditorController(
@@ -79,15 +80,9 @@ export function useTaskEditorController(
 
   const definition = authored.definition;
   const steps = useMemo(() => pipelineSteps(definition), [definition]);
-  const hasFull = steps.includes("FULL");
-  const hasIncremental = steps.includes("INCREMENTAL");
-  const scopeLabel = scopeLabels[scope];
   const sourceConnector = sourceProfile(definition.source.type);
-  const offline = sourceConnector.mode === "OFFLINE";
-  const modeLabel = offline
-    ? "一次性全量"
-    : hasFull && hasIncremental ? "全量 + 增量" : hasFull ? "全量" : "增量";
-  const syncPlan = `${sourceConnector.label} · ${scopeLabel} · ${modeLabel}`;
+  const mode = modes[sourceConnector.mode];
+  const syncPlan = [sourceConnector.label, scopeLabels[scope], mode.strategyLabel(steps)].join(" · ");
 
   const sourceId = definition.source["datasource-id"];
   const sinkId = definition.sink["datasource-id"];
@@ -151,7 +146,7 @@ export function useTaskEditorController(
   const changeSource = (id: string) => {
     const source = dataSources.find((item) => item.id === id);
     const next = setPipelineDatasource(definition, "source", id, source?.dbType);
-    if (scope !== "DATABASE" || offline || !source || !endpointNamespace(source)) {
+    if (scope !== "DATABASE" || mode.database === "fixed" || !source || !endpointNamespace(source)) {
       edit(next);
       return;
     }
@@ -310,7 +305,8 @@ export function useTaskEditorController(
     steps,
     syncPlan,
     sourceConnector,
-    offline,
+    mode,
+    scope,
     sourceId,
     sinkId,
     sourceDatasource,

@@ -32,7 +32,7 @@ import type {
   DataSyncSchemaChangeBehavior,
   DataSyncSchemaChangeEvent,
 } from "@/service/data-sync";
-import { EditorDrawer } from "./editor-drawer";
+import { EditorDrawer } from "./layout/editor-drawer";
 import { ConnectorParameterEditor } from "./connector-parameter-editor";
 
 type MainTab = "parameters" | "ddl" | "engine";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Field, FieldError, FieldLabel, Input, Textarea } from "@yak-ops/yak-ui";
-import { EditorDrawer } from "./editor-drawer";
+import { EditorDrawer } from "../layout/editor-drawer";
 
 export interface TaskProperties {
   name: string;

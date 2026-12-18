@@ -1,4 +1,3 @@
-import { scopePaths } from "../routes";
 import { useEffect, useState } from "react";
 import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
@@ -12,14 +11,13 @@ import {
   targetTableName,
   transformValue,
 } from "@/service/data-sync/native-pipeline";
-import { DataSyncSearchableSelect } from "../components/searchable-select";
-import { ContentField, ContentSection } from "./content-layout";
-import { DataSourceSection } from "./data-source-section";
-import type { TaskEditorProps } from "./editor-types";
-import { FieldMappingSection } from "./field-mapping-section";
-import { TaskEditorFrame } from "./task-editor-frame";
-import { useSourceTables } from "./connectors/catalog/use-source-tables";
-import { useTaskEditorController } from "./use-task-editor-controller";
+import { DataSyncSearchableSelect } from "../../../components/searchable-select";
+import { ContentField, ContentSection } from "../../layout/content-layout";
+import type { TaskEditorProps } from "../../editor-types";
+import { FieldMappingSection } from "../../mapping/field-mapping-section";
+import { TaskEditorFrame } from "../../layout/task-editor-frame";
+import { useSourceTables } from "../../connectors/catalog/use-source-tables";
+import { useTaskEditorController } from "../../use-task-editor-controller";
 
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
@@ -83,24 +81,9 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     <TaskEditorFrame
       editor={editor}
       anchorItems={ANCHORS}
-      onSave={(publish) => void editor.save(publish, validateSingleTable)}
-      onPreview={() => void editor.preview(validateSingleTable)}
+      onSourceChange={changeSource}
+      validate={validateSingleTable}
     >
-      <DataSourceSection
-        id={editor.task?.id}
-        newTaskPath={scopePaths.SINGLE_TABLE}
-        sourceType={editor.sourceType}
-        targetType={editor.sinkType}
-        sourceDataSources={editor.sourceDataSources}
-        targetDataSources={editor.targetDataSources}
-        sourceDataSourceId={editor.sourceId}
-        targetDataSourceId={editor.sinkId}
-        loading={editor.dataSourcesLoading}
-        onRefresh={editor.loadDataSources}
-        onSourceChange={changeSource}
-        onTargetChange={editor.changeSink}
-      />
-
       <ContentSection id="source" title="来源表">
         {sourceCatalog.schemaAware && (
           <ContentField label="Schema">

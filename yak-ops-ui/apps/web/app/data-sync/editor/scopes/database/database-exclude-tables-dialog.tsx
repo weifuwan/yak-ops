@@ -1,13 +1,8 @@
+import { useAuth } from "@/hooks/use-auth";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Alert,
-  Button,
-  Input,
-  Modal,
-  Table,
-  type TableColumns,
-} from "@yak-ops/yak-ui";
+import { Alert, Button, Input, Modal, Table, type TableColumns } from "@yak-ops/yak-ui";
 
 import { listAllDataSourceTables } from "@/service/datasource";
 import {
@@ -15,7 +10,7 @@ import {
   tableKey,
   tablePathLabel,
   type DataSyncTablePath,
-} from "./connectors/catalog/table-catalog";
+} from "../../connectors/catalog/table-catalog";
 
 interface Props {
   dataSourceId: string;
@@ -48,25 +43,29 @@ export function DatabaseExcludeTablesDialog({
   const [pageSize, setPageSize] = useState(100);
   const [checked, setChecked] = useState(() => excludedPaths.map(pathKey));
 
+  const { currentUser } = useAuth();
+  const { currentWorkspace } = useWorkspace();
   const query = useQuery({
-    queryKey: ["data-sync-database-exclude-catalog", dataSourceId, database, schema],
+    queryKey: [
+      "data-sync-database-exclude-catalog",
+      currentUser?.id,
+      currentWorkspace?.id,
+      dataSourceId,
+      database,
+      schema,
+    ],
     queryFn: ({ signal }) => listAllDataSourceTables(dataSourceId, database, signal, 200, schema),
   });
 
-  const tables = useMemo(
-    () => (query.data ?? []).map(catalogPath),
-    [query.data],
-  );
+  const tables = useMemo(() => (query.data ?? []).map(catalogPath), [query.data]);
   const filteredTables = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase();
     if (!normalized) return tables;
-    return tables.filter((table) =>
-      tablePathLabel(table).toLocaleLowerCase().includes(normalized),
-    );
+    return tables.filter((table) => tablePathLabel(table).toLocaleLowerCase().includes(normalized));
   }, [tables, keyword]);
   const pageTables = filteredTables.slice((pageNo - 1) * pageSize, pageNo * pageSize);
-  const allTablesExcluded = tables.length > 0 &&
-    tables.every((table) => checked.includes(tableKey(table)));
+  const allTablesExcluded =
+    tables.length > 0 && tables.every((table) => checked.includes(tableKey(table)));
 
   const columns: TableColumns<DataSyncTablePath> = [
     {
@@ -136,9 +135,7 @@ export function DatabaseExcludeTablesDialog({
             </div>
           </Alert>
         ) : null}
-        {allTablesExcluded ? (
-          <Alert>至少保留一张需要同步的数据表。</Alert>
-        ) : null}
+        {allTablesExcluded ? <Alert>至少保留一张需要同步的数据表。</Alert> : null}
         <Table<DataSyncTablePath>
           columns={columns}
           dataSource={pageTables}

@@ -4,7 +4,7 @@ import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { listColumns, pageTables } from "./connectors/catalog/catalog";
+import { listColumns, pageTables } from "../connectors/catalog/catalog";
 import {
   fieldProjection,
   mappedSourcePrimaryKeys,
@@ -19,7 +19,7 @@ import {
   type PipelineDefinition,
   type PipelineTable,
 } from "@/service/data-sync/native-pipeline";
-import { ContentField, ContentSection } from "./content-layout";
+import { ContentField, ContentSection } from "../layout/content-layout";
 import { FieldMappingCanvas } from "./field-mapping-canvas";
 
 interface Props {

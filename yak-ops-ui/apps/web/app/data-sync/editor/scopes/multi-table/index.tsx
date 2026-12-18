@@ -1,19 +1,17 @@
-import { scopePaths } from "../routes";
 import { useEffect, useState } from "react";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
 import {
   addPipelineSourceTables,
 } from "@/service/data-sync/native-pipeline";
-import { catalogPath, tableKey } from "./connectors/catalog/table-catalog";
-import { ContentSection } from "./content-layout";
-import { DataSourceSection } from "./data-source-section";
-import type { TaskEditorProps } from "./editor-types";
+import { catalogPath, tableKey } from "../../connectors/catalog/table-catalog";
+import { ContentSection } from "../../layout/content-layout";
+import type { TaskEditorProps } from "../../editor-types";
 import { MultiTableMapping } from "./multi-table-mapping";
 import { TableTransferPanel } from "./table-transfer-panel";
-import { TaskEditorFrame } from "./task-editor-frame";
-import { useSourceTables } from "./connectors/catalog/use-source-tables";
-import { useTaskEditorController } from "./use-task-editor-controller";
+import { TaskEditorFrame } from "../../layout/task-editor-frame";
+import { useSourceTables } from "../../connectors/catalog/use-source-tables";
+import { useTaskEditorController } from "../../use-task-editor-controller";
 
 const ANCHORS = [
   { id: "datasource", label: "数据源" },
@@ -99,24 +97,9 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     <TaskEditorFrame
       editor={editor}
       anchorItems={ANCHORS}
-      onSave={(publish) => void editor.save(publish, validateMultiTable)}
-      onPreview={() => void editor.preview(validateMultiTable)}
+      onSourceChange={changeSource}
+      validate={validateMultiTable}
     >
-      <DataSourceSection
-        id={editor.task?.id}
-        newTaskPath={scopePaths.MULTI_TABLE}
-        sourceType={editor.sourceType}
-        targetType={editor.sinkType}
-        sourceDataSources={editor.sourceDataSources}
-        targetDataSources={editor.targetDataSources}
-        sourceDataSourceId={editor.sourceId}
-        targetDataSourceId={editor.sinkId}
-        loading={editor.dataSourcesLoading}
-        onRefresh={editor.loadDataSources}
-        onSourceChange={changeSource}
-        onTargetChange={editor.changeSink}
-      />
-
       <ContentSection id="source" title="来源表">
         {sourceCatalog.schemaAware && (
           <div className="mb-3 text-sm">来源 Schema　{sourceCatalog.schema || "未配置"}</div>

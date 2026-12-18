@@ -1,4 +1,4 @@
-import { ContentSection } from "./content-layout";
+import { ContentSection } from "../layout/content-layout";
 import { useNavigate } from "react-router-dom";
 import { DataSourceEndpointCard } from "./data-source-endpoint-card";
 import type { DataSourceRecord } from "@/service/datasource";

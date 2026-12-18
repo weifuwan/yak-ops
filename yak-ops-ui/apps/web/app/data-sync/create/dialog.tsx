@@ -1,3 +1,4 @@
+import { modes } from "../editor/modes";
 import { scopePaths, scopeLabels } from "../routes";
 import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
 import { useConnectors } from "../editor/connectors/use-connectors";
@@ -43,10 +44,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const [targetType, setTargetType] = useState(normalizeDataSourceType(previous.current?.targetType));
   const [scope, setScope] = useState<DataSyncScope>(previous.current?.scope || "DATABASE");
   const [steps, setSteps] = useState<DataSyncStep[]>(
-    previous.current?.steps ||
-      (initialSyncType === "OFFLINE"
-        ? ["SCHEMA", "FULL"]
-        : ["SCHEMA", "FULL", "INCREMENTAL"]),
+    previous.current?.steps ?? modes[initialSyncType].defaultSteps(),
   );
   const [name, setName] = useState(previous.current?.name || "");
   const navigate = useNavigate();
@@ -72,9 +70,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
 
   const changeSyncType = (value: DataSyncType) => {
     setSyncType(value);
-    setSteps(value === "OFFLINE"
-      ? ["SCHEMA", "FULL"]
-      : ["SCHEMA", "FULL", "INCREMENTAL"]);
+    setSteps(modes[value].defaultSteps());
   };
 
   const changeRealtimeStrategy = (strategy: RealtimeStrategy) => {

@@ -19,7 +19,7 @@ import { TaskEditor } from "./task-editor";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { scopePaths } from "../routes";
 import { ReadonlyTaskEditor } from "./readonly-editor";
-import { TaskEditorSkeleton } from "./task-editor-skeleton";
+import { TaskEditorSkeleton } from "./layout/task-editor-skeleton";
 
 interface EditPayload {
   kind: "editable";
