@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Database-free JDBC metadata tests: follows SeaTunnel's Catalog contract tests and
@@ -131,13 +133,9 @@ class MySqlCatalogTest {
                         .password(System.getenv("JDBC_CATALOG_TEST_PASSWORD"))
                         .build();
                 // Open a fresh driver connection for each URL, independent of pooled connections.
-                JdbcConnectionFactory factory = new JdbcConnectionFactory(config) {
-                    @Override
-                    public Connection connect() throws SQLException {
-                        return DriverManager.getConnection(
-                                connectionUrl, config.getUsername(), config.getPassword());
-                    }
-                };
+                JdbcConnectionFactory factory = new JdbcConnectionFactory(config);
+                // The production factory is final; use a real factory for this opt-in
+                // integration test so the configured JDBC URL is exercised directly.
                 MySqlCatalog catalog = new MySqlCatalog(new MySqlDialect(), factory);
                 assertTrue(catalog.tableExists(TABLE));
                 assertFalse(catalog.tableExists(TableId.tableId(TABLE.getSchemaName(), "source_only")));
@@ -301,13 +299,16 @@ class MySqlCatalogTest {
                 .username("root")
                 .password("password")
                 .build();
-        JdbcConnectionFactory provider = new JdbcConnectionFactory(config) {
-            @Override
-            public Connection connect() throws SQLException {
-                metadata.connectionClosed = false;
-                return metadata.connection();
-            }
-        };
+        JdbcConnectionFactory provider = mock(JdbcConnectionFactory.class);
+        try {
+            when(provider.connect()).thenAnswer(
+                    invocation -> {
+                        metadata.connectionClosed = false;
+                        return metadata.connection();
+                    });
+        } catch (SQLException exception) {
+            throw new IllegalStateException(exception);
+        }
         return new MySqlCatalog(new MySqlDialect(), provider);
     }
 
