@@ -4,14 +4,20 @@ import org.apache.flink.cdc.connectors.jdbc.internal.data.JdbcRowData;
 import org.apache.flink.cdc.connectors.jdbc.internal.data.RowKind;
 import org.apache.flink.connector.jdbc.internal.executor.JdbcBatchStatementExecutor;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /** Reduces changes by primary key before executing JDBC upserts and deletes. */
 public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<JdbcRowData> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BatchedStatementExecutor.class);
 
     private final JdbcBatchStatementExecutor<JdbcRowData> upsertExecutor;
     private final JdbcBatchStatementExecutor<JdbcRowData> deleteExecutor;
@@ -57,6 +63,8 @@ public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<Jdbc
             return;
         }
 
+        boolean timeBatch = LOG.isDebugEnabled();
+        long start = timeBatch ? System.nanoTime() : 0L;
         if (!batchPrepared) {
             for (Map.Entry<JdbcRowData, JdbcRowData> entry : reduceBuffer.entrySet()) {
                 JdbcRowData record = entry.getValue();
@@ -88,6 +96,13 @@ public class BatchedStatementExecutor implements JdbcBatchStatementExecutor<Jdbc
             deletesCompleted = true;
         }
 
+        if (timeBatch) {
+            LOG.debug(
+                    "JDBC batch table={}, keys={}, durationUs={}",
+                    reduceBuffer.values().iterator().next().getTableId(),
+                    reduceBuffer.size(),
+                    TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - start));
+        }
         reduceBuffer.clear();
         batchPrepared = false;
         upsertsCompleted = false;

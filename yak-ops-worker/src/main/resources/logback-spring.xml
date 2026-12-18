@@ -57,7 +57,10 @@
     <logger name="org.apache.flink.cdc.connectors.base.source" level="${cdc.detail.level}"/>
     <logger name="org.apache.flink.cdc.connectors.postgres.source" level="${cdc.detail.level}"/>
     <logger name="org.apache.flink.cdc.connectors.jdbc.catalog.AbstractJdbcCatalog" level="${cdc.detail.level}"/>
-    <logger name="org.apache.flink.cdc.connectors.jdbc.sink.JdbcMetadataApplier" level="${cdc.detail.level}"/>
+    <property name="cdc.timing.level" value="${YAK_OPS_CDC_TIMING_LOG_LEVEL:-${cdc.detail.level}}"/>
+    <logger name="org.apache.flink.cdc.connectors.base.source.assigner.SnapshotSplitAssigner" level="${cdc.timing.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.jdbc.sink.JdbcMetadataApplier" level="${cdc.timing.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.jdbc.internal.executor.BatchedStatementExecutor" level="${cdc.timing.level}"/>
     <logger name="org.apache.flink.connector.base.source.reader" level="${cdc.detail.level}"/>
     <logger name="org.apache.flink.runtime.source.coordinator.SourceCoordinator" level="${cdc.detail.level}"/>
     <logger name="io.debezium.jdbc.JdbcConnection" level="${cdc.detail.level}"/>

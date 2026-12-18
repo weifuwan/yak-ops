@@ -16,6 +16,8 @@ import org.apache.flink.cdc.connectors.jdbc.catalog.JdbcCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.TimeUnit;
+
 /** Applies schema changes to the JDBC target catalog. */
 public class JdbcMetadataApplier implements MetadataApplier {
     private static final Logger LOG = LoggerFactory.getLogger(JdbcMetadataApplier.class);
@@ -28,10 +30,7 @@ public class JdbcMetadataApplier implements MetadataApplier {
 
     @Override
     public void applySchemaChange(SchemaChangeEvent event) {
-        LOG.info(
-                "Applying {} to JDBC table {}",
-                event.getClass().getSimpleName(),
-                event.tableId());
+        long start = System.nanoTime();
         try {
             if (event instanceof CreateTableEvent) {
                 catalog.createTable((CreateTableEvent) event, true);
@@ -50,6 +49,11 @@ public class JdbcMetadataApplier implements MetadataApplier {
             } else {
                 throw new UnsupportedSchemaChangeEventException(event);
             }
+            LOG.info(
+                    "Applied {} to JDBC table {}, durationMs={}",
+                    event.getClass().getSimpleName(),
+                    event.tableId(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
         } catch (Exception ex) {
             throw new SchemaEvolveException(event, "Failed to apply schema change event.", ex);
         }
