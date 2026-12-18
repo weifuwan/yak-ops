@@ -3,7 +3,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { normalizeDataSourceType } from "@/app/datasource/constants";
 import {
-  getDataSourceCatalogCapabilities,
   listDataSourceCatalogChildren,
   pageDataSourceTables,
   type DataSourceCatalogTable,
@@ -11,7 +10,6 @@ import {
 
 export interface CatalogOptions {
   tables: DataSourceCatalogTable[];
-  schemas: string[];
   total: number;
   loading: boolean;
   error: string;
@@ -34,30 +32,6 @@ export function useCatalogOptions(
   const enabled = active && Boolean(
     currentUser?.id && currentWorkspace?.id && dataSourceId && database,
   );
-
-  const schemasQuery = useQuery({
-    queryKey: [
-      "data-sync-catalog-schemas",
-      currentUser?.id,
-      currentWorkspace?.id,
-      dataSourceId,
-      database,
-    ],
-    queryFn: async ({ signal }) => {
-      const capabilities = await getDataSourceCatalogCapabilities(dataSourceId, signal);
-      if (!capabilities.namespaceLevels.includes("SCHEMA")) return [];
-      const page = await listDataSourceCatalogChildren(dataSourceId, {
-        nodeType: "DATABASE",
-        database,
-        pageNo: 1,
-        pageSize: 500,
-      }, signal);
-      return page.items
-        .filter((item) => item.nodeType === "SCHEMA")
-        .map((item) => item.path.schema || item.name);
-    },
-    enabled: enabled && postgres,
-  });
 
   const tablesQuery = useQuery({
     queryKey: [
@@ -117,17 +91,9 @@ export function useCatalogOptions(
 
   return {
     tables: tablesQuery.data?.items ?? [],
-    schemas: postgres ? schemasQuery.data ?? [] : [],
     total: tablesQuery.data?.total ?? 0,
-    loading: enabled && (
-      (postgres && schemasQuery.isPending) || tablesQuery.isPending
-    ),
-    error: enabled && (schemasQuery.isError || tablesQuery.isError)
-      ? "Catalog 元数据加载失败"
-      : "",
-    refresh: () => {
-      if (postgres) void schemasQuery.refetch();
-      void tablesQuery.refetch();
-    },
+    loading: enabled && tablesQuery.isLoading,
+    error: tablesQuery.isError ? "Catalog 元数据加载失败" : "",
+    refresh: () => { void tablesQuery.refetch(); },
   };
 }

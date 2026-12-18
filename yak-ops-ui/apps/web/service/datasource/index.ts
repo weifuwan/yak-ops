@@ -242,8 +242,10 @@ export async function listAllDataSourceTables(
   database: string,
   signal?: AbortSignal,
   pageSize = 200,
+  schema?: string,
 ): Promise<DataSourceCatalogTable[]> {
   if (!database) return [];
+  if (schema) return listAllDataSourceCatalogTables(id, database, signal, pageSize, schema);
   try {
     const capabilities = await getDataSourceCatalogCapabilities(id, signal);
     if (capabilities.namespaceLevels.includes("SCHEMA")) {
@@ -335,8 +337,9 @@ export async function listAllDataSourceCatalogTables(
   database: string,
   signal?: AbortSignal,
   pageSize = 200,
+  selectedSchema?: string,
 ): Promise<DataSourceCatalogTable[]> {
-  const schemas = await listDataSourceSchemas(id, database, signal);
+  const schemas = selectedSchema ? [selectedSchema] : await listDataSourceSchemas(id, database, signal);
   const tables: DataSourceCatalogTable[] = [];
   for (const schema of schemas) {
     let pageNo = 1;

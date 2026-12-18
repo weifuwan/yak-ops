@@ -49,13 +49,13 @@ export function DatabaseExcludeTablesDialog({
   const [checked, setChecked] = useState(() => excludedPaths.map(pathKey));
 
   const query = useQuery({
-    queryKey: ["data-sync-database-exclude-catalog", dataSourceId, database],
-    queryFn: ({ signal }) => listAllDataSourceTables(dataSourceId, database, signal),
+    queryKey: ["data-sync-database-exclude-catalog", dataSourceId, database, schema],
+    queryFn: ({ signal }) => listAllDataSourceTables(dataSourceId, database, signal, 200, schema),
   });
 
   const tables = useMemo(
-    () => (query.data ?? []).filter((table) => !schema || table.schema === schema).map(catalogPath),
-    [query.data, schema],
+    () => (query.data ?? []).map(catalogPath),
+    [query.data],
   );
   const filteredTables = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase();

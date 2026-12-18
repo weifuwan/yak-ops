@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { normalizeBackendType, toBackendType } from "../apps/web/service/datasource/adapter.ts";
+import { fromBackendDataSource, normalizeBackendType, toBackendType } from "../apps/web/service/datasource/adapter.ts";
 
 import {
   readNativeDraft,
   writeNativeDraft,
 } from "../apps/web/service/data-sync/native-draft.ts";
 import {
+  readPipelineDefinition,
   createPipelineDefinition,
   normalizePipelineDefinition,
   databaseExcludedTablePaths,
@@ -14,6 +15,7 @@ import {
   pipelineScope,
   setPipelineDatabaseExcludedTables,
   setPipelineDatabaseScope,
+  setPipelineDatasource,
   setPipelineDatabaseTables,
   addPipelineSourceTables,
   setPipelineSinkDatabase,
@@ -168,6 +170,41 @@ test("rejects a draft when the selected target type and Pipeline sink disagree",
 });
 
 
+const mysql = (database) => ({ dbType: "MYSQL", database });
+const pg = (database, schema) => ({ dbType: "POSTGRE_SQL", database, schema });
+
+test("uses the saved connection schema regardless of which endpoint is selected first", () => {
+  const source = fromBackendDataSource({
+    id: 1, type: "POSTGRESQL",
+    connectionParams: JSON.stringify({ database: "postgres", schema: "chd" }),
+  });
+  const sink = fromBackendDataSource({ id: 2, type: "MYSQL", database: "yak_e2e_target" });
+  const initial = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
+  const withSource = setPipelineDatasource(initial, "source", source.id, source.dbType);
+  const pending = setPipelineDatabaseScope(withSource, source);
+  const complete = setPipelineSinkDatabase(setPipelineDatasource(pending, "sink", sink.id, sink.dbType), sink);
+  const withSink = setPipelineDatasource(initial, "sink", sink.id, sink.dbType);
+  const reversed = setPipelineDatabaseScope(
+    setPipelineDatasource(withSink, "source", source.id, source.dbType), source, sink,
+  );
+  assert.deepEqual(complete, reversed);
+  assert.equal(complete.source.tables, "postgres.chd.\\.*");
+  assert.equal(complete.route[0]["sink-table"], "yak_e2e_target.<>");
+  validatePipelineDefinition(complete, "DATABASE");
+  assert.throws(() => setPipelineDatabaseExcludedTables(complete, ["postgres.public.orders"]));
+  const changed = setPipelineSinkDatabase(complete, pg("warehouse", "dw"));
+  assert.equal(changed.route[0]["sink-table"], "warehouse.dw.<>");
+  assert.deepEqual(changed.source, complete.source);
+  validatePipelineDefinition(changed, "DATABASE");
+});
+
+test("never guesses an unconfigured PostgreSQL source schema", () => {
+  const def = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
+  for (const schema of [undefined, "", "   "]) {
+    assert.throws(() => setPipelineDatabaseScope(def, pg("src", schema), mysql("dst")), /Schema/);
+  }
+});
+
 test("builds a PostgreSQL database-wide route without changing a MySQL target database", () => {
   const definition = createPipelineDefinition(
     ["SCHEMA", "FULL", "INCREMENTAL"],
@@ -175,9 +212,7 @@ test("builds a PostgreSQL database-wide route without changing a MySQL target da
   );
   const databaseDefinition = setPipelineDatabaseScope(
     definition,
-    "src_db",
-    "dst_db",
-    "postgres",
+    pg("src_db", "public"), mysql("dst_db"),
   );
 
   assert.equal(databaseDefinition.source.tables, "src_db.public.\\.*");
@@ -193,8 +228,7 @@ test("builds a PostgreSQL database-wide route without changing a MySQL target da
 
   const changedTarget = setPipelineSinkDatabase(
     databaseDefinition,
-    "next_db",
-    "MYSQL",
+    mysql("next_db"),
   );
   assert.equal(changedTarget.route[0]["sink-table"], "next_db.<>");
   assert.deepEqual(pipelineDatabaseRoute(changedTarget), {
@@ -207,46 +241,40 @@ test("keeps a fixed PostgreSQL schema isolated across target changes", () => {
   const source = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
   source.source["datasource-id"] = "1";
   source.sink["datasource-id"] = "2";
-  const sales = setPipelineDatabaseScope(source, "src", "dst", "postgres", "MYSQL", "sales");
+  const sales = setPipelineDatabaseScope(source, pg("src", "sales"), mysql("dst"));
   assert.equal(sales.source.tables, "src.sales.\\.*");
   assert.throws(() => setPipelineDatabaseExcludedTables(sales, ["src.public.orders"]));
   const scoped = setPipelineDatabaseExcludedTables(sales, ["src.sales.orders"]);
-  const changed = setPipelineSinkDatabase(scoped, "other", "MYSQL");
+  const changed = setPipelineSinkDatabase(scoped, mysql("other"));
   assert.equal(changed.source.tables, sales.source.tables);
   assert.equal(changed.source["tables.exclude"], "src.sales.orders");
   validatePipelineDefinition(changed, "DATABASE");
-  const pg = setPipelineSinkDatabase(changed, "next", "POSTGRESQL");
-  assert.equal(pg.route[0]["sink-table"], "next.$1.$2");
-  validatePipelineDefinition(pg, "DATABASE");
-  pg.route[0]["sink-table"] = "next.$2";
-  assert.throws(() => validatePipelineDefinition(pg, "DATABASE"));
-  const legacy = structuredClone(pg);
-  legacy.route[0]["sink-table"] = "next_$1.$2";
-  const restored = setPipelineSinkDatabase(legacy, "dst", "MYSQL");
-  assert.equal(restored.route[0]["sink-table"], "dst_$1.$2");
-  assert.equal(restored.source.tables, pg.source.tables);
-  validatePipelineDefinition(restored, "DATABASE");
-  const mysql = setPipelineSinkDatabase(pg, "dst", "MYSQL");
-  assert.equal(mysql.source.tables, "src.public.\\.*");
-  assert.equal(mysql.source["tables.exclude"], undefined);
-  validatePipelineDefinition(mysql, "DATABASE");
-  mysql.route[0]["source-table"] = sales.source.tables;
-  assert.throws(() => validatePipelineDefinition(mysql, "DATABASE"));
+  const warehouse = setPipelineSinkDatabase(changed, pg("next", "reporting"));
+  assert.equal(warehouse.route[0]["sink-table"], "next.reporting.<>");
+  assert.deepEqual(warehouse.source, scoped.source);
+  validatePipelineDefinition(warehouse, "DATABASE");
+  const back = setPipelineSinkDatabase(warehouse, mysql("dst"));
+  assert.deepEqual(back, scoped);
+  back.route[0]["source-table"] = "src.audit.\\.*";
+  assert.throws(() => validatePipelineDefinition(back, "DATABASE"));
 });
 
-test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () => {
+test("restores historical cross-schema routes without rewriting the source", () => {
   const definition = createPipelineDefinition(
     ["SCHEMA", "FULL", "INCREMENTAL"],
     "postgres",
   );
-  const databaseDefinition = setPipelineDatabaseScope(
-    definition,
-    "src_db",
-    "dst_db",
-    "postgres",
-    "POSTGRE_SQL",
-  );
-
+  definition.source.tables = "src_db.\\.*.\\.*";
+  definition.source["datasource-id"] = "1";
+  definition.sink["datasource-id"] = "2";
+  definition.route = [{ "source-table": "src_db.(.*).(.*)", "sink-table": "dst_db.$1.$2" }];
+  const databaseDefinition = readPipelineDefinition({ definition, scope: "DATABASE" });
+  assert.deepEqual(databaseDefinition.route, definition.route);
+  const encoded = structuredClone(definition);
+  encoded.route[0]["sink-table"] = "dst_db_$1.$2";
+  assert.deepEqual(readPipelineDefinition({ definition: encoded, scope: "DATABASE" }).route, encoded.route);
+  encoded.route[0]["sink-table"] = "dst_db.$2";
+  assert.throws(() => validatePipelineDefinition(encoded, "DATABASE"));
   assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db.$1.$2");
   assert.deepEqual(pipelineDatabaseRoute(databaseDefinition), {
     sourceDatabase: "src_db",
@@ -259,8 +287,7 @@ test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () 
 
   const changedTarget = setPipelineSinkDatabase(
     databaseDefinition,
-    "next_db",
-    "POSTGRESQL",
+    pg("next_db", "archive"),
   );
   assert.equal(changedTarget.route[0]["sink-table"], "next_db.$1.$2");
 
@@ -269,15 +296,14 @@ test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () 
     schema: "sales",
     table: "orders",
   });
-  const postgresTarget = setPipelineSinkDatabase(selectedTable, "dst_db", "POSTGRE_SQL");
+  const postgresTarget = setPipelineSinkDatabase(selectedTable, pg("dst_db", "sales"));
   assert.equal(postgresTarget.route[0]["sink-table"], "dst_db.sales.orders");
 
   const renamedTarget = setPipelineTargetTableName(
     postgresTarget,
     { database: "src_db", schema: "sales", table: "orders" },
-    "dst_db",
+    pg("dst_db", "sales"),
     "orders_archive",
-    "POSTGRE_SQL",
   );
   assert.equal(renamedTarget.route[0]["sink-table"], "dst_db.sales.orders_archive");
 });
@@ -286,9 +312,7 @@ test("persists and validates excluded MySQL tables for database sync", () => {
   const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "mysql");
   const databaseDefinition = setPipelineDatabaseScope(
     definition,
-    "src_db",
-    "dst_db",
-    "mysql",
+    mysql("src_db"), mysql("dst_db"),
   );
   const excluded = setPipelineDatabaseExcludedTables(databaseDefinition, [
     "src_db.sys_log",
@@ -312,9 +336,7 @@ test("persists PostgreSQL exclusions with database, schema and table paths", () 
   const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
   const databaseDefinition = setPipelineDatabaseScope(
     definition,
-    "src_db",
-    "dst_db",
-    "postgres",
+    pg("src_db", "public"), mysql("dst_db"),
   );
   const excluded = setPipelineDatabaseExcludedTables(databaseDefinition, [
     "src_db.public.sys_log",
@@ -330,9 +352,7 @@ test("rejects excluded tables outside the selected source database", () => {
   const definition = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "mysql");
   const databaseDefinition = setPipelineDatabaseScope(
     definition,
-    "src_db",
-    "dst_db",
-    "mysql",
+    mysql("src_db"), mysql("dst_db"),
   );
 
   assert.throws(() =>
@@ -350,7 +370,7 @@ test("routes an explicitly selected PostgreSQL table to its schema-specific targ
     schema: "public",
     table: "orders",
   });
-  const mappedDefinition = setPipelineSinkDatabase(sourceDefinition, "dst_db");
+  const mappedDefinition = setPipelineSinkDatabase(sourceDefinition, mysql("dst_db"));
 
   assert.equal(mappedDefinition.source.tables, "src_db.public.orders");
   assert.equal(mappedDefinition.route[0]["source-table"], "src_db.public.orders");
@@ -371,24 +391,21 @@ test("maps multi-table PostgreSQL sources to the configured target database", ()
   const mysqlDatabaseMapping = setPipelineDatabaseTables(
     definition,
     tables,
-    "target_db",
-    "MYSQL",
+    mysql("target_db"),
   );
   assert.equal(mysqlDatabaseMapping.route[0]["sink-table"], "target_db.employee");
 
   const postgresDatabaseMapping = setPipelineDatabaseTables(
     definition,
     tables,
-    "target_db",
-    "POSTGRE_SQL",
+    pg("target_db", "public"),
   );
   assert.equal(postgresDatabaseMapping.route[0]["sink-table"], "target_db.public.employee");
 
   const mysqlMultiTableMapping = addPipelineSourceTables(
     definition,
     tables,
-    "target_db",
-    "MYSQL",
+    mysql("target_db"),
   );
   assert.equal(mysqlMultiTableMapping.route[0]["sink-table"], "target_db.employee");
 });
@@ -404,15 +421,14 @@ test("routes PostgreSQL source schemas without changing a MySQL sink database", 
     table: "employee",
   };
   const selected = setPipelineSourceTable(definition, source);
-  const configured = setPipelineSinkDatabase(selected, "yak_e2e_target", "MYSQL");
+  const configured = setPipelineSinkDatabase(selected, mysql("yak_e2e_target"));
 
   assert.equal(configured.route[0]["sink-table"], "yak_e2e_target.employee");
   const renamed = setPipelineTargetTableName(
     configured,
     source,
-    "yak_e2e_target",
+    mysql("yak_e2e_target"),
     "employee_copy",
-    "MYSQL",
   );
   assert.equal(renamed.route[0]["sink-table"], "yak_e2e_target.employee_copy");
 });
@@ -427,9 +443,9 @@ test("maps PostgreSQL source schemas to a PostgreSQL target schema without datab
     schema: "public",
     table: "employee",
   });
-  const configured = setPipelineSinkDatabase(selected, "target_db", "POSTGRE_SQL");
+  const configured = setPipelineSinkDatabase(selected, pg("target_db", "warehouse"));
 
-  assert.equal(configured.route[0]["sink-table"], "target_db.public.employee");
+  assert.equal(configured.route[0]["sink-table"], "target_db.warehouse.employee");
 });
 
 test("creates, validates and restores an OceanBase realtime sync draft", () => {
@@ -437,7 +453,7 @@ test("creates, validates and restores an OceanBase realtime sync draft", () => {
   assert.equal(sourceConnectorForDataSourceType("OCEANBASE"), "oceanbase");
   const steps = ["SCHEMA", "FULL", "INCREMENTAL"];
   const definition = setPipelineDatabaseScope(
-    createPipelineDefinition(steps, "oceanbase"), "src_db", "dst_db", "oceanbase",
+    createPipelineDefinition(steps, "oceanbase"), { dbType: "OCEANBASE", database: "src_db" }, mysql("dst_db"),
   );
   const excluded = setPipelineDatabaseExcludedTables(definition, ["src_db.sys_log"]);
   excluded.source["datasource-id"] = "1";

@@ -8,6 +8,7 @@ import {
   setPipelineTransformValue,
   targetTableName,
   transformValue,
+  type SyncEndpoint,
   type PipelineDefinition,
   type PipelineTable,
 } from "@/service/data-sync/native-pipeline";
@@ -17,20 +18,15 @@ import { ContentSection } from "./content-layout";
 export function MultiTableMapping({
   definition,
   sources,
-  targetDatabase,
-  targetDatabaseType,
+  sink,
   onChange,
 }: {
   definition: PipelineDefinition;
   sources: Array<PipelineTable & Pick<DataSyncTablePath, "primaryKeys">>;
-  targetDatabase: string;
-  targetDatabaseType: string;
+  sink?: SyncEndpoint;
   onChange: (definition: PipelineDefinition) => void;
 }) {
   const jdbcSource = definition.source.type === "jdbc";
-  const postgresTarget = ["POSTGRE_SQL", "POSTGRESQL", "POSTGRES"].includes(
-    targetDatabaseType.trim().toUpperCase(),
-  );
   const gridColumns = jdbcSource
     ? "grid-cols-[220px_180px_180px_220px_220px_72px]"
     : "grid-cols-[220px_180px_180px_180px_220px_220px_72px]";
@@ -43,13 +39,6 @@ export function MultiTableMapping({
         </div>
       ) : (
         <>
-          {sources.some((source) => source.schema) ? (
-            <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
-              {postgresTarget
-                ? "来源 Schema 将作为目标 PostgreSQL Schema，目标表名保持不变。"
-                : "目标端使用所选数据源配置的数据库，来源 Schema 不会拼接到目标库名中。"}
-            </div>
-          ) : null}
           <div className="overflow-x-auto rounded-sm border border-[var(--yak-components-panel-border)]">
           <div className="min-w-[1160px]">
             <div className={`grid ${gridColumns} bg-[var(--yak-color-hover)] text-xs font-medium`}>
@@ -88,15 +77,14 @@ export function MultiTableMapping({
                       aria-label={source.table + " 目标表"}
                       value={targetTableName(definition, source)}
                       placeholder={source.table}
-                      disabled={!targetDatabase}
+                      disabled={!sink?.database}
                       onChange={(event) =>
                         onChange(
                           setPipelineTargetTableName(
                             definition,
                             source,
-                            targetDatabase,
+                            sink,
                             event.target.value,
-                            targetDatabaseType,
                           ),
                         )
                       }

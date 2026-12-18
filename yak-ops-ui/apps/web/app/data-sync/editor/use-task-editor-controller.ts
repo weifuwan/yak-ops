@@ -14,6 +14,9 @@ import {
 } from "@/service/data-sync/native-draft";
 import {
   pipelineSteps,
+  endpointNamespace,
+  setPipelineDatasource,
+  setPipelineDatabaseScope,
   setPipelineSinkDatabase,
   validatePipelineDefinition,
   type PipelineDefinition,
@@ -100,17 +103,6 @@ export function useTaskEditorController(
   const sourceDatasource = dataSources.find((item) => item.id === sourceId);
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
 
-  useEffect(() => {
-    if (!sinkId || !sinkDatasource?.database) return;
-    const normalized = setPipelineSinkDatabase(
-      definition,
-      sinkDatasource.database,
-      sinkDatasource.dbType,
-    );
-    if (JSON.stringify(normalized.route) === JSON.stringify(definition.route)) return;
-    setAuthored((current) => ({ ...current, definition: normalized }));
-  }, [definition, sinkId, sinkDatasource?.database, sinkDatasource?.dbType]);
-
   const sourceType = sourceDatasource?.dbType || initialDraft?.sourceType || "MYSQL";
   const sinkType = sinkDatasource?.dbType || initialDraft?.targetType || "MYSQL";
   const supportedSourceTypes = (definition.source.type === "jdbc"
@@ -172,6 +164,28 @@ export function useTaskEditorController(
     setError("");
   };
 
+
+  const changeSource = (id: string) => {
+    const source = dataSources.find((item) => item.id === id);
+    const next = setPipelineDatasource(definition, "source", id, source?.dbType);
+    if (scope !== "DATABASE" || next.source.type === "jdbc" || !source || !endpointNamespace(source)) {
+      edit(next);
+      return;
+    }
+    try {
+      edit(setPipelineDatabaseScope(next, source, sinkDatasource));
+    } catch (failure) {
+      edit(next);
+      setError(failure instanceof Error ? failure.message : "来源数据源配置无效");
+    }
+  };
+
+  const changeSink = (id: string) => {
+    const target = dataSources.find((item) => item.id === id);
+    const next = setPipelineDatasource(definition, "sink", id, target?.dbType);
+    edit(setPipelineSinkDatabase(next, target ?? {}));
+  };
+
   const openAdvanced = () => setAdvancedOpen(true);
   const closeAdvanced = () => {
     setAdvancedOpen(false);
@@ -189,8 +203,8 @@ export function useTaskEditorController(
     setPropertiesOpen((current) => (current === false ? undefined : current));
 
   const validate = (validateMode: EditorValidator) => {
-    validatePipelineDefinition(definition, scope);
     validateMode();
+    validatePipelineDefinition(definition, scope);
   };
 
   const preview = async (validateMode: EditorValidator) => {
@@ -325,7 +339,11 @@ export function useTaskEditorController(
     targetDataSources,
     dataSources,
     dataSourcesLoading: dataSourcesLoading || capabilitiesQuery.isPending,
-    dataSourcesError: dataSourcesError || (capabilitiesQuery.isError ? "同步连接器能力加载失败，请重试" : ""),
+    dataSourcesError: dataSourcesError || (capabilitiesQuery.isError ? "同步连接器能力加载失败，请重试" : "")
+      || (sourceDatasource?.database && !endpointNamespace(sourceDatasource) ? "请在来源数据源中配置 PostgreSQL Schema" : "")
+      || (sinkDatasource?.database && !endpointNamespace(sinkDatasource) ? "请在目标数据源中配置 PostgreSQL Schema" : ""),
+    changeSource,
+    changeSink,
     loadDataSources: refreshDataSources,
     dirty,
     locked,

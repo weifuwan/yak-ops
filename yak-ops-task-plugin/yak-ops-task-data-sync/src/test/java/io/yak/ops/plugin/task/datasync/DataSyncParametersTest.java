@@ -151,6 +151,15 @@ class DataSyncParametersTest {
         assertFalse(mapping.matchesSourceTable("src_db.audit.orders"));
         assertEquals("dst_db.orders", mapping.resolveSinkTable("src_db.public.orders"));
         assertEquals("src_db.public.orders", mapping.resolveSourceTable("dst_db.orders"));
+        route.put("sink-table", "dst_db.reporting.<>");
+        assertTrue(parameters.checkParameters());
+        TableMapping target = parameters.getTableMappings().get(0);
+        assertEquals("dst_db.reporting.orders", target.resolveSinkTable("src_db.public.orders"));
+        assertEquals("src_db.public.orders", target.resolveSourceTable("dst_db.reporting.orders"));
+        ((ObjectNode) definition.path("sink")).put("type", "doris");
+        assertFalse(parameters.checkParameters());
+        ((ObjectNode) definition.path("sink")).put("type", "jdbc");
+        route.put("sink-table", "dst_db.<>");
 
         source.put("tables.exclude", "src_db.audit.employee");
         assertFalse(parameters.checkParameters());

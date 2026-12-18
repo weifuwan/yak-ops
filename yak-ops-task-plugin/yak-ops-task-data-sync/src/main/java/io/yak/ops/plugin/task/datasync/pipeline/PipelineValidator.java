@@ -187,7 +187,7 @@ public final class PipelineValidator {
             boolean validRoute = postgresSource && fixedPostgresSchema(sourceTables.get(0)) == null
                     ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, text(sink, "type"), route)
                     : sourceTables.get(0).equals(routeSource)
-                            && isDatabaseSinkPattern(routeSink)
+                            && isDatabaseSinkPattern(routeSink, sinkType)
                             && "<>".equals(text(route, "replace-symbol"));
             if (!validRoute) {
                 throw new IllegalArgumentException(
@@ -478,11 +478,13 @@ public final class PipelineValidator {
                 && "\\.*".equals(value.substring(separator + 1));
     }
 
-    private static boolean isDatabaseSinkPattern(String value) {
-        int separator = value.indexOf('.');
-        return separator > 0
-                && value.substring(0, separator).matches("[A-Za-z0-9_$-]+")
-                && "<>".equals(value.substring(separator + 1));
+    private static boolean isDatabaseSinkPattern(String value, String connector) {
+        if (!value.endsWith(".<>")) {
+            return false;
+        }
+        String namespace = value.substring(0, value.length() - ".<>".length());
+        return namespace.matches("[A-Za-z0-9_$-]+")
+                || ("jdbc".equals(connector) && isTwoPartTablePath(namespace));
     }
 
     private static String text(JsonNode object, String key) {

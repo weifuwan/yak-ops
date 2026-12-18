@@ -2,19 +2,13 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
-import { listAllDataSourceTables, listDataSourceSchemas } from "@/service/datasource";
-import { DataSyncSearchableSelect } from "../components/searchable-select";
+import { listAllDataSourceTables } from "@/service/datasource";
 import {
   databaseExcludedTablePaths,
-  pipelineDatabaseRoute,
-  postgresDatabaseSchema,
+  databaseScope,
+  endpointNamespace,
   setPipelineDatabaseExcludedTables,
-  setPipelineDatabaseScope,
   setPipelineDatabaseTables,
-  setPipelineDatasource,
-  sourceConnectorForDataSourceType,
-  sinkConnectorForDataSourceType,
-  setPipelineSinkDatabase,
   sourceTables,
 } from "@/service/data-sync/native-pipeline";
 import { ContentSection } from "./content-layout";
@@ -34,35 +28,30 @@ const ANCHORS = [
 export function DatabaseTaskEditor(props: TaskEditorProps) {
   const editor = useTaskEditorController(props, "DATABASE");
   const offline = editor.definition.source.type === "jdbc";
-  const [replaceTableList, setReplaceTableList] = useState(!editor.task);
+  const [replaceTableList, setReplaceTableList] = useState(!editor.task && !editor.definition.source.tables);
   const [excludeDialogOpen, setExcludeDialogOpen] = useState(false);
   const excludedTablePaths = databaseExcludedTablePaths(editor.definition);
-  const postgres = editor.definition.source.type === "postgres";
-  const schema = postgresDatabaseSchema(editor.definition.source.tables);
+  const source = editor.sourceDatasource;
+  const scope = databaseScope(editor.definition.source.tables);
   const targetPattern = editor.definition.route[0]?.["sink-table"] || "";
-  const schemaEncoded = targetPattern.endsWith("_$1.$2");
-  const selectSchema = postgres && !schemaEncoded && !targetPattern.endsWith(".$1.$2");
-  const schemasQuery = useQuery({
-    queryKey: ["data-sync-schemas", editor.sourceId, editor.sourceDatasource?.database],
-    queryFn: ({ signal }) =>
-      listDataSourceSchemas(editor.sourceId, editor.sourceDatasource?.database, signal),
-    enabled: selectSchema && Boolean(editor.sourceId && editor.sourceDatasource?.database),
-  });
-  const schemas = new Set([schema || "public", ...(schemasQuery.data ?? [])]);
+  const targetLabel = targetPattern.replace("$1", "<schema>").replace("$2", "<table>").replace("<>", "<table>");
   const tablesQuery = useQuery({
     queryKey: [
       "data-sync-offline-database-tables",
       editor.sourceId,
-      editor.sourceDatasource?.database,
+      source?.database,
+      source?.schema,
     ],
     queryFn: ({ signal }) =>
       listAllDataSourceTables(
         editor.sourceId,
         editor.sourceDatasource!.database!,
         signal,
+        200,
+        source?.schema,
       ),
     enabled: offline && replaceTableList && Boolean(
-      editor.sourceId && editor.sourceDatasource?.database,
+      editor.sourceId && endpointNamespace(source),
     ),
   });
 
@@ -85,8 +74,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
     const next = setPipelineDatabaseTables(
       editor.definition,
       tables,
-      editor.sinkDatasource?.database || "",
-      editor.sinkDatasource?.dbType,
+      editor.sinkDatasource,
     );
     if (next.source.tables !== editor.definition.source.tables) {
       editor.edit(next);
@@ -99,46 +87,15 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
     tablesQuery.isFetching,
     tablesQuery.data,
     editor.sourceDatasource?.database,
-    editor.sinkDatasource?.database,
+    editor.sinkDatasource,
     editor.definition.source.tables,
     editor.edit,
   ]);
 
   const changeSource = (value: string) => {
     setExcludeDialogOpen(false);
-    const source = editor.dataSources.find((item) => item.id === value);
-    const sourceConnector = editor.definition.source.type === "jdbc"
-      ? "jdbc"
-      : sourceConnectorForDataSourceType(source?.dbType);
-    let next = setPipelineDatasource(
-      editor.definition, "source", value, undefined, sourceConnector,
-    );
-    if (offline) {
-      setReplaceTableList(true);
-    } else if (source?.database) {
-      next = setPipelineDatabaseScope(
-        next,
-        source.database,
-        editor.sinkDatasource?.database || "",
-        sourceConnectorForDataSourceType(source.dbType),
-        editor.sinkDatasource?.dbType,
-      );
-    }
-    editor.edit(next);
-  };
-
-  const changeSink = (value: string) => {
-    const target = editor.dataSources.find((item) => item.id === value);
-    let next = setPipelineDatasource(
-      editor.definition,
-      "sink",
-      value,
-      sinkConnectorForDataSourceType(target?.dbType),
-    );
-    if (target?.database) {
-      next = setPipelineSinkDatabase(next, target.database, target.dbType);
-    }
-    editor.edit(next);
+    if (offline) setReplaceTableList(true);
+    editor.changeSource(value);
   };
 
   const selectedTables = sourceTables(editor.definition);
@@ -154,9 +111,6 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         throw new Error("离线整库的来源表与目标映射数量不一致");
       }
       return;
-    }
-    if (!pipelineDatabaseRoute(editor.definition)) {
-      throw new Error("实时整库同步必须配置有效的数据库匹配规则");
     }
   };
 
@@ -180,7 +134,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         loading={editor.dataSourcesLoading}
         onRefresh={editor.loadDataSources}
         onSourceChange={changeSource}
-        onTargetChange={changeSink}
+        onTargetChange={editor.changeSink}
       />
 
       <ContentSection id="source" title="同步范围">
@@ -198,7 +152,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
               <Button
                 size="sm"
                 variant="secondary"
-                isDisabled={!editor.sourceId || !editor.sourceDatasource?.database || tablesQuery.isFetching}
+                isDisabled={!endpointNamespace(source) || tablesQuery.isFetching}
                 onClick={() => {
                   setReplaceTableList(true);
                   void tablesQuery.refetch();
@@ -230,41 +184,10 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className={selectSchema ? "grid grid-cols-1 gap-3 md:grid-cols-3" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
-              <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
-                <div className="text-xs text-[var(--yak-components-muted-text)]">来源数据库</div>
-                <div className="mt-1 text-sm font-medium text-[var(--yak-components-field-label)]">
-                  {editor.sourceDatasource?.database || "-"}
-                </div>
-              </div>
-              {selectSchema && (
-                <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
-                  <div className="mb-1 text-xs text-[var(--yak-components-muted-text)]">来源 Schema</div>
-                  <DataSyncSearchableSelect
-                    ariaLabel="来源 Schema"
-                    placeholder="选择 Schema"
-                    value={schema || null}
-                    options={Array.from(schemas).filter((name) => /^[A-Za-z0-9_-]+$/.test(name))
-                      .map((name) => ({ value: name, label: name }))}
-                    disabled={!editor.sourceDatasource?.database}
-                    refreshing={schemasQuery.isFetching}
-                    onRefresh={async () => { await schemasQuery.refetch(); }}
-                    onValueChange={(value) => {
-                      if (!editor.sourceDatasource?.database || value === schema) return;
-                      editor.edit(setPipelineDatabaseScope(
-                        editor.definition, editor.sourceDatasource.database,
-                        editor.sinkDatasource?.database || "", "postgres", editor.sinkDatasource?.dbType, value,
-                      ));
-                    }}
-                  />
-                  {schemasQuery.isError && <div className="mt-1 text-xs text-red-600">Schema 加载失败，请刷新重试</div>}
-                </div>
-              )}
-              <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
-                <div className="text-xs text-[var(--yak-components-muted-text)]">表匹配</div>
-                <div className="mt-1 font-mono text-sm text-[var(--yak-components-field-label)]">
-                  {editor.definition.source.tables || "-"}
-                </div>
+            <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
+              <div className="text-xs text-[var(--yak-components-muted-text)]">来源范围</div>
+              <div className="mt-1 text-sm font-medium text-[var(--yak-components-field-label)]">
+                {scope ? scope.namespace + (scope.legacy ? " 下所有 Schema 的表" : " 下的全部表") : "请选择来源数据源"}
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
@@ -277,7 +200,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
               <Button
                 size="sm"
                 variant="secondary"
-                isDisabled={!editor.sourceId || !editor.sourceDatasource?.database}
+                isDisabled={!scope || !editor.sourceId}
                 onClick={() => setExcludeDialogOpen(true)}
               >
                 {excludedTablePaths.length ? "编辑排除表" : "选择排除表"}
@@ -293,14 +216,9 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
             {offline ? "离线固定表映射" : "实时整库路由"}
           </div>
           <div className="mt-1 font-mono text-sm font-medium text-[var(--yak-components-field-label)]">
-            {postgres
-              ? (editor.sourceDatasource?.database || "-") + "." + (schema || "<schema>") + ".<table> → " +
-                (targetPattern.replace("$1", "<schema>").replace("$2", "<table>").replace("<>", "<table>") || "-")
-              : selectedTables.some((table) => table.schema)
-              ? (editor.sourceDatasource?.database || "-") + ".<schema>.<table> → " +
-                (editor.sinkDatasource?.database || "-") + "_<schema>.<table>"
-              : (editor.sourceDatasource?.database || "-") + ".* → " +
-                (editor.sinkDatasource?.database || "-") + ".*"}
+            {offline
+              ? (endpointNamespace(source) || "-") + ".* → " + (endpointNamespace(editor.sinkDatasource) || "-") + ".*"
+              : (scope?.namespace || "-") + (scope?.legacy ? ".<schema>" : "") + ".<table> → " + (targetLabel || "-")}
           </div>
         </div>
       </ContentSection>
@@ -309,8 +227,8 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
       <DatabaseExcludeTablesDialog
         key={editor.sourceId + ":" + editor.sourceDatasource.database}
         dataSourceId={editor.sourceId}
-        database={editor.sourceDatasource.database}
-          schema={schema}
+        database={scope?.database || editor.sourceDatasource.database}
+        schema={scope?.schema}
         excludedPaths={excludedTablePaths}
         onCancel={() => setExcludeDialogOpen(false)}
         onConfirm={(paths) => {
