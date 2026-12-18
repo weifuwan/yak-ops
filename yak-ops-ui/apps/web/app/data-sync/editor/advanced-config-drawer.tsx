@@ -44,7 +44,7 @@ const BEHAVIOR_LABELS: Record<
   string
 > = {
   evolve: "严格同步",
-  try_evolve: "尽力同步",
+  try_evolve: "尝试同步",
   lenient: "安全演进",
   ignore: "忽略变更",
   exception: "遇变更失败",
@@ -824,9 +824,9 @@ function SchemaChangeConfig({
 
               <p>
                 <strong>
-                  尽力同步：
+                  尝试同步：
                 </strong>
-                尽量同步目标端支持的结构变更。
+                尝试将结构变更应用到目标端；若应用失败，任务继续运行。
               </p>
 
               <p>
