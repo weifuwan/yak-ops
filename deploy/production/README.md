@@ -1,5 +1,7 @@
 # Yak Ops 生产发行
 
+当前 `main` 分支版本为 `2.0.1`。发行目录和压缩包版本由根目录 `pom.xml` 自动决定；升级平台版本时，以构建脚本生成的实际文件名为准。
+
 生产发行采用 API、Master、Worker、Alert 四个独立服务。Standalone 继续保留给测试和集成环境使用，不参与这套生产发行的组装。
 
 ## 1. 构建 tar.gz
@@ -25,8 +27,8 @@
 
 ~~~text
 yak-ops-dist/target/
-├── yak-ops-2.0.0-bin/
-└── yak-ops-2.0.0-bin.tar.gz
+├── yak-ops-2.0.1-bin/
+└── yak-ops-2.0.1-bin.tar.gz
 ~~~
 
 ## 2. tar.gz 部署
@@ -34,8 +36,8 @@ yak-ops-dist/target/
 上传并解压完整发行包：
 
 ~~~bash
-tar -xzf yak-ops-2.0.0-bin.tar.gz
-cd yak-ops-2.0.0-bin
+tar -xzf yak-ops-2.0.1-bin.tar.gz
+cd yak-ops-2.0.1-bin
 ~~~
 
 编辑唯一的公共配置文件：
@@ -99,7 +101,7 @@ alert-server/bin/start.sh
 ## 3. 发行目录
 
 ~~~text
-yak-ops-2.0.0-bin/
+yak-ops-2.0.1-bin/
 ├── api-server/
 │   ├── bin/
 │   ├── conf/
