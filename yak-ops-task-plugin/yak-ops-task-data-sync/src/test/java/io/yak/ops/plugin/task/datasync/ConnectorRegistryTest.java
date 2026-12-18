@@ -46,6 +46,15 @@ class ConnectorRegistryTest {
     }
 
     @Test
+    void exposesJdbcBatchSizeDefault() {
+        for (DbType type : List.of(DbType.MYSQL, DbType.POSTGRESQL)) {
+            assertEquals(5000, registry.sink(type, "jdbc").getOptions().stream()
+                    .filter(option -> "write.batch.size".equals(option.getKey()))
+                    .findFirst().orElseThrow().getDefaultValue());
+        }
+    }
+
+    @Test
     void advertisesOceanBaseOnlyAsRealtimeSource() {
         assertEquals(List.of("OCEANBASE"), registry.supportedSourceTypes("oceanbase"));
         assertEquals(registry.source(DbType.MYSQL, "mysql").getOptions(),

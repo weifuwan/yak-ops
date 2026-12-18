@@ -19,7 +19,7 @@ class JdbcSinkConfigTest {
         assertEquals(3, config.getConnectMaxRetries());
         assertEquals(20, config.getConnectionPoolSize());
         assertEquals(1000L, config.getWriteBatchIntervalMs());
-        assertEquals(512, config.getWriteBatchSize());
+        assertEquals(5000, config.getWriteBatchSize());
         assertEquals(32, config.getWriteMaxOpenTables());
         assertEquals(3, config.getWriteMaxRetries());
     }
@@ -57,6 +57,16 @@ class JdbcSinkConfigTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new JdbcSinkConfig.Builder().writeMaxRetries(-1));
+    }
+
+    @Test
+    void preservesExplicitBatchSize() {
+        JdbcSinkConfig config =
+                new JdbcSinkConfig.Builder()
+                        .connUrl("jdbc:mysql://localhost:3306")
+                        .writeBatchSize(512)
+                        .build();
+        assertEquals(512, config.getWriteBatchSize());
     }
 
     @Test

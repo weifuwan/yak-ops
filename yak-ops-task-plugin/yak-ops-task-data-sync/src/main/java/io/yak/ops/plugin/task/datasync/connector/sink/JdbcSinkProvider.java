@@ -47,7 +47,7 @@ public final class JdbcSinkProvider implements SinkProvider {
                     .type(ConnectorOptionType.INTEGER).defaultValue(1000).min(0).suffix("ms")
                     .group("write", "写入策略").description("定时提交一批数据的间隔，0 表示关闭定时刷新。").build(),
             ConnectorOption.builder("write.batch.size", "单批写入条数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(512).min(1)
+                    .type(ConnectorOptionType.INTEGER).defaultValue(5000).min(1)
                     .group("write", "写入策略").description("每批最多写入的记录数。").build(),
             ConnectorOption.builder("write.max-open-tables", "最大打开表数")
                     .type(ConnectorOptionType.INTEGER).defaultValue(32).min(1)

@@ -1,6 +1,7 @@
 package org.apache.flink.cdc.connectors.jdbc.config;
 
 import org.apache.flink.cdc.common.utils.Preconditions;
+import org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions;
 
 import java.io.Serializable;
 import java.net.URI;
@@ -64,7 +65,7 @@ public class JdbcSinkConfig implements Serializable {
         private int connectMaxRetries = 3;
         private int connectionPoolSize = 20;
         private long writeBatchIntervalMs = 1000L;
-        private int writeBatchSize = 512;
+        private int writeBatchSize = JdbcSinkOptions.WRITE_BATCH_SIZE.defaultValue();
         private int writeMaxOpenTables = 32;
         private int writeMaxRetries = 3;
         private Properties jdbcProperties;

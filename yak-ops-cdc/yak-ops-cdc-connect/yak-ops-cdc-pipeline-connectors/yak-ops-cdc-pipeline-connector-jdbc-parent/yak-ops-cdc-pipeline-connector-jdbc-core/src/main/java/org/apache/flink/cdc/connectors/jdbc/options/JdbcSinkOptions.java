@@ -82,7 +82,7 @@ public class JdbcSinkOptions {
     public static final ConfigOption<Integer> WRITE_BATCH_SIZE =
             ConfigOptions.key("write.batch.size")
                     .intType()
-                    .defaultValue(512)
+                    .defaultValue(5000)
                     .withDescription(
                             "Maximum records in a writing batch. Set to 0 to disable size-based flushing; "
                                     + "tables without primary keys are flushed per record.");
