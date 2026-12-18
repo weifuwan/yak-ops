@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,12 +14,90 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import com.sun.net.httpserver.HttpServer;
 
 class FlinkRestMetricsCollectorTest {
+
+    @Test
+    void boundsEncodedRequestsAndRejectsAnOversizedId() throws Exception {
+        String endpoint = "http://localhost/metrics";
+        List<String> ids = IntStream.range(0, 1500)
+                .mapToObj(i -> "source.namespace.db.schema.custom.table.订单 +&" + i + ".numSnapshotRecords")
+                .toList();
+        List<String> urls = MetricRequests.urls(endpoint, ids);
+        assertTrue(urls.stream().allMatch(url -> url.length() <= MetricRequests.MAX_URL_BYTES));
+        assertEquals(ids, urls.stream()
+                .flatMap(url -> java.util.Arrays.stream(url.substring(endpoint.length() + 5).split(",")))
+                .map(id -> URLDecoder.decode(id, StandardCharsets.UTF_8)).toList());
+        assertEquals(2, MetricRequests.urls(endpoint, java.util.Collections.nCopies(
+                MetricRequests.MAX_IDS + 1, "x")).size());
+        assertThrows(IOException.class, () -> MetricRequests.urls(endpoint, List.of("x".repeat(4000))));
+    }
+
+    @Test
+    void discardsIncompleteVertexAndRecoversAllTablesOnNextRound() throws Exception {
+        AtomicBoolean fail = new AtomicBoolean(true);
+        AtomicInteger requests = new AtomicInteger();
+        String source = IntStream.range(0, 300)
+                .mapToObj(i -> "{\"id\":\"source.namespace.db.schema..table.orders_" + i + ".numSnapshotRecords\"}")
+                .collect(Collectors.joining(",", "[", "]"));
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            String query = exchange.getRequestURI().getRawQuery();
+            int status = 200;
+            String body;
+            if (path.equals("/jobs/test")) {
+                body = "{\"vertices\":[{\"id\":\"source\",\"parallelism\":2},{\"id\":\"sink\"}]}";
+            } else if (path.endsWith("/jm-operator-metrics")) {
+                body = "[]";
+            } else if (path.contains("/sink/")) {
+                body = "[{\"id\":\"numCommittedRecords\",\"value\":\"20\"}]";
+            } else if (query == null) {
+                body = source;
+            } else if (exchange.getRequestURI().toASCIIString().length() > 3500
+                    || (path.contains("/subtasks/1/") && fail.get() && query.contains("orders_150."))) {
+                status = 404;
+                body = "{\"errors\":[\"bad-request\"]}";
+            } else {
+                requests.incrementAndGet();
+                body = metricValues("source", path.contains("/subtasks/1/") ? 1 : 0, query.substring(4).split(","));
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, bytes.length);
+            try (java.io.OutputStream output = exchange.getResponseBody()) {
+                output.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            ExecutionHandle handle = ExecutionHandle.builder().executionId("test-large").jobId("test")
+                    .restEndpoint("http://127.0.0.1:" + server.getAddress().getPort()).build();
+            FlinkRestMetricsCollector collector = new FlinkRestMetricsCollector();
+            ExecutionSnapshot partial = collector.collect(handle);
+            assertEquals("PARTIAL", partial.getMetricsState());
+            assertNull(partial.getReadRecords());
+            assertEquals(20L, partial.getCommittedRecords());
+            assertTrue(requests.get() > 2);
+
+            fail.set(false);
+            ExecutionSnapshot recovered = collector.collect(handle);
+            assertEquals("AVAILABLE", recovered.getMetricsState());
+            assertEquals(9000L, recovered.getReadRecords());
+            assertEquals(300, recovered.getTables().size());
+            assertNull(recovered.getErrorMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
 
     @Test
     void aggregatesCountersAcrossSubtasksInsteadOfOverwritingMetricIds() throws Exception {

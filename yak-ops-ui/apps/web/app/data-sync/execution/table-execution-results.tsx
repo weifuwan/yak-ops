@@ -6,7 +6,11 @@ import type {
   DataSyncStageResult,
   DataSyncTableMapping,
 } from "@/service/data-sync/types";
-import { findMetricsTableReport, formatMetricCount, selectMetricsSnapshot } from "@/service/data-sync/report";
+import {
+  findMetricsTableReport,
+  formatMetricCount,
+  selectMetricsSnapshot,
+} from "@/service/data-sync/report";
 import { StageProgress, useObservationStale } from "./execution-stages";
 
 const pathText = (table: { database?: string; schema?: string; table?: string }) =>
@@ -35,7 +39,12 @@ interface TableExecutionRow {
   metrics?: TableMetricValues;
 }
 
-/** One row per configured table; CDC counters are columns in this same table. */
+const metricStatus: Record<string, string> = {
+  PARTIAL: "部分指标缺失，缺失项可能沿用上次采集值",
+  STALE: "采集未更新，显示上次采集值",
+  UNAVAILABLE: "暂未采集到指标",
+};
+
 export function TableExecutionResults({
   record,
   duration,
@@ -47,24 +56,32 @@ export function TableExecutionResults({
   const metricsReport = realtime ? record.metricsReport : undefined;
   const metricSnapshot = realtime ? selectMetricsSnapshot(metricsReport) : undefined;
   const snapshot = record.definitionSnapshot;
-  const mappings: DataSyncTableMapping[] = snapshot?.tableMappings?.length
-    ? snapshot.tableMappings
-    : snapshot
-      ? [{ source: snapshot.source, target: snapshot.target, writeMode: "UPSERT" }]
-      : [];
+  const databaseMetrics = realtime && record.scope === "DATABASE" && Boolean(metricsReport);
+  const status = record.metricsReportError
+    ? metricsReport
+      ? "指标刷新失败，显示上次获取的数据"
+      : "指标获取失败"
+    : metricsReport && metricStatus[metricsReport.metricsState];
+  const mappings: DataSyncTableMapping[] = [];
+  if (!databaseMetrics && snapshot) {
+    if (snapshot.tableMappings?.length) mappings.push(...snapshot.tableMappings);
+    else mappings.push({ source: snapshot.source, target: snapshot.target, writeMode: "UPSERT" });
+  }
   const report = record.executionReport;
   const stale = useObservationStale(record.status, report?.observedAt);
   const showStageColumns = realtime && !metricsReport;
-  const hasIncremental = showStageColumns && report
-    ? report.version === 1
-      ? report.tables.some((table) => table.step === "INCREMENTAL")
-      : report.stages.some((stage) => stage.step === "INCREMENTAL")
-    : false;
-  const hasFull = showStageColumns && report
-    ? report.version === 1
-      ? report.tables.some((table) => table.step === "FULL")
-      : report.stages.some((stage) => stage.step === "FULL")
-    : false;
+  const hasIncremental =
+    showStageColumns && report
+      ? report.version === 1
+        ? report.tables.some((table) => table.step === "INCREMENTAL")
+        : report.stages.some((stage) => stage.step === "INCREMENTAL")
+      : false;
+  const hasFull =
+    showStageColumns && report
+      ? report.version === 1
+        ? report.tables.some((table) => table.step === "FULL")
+        : report.stages.some((stage) => stage.step === "FULL")
+      : false;
   const hasSchema = Boolean(
     showStageColumns && report && report.version === 3 && record.steps.includes("SCHEMA"),
   );
@@ -98,21 +115,21 @@ export function TableExecutionResults({
       full,
       incremental,
       metrics: realtime
-        ? matchedMetrics ?? (mappings.length === 1 ? metricSnapshot : undefined)
+        ? (matchedMetrics ?? (mappings.length === 1 ? metricSnapshot : undefined))
         : undefined,
     };
   });
 
-  // A report can still provide table rows when an older instance has no saved definition snapshot.
-  if (rows.length === 0) {
-    (metricsReport?.tables ?? []).forEach((metrics, index) => {
+  if (mappings.length === 0) {
+    for (const metrics of metricsReport?.tables ?? []) {
       rows.push({
-        id: String(index),
+        id: JSON.stringify([metrics.sourceTable, metrics.sinkTable]),
         source: metrics.sourceTable || "—",
         target: metrics.sinkTable || "—",
         metrics,
       });
-    });
+    }
+    rows.sort((a, b) => a.source.localeCompare(b.source) || a.target.localeCompare(b.target));
   }
 
   const showCdcMetrics = realtime && Boolean(metricsReport);
@@ -248,25 +265,25 @@ export function TableExecutionResults({
     );
   }
 
-  columns.push(
-    {
-      key: "committedRecords",
-      title: realtime ? "已提交条数" : "写入条数",
-      width: 90,
-      align: "right",
-      render: (_value, row) => (
-        <span title={realtime ? "统计目标端成功提交的记录数。" : "统计目标端成功 Flush 后的写入记录数。"}>
-          {countText(
-            row.metrics
-              ? row.metrics.committedRecords
-              : realtime
-                ? row.full?.committedRows
-                : (row.incremental || row.full)?.committedRows,
-          )}
-        </span>
-      ),
-    },
-  );
+  columns.push({
+    key: "committedRecords",
+    title: realtime ? "已提交条数" : "写入条数",
+    width: 90,
+    align: "right",
+    render: (_value, row) => (
+      <span
+        title={realtime ? "统计目标端成功提交的记录数。" : "统计目标端成功 Flush 后的写入记录数。"}
+      >
+        {countText(
+          row.metrics
+            ? row.metrics.committedRecords
+            : realtime
+              ? row.full?.committedRows
+              : (row.incremental || row.full)?.committedRows,
+        )}
+      </span>
+    ),
+  });
 
   const hasFailure = rows.some(
     (row) => row.schema?.failureCode || row.full?.failureCode || row.incremental?.failureCode,
@@ -277,7 +294,8 @@ export function TableExecutionResults({
       title: "失败原因",
       minWidth: 120,
       render: (_value, row) => {
-        const failure = row.schema?.failureCode || row.incremental?.failureCode || row.full?.failureCode;
+        const failure =
+          row.schema?.failureCode || row.incremental?.failureCode || row.full?.failureCode;
         if (failure === "SCHEMA_PREPARATION_FAILED") return "目标结构准备失败";
         if (failure === "READ_FAILED") return "来源读取失败";
         if (failure === "WRITE_FAILED") return "目标写入失败";
@@ -320,21 +338,30 @@ export function TableExecutionResults({
   }
 
   return (
-    <Table
-      columns={columns}
-      dataSource={rows}
-      rowKey="id"
-      size="small"
-      scroll={{
-        x:
-          (showCdcMetrics ? 1600 : realtime ? 1180 : 560) +
-          (hasFailure ? 120 : 0) +
-          (hasSchema ? 150 : 0) +
-          (hasFull ? 150 : 0) +
-          (hasIncremental ? 150 : 0),
-      }}
-      pagination={false}
-      emptyText="暂无表级执行数据"
-    />
+    <>
+      {status && (
+        <div role="status" className="mb-2 text-xs text-muted-foreground">
+          {status}
+        </div>
+      )}
+      <Table
+        columns={columns}
+        dataSource={rows}
+        rowKey="id"
+        size="small"
+        scroll={{
+          x:
+            (showCdcMetrics ? 1600 : realtime ? 1180 : 560) +
+            (hasFailure ? 120 : 0) +
+            (hasSchema ? 150 : 0) +
+            (hasFull ? 150 : 0) +
+            (hasIncremental ? 150 : 0),
+        }}
+        pagination={
+          databaseMetrics && rows.length > 20 ? { pageSize: 20, showSizeChanger: false } : false
+        }
+        emptyText="暂无表级执行数据"
+      />
+    </>
   );
 }

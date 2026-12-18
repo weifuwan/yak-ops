@@ -409,16 +409,6 @@ class DataSyncExecutionReportServiceImplTest {
                 .build();
         when(tableReportDao.queryByExecutionId("execution-1"))
                 .thenReturn(java.util.Collections.singletonList(legacy));
-        when(tableReportDao.queryByExecutionIdAndPartialTableMapping(
-                "execution-1", "source_db.orders", "target_db.orders_target"))
-                .thenReturn(legacy);
-        when(tableReportDao.clearSnapshotFields(
-                org.mockito.ArgumentMatchers.eq(9L),
-                org.mockito.ArgumentMatchers.eq(2L),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.any(java.util.Date.class),
-                org.mockito.ArgumentMatchers.eq(false)))
-                .thenReturn(1);
 
         DataSyncReportRequest request = request(2L, "SNAPSHOT");
         request.setTables(java.util.Collections.singletonList(DataSyncTableMetrics.builder()
@@ -434,7 +424,7 @@ class DataSyncExecutionReportServiceImplTest {
         assertEquals("source_db.orders", legacy.getSourceTable());
         assertEquals("target_db.orders_target", legacy.getSinkTable());
         org.junit.jupiter.api.Assertions.assertNotEquals("legacy-sink-only-key", legacy.getTableKey());
-        verify(tableReportDao).updateById(legacy);
+        verify(tableReportDao).writeBatch(java.util.Collections.singletonList(legacy));
         verify(tableReportDao, never()).insert(any());
     }
 
@@ -555,6 +545,47 @@ class DataSyncExecutionReportServiceImplTest {
         verify(recoveryPointDao).deleteByWrapper(any());
         verify(executionReportDao).deleteByWrapper(any());
     }
+    @Test
+    void skipsUnchangedTablesButWritesTheirFinalValues() {
+        when(taskInstanceDao.queryByIdForUpdate(42))
+                .thenReturn(TaskInstance.builder().id(42).taskType("DATA_SYNC").build());
+        DataSyncReportRequest first = request(1L, "SNAPSHOT");
+        first.setTables(java.util.Collections.singletonList(DataSyncTableMetrics.builder()
+                .sourceTable("db.orders").sinkTable("target.orders").readRecords(10L).build()));
+        service.acceptReport(first);
+
+        org.mockito.ArgumentCaptor<java.util.List<DataSyncTableReport>> rows =
+                org.mockito.ArgumentCaptor.forClass(java.util.List.class);
+        verify(tableReportDao).writeBatch(rows.capture());
+        DataSyncTableReport existing = rows.getValue().get(0);
+        existing.setId(9L);
+        when(tableReportDao.queryByExecutionId("execution-1")).thenReturn(rows.getValue());
+        service.acceptReport(first.toBuilder().sequence(2L).build());
+        verify(tableReportDao).writeBatch(any());
+        assertEquals(1L, existing.getLatestSequence());
+
+        service.acceptReport(first.toBuilder().sequence(3L).reportType("FINAL").build());
+        verify(tableReportDao, org.mockito.Mockito.times(2)).writeBatch(any());
+        assertEquals(3L, existing.getLatestSequence());
+        assertEquals(existing.getLatestMetricsJson(), existing.getFinalMetricsJson());
+    }
+
+    @Test
+    void repeatedStaleSampleAdvancesExecutionWithoutReadingOrRewritingTables() {
+        when(taskInstanceDao.queryByIdForUpdate(42))
+                .thenReturn(TaskInstance.builder().id(42).taskType("DATA_SYNC").build());
+        DataSyncExecutionReport previous = DataSyncExecutionReport.builder()
+                .id(1L).executionId("execution-1").taskInstanceId(42).jobId("job-1")
+                .metricsState("STALE").latestCollectedAt(123L).latestSequence(1L).build();
+        when(executionReportDao.queryByExecutionId("execution-1")).thenReturn(previous);
+        DataSyncReportRequest next = request(2L, "SNAPSHOT").toBuilder()
+                .metricsState("STALE").collectedAt(123L).build();
+        assertTrue(service.acceptReport(next).isAccepted());
+        assertEquals(2L, previous.getLatestSequence());
+        verify(executionReportDao).updateById(previous);
+        org.mockito.Mockito.verifyNoInteractions(tableReportDao);
+    }
+
 
     private static DataSyncReportRequest request(long sequence, String reportType) {
         return DataSyncReportRequest.builder()

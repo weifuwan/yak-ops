@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BinaryOperator;
 
-/** Merges partial BATCH samples without replacing previously observed counters with unknown values. */
+/** Batch counters are monotonic. Streaming counters may reset after a Flink restart. */
 public final class ExecutionSnapshotMerger {
 
     private ExecutionSnapshotMerger() {
@@ -13,18 +14,28 @@ public final class ExecutionSnapshotMerger {
 
     public static ExecutionSnapshot mergeBatchMetrics(
             ExecutionSnapshot current, ExecutionSnapshot previous) {
+        return merge(current, previous, ExecutionSnapshotMerger::maxCounter);
+    }
+
+    public static ExecutionSnapshot mergePartialStreamMetrics(
+            ExecutionSnapshot current, ExecutionSnapshot previous) {
+        return merge(current, previous, (value, fallback) -> value == null ? fallback : value);
+    }
+
+    private static ExecutionSnapshot merge(
+            ExecutionSnapshot current, ExecutionSnapshot previous, BinaryOperator<Long> counter) {
         boolean completeCurrentSample =
                 current.getReadRecords() != null && current.getCommittedRecords() != null;
         return current.toBuilder()
-                .readRecords(maxCounter(current.getReadRecords(), previous.getReadRecords()))
-                .snapshotRecords(maxCounter(current.getSnapshotRecords(), previous.getSnapshotRecords()))
-                .incrementalRecords(maxCounter(current.getIncrementalRecords(), previous.getIncrementalRecords()))
-                .insertRecords(maxCounter(current.getInsertRecords(), previous.getInsertRecords()))
-                .updateRecords(maxCounter(current.getUpdateRecords(), previous.getUpdateRecords()))
-                .deleteRecords(maxCounter(current.getDeleteRecords(), previous.getDeleteRecords()))
-                .committedRecords(maxCounter(current.getCommittedRecords(), previous.getCommittedRecords()))
-                .ddlEvents(maxCounter(current.getDdlEvents(), previous.getDdlEvents()))
-                .errorRecords(maxCounter(current.getErrorRecords(), previous.getErrorRecords()))
+                .readRecords(counter.apply(current.getReadRecords(), previous.getReadRecords()))
+                .snapshotRecords(counter.apply(current.getSnapshotRecords(), previous.getSnapshotRecords()))
+                .incrementalRecords(counter.apply(current.getIncrementalRecords(), previous.getIncrementalRecords()))
+                .insertRecords(counter.apply(current.getInsertRecords(), previous.getInsertRecords()))
+                .updateRecords(counter.apply(current.getUpdateRecords(), previous.getUpdateRecords()))
+                .deleteRecords(counter.apply(current.getDeleteRecords(), previous.getDeleteRecords()))
+                .committedRecords(counter.apply(current.getCommittedRecords(), previous.getCommittedRecords()))
+                .ddlEvents(counter.apply(current.getDdlEvents(), previous.getDdlEvents()))
+                .errorRecords(counter.apply(current.getErrorRecords(), previous.getErrorRecords()))
                 .snapshotting(current.getSnapshotting() != null
                         ? current.getSnapshotting() : previous.getSnapshotting())
                 .streamReading(current.getStreamReading() != null
@@ -36,13 +47,13 @@ public final class ExecutionSnapshotMerger {
                 .schemaPreparedTables(preferNonEmpty(
                         current.getSchemaPreparedTables(), previous.getSchemaPreparedTables()))
                 .tableSplits(mergeTableSplits(current.getTableSplits(), previous.getTableSplits()))
-                .tables(mergeTableMetrics(current.getTables(), previous.getTables()))
+                .tables(mergeTableMetrics(current.getTables(), previous.getTables(), counter))
                 .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
                 .build();
     }
 
     private static List<TableMetrics> mergeTableMetrics(
-            List<TableMetrics> current, List<TableMetrics> previous) {
+            List<TableMetrics> current, List<TableMetrics> previous, BinaryOperator<Long> counter) {
         Map<String, TableMetrics> previousByTable = new LinkedHashMap<>();
         if (previous != null) {
             for (TableMetrics table : previous) {
@@ -54,7 +65,7 @@ public final class ExecutionSnapshotMerger {
         if (current != null) {
             for (TableMetrics table : current) {
                 TableMetrics previousTable = previousByTable.remove(tableMetricKey(table));
-                merged.add(previousTable == null ? table : mergeTableMetric(table, previousTable));
+                merged.add(previousTable == null ? table : mergeTableMetric(table, previousTable, counter));
             }
         }
         for (TableMetrics previousTable : previousByTable.values()) {
@@ -63,7 +74,8 @@ public final class ExecutionSnapshotMerger {
         return merged;
     }
 
-    private static TableMetrics mergeTableMetric(TableMetrics current, TableMetrics previous) {
+    private static TableMetrics mergeTableMetric(
+            TableMetrics current, TableMetrics previous, BinaryOperator<Long> counter) {
         boolean completeCurrentSample =
                 current.getReadRecords() != null && current.getCommittedRecords() != null;
         return TableMetrics.builder()
@@ -72,14 +84,14 @@ public final class ExecutionSnapshotMerger {
                 .sinkTable(current.getSinkTable() != null
                         ? current.getSinkTable() : previous.getSinkTable())
                 .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
-                .readRecords(maxCounter(current.getReadRecords(), previous.getReadRecords()))
-                .snapshotRecords(maxCounter(current.getSnapshotRecords(), previous.getSnapshotRecords()))
-                .incrementalRecords(maxCounter(current.getIncrementalRecords(), previous.getIncrementalRecords()))
-                .insertRecords(maxCounter(current.getInsertRecords(), previous.getInsertRecords()))
-                .updateRecords(maxCounter(current.getUpdateRecords(), previous.getUpdateRecords()))
-                .deleteRecords(maxCounter(current.getDeleteRecords(), previous.getDeleteRecords()))
-                .committedRecords(maxCounter(current.getCommittedRecords(), previous.getCommittedRecords()))
-                .ddlEvents(maxCounter(current.getDdlEvents(), previous.getDdlEvents()))
+                .readRecords(counter.apply(current.getReadRecords(), previous.getReadRecords()))
+                .snapshotRecords(counter.apply(current.getSnapshotRecords(), previous.getSnapshotRecords()))
+                .incrementalRecords(counter.apply(current.getIncrementalRecords(), previous.getIncrementalRecords()))
+                .insertRecords(counter.apply(current.getInsertRecords(), previous.getInsertRecords()))
+                .updateRecords(counter.apply(current.getUpdateRecords(), previous.getUpdateRecords()))
+                .deleteRecords(counter.apply(current.getDeleteRecords(), previous.getDeleteRecords()))
+                .committedRecords(counter.apply(current.getCommittedRecords(), previous.getCommittedRecords()))
+                .ddlEvents(counter.apply(current.getDdlEvents(), previous.getDdlEvents()))
                 .build();
     }
 

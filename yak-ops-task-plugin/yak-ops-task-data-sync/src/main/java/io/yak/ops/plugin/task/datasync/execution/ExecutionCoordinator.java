@@ -347,7 +347,7 @@ public class ExecutionCoordinator {
                 latest == null ? null : latest.getMetricsState(),
                 latest == null ? null : latest.getReadRecords(),
                 latest == null ? null : latest.getCommittedRecords(),
-                latest == null ? null : latest.getTables());
+                latest == null ? null : latest.getTables().size());
         return latest;
     }
 
@@ -363,22 +363,30 @@ public class ExecutionCoordinator {
             if (collected == null) {
                 throw new IllegalStateException("Metrics collector returned a null snapshot");
             }
-            if (previous != null && "UNAVAILABLE".equals(collected.getMetricsState())) {
+            if (previous == null || "UNAVAILABLE".equals(previous.getMetricsState())) {
+                return collected;
+            }
+            if ("UNAVAILABLE".equals(collected.getMetricsState())) {
                 return previous.toBuilder()
                         .metricsState("STALE")
                         .errorMessage(collected.getErrorMessage())
                         .build();
             }
-            return previous != null && preserveBatchMetrics
-                    ? ExecutionSnapshotMerger.mergeBatchMetrics(collected, previous)
+            if (preserveBatchMetrics) {
+                return ExecutionSnapshotMerger.mergeBatchMetrics(collected, previous);
+            }
+            return "PARTIAL".equals(collected.getMetricsState()) && collected.getErrorMessage() != null
+                    ? ExecutionSnapshotMerger.mergePartialStreamMetrics(collected, previous)
                     : collected;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw exception;
         } catch (Exception exception) {
-            log.warn("Failed to collect Flink CDC metrics, taskInstanceId={}, executionId={}, jobId={}",
-                    current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception);
-            if (previous != null) {
+            if (previous == null || !"STALE".equals(previous.getMetricsState())) {
+                log.warn("Failed to collect Flink CDC metrics, taskInstanceId={}, executionId={}, jobId={}, reason={}",
+                        current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception.getMessage());
+            }
+            if (previous != null && !"UNAVAILABLE".equals(previous.getMetricsState())) {
                 return previous.toBuilder()
                         .metricsState("STALE")
                         .errorMessage(exception.getMessage())

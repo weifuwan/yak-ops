@@ -1,6 +1,5 @@
 package io.yak.ops.plugin.task.datasync.flink.metrics;
 
-import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
@@ -35,7 +34,11 @@ final class FlinkMetricsSnapshotAssembler {
     private static final String SNAPSHOT_SPLITS_FINISHED = "numSnapshotSplitsFinished";
 
     ExecutionSnapshot assemble(RawFlinkMetrics raw, List<TableMapping> mappings, long collectedAt) {
-        return aggregate(raw.counters(), collectedAt, mappings).toBuilder()
+        ExecutionSnapshot snapshot = aggregate(raw.counters(), collectedAt, mappings);
+        boolean incomplete = raw.failedEndpoints() > 0 && !"UNAVAILABLE".equals(snapshot.getMetricsState());
+        return snapshot.toBuilder()
+                .metricsState(incomplete ? "PARTIAL" : snapshot.getMetricsState())
+                .errorMessage(incomplete ? "Unavailable Flink metric endpoints: " + raw.failedEndpoints() : null)
                 .sourceOffsets(raw.sourceOffsets())
                 .build();
     }
@@ -136,29 +139,8 @@ final class FlinkMetricsSnapshotAssembler {
         if (metrics.isEmpty()) {
             state = "UNAVAILABLE";
         }
-        if (snapshotRecords == null || committedRecords == null || tableMetricsIncomplete) {
-            log.warn(
-                    "Flink metrics are incomplete after aggregation, rawMetricIds={}, sourceMetricTables={}, sinkMetricTables={}, snapshotRecords={}, incrementalRecords={}, readRecords={}, committedRecords={}, tables={}",
-                    metrics.keySet(),
-                    sourceCounters.keySet(),
-                    sinkCounters.keySet(),
-                    snapshotRecords,
-                    incrementalRecords,
-                    readRecords,
-                    committedRecords,
-                    tables);
-        }
-        log.info(
-                "Flink metrics aggregation completed, rawMetricCount={}, sourceMetricTables={}, sinkMetricTables={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tables={}",
-                metrics.size(),
-                sourceCounters.keySet(),
-                sinkCounters.keySet(),
-                state,
-                readRecords,
-                snapshotRecords,
-                incrementalRecords,
-                committedRecords,
-                tables);
+        log.debug("Flink metrics aggregated, counters={}, sourceTables={}, sinkTables={}, tables={}",
+                metrics.size(), sourceCounters.size(), sinkCounters.size(), tables.size());
 
         return ExecutionSnapshot.builder()
                 .readRecords(readRecords)

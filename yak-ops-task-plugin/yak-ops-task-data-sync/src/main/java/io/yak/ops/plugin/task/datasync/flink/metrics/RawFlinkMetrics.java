@@ -7,7 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /** Raw Flink observations before execution snapshot assembly. */
-record RawFlinkMetrics(Map<String, Long> counters, List<DataSyncSourceOffset> sourceOffsets) {
+record RawFlinkMetrics(Map<String, Long> counters, List<DataSyncSourceOffset> sourceOffsets, int failedEndpoints) {
+
+    RawFlinkMetrics(Map<String, Long> counters, List<DataSyncSourceOffset> sourceOffsets) {
+        this(counters, sourceOffsets, 0);
+    }
 
     RawFlinkMetrics {
         counters = counters == null ? Collections.emptyMap() : counters;

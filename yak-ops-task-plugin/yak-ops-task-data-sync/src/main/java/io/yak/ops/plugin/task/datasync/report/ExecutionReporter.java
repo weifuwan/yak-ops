@@ -140,8 +140,9 @@ public final class ExecutionReporter {
                         .build())
                 .recoveredFromRecoveryPointId(recoveredFromRecoveryPointId)
                 .build();
-        log.info(
-                "Publishing data sync execution report, taskInstanceId={}, executionId={}, jobId={}, sequence={}, reportType={}, executionState={}, metricsState={}, readRecords={}, snapshotRecords={}, incrementalRecords={}, committedRecords={}, tableCount={}, tables={}",
+        log.debug(
+                "Publishing data sync report, taskInstanceId={}, executionId={}, jobId={}, sequence={}, type={}, "
+                        + "state={}, metricsState={}, read={}, snapshot={}, incremental={}, committed={}, tables={}",
                 request.getTaskInstanceId(),
                 request.getExecutionId(),
                 request.getJobId(),
@@ -153,8 +154,7 @@ public final class ExecutionReporter {
                 summary.getSnapshotRecords(),
                 summary.getIncrementalRecords(),
                 summary.getCommittedRecords(),
-                tables.size(),
-                tables);
+                tables.size());
         try {
             DataSyncReportAck ack = reportPublisher.publish(request);
             if (ack == null) {
@@ -163,14 +163,6 @@ public final class ExecutionReporter {
             } else if (!ack.isAccepted()) {
                 log.warn("Master rejected CDC report, executionId={}, sequence={}, result={}, message={}",
                         current.getExecutionId(), sequence, ack.getResult(), ack.getMessage());
-            } else {
-                log.info(
-                        "Master accepted data sync execution report, taskInstanceId={}, executionId={}, sequence={}, result={}, latestSequence={}",
-                        current.getTaskInstanceId(),
-                        current.getExecutionId(),
-                        sequence,
-                        ack.getResult(),
-                        ack.getLatestSequence());
             }
         } catch (Exception exception) {
             log.warn("Failed to publish CDC metrics, executionId={}, sequence={}, type={}",

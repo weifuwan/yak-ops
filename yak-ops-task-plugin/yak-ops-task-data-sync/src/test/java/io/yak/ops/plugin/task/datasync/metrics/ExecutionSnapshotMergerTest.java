@@ -9,6 +9,25 @@ import org.junit.jupiter.api.Test;
 class ExecutionSnapshotMergerTest {
 
     @Test
+    void fillsOnlyMissingStreamCountersAndKeepsFreshResetValues() {
+        ExecutionSnapshot previous = ExecutionSnapshot.builder()
+                .readRecords(100L).committedRecords(99L).metricsState("AVAILABLE")
+                .tables(Collections.singletonList(TableMetrics.builder()
+                        .sourceTable("db.orders").readRecords(100L).committedRecords(99L).build())).build();
+        ExecutionSnapshot current = ExecutionSnapshot.builder()
+                .committedRecords(0L).metricsState("PARTIAL")
+                .tables(Collections.singletonList(TableMetrics.builder()
+                        .sourceTable("db.orders").committedRecords(0L).build())).build();
+
+        ExecutionSnapshot result = ExecutionSnapshotMerger.mergePartialStreamMetrics(current, previous);
+        assertEquals(100L, result.getReadRecords());
+        assertEquals(0L, result.getCommittedRecords());
+        assertEquals(100L, result.getTables().get(0).getReadRecords());
+        assertEquals(0L, result.getTables().get(0).getCommittedRecords());
+        assertEquals("PARTIAL", result.getTables().get(0).getMetricsState());
+    }
+
+    @Test
     void doesNotAllowAnOlderZeroSampleToMoveBatchCountersBackwards() {
         TableMetrics previousTable = TableMetrics.builder()
                 .sourceTable("source_db.orders")

@@ -8,6 +8,10 @@ import io.yak.ops.dao.repository.DataSyncTableReportDao;
 import java.util.Date;
 import java.util.List;
 
+import org.apache.ibatis.logging.Log;
+import org.apache.ibatis.logging.LogFactory;
+
+import com.baomidou.mybatisplus.extension.toolkit.SqlHelper;
 import org.springframework.stereotype.Repository;
 
 import lombok.NonNull;
@@ -16,6 +20,8 @@ import lombok.NonNull;
 public class DataSyncTableReportDaoImpl
         extends BaseDao<DataSyncTableReport, DataSyncTableReportMapper>
         implements DataSyncTableReportDao {
+
+    private static final Log LOG = LogFactory.getLog(DataSyncTableReportDaoImpl.class);
 
     public DataSyncTableReportDaoImpl(@NonNull DataSyncTableReportMapper mapper) {
         super(mapper);
@@ -33,14 +39,14 @@ public class DataSyncTableReportDaoImpl
     }
 
     @Override
-    public DataSyncTableReport queryByExecutionIdAndTableKey(String executionId, String tableKey) {
-        return mybatisMapper.queryByExecutionIdAndTableKey(executionId, tableKey);
-    }
-
-    @Override
-    public DataSyncTableReport queryByExecutionIdAndPartialTableMapping(
-            String executionId, String sourceTable, String sinkTable) {
-        return mybatisMapper.queryByExecutionIdAndPartialTableMapping(
-                executionId, sourceTable, sinkTable);
+    public void writeBatch(List<DataSyncTableReport> changes) {
+        SqlHelper.executeBatch(DataSyncTableReport.class, LOG, changes, 500, (session, row) -> {
+            DataSyncTableReportMapper mapper = session.getMapper(DataSyncTableReportMapper.class);
+            if (row.getId() == null) {
+                mapper.insert(row);
+            } else {
+                mapper.updateById(row);
+            }
+        });
     }
 }

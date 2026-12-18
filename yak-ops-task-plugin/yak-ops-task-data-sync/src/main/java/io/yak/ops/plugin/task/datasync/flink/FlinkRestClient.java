@@ -35,20 +35,21 @@ public final class FlinkRestClient {
                 .GET()
                 .build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        String endpoint = StringUtils.substringBefore(url, "?");
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new IOException(
                     "Flink REST returned HTTP " + response.statusCode()
-                            + " for " + url
+                            + " for " + endpoint
                             + "; response body: " + truncateResponseBody(response.body()));
         }
         JsonNode body;
         try {
             body = OBJECT_MAPPER.readTree(response.body());
         } catch (IOException exception) {
-            throw new IOException("Flink REST returned invalid JSON for " + url, exception);
+            throw new IOException("Flink REST returned invalid JSON for " + endpoint, exception);
         }
         if (body == null) {
-            throw new IOException("Flink REST returned an empty JSON response for " + url);
+            throw new IOException("Flink REST returned an empty JSON response for " + endpoint);
         }
         return body;
     }
