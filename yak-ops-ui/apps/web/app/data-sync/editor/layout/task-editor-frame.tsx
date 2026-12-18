@@ -5,7 +5,7 @@ import { Alert, Button, Modal } from "@yak-ops/yak-ui";
 import { useNavigate } from "react-router-dom";
 
 import { EditorAnchorStepper, type EditorAnchorItem } from "./anchor-stepper";
-import { AdvancedConfigDrawer } from "../advanced-config-drawer";
+import { AdvancedConfigDrawer } from "../advanced/drawer";
 import { EditorFooter, EditorHeader } from "./editor-footer";
 import { PropertiesDrawer } from "../components/properties-drawer";
 import { YamlPreview } from "../components/yaml-preview";
@@ -120,6 +120,7 @@ export function TaskEditorFrame({
       {editor.advancedOpen !== undefined ? (
         <AdvancedConfigDrawer
           value={editor.definition}
+          schemaEvolution={editor.mode.schemaEvolution}
           sourceDbType={editor.sourceType}
           sinkDbType={editor.sinkType}
           open={editor.advancedOpen}
