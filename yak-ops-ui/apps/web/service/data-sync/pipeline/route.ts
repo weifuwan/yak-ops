@@ -1,4 +1,5 @@
-import { sourceProfile, sinkProfile } from "../connectors/registry.ts";
+import type { SourceConnector } from "../connectors/types";
+import { sourceProfile, builtinSink } from "../connectors/registry.ts";
 import type { PipelineDefinition, PipelineTable, PipelineTableMapping } from "./types";
 import { endpointNamespace, type SyncEndpoint } from "./connector.ts";
 
@@ -21,10 +22,15 @@ function parseTablePath(value: unknown): PipelineTable | undefined {
     : { database: parts[0], table: parts[1] };
 }
 
-export function sourceTablePathForConnector(value: string, connector: string): boolean {
-  const { schema } = sourceProfile(connector);
-  return TABLE_PATH.test(value) && (schema === "optional" ||
-    value.split(".").length === (schema === "required" ? 3 : 2));
+export function sourceTablePathForConnector(
+  value: string,
+  connector: string | SourceConnector,
+): boolean {
+  const { schema } = typeof connector === "string" ? sourceProfile(connector) : connector;
+  return (
+    TABLE_PATH.test(value) &&
+    (schema === "optional" || value.split(".").length === (schema === "required" ? 3 : 2))
+  );
 }
 
 export function sourcePaths(definition: PipelineDefinition): string[] {
@@ -40,9 +46,7 @@ export function sourceTables(definition: PipelineDefinition): PipelineTable[] {
     .filter((value): value is PipelineTable => Boolean(value));
 }
 
-export function pipelineTableMappings(
-  definition: PipelineDefinition,
-): PipelineTableMapping[] {
+export function pipelineTableMappings(definition: PipelineDefinition): PipelineTableMapping[] {
   return definition.route.flatMap((route) => {
     const source = parseTablePath(route["source-table"]);
     const target = parseTablePath(route["sink-table"]);
@@ -58,10 +62,7 @@ export function sinkTable(definition: PipelineDefinition): PipelineTable | undef
   return pipelineTableMappings(definition)[0]?.target;
 }
 
-export function targetTableName(
-  definition: PipelineDefinition,
-  source: PipelineTable,
-): string {
+export function targetTableName(definition: PipelineDefinition, source: PipelineTable): string {
   const sourcePath = tablePath(source);
   const route = definition.route.find((item) => item["source-table"] === sourcePath);
   const target = parseTablePath(route?.["sink-table"]);
@@ -79,21 +80,28 @@ export function databaseScope(pattern: string) {
   return { database: match[1], schema: match[2], legacy, namespace };
 }
 
-export function pipelineDatabaseRoute(definition: PipelineDefinition) {
-  const { source, route, sink } = definition;
+export function pipelineDatabaseRoute(
+  definition: PipelineDefinition,
+  schemaPath = builtinSink(definition.sink.type)?.schemaPath ?? true,
+) {
+  const { source, route } = definition;
   const scope = databaseScope(source.tables);
   if (!scope || route.length !== 1 || !route[0]) return undefined;
   const rule = route[0];
   const target = rule["sink-table"];
   if (scope.legacy) {
-    if (rule["source-table"] !== scope.database + ".(.*).(.*)" || rule["replace-symbol"] !== undefined) return undefined;
+    if (
+      rule["source-table"] !== scope.database + ".(.*).(.*)" ||
+      rule["replace-symbol"] !== undefined
+    )
+      return undefined;
     const match = /^([A-Za-z0-9_$-]+)([_.])\$1\.\$2$/.exec(target);
-    if (!match || (match[2] === "." && !sinkProfile(sink.type).schemaPath)) return undefined;
+    if (!match || (match[2] === "." && !schemaPath)) return undefined;
     return { sourceDatabase: scope.database, targetDatabase: match[1], schemaAware: true };
   }
   if (rule["source-table"] !== source.tables || rule["replace-symbol"] !== "<>") return undefined;
   const match = /^([A-Za-z0-9_$-]+)(?:\.([A-Za-z0-9_$-]+))?\.<>$/.exec(target);
-  if (!match || (match[2] && !sinkProfile(sink.type).schemaPath)) return undefined;
+  if (!match || (match[2] && !schemaPath)) return undefined;
   return { sourceDatabase: scope.database, targetDatabase: match[1] };
 }
 
@@ -111,35 +119,55 @@ export function setPipelineDatabaseScope(
   delete next.source["tables.exclude"];
   delete next.source["scan.incremental.snapshot.chunk.key-column"];
   delete next.transform;
-  next.route = [{
-    "source-table": pattern,
-    "sink-table": targetPath(sink, "<>"),
-    "replace-symbol": "<>",
-  }];
+  next.route = [
+    {
+      "source-table": pattern,
+      "sink-table": targetPath(sink, "<>"),
+      "replace-symbol": "<>",
+    },
+  ];
   return next;
 }
 
 export function databaseExcludedTablePaths(definition: PipelineDefinition): string[] {
   const value = definition.source["tables.exclude"];
   if (typeof value !== "string") return [];
-  return Array.from(new Set(value.split(",").map((item) => item.trim()).filter(Boolean)));
+  return Array.from(
+    new Set(
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  );
 }
 
-export function validateExclusions(pattern: string, connector: string, paths: string[]) {
+export function validateExclusions(
+  pattern: string,
+  connector: string | SourceConnector,
+  paths: string[],
+) {
   const scope = databaseScope(pattern);
-  if (!scope || sourceProfile(connector).mode === "OFFLINE") throw new Error("排除表仅支持实时整库同步");
-  if (new Set(paths).size !== paths.length || paths.some((path) =>
-    !sourceTablePathForConnector(path, connector) || !path.startsWith(scope.namespace + ".")
-  )) throw new Error("排除表必须是当前同步范围内不重复的表");
+  const profile = typeof connector === "string" ? sourceProfile(connector) : connector;
+  if (!scope || !profile.excludeTables) throw new Error("排除表仅支持实时整库同步");
+  if (
+    new Set(paths).size !== paths.length ||
+    paths.some(
+      (path) =>
+        !sourceTablePathForConnector(path, profile) || !path.startsWith(scope.namespace + "."),
+    )
+  )
+    throw new Error("排除表必须是当前同步范围内不重复的表");
 }
 
 export function setPipelineDatabaseExcludedTables(
   definition: PipelineDefinition,
   tablePaths: string[],
+  profile?: SourceConnector,
 ): PipelineDefinition {
   const next = structuredClone(definition);
   const paths = Array.from(new Set(tablePaths.map((item) => item.trim()).filter(Boolean)));
-  validateExclusions(next.source.tables, next.source.type, paths);
+  validateExclusions(next.source.tables, profile ?? next.source.type, paths);
   if (paths.length) {
     next.source["tables.exclude"] = paths.join(",");
   } else {
@@ -200,10 +228,7 @@ export function addPipelineSourceTables(
   const existingRoutes = new Map(
     next.route.map((route) => [String(route["source-table"] || ""), route]),
   );
-  const paths = Array.from(new Set([
-    ...sourcePaths(next),
-    ...tables.map(tablePath),
-  ]));
+  const paths = Array.from(new Set([...sourcePaths(next), ...tables.map(tablePath)]));
 
   next.source.tables = paths.join(",");
   delete next.source["tables.exclude"];
@@ -228,8 +253,11 @@ export function setPipelineSinkDatabase(
       route["sink-table"] = sink.database ? sink.database + suffix : "";
       continue;
     }
-    const table = scope ? "<>" : parseTablePath(route["sink-table"])?.table
-      || parseTablePath(route["source-table"])?.table || "";
+    const table = scope
+      ? "<>"
+      : parseTablePath(route["sink-table"])?.table ||
+        parseTablePath(route["source-table"])?.table ||
+        "";
     route["sink-table"] = targetPath(sink, table);
   }
   return next;
@@ -247,8 +275,9 @@ export function setPipelineTargetTableName(
   if (!route) throw new Error("来源表映射不存在");
   const targetTable = table.trim();
   const previous = parseTablePath(route["sink-table"]);
-  route["sink-table"] = previous && targetTable
-    ? [previous.database, previous.schema, targetTable].filter(Boolean).join(".")
-    : targetPath(sink, targetTable);
+  route["sink-table"] =
+    previous && targetTable
+      ? [previous.database, previous.schema, targetTable].filter(Boolean).join(".")
+      : targetPath(sink, targetTable);
   return next;
 }

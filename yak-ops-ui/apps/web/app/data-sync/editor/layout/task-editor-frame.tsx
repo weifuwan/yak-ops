@@ -120,7 +120,7 @@ export function TaskEditorFrame({
       {editor.advancedOpen !== undefined ? (
         <AdvancedConfigDrawer
           value={editor.definition}
-          schemaEvolution={editor.mode.schemaEvolution}
+          schemaEvolution={editor.mode.schemaEvolution && Boolean(editor.source?.schemaEvolution)}
           sourceDbType={editor.sourceType}
           sinkDbType={editor.sinkType}
           open={editor.advancedOpen}

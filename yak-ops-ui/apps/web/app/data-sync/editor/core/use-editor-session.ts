@@ -44,7 +44,13 @@ export function useEditorSession(props: TaskEditorProps, scope: DataSyncScope) {
   };
   const endpoints = useEditorEndpoints(props, definition, scope, edit, setError);
   const { source, sink, sourceType, sinkType, syncType, mode } = endpoints;
-  const { task, saving, dirty, save } = useEditorSubmit(initialTask, authored, draftKey);
+  const { task, saving, dirty, save } = useEditorSubmit(
+    initialTask,
+    authored,
+    draftKey,
+    currentUser!.id,
+    currentWorkspace!.id,
+  );
   const { preview, ...previewState } = useEditorPreview();
   const scopeLabel = scopeLabels[scope];
   const syncPlan = [
@@ -106,7 +112,7 @@ export function useEditorSession(props: TaskEditorProps, scope: DataSyncScope) {
     }
     try {
       validateScope();
-      validatePipelineDefinition(definition, scope);
+      validatePipelineDefinition(definition, scope, { source, sink });
       const value = {
         name: authored.name.trim(),
         remark: authored.remark.trim(),

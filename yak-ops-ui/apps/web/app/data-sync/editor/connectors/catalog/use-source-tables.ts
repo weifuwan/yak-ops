@@ -9,11 +9,11 @@ import { catalogPath, tableKey, type DataSyncTablePath } from "./table-catalog";
 
 type Editor = Pick<
   ReturnType<typeof useEditorSession>,
-  "sourceId" | "sourceDatasource" | "sourceConnector" | "definition"
+  "sourceId" | "sourceDatasource" | "source" | "definition"
 >;
 
 export function useSourceTables(
-  { sourceId, sourceDatasource, sourceConnector, definition }: Editor,
+  { sourceId, sourceDatasource, source: sourceConnector, definition }: Editor,
   {
     keyword,
     pageNo,
@@ -41,7 +41,7 @@ export function useSourceTables(
   // Multi-table mapping only needs extra metadata for connectors that can split by column.
   const loadSelected =
     enabled &&
-    (single || sourceConnector.chunkKeyColumn) &&
+    (single || sourceConnector?.chunkKeyColumn) &&
     sources.length > 0 &&
     (!schemaAware || sources.every((source) => source.schema));
   const selectedQuery = useQuery({
@@ -63,7 +63,7 @@ export function useSourceTables(
   }));
 
   function validateChunkKeys() {
-    if (!sourceConnector.chunkKeyColumn) return;
+    if (!sourceConnector?.chunkKeyColumn) return;
     for (const table of selectedTables) {
       if (table.primaryKeys?.length === 0 && !chunkKeyColumn(definition, table)) {
         throw new Error("来源表 " + table.table + " 无主键，请配置快照切分列");

@@ -12,6 +12,11 @@ public final class OceanBaseCdcSourceProvider extends MySqlCdcSourceProvider {
     }
 
     @Override
+    public String getLabel() {
+        return "OceanBase CDC";
+    }
+
+    @Override
     public String getConnectorType() {
         return "oceanbase";
     }

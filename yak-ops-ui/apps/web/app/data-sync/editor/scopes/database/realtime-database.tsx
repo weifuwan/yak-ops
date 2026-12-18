@@ -23,7 +23,7 @@ export function RealtimeDatabase({ editor }: { editor: EditorSession }) {
               : "请选择来源数据源"}
           </div>
         </div>
-        {scope && (
+        {editor.source?.excludeTables && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
             <div className="min-w-0">
               <div className="text-xs text-[var(--yak-components-muted-text)]">排除表</div>
@@ -51,7 +51,7 @@ export function RealtimeDatabase({ editor }: { editor: EditorSession }) {
           excludedPaths={excludedTablePaths}
           onCancel={() => setExcludeDialogOpen(false)}
           onConfirm={(paths) => {
-            editor.edit(setPipelineDatabaseExcludedTables(editor.definition, paths));
+            editor.edit(setPipelineDatabaseExcludedTables(editor.definition, paths, editor.source));
             setExcludeDialogOpen(false);
           }}
         />

@@ -18,6 +18,16 @@ import java.util.Map;
 public final class JdbcSinkProvider implements SinkProvider {
 
     @Override
+    public boolean supportsSchemaPath() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsSchemaPath(DbType type) {
+        return type == DbType.POSTGRESQL;
+    }
+
+    @Override
     public DbType getDbType() {
         return DbType.MYSQL;
     }

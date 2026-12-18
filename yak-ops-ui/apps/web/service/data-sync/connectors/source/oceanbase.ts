@@ -7,5 +7,7 @@ export const oceanbaseSource = {
   databaseLabel: "OceanBase (MySQL)",
   mode: "REALTIME",
   schema: "none",
+  schemaEvolution: true,
+  excludeTables: true,
   chunkKeyColumn: true,
 } as const satisfies SourceConnector;

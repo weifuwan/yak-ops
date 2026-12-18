@@ -1,4 +1,8 @@
-import { databaseScope, endpointNamespace, sourceTables } from "@/service/data-sync/native-pipeline";
+import {
+  databaseScope,
+  endpointNamespace,
+  sourceTables,
+} from "@/service/data-sync/native-pipeline";
 import { OfflineDatabase } from "./offline-database";
 import { RealtimeDatabase } from "./realtime-database";
 import { ContentSection } from "../../layout/content-layout";

@@ -1,4 +1,4 @@
-import type { SourceType } from "./connectors/registry";
+import type { SourceConnector, SinkConnector } from "./connectors/types";
 import type { TaskInstanceRecord, TaskInstanceStatus } from "../task-execution/types";
 import type { DataSyncWorkflowInstance } from "./workflow";
 
@@ -7,6 +7,10 @@ export type DataSyncWriteMode = "UPSERT";
 export type DataSyncType = "OFFLINE" | "REALTIME";
 
 export interface DataSyncCapabilities {
+  sources?: Array<
+    Omit<SourceConnector, "type" | "databaseLabel" | "validateOptions"> & { connectorType: string }
+  >;
+  sinks?: Array<Omit<SinkConnector, "type" | "databaseLabel"> & { connectorType: string }>;
   realtimeSourceTypes: string[];
   offlineSourceTypes: string[];
   sinkTypes: string[];
@@ -209,7 +213,7 @@ export interface DataSyncPipelineDefinition {
 
 export type DataSyncOfflinePipelineDefinition =
   Omit<DataSyncPipelineDefinition, "source" | "sink" | "pipeline"> & {
-    source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: SourceType<"OFFLINE"> };
+    source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: string };
     sink: Omit<DataSyncPipelineDefinition["sink"], "exclude.schema.changes"> & {
       "exclude.schema.changes"?: never;
     };
@@ -225,7 +229,7 @@ export type DataSyncOfflinePipelineDefinition =
 export type DataSyncRealtimePipelineDefinition =
   Omit<DataSyncPipelineDefinition, "source"> & {
     source: Omit<DataSyncPipelineDefinition["source"], "type"> & {
-      type: SourceType<"REALTIME">;
+      type: string;
     };
   };
 

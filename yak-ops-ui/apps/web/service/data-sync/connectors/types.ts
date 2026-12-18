@@ -11,6 +11,8 @@ export interface SourceConnector extends Connector {
   mode: DataSyncType;
   schema: "required" | "optional" | "none";
   chunkKeyColumn: boolean;
+  schemaEvolution: boolean;
+  excludeTables: boolean;
   validateOptions?: (options: Record<string, unknown>) => void;
   defaults?: Record<string, unknown>;
 }

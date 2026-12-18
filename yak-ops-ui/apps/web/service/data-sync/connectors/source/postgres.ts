@@ -6,5 +6,7 @@ export const postgresSource = {
   label: "PostgreSQL CDC",
   mode: "REALTIME",
   schema: "required",
+  schemaEvolution: true,
+  excludeTables: true,
   chunkKeyColumn: false,
 } as const satisfies SourceConnector;

@@ -83,17 +83,18 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
 
   const next = () => {
     if (!ready || !name.trim() || !source || !sink) return;
-    const connector = source.type;
     const canReuse = Boolean(
       previous.current &&
       previous.current.syncType === syncType &&
       previous.current.sourceType === sourceType &&
       previous.current.targetType === targetType &&
-      previous.current.scope === scope,
+      previous.current.scope === scope &&
+      previous.current.definition.source.type === source.type &&
+      previous.current.definition.sink.type === sink.type,
     );
     const baseDefinition = canReuse
-      ? setPipelineSteps(previous.current!.definition, steps, connector)
-      : createPipelineDefinition(steps, connector);
+      ? setPipelineSteps(previous.current!.definition, steps, source)
+      : createPipelineDefinition(steps, source);
     const definition = setPipelineSinkConnector(
       baseDefinition,
       sink.type,

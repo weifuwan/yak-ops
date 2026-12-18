@@ -16,7 +16,7 @@ public final class ConnectorConfigurationBuilder {
     private final ConnectorRegistry registry;
 
     public ConnectorConfigurationBuilder() {
-        this(new ConnectorRegistry());
+        this(ConnectorRegistry.installed());
     }
 
     public ConnectorConfigurationBuilder(ConnectorRegistry registry) {
@@ -28,6 +28,14 @@ public final class ConnectorConfigurationBuilder {
             DataSourceParameters sourceResource,
             DataSourceParameters sinkResource) {
         registry.validateConnectorOptions(definition, sourceResource, sinkResource);
+    }
+
+    public void validateTaskIdentity(DataSourceParameters resource, JsonNode endpoint, long logicalTaskId) {
+        registry.source(resource.getType(), endpoint.path("type").asText()).validateTaskIdentity(logicalTaskId);
+    }
+
+    public boolean supportsSchemaPath(DataSourceParameters resource, JsonNode endpoint) {
+        return registry.sink(resource.getType(), endpoint.path("type").asText()).supportsSchemaPath(resource.getType());
     }
 
     public Map<String, String> sourceOptions(

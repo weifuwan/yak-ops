@@ -59,7 +59,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -88,7 +87,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     private final WorkflowInstanceDao workflowInstanceDao;
     private final WorkflowTaskRelationDao workflowTaskRelationDao;
     private final WorkflowDefinitionService workflowDefinitionService;
-    private final ConnectorRegistry connectorRegistry = new ConnectorRegistry();
+    private final ConnectorRegistry connectorRegistry = ConnectorRegistry.installed();
     private final PipelineBuilder pipelineBuilder = new PipelineBuilder(connectorRegistry);
 
     @Override
@@ -132,15 +131,38 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Override
     public DataSyncCapabilitiesVO getCapabilities(User user, long projectCode) {
         authorizeRead(user, projectCode);
-        Set<String> realtimeSources = new LinkedHashSet<>(
-                connectorRegistry.supportedSourceTypes("mysql"));
-        realtimeSources.addAll(connectorRegistry.supportedSourceTypes("postgres"));
-        realtimeSources.addAll(connectorRegistry.supportedSourceTypes("oceanbase"));
+        List<DataSyncCapabilitiesVO.Source> sources = connectorRegistry.sourceProviders().stream()
+                .map(provider -> DataSyncCapabilitiesVO.Source.builder()
+                        .connectorType(provider.getConnectorType())
+                        .label(provider.getLabel())
+                        .dbTypes(connectorRegistry.supportedSourceTypes(provider.getConnectorType()))
+                        .mode(provider.getSourceType().isRealtime() ? "REALTIME" : "OFFLINE")
+                        .chunkKeyColumn(provider.getSourceType().supportsChunkKey())
+                        .schema(provider.getSourceType().schemaPolicy())
+                        .defaults(provider.getInitialOptions())
+                        .excludeTables(provider.supportsTableExclusions())
+                        .schemaEvolution(provider.supportsSchemaEvolution())
+                        .build())
+                .collect(Collectors.toList());
+        List<DataSyncCapabilitiesVO.Sink> sinks = connectorRegistry.sinkProviders().stream()
+                .map(provider -> DataSyncCapabilitiesVO.Sink.builder()
+                        .connectorType(provider.getConnectorType())
+                        .dbTypes(connectorRegistry.supportedSinkTypes(provider.getConnectorType()))
+                        .schemaPath(provider.supportsSchemaPath())
+                        .build())
+                .collect(Collectors.toList());
         return DataSyncCapabilitiesVO.builder()
-                .realtimeSourceTypes(new ArrayList<>(realtimeSources))
-                .offlineSourceTypes(connectorRegistry.supportedSourceTypes("jdbc"))
+                .sources(sources)
+                .sinks(sinks)
+                .realtimeSourceTypes(sourceDatabases(sources, "REALTIME"))
+                .offlineSourceTypes(sourceDatabases(sources, "OFFLINE"))
                 .sinkTypes(connectorRegistry.supportedSinkTypes())
                 .build();
+    }
+
+    private static List<String> sourceDatabases(List<DataSyncCapabilitiesVO.Source> sources, String mode) {
+        return sources.stream().filter(source -> mode.equals(source.getMode()))
+                .flatMap(source -> source.getDbTypes().stream()).distinct().sorted().collect(Collectors.toList());
     }
 
     @Override
@@ -406,8 +428,8 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 workflow.getCode(), request.getRemark() == null ? "" : request.getRemark(),
                 "[]", "[]", 0, JSONUtils.toJsonString(Collections.singletonList(relation)),
                 JSONUtils.toJsonString(Collections.singletonList(updated)), WorkflowExecutionTypeEnum.SERIAL_DISCARD);
-        if (isPostgresSourceChanged(original, parameters)) {
-            releasePostgresReplicationSlot(original, workflow, projectCode);
+        if (isSourceChanged(original, parameters)) {
+            releaseSourceResources(original, workflow, projectCode);
         }
         return getTask(user, projectCode, taskCode);
     }
@@ -456,7 +478,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         }
         TaskDefinition definition = requireTask(projectCode, taskCode);
         workflowDefinitionService.deleteWorkflowDefinitionByCode(user, workflow.getCode());
-        releasePostgresReplicationSlot(definition, workflow, projectCode);
+        releaseSourceResources(definition, workflow, projectCode);
     }
 
     @Override
@@ -500,52 +522,48 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             workflowDefinitionService.deleteWorkflowDefinitionByCode(user, workflow.getCode());
         }
         for (int i = 0; i < definitions.size(); i++) {
-            releasePostgresReplicationSlot(definitions.get(i), workflows.get(i), projectCode);
+            releaseSourceResources(definitions.get(i), workflows.get(i), projectCode);
         }
 
         log.info("Batch deleted {} data sync tasks, projectCode: {}", uniqueTaskCodes.size(), projectCode);
     }
 
-    private void releasePostgresReplicationSlot(
+    private void releaseSourceResources(
             TaskDefinition definition, WorkflowDefinition workflow, long projectCode) {
         try {
             JsonNode source = JSONUtils.parseObject(definition.getTaskParams())
                     .path("definition").path("source");
-            if (!"postgres".equalsIgnoreCase(source.path("type").asText())) {
+            String connector = source.path("type").asText();
+            if (!connectorRegistry.sourceProfile(connector).hasPersistentResources()) {
                 return;
             }
             int datasourceId = Integer.parseInt(source.path("datasource-id").asText());
             DataSource dataSource = dataSourceDao.queryByIdAndProjectCode(datasourceId, projectCode);
             if (dataSource == null) {
-                log.warn("Cannot release PostgreSQL replication slot because datasource is unavailable, "
+                log.warn("Cannot release source resources because datasource is unavailable, "
                                 + "taskCode={}, datasourceId={}",
                         definition.getCode(), datasourceId);
                 return;
             }
             DataSourceParameters parameters = toDataSourceParameters(dataSource);
-            connectorRegistry.source(dataSource.getType(), "postgres")
+            connectorRegistry.source(dataSource.getType(), connector)
                     .releaseResources(parameters, workflow.getCode(), sourceDatabase(source));
         } catch (RuntimeException exception) {
-            // Deleting the task must not be blocked by an unavailable PostgreSQL server.
-            // The stable slot name is logged so an administrator can remove it manually if needed.
-            log.warn("Could not release PostgreSQL replication slot for deleted DATA_SYNC task, "
+            log.warn("Could not release source resources for DATA_SYNC task, "
                             + "taskCode={}, workflowCode={}",
                     definition.getCode(), workflow.getCode(), exception);
         }
     }
 
-    private static boolean isPostgresSourceChanged(
+    private static boolean isSourceChanged(
             TaskDefinition original, JsonNode updatedParameters) {
         JsonNode originalSource = JSONUtils.parseObject(original.getTaskParams())
                 .path("definition").path("source");
-        if (!"postgres".equalsIgnoreCase(originalSource.path("type").asText())) {
-            return false;
-        }
         JsonNode updatedSource = updatedParameters == null
                 ? null
                 : updatedParameters.path("definition").path("source");
         return updatedSource == null
-                || !"postgres".equalsIgnoreCase(updatedSource.path("type").asText())
+                || !originalSource.path("type").asText().equalsIgnoreCase(updatedSource.path("type").asText())
                 || !originalSource.path("datasource-id").asText()
                         .equals(updatedSource.path("datasource-id").asText())
                 || !sourceDatabase(originalSource).equals(sourceDatabase(updatedSource));

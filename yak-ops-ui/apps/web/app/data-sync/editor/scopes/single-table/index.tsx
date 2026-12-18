@@ -118,7 +118,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
 
         {selectedSource ? (
           <>
-            {editor.sourceConnector.chunkKeyColumn ? (
+            {editor.source?.chunkKeyColumn ? (
               <ContentField label="快照切分列">
                 <Input
                   size="small"

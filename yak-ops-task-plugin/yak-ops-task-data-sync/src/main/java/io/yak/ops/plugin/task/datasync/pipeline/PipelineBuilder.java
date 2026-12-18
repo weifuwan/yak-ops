@@ -4,14 +4,12 @@ import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
-import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkRuntimeConfigConfigurer;
-import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
 import org.apache.flink.cdc.composer.definition.PipelineDef;
@@ -53,7 +51,6 @@ public final class PipelineBuilder {
         ObjectNode source = (ObjectNode) definition.path("source");
         ObjectNode sink = (ObjectNode) definition.path("sink");
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
-        SourceType.fromConnectorType(source.path("type").asText());
 
         validateSinkRouteForTarget(definition, sinkResource);
         connectorConfigurationBuilder.validate(definition, sourceResource, sinkResource);
@@ -87,7 +84,6 @@ public final class PipelineBuilder {
         ObjectNode sink = (ObjectNode) definition.path("sink");
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
 
-        SourceType sourceType = SourceType.fromConnectorType(source.path("type").asText());
         DataSourceParameters sourceResource = resolve(context, PipelineValidator.datasourceId(source));
         DataSourceParameters sinkResource = resolve(context, PipelineValidator.datasourceId(sink));
         validateSinkRouteForTarget(definition, sinkResource);
@@ -98,10 +94,10 @@ public final class PipelineBuilder {
         long logicalTaskId = context.getWorkflowDefinitionCode() == null
                 ? 0L
                 : context.getWorkflowDefinitionCode();
-        validateBuildContext(context, sourceType);
+        connectorConfigurationBuilder.validateTaskIdentity(sourceResource, source, logicalTaskId);
         Map<String, String> sourceOptions = connectorConfigurationBuilder.sourceOptions(
                 sourceResource, source, context.getTaskInstanceId(), parallelism,
-                logicalTaskId, sourceDatabase(source, sourceType));
+                logicalTaskId, sourceDatabase(source));
         Map<String, String> sinkOptions =
                 connectorConfigurationBuilder.sinkOptions(sinkResource, sink, executionMode);
 
@@ -126,9 +122,9 @@ public final class PipelineBuilder {
         return parser.parse(pipelineDefinition);
     }
 
-    private static void validateSinkRouteForTarget(
+    private void validateSinkRouteForTarget(
             JsonNode definition, DataSourceParameters sinkResource) {
-        if (sinkResource.getType() == DbType.POSTGRESQL) {
+        if (connectorConfigurationBuilder.supportsSchemaPath(sinkResource, definition.path("sink"))) {
             return;
         }
         JsonNode routes = definition.path("route");
@@ -144,21 +140,7 @@ public final class PipelineBuilder {
         }
     }
 
-    private static void validateBuildContext(TaskExecutionContext context, SourceType sourceType) {
-        if (sourceType != SourceType.POSTGRES_CDC) {
-            return;
-        }
-        Long workflowCode = context.getWorkflowDefinitionCode();
-        if (workflowCode == null || workflowCode <= 0) {
-            throw new IllegalArgumentException(
-                    "PostgreSQL CDC requires a stable workflow definition code for its replication slot");
-        }
-    }
-
-    private static String sourceDatabase(ObjectNode source, SourceType sourceType) {
-        if (sourceType != SourceType.POSTGRES_CDC) {
-            return null;
-        }
+    private static String sourceDatabase(ObjectNode source) {
         String tables = source.path("tables").asText();
         int separator = tables.indexOf('.');
         return separator > 0 ? tables.substring(0, separator) : null;

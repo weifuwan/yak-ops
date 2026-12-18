@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync.connector.source;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 
 import java.util.Collections;
@@ -11,6 +12,20 @@ import java.util.Map;
 public interface SourceProvider {
     DbType getDbType();
     String getConnectorType();
+
+    String getLabel();
+
+    SourceType getSourceType();
+
+    default boolean supportsTableExclusions() { return getSourceType().isRealtime(); }
+
+    default boolean supportsSchemaEvolution() { return getSourceType().isRealtime(); }
+
+    default boolean hasPersistentResources() { return false; }
+
+    default void validateTaskIdentity(long logicalTaskId) { }
+
+    default Map<String, Object> getInitialOptions() { return Collections.emptyMap(); }
 
     default boolean supports(DbType type, String connectorType) {
         return getDbType() == type && getConnectorType().equalsIgnoreCase(connectorType);

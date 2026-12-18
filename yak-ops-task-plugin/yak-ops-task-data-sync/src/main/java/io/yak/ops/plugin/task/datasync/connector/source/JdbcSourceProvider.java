@@ -6,6 +6,7 @@ import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
+import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
@@ -33,6 +34,16 @@ public final class JdbcSourceProvider implements SourceProvider {
     public DbType getDbType() {
         // The registry uses supports() to resolve PostgreSQL and Oracle to this shared provider.
         return DbType.MYSQL;
+    }
+
+    @Override
+    public String getLabel() {
+        return "JDBC 离线";
+    }
+
+    @Override
+    public SourceType getSourceType() {
+        return SourceType.JDBC;
     }
 
     @Override
@@ -80,6 +91,17 @@ public final class JdbcSourceProvider implements SourceProvider {
                             .group("read", "数据读取")
                             .description("单次查询的超时时间，0 表示不限制。")
                             .build());
+
+    @Override
+    public Map<String, Object> getInitialOptions() {
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        for (ConnectorOption option : OPTIONS) {
+            if ("scan.fetch-size".equals(option.getKey()) || "scan.split-size".equals(option.getKey())) {
+                defaults.put(option.getKey(), option.getDefaultValue());
+            }
+        }
+        return defaults;
+    }
 
     @Override
     public List<ConnectorOption> getOptions() { return OPTIONS; }

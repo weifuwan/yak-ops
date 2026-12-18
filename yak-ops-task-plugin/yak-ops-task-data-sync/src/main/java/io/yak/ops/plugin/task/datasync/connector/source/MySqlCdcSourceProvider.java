@@ -6,6 +6,7 @@ import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
+import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
@@ -21,6 +22,16 @@ public class MySqlCdcSourceProvider implements SourceProvider {
     @Override
     public DbType getDbType() {
         return DbType.MYSQL;
+    }
+
+    @Override
+    public String getLabel() {
+        return "MySQL CDC";
+    }
+
+    @Override
+    public SourceType getSourceType() {
+        return SourceType.CDC_WITH_CHUNK_KEY;
     }
 
     @Override

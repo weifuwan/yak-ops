@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "@yak-ops/yak-ui";
+import { listQueryKeys } from "../../list/query-keys";
+import { detailQueryKeys } from "../../detail/query-keys";
 import { clearNativeDraft } from "@/service/data-sync/native-draft";
 import {
   createNativeTask,
@@ -17,8 +19,17 @@ export function useEditorSubmit(
   initialTask: TaskDefinitionRecord | undefined,
   authored: AuthoredTask,
   draftKey: string,
+  userId: string,
+  projectId: string,
 ) {
   const navigate = useNavigate();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const queryClient = useQueryClient();
   const [task, setTask] = useState(initialTask);
   const [baseline, setBaseline] = useState(authored);
@@ -39,6 +50,7 @@ export function useEditorSubmit(
           ? await updateNativeTask(task.id, value, task.revision, definitionDirty)
           : task
         : await createNativeTask(value);
+      if (!mounted.current) return;
       setTask(saved);
       setBaseline(authored);
       if (!initialTask) clearNativeDraft(draftKey);
@@ -56,9 +68,16 @@ export function useEditorSubmit(
     } finally {
       setSaving(false);
       if (saved) {
-        for (const key of ["data-sync-list", "data-sync-detail", "data-sync-editor"])
-          void queryClient.invalidateQueries({ queryKey: [key] });
-        if (!initialTask) navigate("/data-sync/" + saved.id + "/edit", { replace: true });
+        const scope = userId + ":" + projectId;
+        for (const queryKey of [
+          listQueryKeys.scope(scope),
+          detailQueryKeys.scope(scope),
+          ["data-sync-editor", userId, projectId, saved.id],
+        ]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+        if (!initialTask && mounted.current)
+          navigate("/data-sync/" + saved.id + "/edit", { replace: true });
       }
     }
   };

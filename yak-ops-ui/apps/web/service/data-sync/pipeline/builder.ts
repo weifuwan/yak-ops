@@ -1,13 +1,22 @@
-import { defaultSink, defaultSource, sourceProfile } from "../connectors/registry.ts";
+import type { SourceConnector } from "../connectors/types";
+import {
+  builtinSource,
+  defaultSink,
+  defaultSource,
+  sourceProfile,
+} from "../connectors/registry.ts";
 import type { DataSyncScope, DataSyncStep, DataSyncType } from "../types";
 import type { PipelineDefinition, PipelineSourceConnector, PipelineStartupMode } from "./types";
 import { object } from "./types.ts";
 import { databaseScope, sourcePaths } from "./route.ts";
 
-export function isOfflineSourceDefinition(
-  definition: PipelineDefinition,
-): boolean {
-  return sourceProfile(definition.source.type).mode === "OFFLINE";
+export function isOfflineSourceDefinition(definition: PipelineDefinition): boolean {
+  const profile = builtinSource(definition.source.type);
+  if (profile) return profile.mode === "OFFLINE";
+  return (
+    definition.pipeline["execution.runtime-mode"] === "BATCH" &&
+    definition.source["scan.startup.mode"] === undefined
+  );
 }
 
 function startupModeFromSteps(steps: readonly DataSyncStep[]): PipelineStartupMode {
@@ -29,12 +38,13 @@ export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
 }
 
 export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
-  return definition.pipeline["execution.runtime-mode"] === "STREAMING"
-    ? "REALTIME"
-    : "OFFLINE";
+  return definition.pipeline["execution.runtime-mode"] === "STREAMING" ? "REALTIME" : "OFFLINE";
 }
 
-export function pipelineScope(definition: PipelineDefinition, explicitScope?: DataSyncScope): DataSyncScope {
+export function pipelineScope(
+  definition: PipelineDefinition,
+  explicitScope?: DataSyncScope,
+): DataSyncScope {
   if (explicitScope) return explicitScope;
   const paths = sourcePaths(definition);
   if (paths.length === 1 && databaseScope(paths[0])) return "DATABASE";
@@ -44,11 +54,14 @@ export function pipelineScope(definition: PipelineDefinition, explicitScope?: Da
 export function setPipelineSteps(
   definition: PipelineDefinition,
   steps: readonly DataSyncStep[],
-  sourceConnector?: PipelineSourceConnector,
+  sourceConnector?: PipelineSourceConnector | SourceConnector,
 ): PipelineDefinition {
   const next = structuredClone(definition);
-  const connector = sourceConnector || next.source.type;
-  const profile = sourceProfile(connector);
+  const profile =
+    typeof sourceConnector === "object"
+      ? sourceConnector
+      : sourceProfile(sourceConnector ?? next.source.type);
+  const connector = profile.type;
   if (profile.mode === "OFFLINE") {
     if (!steps.includes("FULL") || steps.includes("INCREMENTAL")) {
       throw new Error("离线来源仅支持全量同步");
@@ -64,8 +77,7 @@ export function setPipelineSteps(
   const startupMode = startupModeFromSteps(steps);
   next.source.type = connector;
   next.source["scan.startup.mode"] = startupMode;
-  next.pipeline["execution.runtime-mode"] =
-    startupMode === "snapshot" ? "BATCH" : "STREAMING";
+  next.pipeline["execution.runtime-mode"] = startupMode === "snapshot" ? "BATCH" : "STREAMING";
   return withDefaultCheckpointConfig(next);
 }
 
@@ -108,9 +120,7 @@ export function withDefaultCheckpointConfig(definition: PipelineDefinition): Pip
     ...DEFAULT_CHECKPOINT_CONFIG,
     ...(object(configured) ? configured : {}),
   };
-  const retainedCheckpoints = Number(
-    flinkConf["execution.checkpointing.num-retained"],
-  );
+  const retainedCheckpoints = Number(flinkConf["execution.checkpointing.num-retained"]);
   if (Number.isInteger(retainedCheckpoints) && retainedCheckpoints < 3) {
     flinkConf["execution.checkpointing.num-retained"] = 3;
   }
@@ -120,10 +130,15 @@ export function withDefaultCheckpointConfig(definition: PipelineDefinition): Pip
 
 export function createPipelineDefinition(
   steps: readonly DataSyncStep[] = ["SCHEMA", "FULL", "INCREMENTAL"],
-  sourceConnector?: PipelineSourceConnector,
+  sourceConnector?: PipelineSourceConnector | SourceConnector,
 ): PipelineDefinition {
-  const connector = sourceConnector ?? defaultSource[steps.includes("INCREMENTAL") ? "REALTIME" : "OFFLINE"];
-  const profile = sourceProfile(connector);
+  const profile =
+    typeof sourceConnector === "object"
+      ? sourceConnector
+      : sourceProfile(
+          sourceConnector ?? defaultSource[steps.includes("INCREMENTAL") ? "REALTIME" : "OFFLINE"],
+        );
+  const connector = profile.type;
   if (profile.mode === "OFFLINE") {
     if (!steps.includes("FULL") || steps.includes("INCREMENTAL")) {
       throw new Error("离线来源仅支持全量同步");
@@ -152,17 +167,20 @@ export function createPipelineDefinition(
       type: connector,
       "datasource-id": "",
       tables: "",
+      ...profile.defaults,
       "scan.startup.mode": startupMode,
     },
     sink: {
       type: defaultSink,
       "datasource-id": "",
-      "exclude.schema.changes": ["drop.column", "truncate.table", "drop.table"],
+      ...(profile.schemaEvolution
+        ? { "exclude.schema.changes": ["drop.column", "truncate.table", "drop.table"] }
+        : {}),
     },
     route: [],
     pipeline: {
       "execution.runtime-mode": startupMode === "snapshot" ? "BATCH" : "STREAMING",
-      "schema.change.behavior": "evolve",
+      ...(profile.schemaEvolution ? { "schema.change.behavior": "evolve" } : {}),
       parallelism: 1,
       ...(startupMode === "snapshot" ? {} : { "flink-conf": { ...DEFAULT_CHECKPOINT_CONFIG } }),
     },

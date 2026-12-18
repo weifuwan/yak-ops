@@ -4,7 +4,8 @@ export type PipelineDefinition = DataSyncPipelineDefinition;
 export type PipelineEndpoint = "source" | "sink";
 export type PipelineStartupMode = "initial" | "snapshot" | "latest-offset";
 
-export type { SourceType as PipelineSourceConnector, SinkType as PipelineSinkConnector } from "../connectors/registry";
+export type PipelineSourceConnector = string;
+export type PipelineSinkConnector = string;
 export interface PipelineTable {
   database: string;
   schema?: string;

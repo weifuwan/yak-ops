@@ -1,5 +1,6 @@
 package io.yak.ops.plugin.task.datasync.pipeline.common;
 
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.common.utils.JSONUtils;
 
 import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
@@ -17,9 +18,8 @@ public final class FlinkPipelineParser {
     }
 
     public ObjectNode normalize(ObjectNode definition) {
-        SourceType sourceType = SourceType.fromConnectorType(
-                definition.path("source").path("type").asText());
-        if (!sourceType.isRealtime()) {
+        if (!ConnectorRegistry.installed().sourceProfile(
+                definition.path("source").path("type").asText()).supportsSchemaEvolution()) {
             ((ObjectNode) definition.path("pipeline")).put("schema.change.behavior", "ignore");
             ((ObjectNode) definition.path("sink")).remove("exclude.schema.changes");
         }

@@ -6,6 +6,8 @@ export const jdbcSource = {
   label: "JDBC 离线",
   mode: "OFFLINE",
   schema: "optional",
+  schemaEvolution: false,
+  excludeTables: false,
   chunkKeyColumn: false,
   defaults: { "scan.fetch-size": 1000, "scan.split-size": 100000 },
   validateOptions(options) {

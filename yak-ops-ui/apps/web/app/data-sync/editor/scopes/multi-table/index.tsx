@@ -159,7 +159,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
       <MultiTableMapping
         definition={editor.definition}
         sources={selectedTables}
-        showChunkKey={editor.sourceConnector.chunkKeyColumn}
+        showChunkKey={Boolean(editor.source?.chunkKeyColumn)}
         sink={editor.sinkDatasource}
         onChange={edit}
       />

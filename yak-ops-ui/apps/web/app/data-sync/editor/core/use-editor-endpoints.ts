@@ -1,16 +1,16 @@
-import { sourceProfile } from "@/service/data-sync/connectors/registry";
 import { useEditorDataSources } from "../connectors/use-editor-data-sources";
 import { useConnectors } from "../connectors/use-connectors";
 import { normalizeDataSourceType } from "@/app/datasource/constants";
 import type { TaskEditorProps } from "./editor-types";
 import {
   endpointNamespace,
+  isOfflineSourceDefinition,
   setPipelineDatasource,
   setPipelineDatabaseScope,
   setPipelineSinkDatabase,
   type PipelineDefinition,
 } from "@/service/data-sync/native-pipeline";
-import type { DataSyncScope } from "@/service/data-sync";
+import type { DataSyncScope, DataSyncType } from "@/service/data-sync";
 import { modes } from "../modes";
 
 export function useEditorEndpoints(
@@ -23,8 +23,7 @@ export function useEditorEndpoints(
   const { dataSources, dataSourcesLoading, dataSourcesError, loadDataSources } =
     useEditorDataSources(connections);
   const { registry, query } = useConnectors();
-  const sourceConnector = sourceProfile(definition.source.type);
-  const syncType = sourceConnector.mode;
+  const syncType: DataSyncType = isOfflineSourceDefinition(definition) ? "OFFLINE" : "REALTIME";
   const mode = modes[syncType];
   const sourceId = definition.source["datasource-id"];
   const sinkId = definition.sink["datasource-id"];
@@ -86,7 +85,6 @@ export function useEditorEndpoints(
 
   return {
     source,
-    sourceConnector,
     sink,
     mode,
     syncType,

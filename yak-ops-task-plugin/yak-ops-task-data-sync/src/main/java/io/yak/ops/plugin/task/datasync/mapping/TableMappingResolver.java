@@ -47,10 +47,7 @@ public final class TableMappingResolver {
     }
 
     private static boolean isPostgresDatabaseRoute(String source, String sink) {
-        String[] sourceParts = source.split("\\.", -1);
-        return sourceParts.length == 3
-                && sourceParts[1].equals("(.*)")
-                && sourceParts[2].equals("(.*)")
+        return source.matches("[A-Za-z0-9_$-]+\\.\\(\\.\\*\\)\\.\\(\\.\\*\\)")
                 && (sink.matches("[A-Za-z0-9_$-]+_\\$1\\.\\$2")
                         || sink.matches("[A-Za-z0-9_$-]+\\.\\$1\\.\\$2"));
     }

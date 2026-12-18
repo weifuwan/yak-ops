@@ -6,6 +6,7 @@ import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.spi.enums.DbType;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,16 +23,30 @@ import com.fasterxml.jackson.databind.JsonNode;
 public final class ConnectorRegistry {
     private final Map<String, SourceProvider> sources = new HashMap<>();
     private final Map<String, SinkProvider> sinks = new HashMap<>();
+    private final Map<String, SourceProvider> sourceProfiles = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final Map<String, SinkProvider> sinkProfiles = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Set<String> knownCustomPrefixes;
 
     public ConnectorRegistry() {
         ServiceLoader.load(SourceProvider.class).forEach(provider -> {
+            SourceProvider profile = sourceProfiles.putIfAbsent(provider.getConnectorType(), provider);
+            if (profile != null && (profile.getSourceType() != provider.getSourceType()
+                    || profile.supportsTableExclusions() != provider.supportsTableExclusions()
+                    || profile.supportsSchemaEvolution() != provider.supportsSchemaEvolution()
+                    || profile.hasPersistentResources() != provider.hasPersistentResources()
+                    || !profile.getInitialOptions().equals(provider.getInitialOptions()))) {
+                throw new IllegalStateException("Conflicting source profiles: " + provider.getConnectorType());
+            }
             String key = key(provider.getDbType(), provider.getConnectorType());
             if (sources.putIfAbsent(key, provider) != null) {
                 throw new IllegalStateException("Duplicate DATA_SYNC source provider: " + key);
             }
         });
         ServiceLoader.load(SinkProvider.class).forEach(provider -> {
+            SinkProvider profile = sinkProfiles.putIfAbsent(provider.getConnectorType(), provider);
+            if (profile != null && profile.supportsSchemaPath() != provider.supportsSchemaPath()) {
+                throw new IllegalStateException("Conflicting sink profiles: " + provider.getConnectorType());
+            }
             String key = key(provider.getDbType(), provider.getConnectorType());
             if (sinks.putIfAbsent(key, provider) != null) {
                 throw new IllegalStateException("Duplicate DATA_SYNC sink provider: " + key);
@@ -49,8 +65,7 @@ public final class ConnectorRegistry {
         JsonNode sink = definition.path("sink");
         SourceProvider sourceProvider = source(sourceResource.getType(), source.path("type").asText());
         SinkProvider sinkProvider = sink(sinkResource.getType(), sink.path("type").asText());
-        validateEndpointOptions(source, sourceProvider.getOptions(),
-                sourceProvider.getCustomOptionPrefixes(), "source");
+        validateSourceOptions(source, sourceProvider);
         validateEndpointOptions(sink, sinkProvider.getOptions(),
                 sinkProvider.getCustomOptionPrefixes(), "sink");
     }
@@ -79,6 +94,38 @@ public final class ConnectorRegistry {
         throw new IllegalArgumentException("No DATA_SYNC sink provider for " + key(type, connector));
     }
 
+    private static final class Installed {
+        private static final ConnectorRegistry INSTANCE = new ConnectorRegistry();
+    }
+
+    public static ConnectorRegistry installed() {
+        return Installed.INSTANCE;
+    }
+
+    public List<SourceProvider> sourceProviders() {
+        return new ArrayList<>(sourceProfiles.values());
+    }
+
+    public List<SinkProvider> sinkProviders() {
+        return new ArrayList<>(sinkProfiles.values());
+    }
+
+    public SourceProvider sourceProfile(String connector) {
+        SourceProvider profile = sourceProfiles.get(connector);
+        if (profile == null) {
+            throw new IllegalArgumentException("Unsupported DATA_SYNC source type: " + connector);
+        }
+        return profile;
+    }
+
+    public SinkProvider sinkProfile(String connector) {
+        SinkProvider profile = sinkProfiles.get(connector);
+        if (profile == null) {
+            throw new IllegalArgumentException("Unsupported DATA_SYNC sink type: " + connector);
+        }
+        return profile;
+    }
+
     public List<String> supportedSourceTypes(String connector) {
         return Arrays.stream(DbType.values())
                 .filter(type -> sources.values().stream().anyMatch(provider -> provider.supports(type, connector)))
@@ -96,6 +143,10 @@ public final class ConnectorRegistry {
         return Arrays.stream(DbType.values())
                 .filter(type -> sinks.values().stream().anyMatch(provider -> provider.supports(type, connector)))
                 .map(Enum::name).sorted().collect(Collectors.toList());
+    }
+
+    public void validateSourceOptions(JsonNode source, SourceProvider provider) {
+        validateEndpointOptions(source, provider.getOptions(), provider.getCustomOptionPrefixes(), "source");
     }
 
     private void validateEndpointOptions(

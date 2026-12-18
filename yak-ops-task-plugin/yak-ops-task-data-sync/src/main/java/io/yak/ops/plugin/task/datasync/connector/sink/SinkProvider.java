@@ -13,6 +13,14 @@ public interface SinkProvider {
     DbType getDbType();
     String getConnectorType();
 
+    default boolean supportsSchemaPath() {
+        return false;
+    }
+
+    default boolean supportsSchemaPath(DbType type) {
+        return supportsSchemaPath();
+    }
+
     default boolean supports(DbType type, String connectorType) {
         return getDbType() == type && getConnectorType().equalsIgnoreCase(connectorType);
     }

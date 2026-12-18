@@ -1,6 +1,6 @@
-import { sourceProfile } from "./connectors/registry";
 import type { PageInfo } from "@/service/http/page-info";
 import {
+  isOfflineSourceDefinition,
   pipelineDatabaseRoute,
   pipelineScope,
   pipelineSteps,
@@ -43,7 +43,7 @@ export function toSyncTaskRecord(task: TaskDefinitionRecord): DataSyncTaskRecord
     updateTime: task.updateTime,
     sourceConnector: pipeline.source.type,
     sinkConnector: pipeline.sink.type,
-    sourceProducesChangelog: sourceProfile(pipeline.source.type).mode === "REALTIME",
+    sourceProducesChangelog: !isOfflineSourceDefinition(pipeline),
     sourceDataSourceId: pipeline.source["datasource-id"],
     targetDataSourceId: pipeline.sink["datasource-id"],
     sourceDatabase: source.database,

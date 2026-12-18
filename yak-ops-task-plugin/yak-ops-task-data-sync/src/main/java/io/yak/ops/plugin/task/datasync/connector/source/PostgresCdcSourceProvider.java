@@ -6,6 +6,7 @@ import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
+import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
@@ -32,6 +33,29 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
     @Override
     public DbType getDbType() {
         return DbType.POSTGRESQL;
+    }
+
+    @Override
+    public boolean hasPersistentResources() {
+        return true;
+    }
+
+    @Override
+    public void validateTaskIdentity(long logicalTaskId) {
+        if (logicalTaskId <= 0) {
+            throw new IllegalArgumentException(
+                    "PostgreSQL CDC requires a stable workflow definition code for its replication slot");
+        }
+    }
+
+    @Override
+    public String getLabel() {
+        return "PostgreSQL CDC";
+    }
+
+    @Override
+    public SourceType getSourceType() {
+        return SourceType.SCHEMA_CDC;
     }
 
     @Override

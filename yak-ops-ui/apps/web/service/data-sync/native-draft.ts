@@ -1,4 +1,4 @@
-import { registeredConnectors, sourceProfile } from "./connectors/registry.ts";
+import { registeredConnectors, builtinSource, builtinSink } from "./connectors/registry.ts";
 import type { PipelineDefinition } from "./native-pipeline";
 import type { DataSyncScope, DataSyncStep, DataSyncType } from "./types";
 
@@ -24,20 +24,33 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     if (!stored) return undefined;
     const value = JSON.parse(stored);
     const draft = value?.draft;
-    if ((value?.version !== 2 && value?.version !== 3) || !draft ||
-        typeof draft.sourceType !== "string" || typeof draft.targetType !== "string" ||
-        !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(draft.scope) ||
-        !Array.isArray(draft.steps) ||
-        !draft.steps.includes("SCHEMA") ||
-        (!draft.steps.includes("FULL") && !draft.steps.includes("INCREMENTAL")) ||
-        !draft.definition?.source || !draft.definition.sink) return undefined;
-    const source = sourceProfile(draft.definition.source.type);
-    const syncType = draft.syncType ?? source.mode;
-    if (syncType !== source.mode ||
-        registeredConnectors.source(draft.sourceType, syncType)?.type !== source.type ||
-        registeredConnectors.sink(draft.targetType)?.type !== draft.definition.sink.type ||
-        !draft.definition.sink.type ||
-        (syncType === "REALTIME") !== draft.steps.includes("INCREMENTAL")) return undefined;
+    if (
+      (value?.version !== 2 && value?.version !== 3) ||
+      !draft ||
+      typeof draft.sourceType !== "string" ||
+      typeof draft.targetType !== "string" ||
+      !["SINGLE_TABLE", "MULTI_TABLE", "DATABASE"].includes(draft.scope) ||
+      !Array.isArray(draft.steps) ||
+      !draft.steps.includes("SCHEMA") ||
+      (!draft.steps.includes("FULL") && !draft.steps.includes("INCREMENTAL")) ||
+      !draft.definition?.source ||
+      !draft.definition.sink
+    )
+      return undefined;
+    const source = builtinSource(draft.definition.source.type);
+    const sink = builtinSink(draft.definition.sink.type);
+    const syncType = draft.syncType ?? source?.mode;
+    const knownSource = registeredConnectors.source(draft.sourceType, source?.mode ?? "REALTIME");
+    const knownSink = registeredConnectors.sink(draft.targetType);
+    if (
+      (syncType !== "OFFLINE" && syncType !== "REALTIME") ||
+      !draft.definition.source.type ||
+      !draft.definition.sink.type ||
+      (source && (source.mode !== syncType || (knownSource && knownSource.type !== source.type))) ||
+      (sink && knownSink && knownSink.type !== sink.type) ||
+      (syncType === "REALTIME") !== draft.steps.includes("INCREMENTAL")
+    )
+      return undefined;
     return { ...draft, syncType } as NativeSyncDraft;
   } catch {
     return undefined;
