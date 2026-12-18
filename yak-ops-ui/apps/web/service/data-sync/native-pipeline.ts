@@ -141,8 +141,14 @@ function parseTablePath(value: unknown): PipelineTable | undefined {
     : { database: parts[0], table: parts[1] };
 }
 
+export function postgresDatabaseSchema(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return /^[A-Za-z0-9_$-]+\.([A-Za-z0-9_-]+)\.\\\.\*$/.exec(value)?.[1];
+}
+
 function parsePostgresDatabasePattern(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
+  if (postgresDatabaseSchema(value)) return value.split(".")[0];
   const separator = value.indexOf(".");
   if (separator <= 0 || value.slice(separator + 1) !== "\\.*.\\.*") return undefined;
   const database = value.slice(0, separator);
@@ -160,8 +166,8 @@ function parsePostgresDatabaseRouteSource(value: unknown): string | undefined {
 function parsePostgresDatabaseSinkPattern(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const preservedSchema = /^([A-Za-z0-9_$-]+)\.\$1\.\$2$/.exec(value);
-  const schemaAgnostic = /^([A-Za-z0-9_$-]+)\.\$2$/.exec(value);
-  return preservedSchema?.[1] || schemaAgnostic?.[1];
+  const encodedSchema = /^([A-Za-z0-9_$-]+)_\$1\.\$2$/.exec(value);
+  return preservedSchema?.[1] || encodedSchema?.[1];
 }
 
 function isPostgresDataSourceType(value?: string): boolean {
@@ -196,22 +202,23 @@ export function pipelineDatabaseRoute(
   if (sourcePaths(definition).length !== 1 || definition.route.length !== 1) return undefined;
   const sourcePattern = sourcePaths(definition)[0];
   const route = definition.route[0];
-  const mysqlSourceDatabase = parseDatabasePattern(sourcePattern);
-  const mysqlTargetDatabase = parseDatabaseSinkPattern(route["sink-table"]);
+  const schema = postgresDatabaseSchema(sourcePattern);
+  const sourceDatabase = schema ? parsePostgresDatabasePattern(sourcePattern) : parseDatabasePattern(sourcePattern);
+  const targetDatabase = parseDatabaseSinkPattern(route["sink-table"]);
   if (
-    mysqlSourceDatabase &&
+    sourceDatabase &&
     route["source-table"] === sourcePattern &&
     route["replace-symbol"] === "<>" &&
-    mysqlTargetDatabase
+    targetDatabase
   ) {
-    return { sourceDatabase: mysqlSourceDatabase, targetDatabase: mysqlTargetDatabase };
+    return { sourceDatabase, targetDatabase };
   }
 
   const postgresSourceDatabase = parsePostgresDatabasePattern(sourcePattern);
   const postgresRouteDatabase = parsePostgresDatabaseRouteSource(route["source-table"]);
   const postgresTargetDatabase = parsePostgresDatabaseSinkPattern(route["sink-table"]);
   if (
-    postgresSourceDatabase &&
+    !schema && postgresSourceDatabase &&
     postgresRouteDatabase === postgresSourceDatabase &&
     postgresTargetDatabase &&
     route["replace-symbol"] === undefined
@@ -547,22 +554,24 @@ export function setPipelineDatabaseScope(
   targetDatabase = "",
   sourceConnector: PipelineSourceConnector = "mysql",
   targetDatabaseType?: string,
+  schema = "public",
 ): PipelineDefinition {
   const next = structuredClone(definition);
   delete next.source["tables.exclude"];
-  if (sourceConnector === "postgres") {
+  if (sourceConnector === "postgres" && isPostgresDataSourceType(targetDatabaseType)) {
     next.source.tables = sourceDatabase + ".\\.*.\\.*";
     delete next.source["scan.incremental.snapshot.chunk.key-column"];
     next.route = [{
       "source-table": sourceDatabase + ".(.*).(.*)",
-      "sink-table": targetDatabase
-        ? isPostgresDataSourceType(targetDatabaseType)
-          ? targetDatabase + ".$1.$2"
-          : targetDatabase + ".$2"
-        : "",
+      "sink-table": targetDatabase ? targetDatabase + ".$1.$2" : "",
     }];
   } else {
-    const sourcePattern = databaseTablePattern(sourceDatabase);
+    const sourcePattern = sourceConnector === "postgres"
+      ? sourceDatabase + "." + databaseTablePattern(schema)
+      : databaseTablePattern(sourceDatabase);
+    if (sourceConnector === "postgres" && !postgresDatabaseSchema(sourcePattern)) {
+      throw new Error("PostgreSQL 来源数据库或 Schema 名称无效");
+    }
     next.source.tables = sourcePattern;
     delete next.source["scan.incremental.snapshot.chunk.key-column"];
     next.route = [{
@@ -599,11 +608,13 @@ export function setPipelineDatabaseExcludedTables(
   }
 
   const paths = Array.from(new Set(tablePaths.map((item) => item.trim()).filter(Boolean)));
+  const schema = postgresDatabaseSchema(sourcePatterns[0]);
   if (paths.some((path) =>
     !sourceTablePathForConnector(path, String(next.source.type)) ||
-    path.split(".")[0] !== sourceDatabase
+    path.split(".")[0] !== sourceDatabase ||
+    (schema && path.split(".")[1] !== schema)
   )) {
-    throw new Error("排除表必须属于当前来源数据库");
+    throw new Error("排除表必须属于当前来源数据库及所选 Schema");
   }
 
   if (paths.length) {
@@ -750,6 +761,22 @@ export function setPipelineSinkDatabase(
   targetDatabaseType?: string,
 ): PipelineDefinition {
   const next = structuredClone(definition);
+  if (next.source.type === "postgres" && parsePostgresDatabasePattern(next.source.tables)) {
+    const schema = postgresDatabaseSchema(next.source.tables);
+    const route = next.route[0];
+    if (!schema && route?.["sink-table"]?.endsWith("_$1.$2") && !isPostgresDataSourceType(targetDatabaseType)) {
+      route["sink-table"] = database + "_$1.$2";
+      return next;
+    }
+    const scoped = setPipelineDatabaseScope(
+      next, next.source.tables.split(".")[0], database, "postgres", targetDatabaseType, schema,
+    );
+    const selected = postgresDatabaseSchema(scoped.source.tables);
+    const exclusions = databaseExcludedTablePaths(next).filter(
+      (path) => !selected || path.split(".")[1] === selected,
+    );
+    return setPipelineDatabaseExcludedTables(scoped, exclusions);
+  }
   next.route = next.route.map((route) => {
     if (parseDatabasePattern(route["source-table"])) {
       return {
@@ -757,18 +784,6 @@ export function setPipelineSinkDatabase(
         "sink-table": database ? database + ".<>" : "",
         "replace-symbol": "<>",
       };
-    }
-    if (parsePostgresDatabaseRouteSource(route["source-table"])) {
-      const next = {
-        ...route,
-        "sink-table": database
-          ? isPostgresDataSourceType(targetDatabaseType)
-            ? database + ".$1.$2"
-            : database + ".$2"
-          : "",
-      } as PipelineDefinition["route"][number];
-      delete next["replace-symbol"];
-      return next;
     }
     const source = parseTablePath(route["source-table"]);
     const currentTarget = parseTablePath(route["sink-table"]);
@@ -952,6 +967,7 @@ export function validatePipelineDefinition(
   if (jdbcSource && databasePattern) {
     throw new Error("JDBC Source V1 需要明确选择来源表，暂不支持整库模式");
   }
+  const schema = postgresSource ? postgresDatabaseSchema(tables[0]) : undefined;
   const excludedTablesValue = source["tables.exclude"];
   if (excludedTablesValue !== undefined) {
     if (jdbcSource || !databasePattern) {
@@ -965,7 +981,8 @@ export function validatePipelineDefinition(
       excludedTables.some((item) =>
         !item ||
         !sourceTablePathForConnector(item, String(source.type)) ||
-        item.split(".")[0] !== databasePattern
+          item.split(".")[0] !== databasePattern ||
+          (schema && item.split(".")[1] !== schema)
       ) ||
       new Set(excludedTables).size !== excludedTables.length
     ) {
@@ -979,7 +996,7 @@ export function validatePipelineDefinition(
     const route = definition.route[0];
     const schemaPreservingSink = typeof route?.["sink-table"] === "string"
       && /^[A-Za-z0-9_$-]+\.\$1\.\$2$/.test(route["sink-table"]);
-    const validDatabaseRoute = postgresDatabasePattern
+    const validDatabaseRoute = postgresDatabasePattern && !schema
       ? object(route) &&
         parsePostgresDatabaseRouteSource(route["source-table"]) === databasePattern &&
         Boolean(parsePostgresDatabaseSinkPattern(route["sink-table"])) &&

@@ -174,10 +174,19 @@ export const listDataSourceDatabases = async (id: DataSourceId): Promise<string[
   toOptions(await HttpUtils.getData<BackendOption[]>(API() + "/databases?" + qs({ datasourceId: id })));
 
 export async function listDataSourceSchemas(
-  _id: DataSourceId, _database?: string, _signal?: AbortSignal,
+  id: DataSourceId, database?: string, signal?: AbortSignal,
 ): Promise<string[]> {
-  // DolphinScheduler exposes databases and tables, not a separate schema endpoint.
-  return [];
+  if (!database) return [];
+  const schemas: string[] = [];
+  for (let pageNo = 1; ; pageNo += 1) {
+    const page = await listDataSourceCatalogChildren(id, {
+      nodeType: "DATABASE", database, pageNo, pageSize: 500,
+    }, signal);
+    for (const item of page.items) {
+      if (item.nodeType === "SCHEMA") schemas.push(item.path.schema || item.name);
+    }
+    if (!page.hasMore || !page.items.length) return schemas;
+  }
 }
 
 export const listDataSourceTables = async (
@@ -327,15 +336,7 @@ export async function listAllDataSourceCatalogTables(
   signal?: AbortSignal,
   pageSize = 200,
 ): Promise<DataSourceCatalogTable[]> {
-  const schemaPage = await listDataSourceCatalogChildren(id, {
-    nodeType: "DATABASE",
-    database,
-    pageNo: 1,
-    pageSize: 500,
-  }, signal);
-  const schemas = schemaPage.items
-    .filter((item) => item.nodeType === "SCHEMA")
-    .map((item) => item.path.schema || item.name);
+  const schemas = await listDataSourceSchemas(id, database, signal);
   const tables: DataSourceCatalogTable[] = [];
   for (const schema of schemas) {
     let pageNo = 1;

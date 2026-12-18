@@ -142,13 +142,15 @@ public final class PipelineValidator {
                     .map(String::trim)
                     .collect(Collectors.toList());
             String database = sourceDatabase(sourceTables.get(0));
+            String schema = postgresSource ? fixedPostgresSchema(sourceTables.get(0)) : null;
             if (excludedTables.stream().anyMatch(value ->
                             value.isEmpty()
                                     || !isSourceTablePath(value, sourceType)
-                                    || !database.equals(sourceDatabase(value)))
+                                    || !database.equals(sourceDatabase(value))
+                                    || (schema != null && !value.startsWith(database + "." + schema + ".")))
                     || new LinkedHashSet<>(excludedTables).size() != excludedTables.size()) {
                 throw new IllegalArgumentException(
-                        "source.tables.exclude: tables must be unique and belong to the source database");
+                        "source.tables.exclude: tables must be unique and within the selected database and schema");
             }
         }
 
@@ -182,7 +184,7 @@ public final class PipelineValidator {
             object(route, "route[0]");
             String routeSource = text(route, "source-table");
             String routeSink = text(route, "sink-table");
-            boolean validRoute = postgresSource
+            boolean validRoute = postgresSource && fixedPostgresSchema(sourceTables.get(0)) == null
                     ? isPostgresDatabaseRoute(sourceTables.get(0), routeSource, routeSink, text(sink, "type"), route)
                     : sourceTables.get(0).equals(routeSource)
                             && isDatabaseSinkPattern(routeSink)
@@ -429,7 +431,21 @@ public final class PipelineValidator {
         return value.matches("[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+");
     }
 
+    private static String fixedPostgresSchema(String pattern) {
+        int separator = pattern.indexOf('.');
+        if (separator <= 0 || !pattern.substring(0, separator).matches("[A-Za-z0-9_$-]+")) {
+            return null;
+        }
+        String remainder = pattern.substring(separator + 1);
+        return isDatabasePattern(remainder) && !remainder.contains("$")
+                ? sourceDatabase(remainder)
+                : null;
+    }
+
     private static boolean isPostgresDatabasePattern(String value) {
+        if (fixedPostgresSchema(value) != null) {
+            return true;
+        }
         int separator = value.indexOf('.');
         return separator > 0
                 && value.substring(0, separator).matches("[A-Za-z0-9_$-]+")

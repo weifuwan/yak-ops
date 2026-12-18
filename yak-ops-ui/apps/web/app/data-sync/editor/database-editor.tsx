@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
-import { listAllDataSourceTables } from "@/service/datasource";
+import { listAllDataSourceTables, listDataSourceSchemas } from "@/service/datasource";
+import { DataSyncSearchableSelect } from "../components/searchable-select";
 import {
   databaseExcludedTablePaths,
   pipelineDatabaseRoute,
+  postgresDatabaseSchema,
   setPipelineDatabaseExcludedTables,
   setPipelineDatabaseScope,
   setPipelineDatabaseTables,
@@ -35,6 +37,18 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
   const [replaceTableList, setReplaceTableList] = useState(!editor.task);
   const [excludeDialogOpen, setExcludeDialogOpen] = useState(false);
   const excludedTablePaths = databaseExcludedTablePaths(editor.definition);
+  const postgres = editor.definition.source.type === "postgres";
+  const schema = postgresDatabaseSchema(editor.definition.source.tables);
+  const targetPattern = editor.definition.route[0]?.["sink-table"] || "";
+  const schemaEncoded = targetPattern.endsWith("_$1.$2");
+  const selectSchema = postgres && !schemaEncoded && !targetPattern.endsWith(".$1.$2");
+  const schemasQuery = useQuery({
+    queryKey: ["data-sync-schemas", editor.sourceId, editor.sourceDatasource?.database],
+    queryFn: ({ signal }) =>
+      listDataSourceSchemas(editor.sourceId, editor.sourceDatasource?.database, signal),
+    enabled: selectSchema && Boolean(editor.sourceId && editor.sourceDatasource?.database),
+  });
+  const schemas = new Set([schema || "public", ...(schemasQuery.data ?? [])]);
   const tablesQuery = useQuery({
     queryKey: [
       "data-sync-offline-database-tables",
@@ -216,21 +230,40 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className={selectSchema ? "grid grid-cols-1 gap-3 md:grid-cols-3" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
               <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
                 <div className="text-xs text-[var(--yak-components-muted-text)]">来源数据库</div>
                 <div className="mt-1 text-sm font-medium text-[var(--yak-components-field-label)]">
                   {editor.sourceDatasource?.database || "-"}
                 </div>
               </div>
+              {selectSchema && (
+                <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
+                  <div className="mb-1 text-xs text-[var(--yak-components-muted-text)]">来源 Schema</div>
+                  <DataSyncSearchableSelect
+                    ariaLabel="来源 Schema"
+                    placeholder="选择 Schema"
+                    value={schema || null}
+                    options={Array.from(schemas).filter((name) => /^[A-Za-z0-9_-]+$/.test(name))
+                      .map((name) => ({ value: name, label: name }))}
+                    disabled={!editor.sourceDatasource?.database}
+                    refreshing={schemasQuery.isFetching}
+                    onRefresh={async () => { await schemasQuery.refetch(); }}
+                    onValueChange={(value) => {
+                      if (!editor.sourceDatasource?.database || value === schema) return;
+                      editor.edit(setPipelineDatabaseScope(
+                        editor.definition, editor.sourceDatasource.database,
+                        editor.sinkDatasource?.database || "", "postgres", editor.sinkDatasource?.dbType, value,
+                      ));
+                    }}
+                  />
+                  {schemasQuery.isError && <div className="mt-1 text-xs text-red-600">Schema 加载失败，请刷新重试</div>}
+                </div>
+              )}
               <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
                 <div className="text-xs text-[var(--yak-components-muted-text)]">表匹配</div>
                 <div className="mt-1 font-mono text-sm text-[var(--yak-components-field-label)]">
-                  {editor.sourceDatasource?.database
-                    ? editor.sourceDatasource.database + (
-                        editor.definition.source.type === "postgres" ? ".\\.*.\\.*" : ".\\.*"
-                      )
-                    : "-"}
+                  {editor.definition.source.tables || "-"}
                 </div>
               </div>
             </div>
@@ -260,7 +293,10 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
             {offline ? "离线固定表映射" : "实时整库路由"}
           </div>
           <div className="mt-1 font-mono text-sm font-medium text-[var(--yak-components-field-label)]">
-            {editor.definition.source.type === "postgres" || selectedTables.some((table) => table.schema)
+            {postgres
+              ? (editor.sourceDatasource?.database || "-") + "." + (schema || "<schema>") + ".<table> → " +
+                (targetPattern.replace("$1", "<schema>").replace("$2", "<table>").replace("<>", "<table>") || "-")
+              : selectedTables.some((table) => table.schema)
               ? (editor.sourceDatasource?.database || "-") + ".<schema>.<table> → " +
                 (editor.sinkDatasource?.database || "-") + "_<schema>.<table>"
               : (editor.sourceDatasource?.database || "-") + ".* → " +
@@ -274,6 +310,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
         key={editor.sourceId + ":" + editor.sourceDatasource.database}
         dataSourceId={editor.sourceId}
         database={editor.sourceDatasource.database}
+          schema={schema}
         excludedPaths={excludedTablePaths}
         onCancel={() => setExcludeDialogOpen(false)}
         onConfirm={(paths) => {

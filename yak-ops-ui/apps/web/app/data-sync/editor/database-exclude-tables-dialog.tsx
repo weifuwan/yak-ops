@@ -20,6 +20,7 @@ import {
 interface Props {
   dataSourceId: string;
   database: string;
+  schema?: string;
   excludedPaths: string[];
   onCancel: () => void;
   onConfirm: (paths: string[]) => void;
@@ -37,6 +38,7 @@ function pathKey(value: string): string {
 export function DatabaseExcludeTablesDialog({
   dataSourceId,
   database,
+  schema,
   excludedPaths,
   onCancel,
   onConfirm,
@@ -52,8 +54,8 @@ export function DatabaseExcludeTablesDialog({
   });
 
   const tables = useMemo(
-    () => (query.data ?? []).map(catalogPath),
-    [query.data],
+    () => (query.data ?? []).filter((table) => !schema || table.schema === schema).map(catalogPath),
+    [query.data, schema],
   );
   const filteredTables = useMemo(() => {
     const normalized = keyword.trim().toLocaleLowerCase();

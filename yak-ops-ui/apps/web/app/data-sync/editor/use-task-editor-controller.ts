@@ -139,7 +139,7 @@ export function useTaskEditorController(
   const locked =
     saving ||
     executionLocked ||
-    Boolean(task?.archived) ||
+    (task != null && "archived" in task && Boolean(task.archived)) ||
     task?.status === "ONLINE";
 
   useUnsavedChanges(dirty || drawerDirty);

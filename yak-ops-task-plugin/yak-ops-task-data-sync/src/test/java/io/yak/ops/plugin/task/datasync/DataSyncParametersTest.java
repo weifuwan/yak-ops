@@ -131,12 +131,45 @@ class DataSyncParametersTest {
     }
 
     @Test
+    void routesOnlyTheSelectedPostgresSchemaIntoOneDatabase() {
+        DataSyncParameters parameters = valid();
+        ObjectNode definition = (ObjectNode) parameters.getDefinition();
+        ObjectNode source = (ObjectNode) definition.path("source");
+        source.put("type", "postgres");
+        source.put("tables", "src_db.public.\\.*");
+        source.put("tables.exclude", "src_db.public.employee");
+        ObjectNode route = definition.putArray("route").addObject()
+                .put("source-table", "src_db.public.\\.*")
+                .put("sink-table", "dst_db.<>")
+                .put("replace-symbol", "<>");
+        parameters.setScope("DATABASE");
+
+        assertTrue(parameters.checkParameters());
+        TableMapping mapping = parameters.getTableMappings().get(0);
+        assertTrue(mapping.isDatabaseScope());
+        assertTrue(mapping.matchesSourceTable("src_db.public.orders"));
+        assertFalse(mapping.matchesSourceTable("src_db.audit.orders"));
+        assertEquals("dst_db.orders", mapping.resolveSinkTable("src_db.public.orders"));
+        assertEquals("src_db.public.orders", mapping.resolveSourceTable("dst_db.orders"));
+
+        source.put("tables.exclude", "src_db.audit.employee");
+        assertFalse(parameters.checkParameters());
+        source.remove("tables.exclude");
+        route.put("source-table", "src_db.audit.\\.*");
+        assertFalse(parameters.checkParameters());
+        source.put("tables", "src_db.\\.*.\\.*");
+        route.put("source-table", "src_db.(.*).(.*)").put("sink-table", "dst_db.$2");
+        route.remove("replace-symbol");
+        assertFalse(parameters.checkParameters());
+    }
+
+    @Test
     void preservesSourceSchemaWhenPostgresIsTheSink() {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ((ObjectNode) definition.path("source"))
                 .put("type", "postgres")
-                .put("tables", "src_db.\\\\.*.\\\\.*");
+                .put("tables", "src_db.\\.*.\\.*");
         ((ObjectNode) definition.path("sink")).put("type", "jdbc");
         definition.putArray("route")
                 .addObject()
@@ -157,11 +190,11 @@ class DataSyncParametersTest {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ObjectNode source = (ObjectNode) definition.path("source");
-        source.put("tables", "src_db.\\\\.*");
+        source.put("tables", "src_db.\\.*");
         source.put("tables.exclude", "src_db.sys_log,src_db.temp_data");
         definition.putArray("route")
                 .addObject()
-                .put("source-table", "src_db.\\\\.*")
+                .put("source-table", "src_db.\\.*")
                 .put("sink-table", "dst_db.<>")
                 .put("replace-symbol", "<>");
         parameters.setScope("DATABASE");
@@ -175,7 +208,7 @@ class DataSyncParametersTest {
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ObjectNode source = (ObjectNode) definition.path("source");
         source.put("type", "postgres");
-        source.put("tables", "src_db.\\\\.*.\\\\.*");
+        source.put("tables", "src_db.\\.*.\\.*");
         source.put("tables.exclude", "src_db.public.sys_log,src_db.audit.temp_data");
         definition.putArray("route")
                 .addObject()
@@ -196,11 +229,11 @@ class DataSyncParametersTest {
         parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ObjectNode source = (ObjectNode) definition.path("source");
-        source.put("tables", "src_db.\\\\.*");
+        source.put("tables", "src_db.\\.*");
         source.put("tables.exclude", "other_db.sys_log");
         definition.putArray("route")
                 .addObject()
-                .put("source-table", "src_db.\\\\.*")
+                .put("source-table", "src_db.\\.*")
                 .put("sink-table", "dst_db.<>")
                 .put("replace-symbol", "<>");
         parameters.setScope("DATABASE");
@@ -212,11 +245,11 @@ class DataSyncParametersTest {
         DataSyncParameters parameters = valid();
         ObjectNode definition = (ObjectNode) parameters.getDefinition();
         ObjectNode source = (ObjectNode) definition.path("source");
-        source.put("tables", "src_db.\\\\.*");
+        source.put("tables", "src_db.\\.*");
         source.put("tables.exclude", "src_db.sys_log,src_db.sys_log");
         definition.putArray("route")
                 .addObject()
-                .put("source-table", "src_db.\\\\.*")
+                .put("source-table", "src_db.\\.*")
                 .put("sink-table", "dst_db.<>")
                 .put("replace-symbol", "<>");
         parameters.setScope("DATABASE");

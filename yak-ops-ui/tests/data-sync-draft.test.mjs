@@ -180,14 +180,14 @@ test("builds a PostgreSQL database-wide route without changing a MySQL target da
     "postgres",
   );
 
-  assert.equal(databaseDefinition.source.tables, "src_db.\\.*.\\.*");
-  assert.equal(databaseDefinition.route[0]["source-table"], "src_db.(.*).(.*)");
-  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db.$2");
+  assert.equal(databaseDefinition.source.tables, "src_db.public.\\.*");
+  assert.equal(databaseDefinition.route[0]["source-table"], databaseDefinition.source.tables);
+  assert.equal(databaseDefinition.route[0]["sink-table"], "dst_db.<>");
+  assert.equal(databaseDefinition.route[0]["replace-symbol"], "<>");
   assert.equal(pipelineScope(databaseDefinition), "DATABASE");
   assert.deepEqual(pipelineDatabaseRoute(databaseDefinition), {
     sourceDatabase: "src_db",
     targetDatabase: "dst_db",
-    schemaAware: true,
   });
   assert.equal(sourceConnectorForDataSourceType("POSTGRE_SQL"), "postgres");
 
@@ -196,12 +196,42 @@ test("builds a PostgreSQL database-wide route without changing a MySQL target da
     "next_db",
     "MYSQL",
   );
-  assert.equal(changedTarget.route[0]["sink-table"], "next_db.$2");
+  assert.equal(changedTarget.route[0]["sink-table"], "next_db.<>");
   assert.deepEqual(pipelineDatabaseRoute(changedTarget), {
     sourceDatabase: "src_db",
     targetDatabase: "next_db",
-    schemaAware: true,
   });
+});
+
+test("keeps a fixed PostgreSQL schema isolated across target changes", () => {
+  const source = createPipelineDefinition(["SCHEMA", "FULL", "INCREMENTAL"], "postgres");
+  source.source["datasource-id"] = "1";
+  source.sink["datasource-id"] = "2";
+  const sales = setPipelineDatabaseScope(source, "src", "dst", "postgres", "MYSQL", "sales");
+  assert.equal(sales.source.tables, "src.sales.\\.*");
+  assert.throws(() => setPipelineDatabaseExcludedTables(sales, ["src.public.orders"]));
+  const scoped = setPipelineDatabaseExcludedTables(sales, ["src.sales.orders"]);
+  const changed = setPipelineSinkDatabase(scoped, "other", "MYSQL");
+  assert.equal(changed.source.tables, sales.source.tables);
+  assert.equal(changed.source["tables.exclude"], "src.sales.orders");
+  validatePipelineDefinition(changed, "DATABASE");
+  const pg = setPipelineSinkDatabase(changed, "next", "POSTGRESQL");
+  assert.equal(pg.route[0]["sink-table"], "next.$1.$2");
+  validatePipelineDefinition(pg, "DATABASE");
+  pg.route[0]["sink-table"] = "next.$2";
+  assert.throws(() => validatePipelineDefinition(pg, "DATABASE"));
+  const legacy = structuredClone(pg);
+  legacy.route[0]["sink-table"] = "next_$1.$2";
+  const restored = setPipelineSinkDatabase(legacy, "dst", "MYSQL");
+  assert.equal(restored.route[0]["sink-table"], "dst_$1.$2");
+  assert.equal(restored.source.tables, pg.source.tables);
+  validatePipelineDefinition(restored, "DATABASE");
+  const mysql = setPipelineSinkDatabase(pg, "dst", "MYSQL");
+  assert.equal(mysql.source.tables, "src.public.\\.*");
+  assert.equal(mysql.source["tables.exclude"], undefined);
+  validatePipelineDefinition(mysql, "DATABASE");
+  mysql.route[0]["source-table"] = sales.source.tables;
+  assert.throws(() => validatePipelineDefinition(mysql, "DATABASE"));
 });
 
 test("preserves PostgreSQL source schemas when PostgreSQL is the JDBC sink", () => {
