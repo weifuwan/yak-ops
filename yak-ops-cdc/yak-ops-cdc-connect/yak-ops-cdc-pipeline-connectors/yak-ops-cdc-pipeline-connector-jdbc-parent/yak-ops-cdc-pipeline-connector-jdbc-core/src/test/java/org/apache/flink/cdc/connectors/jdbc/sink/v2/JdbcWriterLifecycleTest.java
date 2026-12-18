@@ -13,7 +13,7 @@ import org.apache.flink.connector.jdbc.JdbcExecutionOptions;
 import org.apache.flink.connector.jdbc.datasource.connections.JdbcConnectionProvider;
 import org.apache.flink.connector.jdbc.internal.JdbcOutputSerializer;
 import org.apache.flink.metrics.Counter;
-import org.apache.flink.metrics.MetricGroup;
+import org.apache.flink.metrics.groups.SinkWriterMetricGroup;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +49,7 @@ class JdbcWriterLifecycleTest {
         TrackingConnectionProvider provider = new TrackingConnectionProvider(flushed, batchAttempts);
 
         Sink.InitContext initContext = mock(Sink.InitContext.class);
-        MetricGroup metricGroup = mock(MetricGroup.class);
+        SinkWriterMetricGroup metricGroup = mock(SinkWriterMetricGroup.class);
         Counter committedRecords = mock(Counter.class);
         when(initContext.metricGroup()).thenReturn(metricGroup);
         when(metricGroup.counter("numCommittedRecords")).thenReturn(committedRecords);
