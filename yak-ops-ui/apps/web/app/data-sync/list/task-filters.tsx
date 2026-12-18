@@ -1,3 +1,4 @@
+import { scopeLabels } from "../routes";
 import {
   Button,
   Input,
@@ -14,9 +15,7 @@ import { DATA_SYNC_TASK_STATUS_ITEMS } from "./task-lifecycle";
 
 const TASK_SCOPE_ITEMS = {
   ALL: "全部同步范围",
-  SINGLE_TABLE: "单表同步",
-  MULTI_TABLE: "多表同步",
-  DATABASE: "整库同步",
+  ...scopeLabels,
 } as const;
 
 const TASK_SYNC_TYPE_ITEMS = {

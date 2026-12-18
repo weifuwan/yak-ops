@@ -1,12 +1,12 @@
+import { DeleteTaskDialog } from "./dialogs/delete-task-dialog";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { Button, Modal, PageHeader, toast } from "@yak-ops/yak-ui";
+import { Button, PageHeader, toast } from "@yak-ops/yak-ui";
 import { CreateSyncTaskDialog } from "../create/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { canManageTaskDefinition } from "@/service/data-sync/execution";
-import { isWorkflowActive } from "@/service/data-sync";
+import { runtimeActions, taskPolicy } from "./task-policy";
 import type { DataSyncInstanceAction, DataSyncTaskRecord } from "@/service/data-sync";
 import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
 import { TaskFilters } from "./task-filters";
@@ -23,7 +23,7 @@ import {
 import { useTaskListActions, type TaskCommand } from "./use-task-actions";
 import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
-export function DataSyncPage() {
+export function DataSyncListPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser } = useAuth();
@@ -45,12 +45,14 @@ export function DataSyncPage() {
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false);
   const [pendingRun, setPendingRun] = useState<DataSyncTaskRecord>();
   const [pendingAlertConfig, setPendingAlertConfig] = useState<DataSyncTaskRecord>();
-  const [pendingInstanceAction, setPendingInstanceAction] = useState<
-    Extract<TaskCommand, { kind: "instance-action" }>
-  >();
-  const [alertDefaultsByTask, setAlertDefaultsByTask] = useState<Record<string, WorkflowAlertOptions>>({});
+  const [pendingInstanceAction, setPendingInstanceAction] =
+    useState<Extract<TaskCommand, { kind: "instance-action" }>>();
+  const [alertDefaultsByTask, setAlertDefaultsByTask] = useState<
+    Record<string, WorkflowAlertOptions>
+  >({});
 
   useEffect(() => {
+    setPendingDelete(undefined);
     setPendingAlertConfig(undefined);
     setPendingRun(undefined);
     setSelectedTaskIds([]);
@@ -64,36 +66,18 @@ export function DataSyncPage() {
     setPendingBatchDelete(false);
   }, [scope, filters.pageNo, filters.keyword, filters.status, filters.scope, filters.syncType]);
 
-  const isWorkflowActiveForTask = (taskId: string) => {
-    const workflow = instances.workflowsByTask.get(taskId);
-    const submittedId = commands.submittedByTask[taskId];
-    return Boolean(
-      (submittedId && (!workflow || workflow.id < submittedId)) ||
-        (workflow && isWorkflowActive(workflow.state)),
+  const policy = (task: DataSyncTaskRecord) =>
+    taskPolicy(
+      task,
+      page.safeToAct && instances.stateReadyByTask.get(task.id) === true,
+      instances.activeByTask.has(task.id),
+      instances.workflowsByTask.get(task.id),
+      commands.submittedByTask[task.id],
     );
-  };
-
-  const isStateReadyForTask = (taskId: string) =>
-    instances.stateReadyByTask.get(taskId) === true;
-
-  const canRun = (task: DataSyncTaskRecord) =>
-    page.safeToAct &&
-    isStateReadyForTask(task.id) &&
-    task.status === "ONLINE" &&
-    !isWorkflowActiveForTask(task.id) &&
-    !instances.activeByTask.has(task.id);
-
-  const canManage = (task: DataSyncTaskRecord) =>
-    page.safeToAct &&
-    task.status === "OFFLINE" &&
-    !isWorkflowActiveForTask(task.id) &&
-    canManageTaskDefinition(
-      isStateReadyForTask(task.id),
-      instances.activeByTask.get(task.id),
-    );
+  const canManage = (task: DataSyncTaskRecord) => policy(task).canManage;
 
   const selectableTaskIdsKey = page.validRecords
-    .filter((task) => task.status === "OFFLINE" && canManage(task))
+    .filter((task) => canManage(task))
     .map((task) => task.id)
     .sort()
     .join(",");
@@ -106,25 +90,34 @@ export function DataSyncPage() {
     });
   }, [selectableTaskIdsKey]);
 
+  const instanceActionAllowed = (value: Extract<TaskCommand, { kind: "instance-action" }>) => {
+    const task = page.validRecords.find((row) => row.id === value.task.id);
+    const latest = instances.latestByTask.get(value.task.id);
+    return Boolean(
+      task &&
+      task.revision === value.task.revision &&
+      policy(task).ready &&
+      latest?.id === value.instanceId &&
+      runtimeActions(task, latest).includes(value.action),
+    );
+  };
+
   const command = (value: TaskCommand) => {
-    if (!scope || commands.pending || !page.safeToAct || !isStateReadyForTask(value.task.id)) return;
+    const current = page.validRecords.find((row) => row.id === value.task.id);
+    if (!current || current.revision !== value.task.revision) {
+      toast.error("任务已变化，请刷新后重试");
+      return;
+    }
+    value = { ...value, task: current };
+    if (!scope || commands.pending || !policy(value.task).ready) return;
     if (value.kind === "instance-action") {
-      const latest = instances.latestByTask.get(value.task.id);
-      if (
-        !latest ||
-        latest.id !== value.instanceId ||
-        !latest.availableActions?.includes(value.action) ||
-        (value.action !== "STOP" && value.task.status !== "ONLINE")
-      ) {
-        return;
-      }
+      if (!instanceActionAllowed(value)) return;
       setPendingInstanceAction(value);
       return;
     } else if (value.kind === "unpublish") {
-      const active = instances.activeByTask.get(value.task.id);
-      if (isWorkflowActiveForTask(value.task.id) || active) return;
+      if (!policy(value.task).canUnpublish) return;
     } else if (value.kind === "run") {
-      if (!canRun(value.task)) return;
+      if (!policy(value.task).canRun) return;
     } else if (!canManage(value.task)) {
       return;
     }
@@ -144,34 +137,30 @@ export function DataSyncPage() {
 
   const confirmInstanceAction = (savepoint: boolean) => {
     if (!pendingInstanceAction || commands.pending) return;
-    const latest = instances.latestByTask.get(pendingInstanceAction.task.id);
-    if (
-      !latest ||
-      latest.id !== pendingInstanceAction.instanceId ||
-      !latest.availableActions?.includes(pendingInstanceAction.action) ||
-      (pendingInstanceAction.action !== "STOP" && pendingInstanceAction.task.status !== "ONLINE")
-    ) {
+    if (!instanceActionAllowed(pendingInstanceAction)) {
       setPendingInstanceAction(undefined);
       instances.refresh();
       return;
     }
-    commands.execute({
-      ...pendingInstanceAction,
-      savepoint: pendingInstanceAction.action === "STOP"
-        && pendingInstanceAction.task.syncType === "REALTIME"
-        ? savepoint
-        : undefined,
-    }, {
-      onSuccess: () => setPendingInstanceAction(undefined),
-    });
+    commands.execute(
+      {
+        ...pendingInstanceAction,
+        savepoint:
+          pendingInstanceAction.action === "STOP" &&
+          pendingInstanceAction.task.syncType === "REALTIME"
+            ? savepoint
+            : undefined,
+      },
+      {
+        onSuccess: () => setPendingInstanceAction(undefined),
+      },
+    );
   };
 
   const confirmBatchDelete = () => {
     if (!selectedTaskIds.length || commands.pending || !page.safeToAct) return;
     const selectedTasks = page.validRecords.filter((task) => selectedTaskIds.includes(task.id));
-    const deletableTasks = selectedTasks.filter(
-      (task) => task.status === "OFFLINE" && canManage(task),
-    );
+    const deletableTasks = selectedTasks.filter((task) => canManage(task));
     if (deletableTasks.length !== selectedTaskIds.length) {
       setSelectedTaskIds(deletableTasks.map((task) => task.id));
       setPendingBatchDelete(false);
@@ -247,10 +236,9 @@ export function DataSyncPage() {
                   updateUserMap: users.users,
                   updateUsersLoading: users.loading,
                   latestByTask: instances.latestByTask,
-                  activeByTask: instances.activeByTask,
+                  policy,
                   workflowsByTask: instances.workflowsByTask,
                   submittedByTask: commands.submittedByTask,
-                  stateReadyByTask: instances.stateReadyByTask,
                   stateLoadingByTask: instances.stateLoadingByTask,
                   stateErrorByTask: instances.stateErrorByTask,
                   actionKey: commands.actionKey,
@@ -296,7 +284,7 @@ export function DataSyncPage() {
             if (!commands.pending) setPendingRun(undefined);
           }}
           onRun={(options) => {
-            if (canRun(pendingRun)) {
+            if (policy(pendingRun).canRun) {
               setAlertDefaultsByTask((current) => ({
                 ...current,
                 [pendingRun.id]: {
@@ -310,8 +298,9 @@ export function DataSyncPage() {
         />
       ) : null}
 
-      {createOpen ? (
+      {createOpen && scope ? (
         <CreateSyncTaskDialog
+          key={scope}
           onClose={() => {
             setCreateOpen(false);
             const query = new URLSearchParams(location.search);
@@ -334,89 +323,24 @@ export function DataSyncPage() {
         onConfirm={confirmInstanceAction}
       />
 
-      <Modal
-        open={pendingBatchDelete}
-        centered
-        width={440}
-        title="批量删除同步任务"
-        onClose={() => {
-          if (!commands.pending) setPendingBatchDelete(false);
-        }}
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={commands.pending}
-              onClick={() => setPendingBatchDelete(false)}
-            >
-              取消
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              isPending={commands.batchDeletePending}
-              isDisabled={commands.pending || !selectedTaskIds.length || !page.safeToAct}
-              onClick={confirmBatchDelete}
-            >
-              确认删除
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-2 text-sm leading-6 text-[var(--yak-components-collapse-section-icon)]">
-          <p>
-            确定删除选中的{" "}
-            <span className="font-medium text-[var(--yak-components-panel-text)]">
-              {selectedTaskIds.length}
-            </span>{" "}
-            个同步任务吗？
-          </p>
-          <div className="rounded-md bg-[#f7f8fa] px-3 py-2 text-xs text-[var(--yak-components-muted-text)]">
-            仅允许删除已下线且没有运行中实例的任务。执行实例、工作流实例、指标报告、Offset 和恢复点记录将一并删除，执行日志文件会尝试清理；该操作不可恢复。
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={Boolean(pendingDelete)}
-        centered
-        width={420}
-        title="删除同步任务"
-        onClose={() => {
-          if (!commands.pending) setPendingDelete(undefined);
-        }}
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={commands.pending}
-              onClick={() => setPendingDelete(undefined)}
-            >
-              取消
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              isPending={commands.actionKey === (pendingDelete?.id || "") + ":delete"}
-              onClick={() => {
-                if (pendingDelete && canManage(pendingDelete)) {
-                  command({ kind: "delete", task: pendingDelete });
-                }
-              }}
-            >
-              删除
-            </Button>
-          </>
-        }
-      >
-        <div className="text-sm leading-6 text-[var(--yak-components-collapse-section-icon)]">
-          确定删除任务“{pendingDelete?.name}”吗？关联的执行实例、指标报告、Offset 和恢复点记录也将一并删除，执行日志文件会尝试清理；该操作不可恢复。
-        </div>
-      </Modal>
+      {pendingBatchDelete && (
+        <DeleteTaskDialog
+          selection={{ kind: "batch", count: selectedTaskIds.length }}
+          pending={commands.batchDeletePending}
+          disabled={commands.pending || !selectedTaskIds.length || !page.safeToAct}
+          onClose={() => setPendingBatchDelete(false)}
+          onConfirm={confirmBatchDelete}
+        />
+      )}
+      {pendingDelete && (
+        <DeleteTaskDialog
+          selection={{ kind: "single", name: pendingDelete.name }}
+          pending={commands.actionKey === pendingDelete.id + ":delete"}
+          disabled={commands.pending || !canManage(pendingDelete)}
+          onClose={() => setPendingDelete(undefined)}
+          onConfirm={() => command({ kind: "delete", task: pendingDelete })}
+        />
+      )}
     </>
   );
 }
-
-export default DataSyncPage;

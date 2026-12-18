@@ -1,3 +1,4 @@
+import { scopePaths, scopeLabels } from "../routes";
 import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -31,11 +32,7 @@ const COMMON_DB_OPTIONS_WITH_ICONS = COMMON_DB_OPTIONS.map((option) => ({
   icon: <DatabaseIcons dbType={option.value} width="16px" height="16px" />,
 }));
 
-const SCOPE_OPTIONS = [
-  { value: "DATABASE", label: "整库同步" },
-  { value: "MULTI_TABLE", label: "多表同步" },
-  { value: "SINGLE_TABLE", label: "单表同步" },
-];
+const SCOPE_OPTIONS = Object.entries(scopeLabels).map(([value, label]) => ({ value, label }));
 
 type RealtimeStrategy = "FULL_INCREMENTAL" | "INCREMENTAL_ONLY";
 
@@ -141,14 +138,7 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
     };
     writeNativeDraft(key, draft);
     onClose();
-    navigate(
-      scope === "DATABASE"
-        ? "/data-sync/new/database"
-        : scope === "MULTI_TABLE"
-          ? "/data-sync/new/multi-table"
-          : "/data-sync/new/single-table",
-      { state: { draftKey: key } },
-    );
+    navigate(scopePaths[scope]);
   };
 
   const realtimeStrategy: RealtimeStrategy = steps.includes("FULL")

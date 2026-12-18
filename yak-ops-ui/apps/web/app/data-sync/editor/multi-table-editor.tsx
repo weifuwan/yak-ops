@@ -1,3 +1,4 @@
+import { scopePaths } from "../routes";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
@@ -186,7 +187,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
     >
       <DataSourceSection
         id={editor.task?.id}
-        newTaskPath="/data-sync/new/multi-table"
+        newTaskPath={scopePaths.MULTI_TABLE}
         sourceType={editor.sourceType}
         targetType={editor.sinkType}
         sourceDataSources={editor.sourceDataSources}

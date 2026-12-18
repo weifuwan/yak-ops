@@ -30,14 +30,9 @@ import { TenantManagementPage } from "@/app/management/tenants/page";
 import { UserManagementPage } from "@/app/management/users/page";
 import { AccessTokenManagementPage } from "@/app/management/tokens/page";
 import { WorkspaceManagementPage } from "@/app/management/workspaces/page";
-import { DataSyncPage } from "@/app/data-sync/list/page";
-import {
-  DataSyncTaskEditorPage,
-  DatabaseSyncTaskEditorPage,
-  MultiTableSyncTaskEditorPage,
-  NewDataSyncTaskEditorRedirect,
-  SingleTableSyncTaskEditorPage,
-} from "@/app/data-sync/editor/page";
+import { DataSyncListPage } from "@/app/data-sync/list/page";
+import { DataSyncTaskEditorPage } from "@/app/data-sync/editor/page";
+import { scopePaths } from "@/app/data-sync/routes";
 import { DataSyncTaskDetailPage } from "@/app/data-sync/detail";
 import { DataSyncInstanceRedirect } from "./data-sync-instance-redirect";
 import { OperationsOverviewPage } from "@/app/operations/overview/page";
@@ -186,18 +181,10 @@ export default function AppRouter() {
           >
             <Route path="/overview" element={<DataIntegrationOverviewPage />} />
             <Route path="/data-source" element={<DataSourcePage />} />
-            <Route path="/data-sync" element={<DataSyncPage />} />
-            <Route path="/data-sync/new" element={<NewDataSyncTaskEditorRedirect />} />
-            <Route path="/data-sync/new/database" element={<DatabaseSyncTaskEditorPage />} />
-            <Route
-              path="/data-sync/new/multi-table"
-              element={<MultiTableSyncTaskEditorPage />}
-            />
-            <Route
-              path="/data-sync/new/single-table"
-              element={<SingleTableSyncTaskEditorPage />}
-            />
-            <Route path="/data-sync/:id/edit" element={<DataSyncTaskEditorPage />} />
+            <Route path="/data-sync" element={<DataSyncListPage />} />
+            {["/data-sync/new", ...Object.values(scopePaths), "/data-sync/:id/edit"].map((path) => (
+              <Route key={path} path={path} element={<DataSyncTaskEditorPage />} />
+            ))}
             <Route path="/data-sync/:id/detail" element={<DataSyncTaskDetailPage />} />
           </Route>
 

@@ -1,3 +1,4 @@
+import { scopePaths } from "../routes";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button } from "@yak-ops/yak-ui";
@@ -124,7 +125,7 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
     >
       <DataSourceSection
         id={editor.task?.id}
-        newTaskPath="/data-sync/new/database"
+        newTaskPath={scopePaths.DATABASE}
         sourceType={editor.sourceType}
         targetType={editor.sinkType}
         sourceDataSources={editor.sourceDataSources}

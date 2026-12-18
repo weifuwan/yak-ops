@@ -1,3 +1,4 @@
+import { scopePaths } from "../routes";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Input } from "@yak-ops/yak-ui";
@@ -187,7 +188,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     >
       <DataSourceSection
         id={editor.task?.id}
-        newTaskPath="/data-sync/new/single-table"
+        newTaskPath={scopePaths.SINGLE_TABLE}
         sourceType={editor.sourceType}
         targetType={editor.sinkType}
         sourceDataSources={editor.sourceDataSources}

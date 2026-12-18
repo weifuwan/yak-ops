@@ -9,13 +9,9 @@ import {
 import { Ellipsis } from "lucide-react";
 import { Fragment } from "react";
 
-import { canManageTaskDefinition } from "@/service/data-sync/execution";
+import type { TaskPolicy } from "./task-policy";
 
-import {
-  type DataSyncInstanceRecord,
-  type DataSyncTaskRecord,
-  type DataSyncTaskStatus,
-} from "@/service/data-sync";
+import { type DataSyncTaskRecord, type DataSyncTaskStatus } from "@/service/data-sync";
 
 export const DATA_SYNC_TASK_STATUS_ITEMS: Record<DataSyncTaskStatus | "ALL", string> = {
   ALL: "全部状态",
@@ -38,11 +34,7 @@ export const taskStatusMeta = (
         dotClassName: "bg-[var(--yak-components-muted-text)]",
       };
 
-export function DataSyncTaskStatusIndicator({
-  status,
-}: {
-  status: DataSyncTaskStatus | string;
-}) {
+export function DataSyncTaskStatusIndicator({ status }: { status: DataSyncTaskStatus | string }) {
   const meta = taskStatusMeta(status);
 
   return (
@@ -51,9 +43,7 @@ export function DataSyncTaskStatusIndicator({
         aria-hidden="true"
         className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dotClassName}`}
       />
-      <span className="font-medium text-[var(--yak-components-tab-text-hover)]">
-        {meta.label}
-      </span>
+      <span className="font-medium text-[var(--yak-components-tab-text-hover)]">{meta.label}</span>
     </span>
   );
 }
@@ -81,13 +71,10 @@ export interface DataSyncTaskRuntimeMenuAction extends DataSyncTaskRuntimeAction
 
 interface DataSyncTaskLifecycleActionsProps {
   record: DataSyncTaskRecord;
-  activeInstance?: Pick<DataSyncInstanceRecord, "id" | "status">;
-  instanceStateReady?: boolean;
-  workflowActive?: boolean;
+  policy: TaskPolicy;
   actionKey?: string;
   runtimeAction?: DataSyncTaskRuntimeAction;
   runtimeMenuActions?: DataSyncTaskRuntimeMenuAction[];
-  onRun?: (record: DataSyncTaskRecord) => void;
   onPublish: (record: DataSyncTaskRecord) => void;
   onUnpublish: (record: DataSyncTaskRecord) => void;
   onAlertConfig: (record: DataSyncTaskRecord) => void;
@@ -98,13 +85,10 @@ interface DataSyncTaskLifecycleActionsProps {
 
 export function DataSyncTaskLifecycleActions({
   record,
-  activeInstance,
-  instanceStateReady = false,
-  workflowActive = false,
+  policy: { canManage, canUnpublish },
   actionKey,
   runtimeAction,
   runtimeMenuActions = [],
-  onRun,
   onPublish,
   onUnpublish,
   onAlertConfig,
@@ -113,9 +97,6 @@ export function DataSyncTaskLifecycleActions({
   onDelete,
 }: DataSyncTaskLifecycleActionsProps) {
   const published = isPublishedTask(record);
-  const canManage = !published && !workflowActive
-    && canManageTaskDefinition(instanceStateReady, activeInstance);
-  const canUnpublish = instanceStateReady && !workflowActive && !activeInstance;
   const lifecycleAction = published ? "unpublish" : "publish";
   const actions: LifecycleAction[] = [
     {
@@ -132,18 +113,6 @@ export function DataSyncTaskLifecycleActions({
     actions.unshift({
       key: "runtime",
       ...runtimeAction,
-    });
-  } else if (onRun) {
-    actions.unshift({
-      key: "run",
-      label: "运行",
-      className:
-        published && !activeInstance
-          ? "text-[var(--yak-color-primary)]"
-          : "text-[var(--yak-components-collapse-section-icon)]",
-      disabled: !published || !canManage,
-      loading: actionKey === `${record.id}:run`,
-      onClick: () => onRun(record),
     });
   }
 
@@ -193,9 +162,7 @@ export function DataSyncTaskLifecycleActions({
               <DropdownMenuSeparator />
             </>
           ) : null}
-          <DropdownMenuItem onClick={() => onAlertConfig(record)}>
-            告警配置
-          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onAlertConfig(record)}>告警配置</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!canManage} onClick={() => onEdit(record)}>
             编辑
