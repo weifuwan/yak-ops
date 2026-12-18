@@ -134,7 +134,7 @@ public class TaskGroupCoordinator implements ITaskGroupCoordinator, AutoCloseabl
             taskGroup.setUseSize(actualUseSize);
             taskGroupDao.updateById(taskGroup);
         }
-        log.info("Success amend TaskGroup useSize cost: {}/ms", taskGroupCoordinatorRoundTimeCost.getTime());
+        log.debug("Success amend TaskGroup useSize cost: {}/ms", taskGroupCoordinatorRoundTimeCost.getTime());
     }
 
     /**

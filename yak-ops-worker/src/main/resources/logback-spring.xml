@@ -51,6 +51,19 @@
         </encoder>
     </appender>
 
+    <!-- Per-table CDC snapshot and schema chatter. Keep job and checkpoint lifecycle logs. -->
+    <property name="cdc.detail.level" value="${YAK_OPS_CDC_LOG_LEVEL:-WARN}"/>
+    <logger name="org.apache.flink.cdc.runtime.operators.schema" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.base.source" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.postgres.source" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.jdbc.catalog.AbstractJdbcCatalog" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.cdc.connectors.jdbc.sink.JdbcMetadataApplier" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.connector.base.source.reader" level="${cdc.detail.level}"/>
+    <logger name="org.apache.flink.runtime.source.coordinator.SourceCoordinator" level="${cdc.detail.level}"/>
+    <logger name="io.debezium.jdbc.JdbcConnection" level="${cdc.detail.level}"/>
+    <logger name="io.debezium.connector.postgresql" level="${cdc.detail.level}"/>
+    <logger name="io.debezium.pipeline.source.AbstractSnapshotChangeEventSource" level="${cdc.detail.level}"/>
+
     <root level="INFO">
         <if condition="${DOCKER:-false}">
             <then>
