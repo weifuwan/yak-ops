@@ -71,7 +71,7 @@ public interface ExecutorService {
     void forceStartTaskInstance(User loginUser, int queueId);
 
     /**
-     * Start a new data-sync workflow from the source instance's pinned workflow version.
+     * Rerun the published definition or restore the version pinned to the recovery point.
      */
     Integer triggerDataSyncWorkflowInstance(User loginUser,
                                             long projectCode,

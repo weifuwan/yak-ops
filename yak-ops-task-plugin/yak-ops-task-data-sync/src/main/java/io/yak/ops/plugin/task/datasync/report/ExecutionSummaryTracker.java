@@ -47,6 +47,10 @@ public final class ExecutionSummaryTracker {
                 ? List.of()
                 : observed.getTableSplits();
 
+        if (mappings.size() == 1 && mappings.get(0).isDatabaseScope()) {
+            return databaseSummary(observed, executionState, recoveryPoint, tables, splits);
+        }
+
         List<TableObservation> observations = observeTables(observed, executionState, tables, splits);
         int completedSchemaTables = (int) observations.stream()
                 .filter(TableObservation::schemaPrepared)
@@ -69,7 +73,7 @@ public final class ExecutionSummaryTracker {
             DataSyncExecutionSummary.StageResult schema = schemaTableStage(
                     observation.schemaPrepared(), executionState);
             DataSyncExecutionSummary.StageResult full = fullTableStage(
-                    observation, schemaComplete, statuses.full());
+                    observation, statuses.full());
             DataSyncExecutionSummary.StageResult incremental = incrementalTableStage(
                     observation, fullComplete, statuses.incremental());
 
@@ -88,6 +92,14 @@ public final class ExecutionSummaryTracker {
         DataSyncExecutionSummary.StageResult incremental = aggregateIncrementalStage(
                 incrementalTableStages, statuses.incremental());
 
+        return report(observed, recoveryPoint, List.of(schema, full, incremental), tableStages);
+    }
+
+    private DataSyncExecutionSummary report(
+            ExecutionSnapshot observed,
+            RecoveryPointSnapshot recoveryPoint,
+            List<DataSyncExecutionSummary.StageResult> stages,
+            List<DataSyncExecutionSummary.TableStages> tableStages) {
         Long completedCheckpoint = checkpointId(recoveryPoint);
         Long handoffCheckpoint = phase.hasReached(Phase.HANDOFF) ? completedCheckpoint : null;
         long observedAt = observed.getCollectedAt() == null
@@ -105,9 +117,77 @@ public final class ExecutionSummaryTracker {
                         .handoffId(handoffCheckpoint)
                         .completedId(completedCheckpoint)
                         .build())
-                .stages(List.of(schema, full, incremental))
+                .stages(stages)
                 .tables(tableStages)
                 .build();
+    }
+
+    // A database route has one mapping, but the enumerator discovers many physical tables.
+    private DataSyncExecutionSummary databaseSummary(
+            ExecutionSnapshot snapshot,
+            ExecutionState state,
+            RecoveryPointSnapshot recoveryPoint,
+            List<TableMetrics> tables,
+            List<TableSplitMetrics> splits) {
+        TableMapping route = mappings.get(0);
+        Integer total = snapshot.getSourceTablesTotal();
+        if (total != null && total <= 0) {
+            total = null;
+        }
+        int prepared = snapshot.getSchemaTablesPrepared() == null ? 0 : snapshot.getSchemaTablesPrepared();
+        int written = (int) tables.stream()
+                .filter(table -> table.getCommittedRecords() != null && table.getCommittedRecords() > 0)
+                .count();
+        prepared = Math.max(prepared, written);
+
+        // numTablesSnapshotted counts assigned tables. Completion requires all their splits to finish.
+        int finished = (int) splits.stream()
+                .filter(split -> split.getPlannedSplits() != null && split.getPlannedSplits() > 0
+                        && split.getPlannedSplits().equals(split.getCompletedSplits()))
+                .count();
+        Phase previous = phase;
+        if (state == ExecutionState.FINISHED || Boolean.TRUE.equals(snapshot.getStreamReading())) {
+            phase = Phase.STREAMING;
+        } else if (total != null && finished == total && Boolean.FALSE.equals(snapshot.getSnapshotting())) {
+            phase = phase.advanceTo(Phase.HANDOFF);
+        } else if (Boolean.TRUE.equals(snapshot.getSnapshotting()) || finished > 0 || written > 0
+                || (snapshot.getSnapshotRecords() != null && snapshot.getSnapshotRecords() > 0)) {
+            phase = phase.advanceTo(Phase.SNAPSHOT);
+        }
+
+        boolean streaming = phase == Phase.STREAMING;
+        boolean fullDone = phase.hasReached(Phase.HANDOFF);
+        boolean schemaDone = streaming || (total != null && prepared >= total);
+        String fullStatus = fullDone ? "FINISHED"
+                : terminalStatus(state, phase == Phase.SNAPSHOT ? "RUNNING" : "WAITING");
+        String streamStatus = state == ExecutionState.FINISHED ? "FINISHED"
+                : streaming ? terminalStatus(state, "RUNNING") : "WAITING";
+
+        TableObservation observation = new TableObservation(0, schemaDone,
+                aggregateTableMetrics(route, tables), aggregateSplitMetrics(route, splits));
+        freezeFullSnapshot(List.of(observation), previous, fullDone);
+        DataSyncExecutionSummary.StageResult schema = schemaTableStage(schemaDone, state);
+        setTableProgress(schema, total, prepared);
+        DataSyncExecutionSummary.StageResult full = fullTableStage(observation, fullStatus);
+        setTableProgress(full, total, finished);
+        DataSyncExecutionSummary.StageResult incremental = incrementalTableStage(observation, streaming, streamStatus);
+        List<DataSyncExecutionSummary.StageResult> stages = List.of(schema, full, incremental);
+        return report(snapshot, recoveryPoint, stages, List.of(DataSyncExecutionSummary.TableStages.builder()
+                .mappingIndex(0).stages(stages).build()));
+    }
+
+    private static void setTableProgress(DataSyncExecutionSummary.StageResult stage, Integer total, int completed) {
+        boolean done = "FINISHED".equals(stage.getStatus());
+        stage.setProgressUnit("TABLES");
+        stage.setPlannedTables(total);
+        stage.setCompletedTables(total == null ? completed : done ? total : Math.min(completed, total));
+        if (done) {
+            stage.setProgressPercent(100);
+        } else if (total == null || "WAITING".equals(stage.getStatus())) {
+            stage.setProgressPercent(null);
+        } else {
+            stage.setProgressPercent((int) Math.min(99L, 100L * completed / total));
+        }
     }
 
     private List<TableObservation> observeTables(
@@ -310,9 +390,7 @@ public final class ExecutionSummaryTracker {
 
     private DataSyncExecutionSummary.StageResult fullTableStage(
             TableObservation observation,
-            boolean schemaComplete,
-            String globalStatus) {
-        String status = schemaComplete ? globalStatus : "WAITING";
+            String status) {
         Long committed = fullCommittedRows.get(observation.mappingIndex());
         if (!fullSnapshotFrozen && committed == null && observation.metrics() != null) {
             committed = observation.metrics().getCommittedRecords();

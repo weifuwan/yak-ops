@@ -43,6 +43,17 @@ function taskVersionText(
   return `最新 V${definitionVersion} · 已发布 V${publishedVersion}`;
 }
 
+function runtimeActions(record: DataSyncTaskRecord, latest?: DataSyncTaskInstanceRecord) {
+  const available = latest?.availableActions ?? [];
+  if (record.status !== "ONLINE") return available.filter((action) => action === "STOP");
+  const updated = record.syncType === "REALTIME" && record.publishedVersion != null &&
+    latest && record.publishedVersion !== latest.definitionVersion;
+  const order: DataSyncInstanceAction[] = updated
+    ? ["STOP", "RERUN", "RESUME", "RECOVER_FAILURE"]
+    : ["STOP", "RESUME", "RECOVER_FAILURE", "RERUN"];
+  return order.filter((action) => available.includes(action));
+}
+
 function syncScopeText(record: DataSyncTaskRecord): string {
   return record.scope === "DATABASE"
     ? "整库同步"
@@ -369,20 +380,7 @@ export function TaskTable({
             actionKey={actionKey}
             runtimeAction={(() => {
               const latest = latestByTask.get(record.id);
-              const serverActions = latest?.availableActions ?? [];
-              const available = record.status === "ONLINE"
-                ? serverActions
-                : serverActions.filter((action) => action === "STOP");
-              const primaryAction: DataSyncInstanceAction | undefined =
-                available.includes("STOP")
-                  ? "STOP"
-                  : available.includes("RESUME")
-                    ? "RESUME"
-                    : available.includes("RECOVER_FAILURE")
-                      ? "RECOVER_FAILURE"
-                      : available.includes("RERUN")
-                        ? "RERUN"
-                        : undefined;
+              const [primaryAction] = runtimeActions(record, latest);
               if (record.status !== "ONLINE" && !primaryAction) return undefined;
               const activeWorkflow = workflowActive(record);
               const fallbackLabel = record.status !== "ONLINE"
@@ -426,15 +424,7 @@ export function TaskTable({
             runtimeMenuActions={(() => {
               const latest = latestByTask.get(record.id);
               if (!latest) return [];
-              const ordered: DataSyncInstanceAction[] = ["STOP", "RESUME", "RECOVER_FAILURE", "RERUN"];
-              const serverActions = latest.availableActions ?? [];
-              const available = record.status === "ONLINE"
-                ? serverActions
-                : serverActions.filter((action) => action === "STOP");
-              const primaryAction: DataSyncInstanceAction | undefined =
-                ordered.find((action) => available.includes(action));
-              return available
-                .filter((action) => action !== primaryAction)
+              return runtimeActions(record, latest).slice(1)
                 .map((action): DataSyncTaskRuntimeMenuAction => ({
                   key: action,
                   label: dataSyncInstanceActionLabel(record.syncType, action),

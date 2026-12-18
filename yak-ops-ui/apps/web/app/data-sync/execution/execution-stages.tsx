@@ -75,6 +75,8 @@ function resolveSummaryStages(
   summary: DataSyncExecutionSummary,
   steps: DataSyncStep[],
 ): DataSyncStageResult[] {
+  // Database schema preparation and snapshot reads can overlap.
+  if (summary.stages[1]?.progressUnit === "TABLES") return summary.stages;
   const target = phaseTarget(summary.phase);
   if (!target) return summary.stages;
   const activeIndex = steps.indexOf(target.step);
@@ -251,6 +253,16 @@ export function StageProgress({
       </div>
     );
   }
+  if (stage.status === "WAITING" ||
+      (stage.status === "RUNNING" && (stage.step === "INCREMENTAL" ||
+        (stage.progressUnit === "TABLES" && stage.progressPercent == null)))) {
+    const text = stage.status === "WAITING" ? "等待中" : stage.step === "INCREMENTAL" ? "同步中" : "统计中";
+    return (
+      <div className="sync-execution-progress" data-mode="idle" role="status" aria-label={label}>
+        <span>{text}</span>
+      </div>
+    );
+  }
   let state = STATES[stage.status];
   if (status === "KILL") state = status;
   else if (status === "FAILURE" && ["WAITING", "RUNNING"].includes(stage.status)) state = "FAILURE";
@@ -289,6 +301,7 @@ export function ExecutionStages({
     : batchReport
       ? resolveBatchStages(batchReport, stageSteps)
       : undefined;
+  const database = summary?.stages[1]?.progressUnit === "TABLES";
   let visibleSteps = stageSteps;
   if (compact) {
     const active =
@@ -298,28 +311,25 @@ export function ExecutionStages({
   }
   return (
     <div className={compact ? "min-w-0" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
-      {visibleSteps.map((step) => (
-        <div key={step} className="min-w-0">
-          {compact ? (
-            <StageProgress
-              stage={resolvedStages?.find((stage) => stage.step === step)}
-              status={status}
-              stale={stale}
-              label={LABELS[step]}
-            />
-          ) : (
-            <>
-              <StageProgress
-                stage={resolvedStages?.find((stage) => stage.step === step)}
-                status={status}
-                stale={stale}
-                label={LABELS[step]}
-              />
-              <div className="mt-2 text-sm font-medium">{LABELS[step]}</div>
-            </>
-          )}
-        </div>
-      ))}
+      {visibleSteps.map((step) => {
+        const stage = resolvedStages?.find((item) => item.step === step);
+        return (
+          <div key={step} className="min-w-0">
+            <StageProgress stage={stage} status={status} stale={stale} label={LABELS[step]} />
+            {!compact && (
+              <div className="mt-2 text-sm font-medium">
+                {LABELS[step]}
+                {database && stage?.progressUnit === "TABLES" && stage.status !== "WAITING" && !stale &&
+                  stage.completedTables != null && (stage.plannedTables != null || stage.completedTables > 0) && (
+                    <span className="ml-2 text-xs font-normal text-[var(--yak-components-muted-text)]">
+                      {stage.completedTables} / {stage.plannedTables ?? "—"} 张表
+                    </span>
+                  )}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

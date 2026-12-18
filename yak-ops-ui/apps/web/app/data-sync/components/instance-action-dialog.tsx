@@ -25,9 +25,9 @@ export function dataSyncInstanceActionDescription(
   if (syncType === "REALTIME") {
     const descriptions: Record<DataSyncInstanceAction, string> = {
       STOP: "停止当前实时同步任务。可以选择在停止前生成 Savepoint，以便后续从该恢复点继续同步。",
-      RESUME: "使用当前实例最近的有效 Checkpoint 或 Savepoint 创建新实例，从原进度继续执行。",
-      RECOVER_FAILURE: "使用当前实例最近的有效 Checkpoint 或 Savepoint 创建新实例，恢复失败的实时同步。",
-      RERUN: "创建全新的实时同步实例，从头开始执行，不加载旧 Checkpoint 或 Savepoint。",
+      RESUME: "保留原实例版本，从最近的有效 Checkpoint 或 Savepoint 继续同步。",
+      RECOVER_FAILURE: "保留原实例版本，从最近的有效 Checkpoint 或 Savepoint 恢复同步。",
+      RERUN: "使用最新已发布版本从头同步，不加载旧 Checkpoint 或 Savepoint。",
     };
     return descriptions[action];
   }

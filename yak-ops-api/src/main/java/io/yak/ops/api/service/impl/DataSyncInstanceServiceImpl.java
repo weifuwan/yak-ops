@@ -336,7 +336,7 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
         }
 
         Integer newWorkflowInstanceId = dataSyncExecutorService.execute(
-                user, instance, workflow, recoveryPoint, action, savepoint);
+                user, instance, workflow, taskWorkflow, recoveryPoint, action, savepoint);
 
         return DataSyncInstanceActionResultVO.builder()
                 .action(action)

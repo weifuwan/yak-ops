@@ -70,7 +70,7 @@ class DataSyncExecutorServiceImplTest {
                 .thenReturn(Collections.singletonList(activeWorkflow));
 
         ServiceException error = assertThrows(ServiceException.class,
-                () -> executor.execute(user, taskInstance, sourceWorkflow, null,
+                () -> executor.execute(user, taskInstance, sourceWorkflow, null, null,
                         DataSyncInstanceAction.RERUN, false));
 
         assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), error.getCode());
@@ -80,7 +80,7 @@ class DataSyncExecutorServiceImplTest {
     @Test
     void offlineResumeIsRejected() {
         ServiceException error = assertThrows(ServiceException.class,
-                () -> executor.execute(new User(), offlineInstance(), workflow(34), null,
+                () -> executor.execute(new User(), offlineInstance(), workflow(34), null, null,
                         DataSyncInstanceAction.RESUME, false));
 
         assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), error.getCode());
@@ -90,7 +90,7 @@ class DataSyncExecutorServiceImplTest {
     @Test
     void offlineFailureRecoveryIsRejected() {
         ServiceException error = assertThrows(ServiceException.class,
-                () -> executor.execute(new User(), offlineInstance(), workflow(34), null,
+                () -> executor.execute(new User(), offlineInstance(), workflow(34), null, null,
                         DataSyncInstanceAction.RECOVER_FAILURE, false));
 
         assertEquals(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), error.getCode());
@@ -106,7 +106,7 @@ class DataSyncExecutorServiceImplTest {
                 eq(101L), eq(WorkflowExecutionStatus.NOT_TERMINAL_STATES)))
                 .thenReturn(Collections.emptyList());
 
-        executor.execute(user, taskInstance, sourceWorkflow, null,
+        executor.execute(user, taskInstance, sourceWorkflow, null, null,
                 DataSyncInstanceAction.RERUN, false);
 
         verify(executorService).controlWorkflowInstance(user, 34, ExecuteType.REPEAT_RUNNING);

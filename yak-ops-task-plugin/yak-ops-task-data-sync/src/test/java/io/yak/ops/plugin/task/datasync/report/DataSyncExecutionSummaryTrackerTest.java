@@ -17,6 +17,63 @@ import org.junit.jupiter.api.Test;
 
 class DataSyncExecutionSummaryTrackerTest {
 
+    private static ExecutionSummaryTracker databaseTracker() {
+        TableMapping database = TableMapping.builder()
+                .sourceTable("db.custom.\\.*")
+                .sinkTable("target.<>")
+                .databaseScope(true)
+                .build();
+        return new ExecutionSummaryTracker(List.of(database), false);
+    }
+
+    @Test
+    void reportsDatabaseSchemaAndSnapshotsConcurrentlyByPhysicalTable() {
+        ExecutionSummaryTracker tracker = databaseTracker();
+        ExecutionSnapshot sample = ExecutionSnapshot.builder()
+                .snapshotting(true).streamReading(false)
+                .schemaTablesPrepared(2).sourceTablesTotal(3)
+                .tableSplits(List.of(
+                        TableSplitMetrics.builder().tableIdentifier("db.custom.a")
+                                .plannedSplits(2L).completedSplits(2L).build(),
+                        TableSplitMetrics.builder().tableIdentifier("db.custom.b")
+                                .plannedSplits(3L).completedSplits(1L).build()))
+                .build();
+
+        DataSyncExecutionSummary summary = tracker.update(sample, ExecutionState.RUNNING, null);
+        assertEquals("SNAPSHOT", summary.getPhase());
+        assertEquals(1, summary.getTables().size());
+        assertEquals("RUNNING", summary.getStages().get(0).getStatus());
+        assertEquals(66, summary.getStages().get(0).getProgressPercent());
+        assertEquals("RUNNING", summary.getStages().get(1).getStatus());
+        assertEquals("TABLES", summary.getStages().get(1).getProgressUnit());
+        assertEquals(1, summary.getStages().get(1).getCompletedTables());
+        assertEquals(3, summary.getStages().get(1).getPlannedTables());
+        assertEquals(33, summary.getStages().get(1).getProgressPercent());
+        assertEquals("WAITING", summary.getStages().get(2).getStatus());
+
+        ExecutionSnapshot assigned = sample.toBuilder().snapshotting(false).build();
+        assertEquals("SNAPSHOT", tracker.update(assigned, ExecutionState.RUNNING, null).getPhase());
+        DataSyncExecutionSummary streaming = tracker.update(
+                assigned.toBuilder().streamReading(true).build(), ExecutionState.RUNNING, null);
+        assertEquals(100, streaming.getStages().get(0).getProgressPercent());
+        assertEquals(100, streaming.getStages().get(1).getProgressPercent());
+        assertEquals("RUNNING", streaming.getStages().get(2).getStatus());
+        assertNull(streaming.getStages().get(2).getProgressPercent());
+    }
+
+    @Test
+    void doesNotUseDiscoveredSplitsAsTheDatabaseTotal() {
+        ExecutionSnapshot sample = ExecutionSnapshot.builder()
+                .snapshotting(true)
+                .tableSplits(List.of(TableSplitMetrics.builder().tableIdentifier("db.custom.a")
+                        .plannedSplits(1L).completedSplits(1L).build()))
+                .build();
+        DataSyncExecutionSummary summary = databaseTracker().update(sample, ExecutionState.RUNNING, null);
+        assertNull(summary.getStages().get(0).getProgressPercent());
+        assertNull(summary.getStages().get(1).getProgressPercent());
+        assertEquals(1, summary.getStages().get(1).getCompletedTables());
+    }
+
     @Test
     void advancesSchemaSnapshotHandoffAndStreamingStages() {
         TableMapping mapping = TableMapping.builder()

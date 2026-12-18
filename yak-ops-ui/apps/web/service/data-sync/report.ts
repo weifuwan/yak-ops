@@ -46,6 +46,8 @@ export function readExecutionReport(
       const tables: unknown = report.tables;
       if (!validSummary(report) || !Array.isArray(tables) || tables.length !== tableCount)
         return undefined;
+      const database = report.version === 3 && report.stages[1].progressUnit === "TABLES";
+      if (database && tableCount !== 1) return undefined;
       const indexes = new Set<number>();
       for (const table of tables) {
         if (
@@ -57,8 +59,10 @@ export function readExecutionReport(
           !(report.version === 3 ? validPreparedStages(table.stages) : validStages(table.stages))
         )
           return undefined;
+        if (database && (table.stages[1].progressUnit !== "TABLES" ||
+            table.stages[0].plannedTables !== report.stages[0].plannedTables)) return undefined;
         if (
-          report.version === 3 &&
+          report.version === 3 && !database &&
           (table.stages.length !== report.stages.length ||
             table.stages[0].plannedTables !== 1 ||
             (report.stages[0].status !== "FINISHED" &&
@@ -73,7 +77,7 @@ export function readExecutionReport(
         indexes.add(table.mappingIndex);
       }
       if (
-        report.version === 3 &&
+        report.version === 3 && !database &&
         (report.stages[0].plannedTables !== tableCount ||
           report.stages[0].completedTables !==
             tables.filter((table) => table.stages[0].status === "FINISHED").length)
@@ -118,14 +122,14 @@ export function readExecutionReport(
 const nullableCount = (value: unknown) =>
   value === null || (Number.isSafeInteger(value) && Number(value) >= 0);
 
-function validStages(stages: unknown): stages is DataSyncStageResult[] {
+function validStages(stages: unknown, database = false): stages is DataSyncStageResult[] {
   if (!Array.isArray(stages) || stages.length !== 2) return false;
   return stages.every(
     (stage, index) =>
       stage &&
       stage.step === ["FULL", "INCREMENTAL"][index] &&
       ["WAITING", "RUNNING", "FINISHED", "FAILED", "CANCELED", "UNKNOWN"].includes(stage.status) &&
-      stage.progressUnit === ["SPLITS", "RECORDS"][index] &&
+      stage.progressUnit === [database ? "TABLES" : "SPLITS", "RECORDS"][index] &&
       [stage.readRows, stage.committedRows, stage.plannedSplits, stage.completedSplits].every(
         nullableCount,
       ) &&
@@ -144,21 +148,30 @@ function validStages(stages: unknown): stages is DataSyncStageResult[] {
   );
 }
 
+function validTableProgress(stage: DataSyncStageResult, database: boolean) {
+  const { plannedTables, completedTables, progressPercent, status } = stage;
+  if (!nullableCount(completedTables) || completedTables == null) return false;
+  if (plannedTables === null) return database && progressPercent === (status === "FINISHED" ? 100 : null);
+  if (!plannedTables || !nullableCount(plannedTables) || completedTables > plannedTables) return false;
+  if (status === "FINISHED") return completedTables === plannedTables && progressPercent === 100;
+  if (completedTables === plannedTables && !database) return false;
+  if (database && status === "WAITING") return progressPercent === null;
+  return progressPercent === Math.min(99, Math.floor((100 * completedTables) / plannedTables));
+}
+
 function validPreparedStages(stages: unknown): stages is DataSyncStageResult[] {
   if (!Array.isArray(stages) || ![2, 3].includes(stages.length)) return false;
   const schema = stages[0];
+  const fullStage = stages[1];
+  const database = stages.length === 3 && fullStage?.progressUnit === "TABLES";
+  if (database && (!validTableProgress(fullStage, true) ||
+      schema?.plannedTables !== fullStage.plannedTables)) return false;
   if (
     !schema ||
     schema.step !== "SCHEMA" ||
     schema.progressUnit !== "TABLES" ||
     !["WAITING", "RUNNING", "FINISHED", "FAILED", "CANCELED", "UNKNOWN"].includes(schema.status) ||
-    !Number.isSafeInteger(schema.plannedTables) ||
-    schema.plannedTables < 1 ||
-    !Number.isSafeInteger(schema.completedTables) ||
-    schema.completedTables < 0 ||
-    schema.completedTables > schema.plannedTables ||
-    schema.progressPercent !== Math.floor((100 * schema.completedTables) / schema.plannedTables) ||
-    (schema.status === "FINISHED") !== (schema.completedTables === schema.plannedTables) ||
+    !validTableProgress(schema, database) ||
     ![null, "PREPARED", "VERIFIED"].includes(schema.action) ||
     (schema.action !== null && schema.status !== "FINISHED") ||
     ![null, "SCHEMA_PREPARATION_FAILED"].includes(schema.failureCode) ||
@@ -168,7 +181,7 @@ function validPreparedStages(stages: unknown): stages is DataSyncStageResult[] {
   )
     return false;
   const data = stages.slice(1);
-  if (data.length === 2) return validStages(data);
+  if (data.length === 2) return validStages(data, database);
   const full = data[0];
   return (
     full &&

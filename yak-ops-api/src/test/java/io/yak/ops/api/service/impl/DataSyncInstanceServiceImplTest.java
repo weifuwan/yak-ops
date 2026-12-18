@@ -600,19 +600,19 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
     }
 
     @Test
-    void rerunStartsFromScratchAndSupersedesOldSavepoint() {
+    void rerunUsesLatestPublishedVersionAndSupersedesOldSavepoint() {
         User user = testUser();
         TaskInstance instance = streamTaskInstance(42, TaskExecutionStatus.KILL);
         WorkflowInstance workflow = actionWorkflow(34, WorkflowExecutionStatus.STOP);
         DataSyncRecoveryPoint point = availableRecoveryPoint(55L);
-        WorkflowDefinition definition = workflowVersion(5);
+        WorkflowDefinition definition = onlineWorkflow(101L);
+        definition.setVersion(6);
         when(taskInstanceDao.queryByIdForUpdateWithAttempt(42)).thenReturn(instance);
         when(workflowInstanceDao.queryById(34)).thenReturn(workflow);
         when(workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(eq(101L), any(int[].class)))
                 .thenReturn(Collections.emptyList());
         when(dataSyncRecoveryPointDao.queryByTaskInstanceId(42)).thenReturn(point);
-        when(workflowDefinitionService.queryWorkflowDefinitionThrowExceptionIfNotFound(101L, 5))
-                .thenReturn(definition);
+        when(workflowDefinitionDao.queryByCode(101L)).thenReturn(Optional.of(definition));
         when(executorService.triggerDataSyncWorkflowInstance(
                 eq(user), eq(PROJECT_CODE), eq(workflow), eq(definition), any()))
                 .thenReturn(100);

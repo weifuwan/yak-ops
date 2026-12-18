@@ -46,6 +46,7 @@ import io.yak.ops.plugin.task.api.enums.DataType;
 import io.yak.ops.plugin.task.api.enums.Direct;
 import io.yak.ops.plugin.task.api.model.Property;
 import io.yak.ops.plugin.task.api.utils.TaskTypeUtils;
+import io.yak.ops.plugin.task.datasync.DataSyncRuntimeOptions;
 import io.yak.ops.service.command.CommandService;
 import io.yak.ops.service.process.ProcessService;
 
@@ -429,12 +430,14 @@ public class ExecutorServiceImpl extends BaseServiceImpl implements ExecutorServ
             WorkflowDefinition workflowDefinition,
             Map<String, String> startParams) {
         projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
+        boolean restoring = startParams != null && startParams.containsKey(DataSyncRuntimeOptions.RESTORE_PATH);
         if (sourceWorkflowInstance == null || workflowDefinition == null
                 || !java.util.Objects.equals(sourceWorkflowInstance.getProjectCode(), projectCode)
                 || !java.util.Objects.equals(workflowDefinition.getProjectCode(), projectCode)
                 || !java.util.Objects.equals(sourceWorkflowInstance.getWorkflowDefinitionCode(),
                         workflowDefinition.getCode())
-                || sourceWorkflowInstance.getWorkflowDefinitionVersion() != workflowDefinition.getVersion()) {
+                || (restoring && sourceWorkflowInstance.getWorkflowDefinitionVersion() != workflowDefinition.getVersion())
+                || (!restoring && workflowDefinition.getReleaseState() != ReleaseState.ONLINE)) {
             throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
 
@@ -448,8 +451,10 @@ public class ExecutorServiceImpl extends BaseServiceImpl implements ExecutorServ
             });
         }
 
-        // A historical definition version may be stored offline after a later publish cycle.
-        workflowDefinition.setReleaseState(ReleaseState.ONLINE);
+        if (restoring) {
+            // The pinned definition can be offline after a newer version was published.
+            workflowDefinition.setReleaseState(ReleaseState.ONLINE);
+        }
         TriggerWorkflowDTO triggerWorkflowDTO = TriggerWorkflowDTO.builder()
                 .loginUser(loginUser)
                 .workflowDefinition(workflowDefinition)
