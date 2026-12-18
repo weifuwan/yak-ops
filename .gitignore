@@ -9,6 +9,7 @@ dist/
 *.zip
 *.tar.gz
 dependency-reduced-pom.xml
+**/.flattened-pom.xml
 
 # Editor and OS
 .idea/
