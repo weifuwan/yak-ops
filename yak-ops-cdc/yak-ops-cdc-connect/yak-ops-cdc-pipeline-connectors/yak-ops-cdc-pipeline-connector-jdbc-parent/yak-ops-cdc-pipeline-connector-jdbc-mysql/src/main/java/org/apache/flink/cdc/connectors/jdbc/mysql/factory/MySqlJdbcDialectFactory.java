@@ -22,7 +22,7 @@ public class MySqlJdbcDialectFactory implements JdbcDialectFactory<JdbcSinkConfi
                 "mysql".equalsIgnoreCase(config.getDialect()),
                 "The MySQL JDBC sink cannot handle dialect %s",
                 config.getDialect());
-        return new MySqlDialect(config.getDefaultValueFailurePolicy());
+        return new MySqlDialect();
     }
 
     @Override

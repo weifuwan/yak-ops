@@ -74,8 +74,7 @@ public class JdbcDataSinkFactory implements DataSinkFactory {
                 .writeBatchSize(config.get(WRITE_BATCH_SIZE))
                 .writeMaxOpenTables(config.get(WRITE_MAX_OPEN_TABLES))
                 .writeMaxRetries(config.get(WRITE_MAX_RETRIES))
-                .driverClassName(config.get(DRIVER_CLASS_NAME))
-                .defaultValueFailurePolicy(config.get(DEFAULT_VALUE_FAILURE_POLICY));
+                .driverClassName(config.get(DRIVER_CLASS_NAME));
 
         Properties properties = new Properties();
         Map<String, String> jdbcProperties =

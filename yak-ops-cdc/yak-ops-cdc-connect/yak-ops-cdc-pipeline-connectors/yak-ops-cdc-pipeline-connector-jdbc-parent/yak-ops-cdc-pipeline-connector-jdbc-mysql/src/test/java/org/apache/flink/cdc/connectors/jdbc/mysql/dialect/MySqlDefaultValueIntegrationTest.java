@@ -1,7 +1,6 @@
 package org.apache.flink.cdc.connectors.jdbc.mysql.dialect;
 
 import org.apache.flink.cdc.common.event.TableId;
-import org.apache.flink.cdc.common.schema.Column;
 import org.apache.flink.cdc.common.schema.Schema;
 import org.apache.flink.cdc.common.types.DataTypes;
 
@@ -16,6 +15,8 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Testcontainers(disabledWithoutDocker = true)
 class MySqlDefaultValueIntegrationTest {
@@ -28,7 +29,7 @@ class MySqlDefaultValueIntegrationTest {
                     .withPassword("test");
 
     @Test
-    void generatedDefaultsAreAcceptedAndAppliedByMysql() throws Exception {
+    void mysqlStoresExplicitSourceValuesWithoutInstallingSourceDefaults() throws Exception {
         TableId tableId = TableId.tableId("default_value_test", "default_expression_test");
         Schema schema =
                 Schema.newBuilder()
@@ -40,7 +41,7 @@ class MySqlDefaultValueIntegrationTest {
                         .physicalColumn(
                                 "active", DataTypes.BOOLEAN(), null, "TRUE")
                         .physicalColumn(
-                                "created_at", DataTypes.TIMESTAMP(3), null, "CURRENT_TIMESTAMP(3)")
+                                "created_at", DataTypes.TIMESTAMP(3).notNull(), null, "LOCALTIMESTAMP")
                         .primaryKey("id")
                         .build();
 
@@ -51,16 +52,17 @@ class MySqlDefaultValueIntegrationTest {
                 Statement statement = connection.createStatement()) {
             statement.execute(ddl);
             statement.executeUpdate(
-                    "INSERT INTO default_expression_test (id) VALUES (1)");
+                    "INSERT INTO default_expression_test (id, created_at) "
+                            + "VALUES (1, '2026-12-18 18:26:13.128')");
 
             try (ResultSet result =
                     statement.executeQuery(
                             "SELECT name, amount, active, created_at FROM default_expression_test WHERE id = 1")) {
-                result.next();
-                assertEquals("O'Reilly", result.getString("name"));
-                assertEquals("-12.50", result.getBigDecimal("amount").toPlainString());
-                assertEquals(1, result.getInt("active"));
-                org.junit.jupiter.api.Assertions.assertNotNull(result.getTimestamp("created_at"));
+                assertTrue(result.next());
+                assertNull(result.getString("name"));
+                assertNull(result.getBigDecimal("amount"));
+                assertNull(result.getObject("active"));
+                assertEquals("2026-12-18 18:26:13.128", result.getString("created_at"));
             }
         }
     }

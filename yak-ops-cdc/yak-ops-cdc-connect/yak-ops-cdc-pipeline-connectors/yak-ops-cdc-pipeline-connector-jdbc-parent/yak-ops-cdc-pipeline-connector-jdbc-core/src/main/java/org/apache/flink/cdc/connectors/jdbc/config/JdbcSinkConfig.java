@@ -23,7 +23,6 @@ public class JdbcSinkConfig implements Serializable {
     private final int writeMaxOpenTables;
     private final int writeMaxRetries;
     private final Properties jdbcProperties;
-    private final String defaultValueFailurePolicy;
 
     private final String dialect;
     private final String hostname;
@@ -43,7 +42,6 @@ public class JdbcSinkConfig implements Serializable {
         this.writeMaxOpenTables = builder.writeMaxOpenTables;
         this.writeMaxRetries = builder.writeMaxRetries;
         this.jdbcProperties = copyProperties(builder.jdbcProperties);
-        this.defaultValueFailurePolicy = builder.defaultValueFailurePolicy;
 
         Preconditions.checkArgument(
                 connUrl != null && connUrl.startsWith("jdbc:"),
@@ -70,7 +68,6 @@ public class JdbcSinkConfig implements Serializable {
         private int writeMaxOpenTables = 32;
         private int writeMaxRetries = 3;
         private Properties jdbcProperties;
-        private String defaultValueFailurePolicy = "FAIL";
 
         public Builder connUrl(String connUrl) {
             this.connUrl = connUrl;
@@ -148,14 +145,6 @@ public class JdbcSinkConfig implements Serializable {
             return this;
         }
 
-        public Builder defaultValueFailurePolicy(String policy) {
-            Preconditions.checkArgument(
-                    "FAIL".equalsIgnoreCase(policy) || "OMIT_WITH_WARNING".equalsIgnoreCase(policy),
-                    "default-value.failure-policy must be FAIL or OMIT_WITH_WARNING");
-            this.defaultValueFailurePolicy = policy.toUpperCase(java.util.Locale.ROOT);
-            return this;
-        }
-
         public JdbcSinkConfig build() {
             return new JdbcSinkConfig(this);
         }
@@ -230,10 +219,6 @@ public class JdbcSinkConfig implements Serializable {
         return writeMaxRetries;
     }
 
-    public String getDefaultValueFailurePolicy() {
-        return defaultValueFailurePolicy;
-    }
-
     public Properties getJdbcProperties() {
         return copyProperties(jdbcProperties);
     }
@@ -259,7 +244,6 @@ public class JdbcSinkConfig implements Serializable {
                 && Objects.equals(serverTimeZone, that.serverTimeZone)
                 && Objects.equals(connectTimeout, that.connectTimeout)
                 && Objects.equals(jdbcProperties, that.jdbcProperties)
-                && Objects.equals(defaultValueFailurePolicy, that.defaultValueFailurePolicy)
                 && Objects.equals(dialect, that.dialect)
                 && Objects.equals(hostname, that.hostname);
     }
@@ -280,7 +264,6 @@ public class JdbcSinkConfig implements Serializable {
                 writeMaxOpenTables,
                 writeMaxRetries,
                 jdbcProperties,
-                defaultValueFailurePolicy,
                 dialect,
                 hostname,
                 port);

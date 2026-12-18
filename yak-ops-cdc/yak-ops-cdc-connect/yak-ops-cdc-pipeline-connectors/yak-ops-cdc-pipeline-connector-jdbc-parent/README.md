@@ -65,20 +65,19 @@ SchemaChangeEvent -> JdbcMetadataApplier -> JdbcCatalog -> JdbcDialect (DDL SQL)
   successfully. It is not the number of distinct keys or the net number of
   physical rows changed in the target table.
 
-## Default value conversion
+## MySQL automatic DDL
 
-The MySQL dialect converts PostgreSQL source default expressions through an
-AST-based whitelist. It supports string, numeric and boolean literals, nullable
-`NULL`, `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `now()`, and
-compatible PostgreSQL literal casts such as `::character varying` and `::date`. Timestamp functions retain the CDC column's fractional precision
-when the source expression does not specify one.
+The MySQL sink creates columns from CDC types, nullability and comments, and
+preserves primary keys and table comments. It does not parse or copy source
+defaults, identity generators or sequences. Snapshot and change events supply
+the actual column values. Applications writing directly to the target must
+provide required values or provision their own target defaults.
 
-Unknown functions such as `nextval()`, `gen_random_uuid()` and custom functions
-are not translated or copied into MySQL DDL. The default
-`default-value.failure-policy=FAIL` stops schema application with the original
-expression and reason. Set `default-value.failure-policy=OMIT_WITH_WARNING`
-only when deliberately accepting a target column without that default; the
-omission is logged. Invalid syntax and type mismatches still fail.
+ADD COLUMN uses the same column definition. When a source default is omitted,
+the sink logs a warning. Existing rows are subject to MySQL's own DDL rules
+and may need an explicit backfill. Plan that migration before adding required
+columns to populated tables. The legacy `default-value.failure-policy` setting
+is accepted for existing pipelines and has no effect.
 
 ## Delivery and transaction semantics
 
@@ -115,7 +114,7 @@ Run the targeted JDBC tests manually (they are intentionally excluded from the
 normal backend CI):
 
 ```bash
-bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,PostgreSqlCatalogTest,PostgreSqlJdbcDialectFactoryTest,PostgreSqlDialectTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest,DefaultValueConverterTest,MySqlDefaultValueIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test
+bash mvnw -B -ntp -f yak-ops-cdc/pom.xml -pl :yak-ops-cdc-pipeline-connector-jdbc-core,:yak-ops-cdc-pipeline-connector-jdbc-mysql,:yak-ops-cdc-pipeline-connector-jdbc-postgres -am -Dtest=RichJdbcOutputFormatLifecycleTest,JdbcTableWriterRegistryTest,JdbcSinkConfigTest,JdbcConnectionFactoryTest,JdbcOutputFormatBuilderTest,DefaultJdbcRowConverterTest,MySqlCatalogTest,MySqlJdbcDialectFactoryTest,PostgreSqlCatalogTest,PostgreSqlJdbcDialectFactoryTest,PostgreSqlDialectTest,JdbcWriterTypeBindingTest,BatchedStatementExecutorTest,JdbcWriterLifecycleTest,EventRecordSerializationSchemaTest,MySqlDialectTest,MySqlDefaultValueIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 To include the live MySQL catalog test, first load

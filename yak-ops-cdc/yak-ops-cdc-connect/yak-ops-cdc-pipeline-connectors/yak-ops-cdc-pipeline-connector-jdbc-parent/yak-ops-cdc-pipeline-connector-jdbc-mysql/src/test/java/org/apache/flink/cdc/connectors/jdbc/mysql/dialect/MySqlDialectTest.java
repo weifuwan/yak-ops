@@ -16,7 +16,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Regression tests for MySQL DDL column types and nullability. */
@@ -222,76 +221,38 @@ class MySqlDialectTest {
     }
 
     @Test
-    void createTableConvertsTypedDefaultExpressions() {
-        assertEquals(
-                "`name` VARCHAR(80) DEFAULT 'O''Reilly'",
-                DIALECT.buildColumnStmt(
-                        Column.physicalColumn("name", DataTypes.VARCHAR(80), null, "'O''Reilly'")));
-        assertEquals(
-                "`amount` DECIMAL(8,2) DEFAULT -12.50",
-                DIALECT.buildColumnStmt(
-                        Column.physicalColumn("amount", DataTypes.DECIMAL(8, 2), null, "-12.50")));
-        assertEquals(
-                "`created_at` DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)",
-                DIALECT.buildColumnStmt(
-                        Column.physicalColumn(
-                                "created_at", DataTypes.TIMESTAMP(3), null, "CURRENT_TIMESTAMP(3)")));
+    void createTableOmitsSourceDefaultsAndPreservesColumnMetadata() {
+        Schema schema =
+                Schema.newBuilder()
+                        .physicalColumn("id", DataTypes.BIGINT().notNull(), null, "nextval('ids')")
+                        .physicalColumn("amount", DataTypes.DECIMAL(12, 2), null, "0")
+                        .physicalColumn("name", DataTypes.VARCHAR(80), "User's name", "'x'::text")
+                        .physicalColumn("created_at", DataTypes.TIMESTAMP(3).notNull(), null, "LOCALTIMESTAMP")
+                        .physicalColumn("updated_at", DataTypes.TIMESTAMP(3).notNull(), null, "now()")
+                        .primaryKey("id")
+                        .comment("Today's orders")
+                        .build();
+
+        String ddl = DIALECT.buildCreateTableSql(TABLE_ID, schema, true);
+
+        assertFalse(ddl.contains("DEFAULT"), ddl);
+        assertFalse(ddl.contains("LOCALTIMESTAMP"), ddl);
+        assertFalse(ddl.contains("nextval"), ddl);
+        assertTrue(ddl.contains("`created_at` DATETIME(3) NOT NULL"), ddl);
+        assertTrue(ddl.contains("`updated_at` DATETIME(3) NOT NULL"), ddl);
+        assertTrue(ddl.contains("`amount` DECIMAL(12,2)"), ddl);
+        assertTrue(ddl.contains("`name` VARCHAR(80) COMMENT 'User''s name'"), ddl);
+        assertTrue(ddl.contains("PRIMARY KEY (`id`)"), ddl);
+        assertTrue(ddl.endsWith(") COMMENT 'Today''s orders';"), ddl);
     }
 
     @Test
-    void alterAddColumnUsesSameDefaultValueConversion() {
-        String ddl =
-                DIALECT.buildAlterAddColumnsSql(
-                        TABLE_ID,
-                        List.of(
-                                AddColumnEvent.last(
-                                        Column.physicalColumn(
-                                                "name", DataTypes.VARCHAR(80), null, "'Yak'"))));
-        assertTrue(ddl.contains("ADD COLUMN `name` VARCHAR(80) DEFAULT 'Yak'"), ddl);
-    }
+    void addColumnOmitsSourceDefaultsAndQuotesIdentifiers() {
+        Column column = Column.physicalColumn("a`b", DataTypes.VARCHAR(80), "O'Reilly", "'Yak'");
+        String ddl = DIALECT.buildAlterAddColumnsSql(
+                TABLE_ID, List.of(AddColumnEvent.after(column, "x`y")));
 
-    @Test
-    void unsupportedDefaultFailsByDefault() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new MySqlDialect("FAIL")
-                                .buildColumnStmt(
-                                        Column.physicalColumn(
-                                                "id", DataTypes.VARCHAR(36), null, "uuid_generate_v4()")));
-    }
-
-    @Test
-    void omitPolicyDoesNotHideInvalidTextDefaultSyntax() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new MySqlDialect("OMIT_WITH_WARNING")
-                                .buildColumnStmt(
-                                        Column.physicalColumn(
-                                                "description",
-                                                DataTypes.STRING(),
-                                                null,
-                                                "'unterminated")));
-    }
-
-    @Test
-    void unsupportedTextDefaultIsNotSilentlyDiscarded() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        DIALECT.buildColumnStmt(
-                                Column.physicalColumn(
-                                        "description", DataTypes.STRING(), null, "'description'")));
-    }
-
-    @Test
-    void unsupportedDefaultCanBeOmittedWithWarning() {
-        String ddl =
-                new MySqlDialect("OMIT_WITH_WARNING")
-                        .buildColumnStmt(
-                                Column.physicalColumn(
-                                        "id", DataTypes.VARCHAR(36), null, "uuid_generate_v4()"));
+        assertTrue(ddl.contains("ADD COLUMN `a``b` VARCHAR(80) COMMENT 'O''Reilly' AFTER `x``y`"), ddl);
         assertFalse(ddl.contains("DEFAULT"), ddl);
     }
 

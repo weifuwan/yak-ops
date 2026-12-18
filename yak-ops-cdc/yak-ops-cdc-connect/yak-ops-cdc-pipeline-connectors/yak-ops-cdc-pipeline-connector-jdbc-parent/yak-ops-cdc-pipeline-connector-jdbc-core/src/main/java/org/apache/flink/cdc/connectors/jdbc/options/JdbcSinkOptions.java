@@ -97,10 +97,9 @@ public class JdbcSinkOptions {
     public static final ConfigOption<String> DEFAULT_VALUE_FAILURE_POLICY =
             ConfigOptions.key("default-value.failure-policy")
                     .stringType()
-                    .defaultValue("FAIL")
+                    .noDefaultValue()
                     .withDescription(
-                            "Policy for source default expressions unsupported by the MySQL sink: "
-                                    + "FAIL or OMIT_WITH_WARNING.");
+                            "Deprecated. Accepted for existing pipelines and ignored by the sink.");
 
     public static final String JDBC_PROPERTIES_PROP_PREFIX = "jdbc.properties.";
 
