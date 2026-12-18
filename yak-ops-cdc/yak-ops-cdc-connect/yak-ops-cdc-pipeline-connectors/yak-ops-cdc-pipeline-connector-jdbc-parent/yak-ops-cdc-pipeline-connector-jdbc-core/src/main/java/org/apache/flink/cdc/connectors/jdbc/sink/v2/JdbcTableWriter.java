@@ -81,8 +81,8 @@ public class JdbcTableWriter implements AutoCloseable {
 
     /** Flushes buffered rows and advances committed counters only after JDBC confirms success. */
     public void flush() throws IOException {
-        outputFormat.flush();
         if (pendingRecords > 0) {
+            outputFormat.flush();
             executionRegistryCounter.add(pendingRecords);
             tableRegistryCounter.add(pendingRecords);
             if (executionCommittedRecords != null) {

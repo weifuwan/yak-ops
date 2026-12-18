@@ -42,7 +42,7 @@ public final class JdbcSinkProvider implements SinkProvider {
                     .group("connection", "连接管理").description("数据库连接失败后的重试次数。").build(),
             ConnectorOption.builder("connection.pool.size", "连接池大小")
                     .type(ConnectorOptionType.INTEGER).defaultValue(20).min(1)
-                    .group("connection", "连接管理").description("写入数据使用的数据库连接数。").build(),
+                    .group("connection", "连接管理").description("建表和元数据查询的连接池上限。每个写入子任务独立使用一条写入连接。").build(),
             ConnectorOption.builder("write.batch.interval.ms", "批量写入间隔")
                     .type(ConnectorOptionType.INTEGER).defaultValue(1000).min(0).suffix("ms")
                     .group("write", "写入策略").description("定时提交一批数据的间隔，0 表示关闭定时刷新。").build(),
@@ -51,7 +51,7 @@ public final class JdbcSinkProvider implements SinkProvider {
                     .group("write", "写入策略").description("每批最多写入的记录数。").build(),
             ConnectorOption.builder("write.max-open-tables", "最大打开表数")
                     .type(ConnectorOptionType.INTEGER).defaultValue(32).min(1)
-                    .group("write", "写入策略").description("同时保持打开的最大表数量。").build(),
+                    .group("write", "写入策略").description("每个写入子任务缓存的表数量上限，超出时先提交并关闭最久未使用的表。").build(),
             ConnectorOption.builder("write.max.retries", "写入重试次数")
                     .type(ConnectorOptionType.INTEGER).defaultValue(3).min(0)
                     .group("write", "写入策略").description("数据写入失败后的重试次数。").build()

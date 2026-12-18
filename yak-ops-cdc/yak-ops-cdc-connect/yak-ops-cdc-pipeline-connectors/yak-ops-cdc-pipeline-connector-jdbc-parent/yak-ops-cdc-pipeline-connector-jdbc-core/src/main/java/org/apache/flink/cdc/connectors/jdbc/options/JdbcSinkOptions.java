@@ -54,8 +54,8 @@ public class JdbcSinkOptions {
                     .intType()
                     .defaultValue(20)
                     .withDescription(
-                            "Maximum connections per JDBC pool. The DML pool is created per Sink subtask; "
-                                    + "the Catalog uses a separate pool.");
+                            "Maximum connections in the Catalog pool. Each Sink subtask shares "
+                                    + "one separate DML connection across tables.");
 
     public static final ConfigOption<Integer> CONNECT_MAX_RETRIES =
             ConfigOptions.key("connect.max-retries")
@@ -76,8 +76,8 @@ public class JdbcSinkOptions {
                     .intType()
                     .defaultValue(32)
                     .withDescription(
-                            "Maximum open JDBC table writers per Sink subtask. The effective limit is capped "
-                                    + "by connection.pool.size; least recently used writers are flushed and closed first.");
+                            "Maximum cached table writers per Sink subtask, independent of pool size. "
+                                    + "Least recently used writers are flushed and closed first.");
 
     public static final ConfigOption<Integer> WRITE_BATCH_SIZE =
             ConfigOptions.key("write.batch.size")

@@ -31,14 +31,10 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
 
 /** Coordinates table-scoped JDBC writers and Subtask-level resources. */
 public class JdbcWriter<IN> implements SinkWriter<IN> {
-    private final JdbcExecutionOptions tableExecutionOptions;
-    private final JdbcConnectionOptions connectionOptions;
-    private final JdbcConnectionProvider suppliedConnectionProvider;
     private final JdbcConnectionFactory connectionFactory;
-    private final JdbcOutputSerializer<Object> outputSerializer;
+    private final WriterConnection connection;
+    private final JdbcOutputFormatBuilder outputFormats;
     private final RecordSerializationSchema<IN> serializationSchema;
-    private final JdbcDialect dialect;
-    private final JdbcRowConverter rowConverter;
     private final MetricGroup metricGroup;
     private final Counter committedRecords;
     private final JdbcTableWriterRegistry<JdbcTableWriter> tableWriters;
@@ -47,7 +43,6 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
 
     private volatile IOException scheduledFlushFailure;
     private boolean finished;
-    private boolean tableWritersClosed;
     private boolean closed;
 
     public JdbcWriter(
@@ -64,38 +59,39 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
         checkArgument(
                 connectionOptions != null || suppliedConnectionProvider != null,
                 "JDBC connection options or provider must be defined");
-        this.connectionOptions = connectionOptions;
-        this.suppliedConnectionProvider = suppliedConnectionProvider;
-        this.outputSerializer = checkNotNull(outputSerializer);
         this.serializationSchema = checkNotNull(serializationSchema);
-        this.dialect = checkNotNull(dialect);
+        checkNotNull(dialect);
         checkNotNull(sinkConfig, "sinkConfig must be defined");
 
         this.metricGroup = initContext.metricGroup();
         this.committedRecords = metricGroup.counter("numCommittedRecords");
-        this.rowConverter =
+        JdbcRowConverter rowConverter =
                 checkNotNull(dialect.createRowConverter(), "JDBC row converter is required");
         this.connectionFactory =
-                connectionOptions == null ? null : new JdbcConnectionFactory(sinkConfig);
+                connectionOptions == null ? null : JdbcConnectionFactory.forWriter(sinkConfig);
 
-        // Flink's output format creates one scheduler per instance when the interval is enabled.
-        // Disable those timers and let this writer serialize all table flushes on one scheduler.
-        this.tableExecutionOptions =
+        this.connection =
+                new WriterConnection(
+                        connectionFactory == null
+                                ? suppliedConnectionProvider
+                                : connectionFactory.createConnectionProvider());
+
+        // A single writer timer serializes all table flushes with writes and schema changes.
+        JdbcExecutionOptions tableExecutionOptions =
                 JdbcExecutionOptions.builder()
                         .withBatchSize(executionOptions.getBatchSize())
                         .withBatchIntervalMs(0)
                         .withMaxRetries(executionOptions.getMaxRetries())
                         .build();
 
-        int maxOpenTables =
-                connectionOptions == null
-                        ? 1
-                        : Math.min(
-                                sinkConfig.getWriteMaxOpenTables(),
-                                sinkConfig.getConnectionPoolSize());
+        this.outputFormats =
+                new JdbcOutputFormatBuilder(
+                        tableExecutionOptions, connection, outputSerializer, dialect, rowConverter);
         this.tableWriters =
                 new JdbcTableWriterRegistry<>(
-                        maxOpenTables, this::createTableWriter, JdbcTableWriter::flush);
+                        sinkConfig.getWriteMaxOpenTables(),
+                        this::createTableWriter,
+                        JdbcTableWriter::flush);
 
         if (executionOptions.getBatchIntervalMs() > 0 && executionOptions.getBatchSize() != 1) {
             this.flushScheduler =
@@ -130,53 +126,31 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
 
     private JdbcTableWriter createTableWriter(TableId tableId, Schema schema)
             throws IOException {
-        JdbcConnectionProvider provider =
-                connectionFactory != null
-                        ? connectionFactory.createConnectionProvider()
-                        : suppliedConnectionProvider;
-        JdbcOutputFormatBuilder builder =
-                new JdbcOutputFormatBuilder(
-                        tableExecutionOptions, provider, outputSerializer, dialect, rowConverter);
-        return new JdbcTableWriter(tableId, schema, builder, metricGroup, committedRecords);
+        return new JdbcTableWriter(tableId, schema, outputFormats, metricGroup, committedRecords);
     }
 
     @Override
     public synchronized void flush(boolean endOfInput) throws IOException {
-        if (closed) {
+        if (closed || (finished && endOfInput)) {
             return;
         }
-        if (finished && !endOfInput) {
+        if (finished) {
             throw new IOException("JDBC Sink writer has already reached end of input");
         }
-        if (endOfInput) {
-            finished = true;
-            stopFlushScheduler();
-        }
-
-        IOException failure = null;
-        try {
+        if (!endOfInput) {
             checkScheduledFlushFailure();
             tableWriters.flushAll();
-        } catch (IOException exception) {
-            failure = exception;
-        } finally {
-            if (endOfInput && !tableWritersClosed) {
-                try {
-                    tableWriters.close();
-                } catch (IOException closeFailure) {
-                    if (failure == null) {
-                        failure = closeFailure;
-                    } else if (failure != closeFailure) {
-                        failure.addSuppressed(closeFailure);
-                    }
-                } finally {
-                    tableWritersClosed = true;
-                }
-            }
+            return;
         }
 
-        if (failure != null) {
-            throw failure;
+        finished = true;
+        stopFlushScheduler();
+        // Close table statements before returning the subtask connection and shutting down its pool.
+        try (JdbcConnectionFactory pool = connectionFactory;
+                WriterConnection owner = connection;
+                JdbcTableWriterRegistry<JdbcTableWriter> writers = tableWriters) {
+            checkScheduledFlushFailure();
+            writers.flushAll();
         }
     }
 
@@ -225,33 +199,11 @@ public class JdbcWriter<IN> implements SinkWriter<IN> {
     }
 
     @Override
-    public synchronized void close() throws Exception {
-        if (closed) {
-            return;
-        }
-
-        Exception failure = null;
+    public synchronized void close() throws IOException {
         try {
             flush(true);
-        } catch (Exception exception) {
-            failure = exception;
-        }
-
-        if (connectionFactory != null) {
-            try {
-                connectionFactory.close();
-            } catch (Exception closeFailure) {
-                if (failure == null) {
-                    failure = closeFailure;
-                } else if (failure != closeFailure) {
-                    failure.addSuppressed(closeFailure);
-                }
-            }
-        }
-        closed = true;
-
-        if (failure != null) {
-            throw failure;
+        } finally {
+            closed = true;
         }
     }
 }

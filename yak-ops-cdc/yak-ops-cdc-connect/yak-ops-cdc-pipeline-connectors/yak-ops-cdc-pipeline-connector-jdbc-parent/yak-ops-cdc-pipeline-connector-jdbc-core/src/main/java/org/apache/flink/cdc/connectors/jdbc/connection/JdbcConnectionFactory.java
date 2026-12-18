@@ -20,10 +20,21 @@ public final class JdbcConnectionFactory implements Serializable, AutoCloseable 
     private static final int CONNECTION_VALIDATION_TIMEOUT_SECONDS = 5;
 
     private final JdbcSinkConfig sinkConfig;
+    private final int maximumPoolSize;
     private transient volatile HikariDataSource dataSource;
 
     public JdbcConnectionFactory(JdbcSinkConfig sinkConfig) {
+        this(sinkConfig, sinkConfig.getConnectionPoolSize());
+    }
+
+    /** A serialized Sink writer never needs a second physical connection. */
+    public static JdbcConnectionFactory forWriter(JdbcSinkConfig sinkConfig) {
+        return new JdbcConnectionFactory(sinkConfig, 1);
+    }
+
+    private JdbcConnectionFactory(JdbcSinkConfig sinkConfig, int maximumPoolSize) {
         this.sinkConfig = sinkConfig;
+        this.maximumPoolSize = maximumPoolSize;
     }
 
     public Connection connect() throws SQLException {
@@ -56,7 +67,7 @@ public final class JdbcConnectionFactory implements Serializable, AutoCloseable 
         throw lastFailure;
     }
 
-    /** Creates a table-scoped provider backed by this factory's shared pool. */
+    /** Creates the provider shared by all tables of a Sink subtask. */
     public JdbcConnectionProvider createConnectionProvider() {
         return new PooledConnectionProvider(this, connectionProperties());
     }
@@ -104,7 +115,7 @@ public final class JdbcConnectionFactory implements Serializable, AutoCloseable 
         config.setUsername(sinkConfig.getUsername());
         config.setPassword(sinkConfig.getPassword());
         config.setMinimumIdle(0);
-        config.setMaximumPoolSize(sinkConfig.getConnectionPoolSize());
+        config.setMaximumPoolSize(maximumPoolSize);
         config.setConnectionTimeout(sinkConfig.getConnectTimeout().toMillis());
         if (sinkConfig.getDriverClassName() != null
                 && !sinkConfig.getDriverClassName().isBlank()) {
