@@ -98,7 +98,7 @@ class DataSyncExecutionCoordinatorTest {
     }
 
     @Test
-    void rejectsSavepointRequestsWhenExecutionIsNotActive() {
+    void rejectsSavepointRequestsWhenExecutionIsNotActive() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
         ExecutionService executionService = mock(ExecutionService.class);
@@ -120,7 +120,7 @@ class DataSyncExecutionCoordinatorTest {
     }
 
     @Test
-    void rejectsCheckpointRestoreForBatchExecutionBeforeSubmittingAJob() {
+    void rejectsCheckpointRestoreForBatchExecutionBeforeSubmittingAJob() throws Exception {
         TaskExecutionContext context = new TaskExecutionContext();
         context.setTaskInstanceId(42);
         ExecutionService executionService = mock(ExecutionService.class);
