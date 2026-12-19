@@ -403,6 +403,9 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         if (previous.has("warningGroupId")) {
             result.set("warningGroupId", previous.get("warningGroupId"));
         }
+        if (previous.has("alertRevision")) {
+            result.set("alertRevision", previous.get("alertRevision"));
+        }
         return result;
     }
 
@@ -503,15 +506,32 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     public DataSyncTaskVO updateTask(User user, long projectCode, long taskCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
-        TaskDefinition original = requireTask(projectCode, taskCode);
         if (request.getParameters() == null && request.getWarningType() != null) {
+            TaskDefinition original = taskDefinitionDao.queryByCodeForUpdate(taskCode);
+            if (original == null || original.getProjectCode() != projectCode
+                    || !TASK_TYPE.equals(original.getTaskType()) || original.getFlag() == Flag.NO) {
+                throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+            }
+            if (request.getExpectedRevision() == null
+                    || request.getExpectedRevision() != original.getVersion()) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedRevision");
+            }
             JsonNode currentParameters = JSONUtils.parseObject(original.getTaskParams());
-            validateAndResolveDataSources(request.getName(), currentParameters, projectCode);
-            JsonNode updatedParameters = applyAlertOptions(currentParameters, request);
+            int alertRevision = currentParameters.path("alertRevision").asInt(0);
+            if (request.getExpectedAlertRevision() == null
+                    || request.getExpectedAlertRevision() != alertRevision) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedAlertRevision");
+            }
+            validateAndResolveDataSources(original.getName(), currentParameters, projectCode);
+            ObjectNode updatedParameters = applyAlertOptions(currentParameters, request).deepCopy();
+            updatedParameters.put("alertRevision", alertRevision + 1);
             original.setTaskParams(JSONUtils.toJsonString(updatedParameters));
-            taskDefinitionDao.updateById(original);
+            if (!taskDefinitionDao.updateById(original)) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "alertConfiguration");
+            }
             return getTask(user, projectCode, taskCode);
         }
+        TaskDefinition original = requireTask(projectCode, taskCode);
         if (workflow.getReleaseState() == ReleaseState.ONLINE) {
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
