@@ -53,7 +53,13 @@ export function WorkflowAlertSettings({
   const configuredGroupExists =
     value.warningGroupId !== undefined &&
     usableGroups.some((group) => group.id === value.warningGroupId);
-  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && !configuredGroupExists;
+  let effectiveGroupId: number | undefined;
+  if (alertEnabled && configuredGroupExists) {
+    effectiveGroupId = value.warningGroupId;
+  } else if (alertEnabled && value.warningGroupId === undefined) {
+    effectiveGroupId = usableGroups[0]?.id;
+  }
+  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && !effectiveGroupId;
   const groupLoadError = alertEnabled && groupsQuery.isError && groups.length === 0;
   let groupRequiredMessage = "请选择通知组";
   if (usableGroups.length === 0) {
@@ -66,11 +72,17 @@ export function WorkflowAlertSettings({
     (!groupsQuery.isPending &&
       !groupsQuery.isFetching &&
       !groupLoadError &&
-      configuredGroupExists);
+      Boolean(effectiveGroupId));
 
   useEffect(() => {
     onValidChange?.(valid);
   }, [onValidChange, valid]);
+
+  useEffect(() => {
+    if (alertEnabled && effectiveGroupId && value.warningGroupId !== effectiveGroupId) {
+      onChange({ ...value, warningGroupId: effectiveGroupId });
+    }
+  }, [alertEnabled, effectiveGroupId, onChange, value]);
 
   return (
     <div className="space-y-2.5">
@@ -121,7 +133,7 @@ export function WorkflowAlertSettings({
                 usableGroups.length === 0
               }
               items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
-              value={configuredGroupExists ? String(value.warningGroupId) : null}
+              value={effectiveGroupId ? String(effectiveGroupId) : null}
               onValueChange={(next) => {
                 if (next) {
                   onChange({ ...value, warningGroupId: Number(next) });
