@@ -21,7 +21,6 @@ import {
   useListInstances,
 } from "./use-list-queries";
 import { useTaskListActions, type TaskCommand } from "./use-task-actions";
-import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
 export function DataSyncListPage() {
   const navigate = useNavigate();
