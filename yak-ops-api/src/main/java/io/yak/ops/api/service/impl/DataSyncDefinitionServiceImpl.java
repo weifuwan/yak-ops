@@ -492,6 +492,14 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         authorizeWrite(user, projectCode);
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
         TaskDefinition original = requireTask(projectCode, taskCode);
+        if (request.getParameters() == null && request.getWarningType() != null) {
+            JsonNode currentParameters = JSONUtils.parseObject(original.getTaskParams());
+            validateAndResolveDataSources(request.getName(), currentParameters, projectCode);
+            JsonNode updatedParameters = applyAlertOptions(currentParameters, request);
+            original.setTaskParams(JSONUtils.toJsonString(updatedParameters));
+            taskDefinitionDao.updateById(original);
+            return getTask(user, projectCode, taskCode);
+        }
         if (workflow.getReleaseState() == ReleaseState.ONLINE) {
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
