@@ -16,7 +16,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "@/hooks/use-auth";
-import { listAlertGroups } from "@/service/alert";
+import { listAlertChannels, listAlertGroups, parseAlertInstanceIds } from "@/service/alert";
 import type { WorkflowAlertOptions, WorkflowWarningType } from "@/service/workflow/execution";
 
 export const WORKFLOW_WARNING_LABELS: Record<WorkflowWarningType, string> = {
@@ -40,26 +40,41 @@ export function WorkflowAlertSettings({
   disabled?: boolean;
 }) {
   const { currentUser } = useAuth();
-  const groupsQuery = useQuery({
-    queryKey: ["workflow", "alert-groups", currentUser?.id ?? ""],
-    queryFn: () => listAlertGroups(),
+  const alertResourcesQuery = useQuery({
+    queryKey: ["workflow", "alert-resources", currentUser?.id ?? ""],
+    queryFn: async () => {
+      const [groups, channels] = await Promise.all([listAlertGroups(), listAlertChannels()]);
+      return { groups, channels };
+    },
     enabled: Boolean(currentUser?.id),
   });
-  const groups = groupsQuery.data ?? [];
+  const groups = alertResourcesQuery.data?.groups ?? [];
+  const channelIds = new Set((alertResourcesQuery.data?.channels ?? []).map((channel) => channel.id));
   const alertEnabled = value.warningType !== "NONE";
+  const usableGroups = groups.filter((group) =>
+    parseAlertInstanceIds(group.alertInstanceIds).some((channelId) => channelIds.has(channelId)),
+  );
   const configuredGroupExists =
-    value.warningGroupId !== undefined && groups.some((group) => group.id === value.warningGroupId);
-  const effectiveGroupId = alertEnabled
-    ? configuredGroupExists
-      ? value.warningGroupId
-      : groups[0]?.id
-    : undefined;
-  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && groups.length === 0;
-  const groupLoadError = alertEnabled && groupsQuery.isError && groups.length === 0;
+    value.warningGroupId !== undefined &&
+    usableGroups.some((group) => group.id === value.warningGroupId);
+  let effectiveGroupId: number | undefined;
+  if (alertEnabled && configuredGroupExists) {
+    effectiveGroupId = value.warningGroupId;
+  } else if (alertEnabled && value.warningGroupId === undefined) {
+    effectiveGroupId = usableGroups[0]?.id;
+  }
+  const groupRequiredError = alertEnabled && alertResourcesQuery.isSuccess && !effectiveGroupId;
+  const groupLoadError = alertEnabled && alertResourcesQuery.isError;
+  let groupRequiredMessage = "请选择通知组";
+  if (usableGroups.length === 0) {
+    groupRequiredMessage = "暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组";
+  } else if (value.warningGroupId !== undefined) {
+    groupRequiredMessage = "原通知组已失效，请重新选择通知组";
+  }
   const valid =
     !alertEnabled ||
-    (!groupsQuery.isPending &&
-      !groupsQuery.isFetching &&
+    (!alertResourcesQuery.isPending &&
+      !alertResourcesQuery.isFetching &&
       !groupLoadError &&
       Boolean(effectiveGroupId));
 
@@ -117,11 +132,11 @@ export function WorkflowAlertSettings({
               size="small"
               disabled={
                 disabled ||
-                groupsQuery.isPending ||
-                groupsQuery.isFetching ||
-                groups.length === 0
+                alertResourcesQuery.isPending ||
+                alertResourcesQuery.isFetching ||
+                usableGroups.length === 0
               }
-              items={Object.fromEntries(groups.map((group) => [String(group.id), group.groupName]))}
+              items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
               value={effectiveGroupId ? String(effectiveGroupId) : null}
               onValueChange={(next) => {
                 if (next) {
@@ -132,14 +147,14 @@ export function WorkflowAlertSettings({
               <SelectTrigger variant="outlined">
                 <SelectValue
                   placeholder={
-                    groupsQuery.isPending || groupsQuery.isFetching
+                    alertResourcesQuery.isPending || alertResourcesQuery.isFetching
                       ? "加载通知组..."
                       : "请选择通知组"
                   }
                 />
               </SelectTrigger>
               <SelectContent>
-                {groups.map((group) => (
+                {usableGroups.map((group) => (
                   <SelectItem key={group.id} value={String(group.id)}>
                     <SelectItemText>{group.groupName}</SelectItemText>
                     <SelectItemIndicator />
@@ -155,7 +170,7 @@ export function WorkflowAlertSettings({
                   size="sm"
                   variant="ghost"
                   className="h-auto px-0 py-0 text-xs font-normal"
-                  onClick={() => void groupsQuery.refetch()}
+                  onClick={() => void alertResourcesQuery.refetch()}
                 >
                   重试
                 </Button>
@@ -163,7 +178,7 @@ export function WorkflowAlertSettings({
             ) : null}
 
             <FieldError match={groupRequiredError} className="mt-1">
-              暂无通知组，请先在告警中心创建
+              {groupRequiredMessage}
             </FieldError>
 
             <Link

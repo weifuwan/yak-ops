@@ -10,5 +10,8 @@ public class DataSyncTaskRequest {
     private String name;
     private String remark;
     private Integer expectedRevision;
+    private Integer expectedAlertRevision;
     private SyncDefinition parameters;
+    private String warningType;
+    private Integer warningGroupId;
 }

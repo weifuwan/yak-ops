@@ -25,6 +25,8 @@ import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.enums.WorkflowExecutionTypeEnum;
 import io.yak.ops.common.utils.CodeGenerateUtils;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.dao.AlertDao;
+import io.yak.ops.dao.entity.AlertGroup;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskDefinitionLog;
@@ -35,6 +37,7 @@ import io.yak.ops.dao.entity.WorkflowTaskRelation;
 import io.yak.ops.dao.entity.WorkflowTaskRelationLog;
 import io.yak.ops.dao.model.DataSyncOverviewTaskRow;
 import io.yak.ops.dao.model.DataSyncTaskPageRow;
+import io.yak.ops.dao.repository.AlertGroupDao;
 import io.yak.ops.dao.repository.DataSourceDao;
 import io.yak.ops.dao.repository.TaskDefinitionDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
@@ -71,6 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,6 +88,8 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     private static final int MAX_BATCH_DELETE_TASK_CODES = 100;
 
     private final ProjectService projectService;
+    private final AlertDao alertDao;
+    private final AlertGroupDao alertGroupDao;
     private final DataSourceDao dataSourceDao;
     private final TaskDefinitionDao taskDefinitionDao;
     private final TaskInstanceDao taskInstanceDao;
@@ -376,13 +382,79 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         if (scope != null && !parameters.has("intent")) {
             try {
                 DataSources resources = resolveDataSources(view.getName(), parameters, projectCode);
-                view.setParameters(LegacySyncDefinition.upgrade(parameters, SyncDefinition.Scope.valueOf(scope.name()),
-                        connectorRegistry, resources.source, resources.sink));
+                JsonNode upgraded = LegacySyncDefinition.upgrade(parameters, SyncDefinition.Scope.valueOf(scope.name()),
+                        connectorRegistry, resources.source, resources.sink);
+                ObjectNode merged = upgraded.deepCopy();
+                if (parameters.has("warningType")) {
+                    merged.set("warningType", parameters.get("warningType"));
+                }
+                if (parameters.has("warningGroupId")) {
+                    merged.set("warningGroupId", parameters.get("warningGroupId"));
+                }
+                if (parameters.has("alertRevision")) {
+                    merged.set("alertRevision", parameters.get("alertRevision"));
+                }
+                view.setParameters(merged);
             } catch (IllegalArgumentException | ServiceException unavailable) {
                 log.debug("Legacy DATA_SYNC task {} remains read-only", taskCode);
             }
         }
         return view;
+    }
+
+    private static JsonNode preserveAlertOptions(JsonNode source, String existingTaskParams) {
+        JsonNode previous = JSONUtils.parseObject(existingTaskParams);
+        ObjectNode result = source.deepCopy();
+        if (previous.has("warningType")) {
+            result.set("warningType", previous.get("warningType"));
+        }
+        if (previous.has("warningGroupId")) {
+            result.set("warningGroupId", previous.get("warningGroupId"));
+        }
+        if (previous.has("alertRevision")) {
+            result.set("alertRevision", previous.get("alertRevision"));
+        }
+        return result;
+    }
+
+    private JsonNode applyAlertOptions(JsonNode source, DataSyncTaskRequest request) {
+        if (request.getWarningType() == null) {
+            return source;
+        }
+        String warningType = request.getWarningType().trim().toUpperCase(Locale.ROOT);
+        if (!Arrays.asList("NONE", "FAILURE", "SUCCESS", "ALL").contains(warningType)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningType");
+        }
+        if (warningType.equals("NONE") && request.getWarningGroupId() != null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        if (!warningType.equals("NONE")
+                && (request.getWarningGroupId() == null || request.getWarningGroupId() <= 0)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        if (!warningType.equals("NONE")) {
+            validateAlertGroup(request.getWarningGroupId());
+        }
+        ObjectNode result = source.deepCopy();
+        result.put("warningType", warningType);
+        if (warningType.equals("NONE")) {
+            result.remove("warningGroupId");
+        } else {
+            result.put("warningGroupId", request.getWarningGroupId());
+        }
+        return result;
+    }
+
+    private void validateAlertGroup(Integer warningGroupId) {
+        AlertGroup alertGroup = alertGroupDao.queryById(warningGroupId);
+        if (alertGroup == null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        List<io.yak.ops.dao.entity.AlertPluginInstance> channels =
+                alertDao.listInstanceByAlertGroupId(warningGroupId);
+        if (channels == null || channels.isEmpty()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
     }
 
     private PreparedRequest prepareRequest(DataSyncTaskRequest request, long projectCode) {
@@ -440,7 +512,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Transactional
     public DataSyncTaskVO createTask(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
-        JsonNode parameters = validateRequest(request, projectCode);
+        JsonNode parameters = applyAlertOptions(validateRequest(request, projectCode), request);
         long taskCode = CodeGenerateUtils.genCode();
         TaskDefinitionLog task = newTask(taskCode, user, projectCode, request, parameters);
         WorkflowTaskRelationLog relation = newRelation(taskCode, Constants.VERSION_FIRST, task.getName());
@@ -457,7 +529,36 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     public DataSyncTaskVO updateTask(User user, long projectCode, long taskCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
         WorkflowDefinition workflow = requireWorkflow(projectCode, taskCode);
-        TaskDefinition original = requireTask(projectCode, taskCode);
+        if (request.getParameters() == null && request.getWarningType() != null) {
+            TaskDefinition original = taskDefinitionDao.queryByCodeForUpdate(taskCode);
+            if (original == null || original.getProjectCode() != projectCode
+                    || !TASK_TYPE.equals(original.getTaskType()) || original.getFlag() == Flag.NO) {
+                throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+            }
+            if (request.getExpectedRevision() == null
+                    || request.getExpectedRevision() != original.getVersion()) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedRevision");
+            }
+            JsonNode currentParameters = JSONUtils.parseObject(original.getTaskParams());
+            int alertRevision = currentParameters.path("alertRevision").asInt(0);
+            if (request.getExpectedAlertRevision() == null
+                    || request.getExpectedAlertRevision() != alertRevision) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedAlertRevision");
+            }
+            validateAndResolveDataSources(original.getName(), currentParameters, projectCode);
+            ObjectNode updatedParameters = applyAlertOptions(currentParameters, request).deepCopy();
+            updatedParameters.put("alertRevision", alertRevision + 1);
+            original.setTaskParams(JSONUtils.toJsonString(updatedParameters));
+            if (!taskDefinitionDao.updateById(original)) {
+                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "alertConfiguration");
+            }
+            return getTask(user, projectCode, taskCode);
+        }
+        TaskDefinition original = taskDefinitionDao.queryByCodeForUpdate(taskCode);
+        if (original == null || original.getProjectCode() != projectCode
+                || !TASK_TYPE.equals(original.getTaskType()) || original.getFlag() == Flag.NO) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+        }
         if (workflow.getReleaseState() == ReleaseState.ONLINE) {
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
@@ -471,6 +572,10 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             validateAndResolveDataSources(request.getName(), parameters, projectCode);
         } else {
             parameters = validateRequest(request, projectCode);
+        }
+        parameters = applyAlertOptions(parameters, request);
+        if (request.getWarningType() == null) {
+            parameters = preserveAlertOptions(parameters, original.getTaskParams());
         }
         TaskDefinitionLog updated = newTask(taskCode, user, projectCode, request, parameters);
         updated.setVersion(original.getVersion());

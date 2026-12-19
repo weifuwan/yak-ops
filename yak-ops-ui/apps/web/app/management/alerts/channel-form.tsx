@@ -63,11 +63,14 @@ export function AlertChannelForm({ open, record, plugins, onClose, onSaved }: Pr
   useEffect(() => {
     if (!open) return;
     const nextPluginId = record?.pluginDefineId ?? plugins[0]?.id;
-    const source =
-      record?.pluginInstanceParams ??
-      plugins.find((plugin) => plugin.id === nextPluginId)?.pluginParams ??
-      "";
-    const nextParams = parseAlertPluginParams(source);
+    const pluginDefinition = plugins.find((plugin) => plugin.id === nextPluginId);
+    const definitionParams = parseAlertPluginParams(pluginDefinition?.pluginParams);
+    const savedParams = parseAlertPluginParams(record?.pluginInstanceParams);
+    const savedValues = new Map(savedParams.map((param) => [param.field, param.value]));
+    const nextParams = definitionParams.map((param) => ({
+      ...param,
+      value: savedValues.has(param.field) ? savedValues.get(param.field) : param.value,
+    }));
     setPluginId(nextPluginId);
     setName(record?.instanceName ?? "");
     setParams(nextParams);

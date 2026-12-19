@@ -148,6 +148,9 @@ export interface DataSyncTaskRecord {
   syncType: DataSyncType | string;
   writeMode: DataSyncWriteMode;
   tableMappings: DataSyncTableMapping[];
+  warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
+  warningGroupId?: number;
+  alertRevision?: number;
 }
 
 export interface DataSyncTaskPageParams {
@@ -246,6 +249,9 @@ export interface DataSyncParameters {
   intent?: import("./sync-form").SyncForm;
   scope?: DataSyncScope;
   definition: DataSyncPipelineDefinition;
+  warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
+  warningGroupId?: number;
+  alertRevision?: number;
 }
 
 export interface TaskDefinitionRecord {
