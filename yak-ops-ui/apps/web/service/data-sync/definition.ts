@@ -55,6 +55,8 @@ export function toSyncTaskRecord(task: TaskDefinitionRecord): DataSyncTaskRecord
     syncType: pipelineSyncType(pipeline),
     writeMode: "UPSERT",
     tableMappings: displayMappings.map((mapping) => ({ ...mapping, writeMode: "UPSERT" })),
+    warningType: task.parameters.warningType ?? "NONE",
+    warningGroupId: task.parameters.warningGroupId,
   };
 }
 
