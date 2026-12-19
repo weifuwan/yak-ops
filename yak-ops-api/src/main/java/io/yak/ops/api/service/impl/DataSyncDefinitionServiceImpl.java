@@ -386,6 +386,9 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 if (parameters.has("warningGroupId")) {
                     merged.set("warningGroupId", parameters.get("warningGroupId"));
                 }
+                if (parameters.has("alertRevision")) {
+                    merged.set("alertRevision", parameters.get("alertRevision"));
+                }
                 view.setParameters(merged);
             } catch (IllegalArgumentException | ServiceException unavailable) {
                 log.debug("Legacy DATA_SYNC task {} remains read-only", taskCode);
