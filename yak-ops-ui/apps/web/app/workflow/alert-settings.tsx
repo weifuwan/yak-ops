@@ -55,6 +55,12 @@ export function WorkflowAlertSettings({
     usableGroups.some((group) => group.id === value.warningGroupId);
   const groupRequiredError = alertEnabled && groupsQuery.isSuccess && !configuredGroupExists;
   const groupLoadError = alertEnabled && groupsQuery.isError && groups.length === 0;
+  let groupRequiredMessage = "请选择通知组";
+  if (usableGroups.length === 0) {
+    groupRequiredMessage = "暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组";
+  } else if (value.warningGroupId !== undefined) {
+    groupRequiredMessage = "原通知组已失效，请重新选择通知组";
+  }
   const valid =
     !alertEnabled ||
     (!groupsQuery.isPending &&
@@ -156,11 +162,7 @@ export function WorkflowAlertSettings({
             ) : null}
 
             <FieldError match={groupRequiredError} className="mt-1">
-              {usableGroups.length === 0
-                ? "暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组"
-                : value.warningGroupId !== undefined
-                  ? "原通知组已失效，请重新选择通知组"
-                  : "请选择通知组"}
+              {groupRequiredMessage}
             </FieldError>
 
             <Link
