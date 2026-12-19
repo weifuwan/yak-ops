@@ -125,7 +125,7 @@ export function WorkflowAlertSettings({
                 groupsQuery.isFetching ||
                 groups.length === 0
               }
-              items={Object.fromEntries(groups.map((group) => [String(group.id), group.groupName]))}
+              items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
               value={effectiveGroupId ? String(effectiveGroupId) : null}
               onValueChange={(next) => {
                 if (next) {
