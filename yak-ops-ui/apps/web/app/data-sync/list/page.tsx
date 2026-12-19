@@ -7,7 +7,7 @@ import { CreateSyncTaskDialog } from "../create/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { runtimeActions, taskPolicy } from "./task-policy";
-import type { DataSyncInstanceAction, DataSyncTaskRecord } from "@/service/data-sync";
+import { updateDataSyncTaskAlert, type DataSyncInstanceAction, type DataSyncTaskRecord } from "@/service/data-sync";
 import { InstanceActionConfirmDialog } from "../components/instance-action-dialog";
 import { TaskFilters } from "./task-filters";
 import { DataSyncAlertConfigDialog } from "./alert-config-dialog";
@@ -47,9 +47,6 @@ export function DataSyncListPage() {
   const [pendingAlertConfig, setPendingAlertConfig] = useState<DataSyncTaskRecord>();
   const [pendingInstanceAction, setPendingInstanceAction] =
     useState<Extract<TaskCommand, { kind: "instance-action" }>>();
-  const [alertDefaultsByTask, setAlertDefaultsByTask] = useState<
-    Record<string, WorkflowAlertOptions>
-  >({});
 
   useEffect(() => {
     setPendingDelete(undefined);
@@ -58,7 +55,6 @@ export function DataSyncListPage() {
     setSelectedTaskIds([]);
     setPendingBatchDelete(false);
     setPendingInstanceAction(undefined);
-    setAlertDefaultsByTask({});
   }, [scope]);
 
   useEffect(() => {
@@ -261,15 +257,20 @@ export function DataSyncListPage() {
         <DataSyncAlertConfigDialog
           key={pendingAlertConfig.id}
           task={pendingAlertConfig}
-          value={alertDefaultsByTask[pendingAlertConfig.id] ?? { warningType: "NONE" }}
+          value={{
+            warningType: pendingAlertConfig.warningType ?? "NONE",
+            warningGroupId: pendingAlertConfig.warningGroupId,
+          }}
           onClose={() => setPendingAlertConfig(undefined)}
-          onSave={(value) => {
-            setAlertDefaultsByTask((current) => ({
-              ...current,
-              [pendingAlertConfig.id]: value,
-            }));
-            setPendingAlertConfig(undefined);
-            toast.success("告警配置已应用到当前会话的手动运行");
+          onSave={async (value) => {
+            try {
+              await updateDataSyncTaskAlert(pendingAlertConfig, value);
+              setPendingAlertConfig(undefined);
+              await page.retry();
+              toast.success("任务告警配置已保存，后续启动生效");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "保存告警配置失败");
+            }
           }}
         />
       ) : null}
@@ -278,20 +279,16 @@ export function DataSyncListPage() {
         <RunDataSyncTaskDialog
           key={pendingRun.id}
           task={pendingRun}
-          initialAlert={alertDefaultsByTask[pendingRun.id] ?? { warningType: "NONE" }}
+          initialAlert={{
+            warningType: pendingRun.warningType ?? "NONE",
+            warningGroupId: pendingRun.warningGroupId,
+          }}
           pending={commands.actionKey === pendingRun.id + ":run"}
           onClose={() => {
             if (!commands.pending) setPendingRun(undefined);
           }}
           onRun={(options) => {
             if (policy(pendingRun).canRun) {
-              setAlertDefaultsByTask((current) => ({
-                ...current,
-                [pendingRun.id]: {
-                  warningType: options.warningType ?? "NONE",
-                  warningGroupId: options.warningGroupId,
-                },
-              }));
               command({ kind: "run", task: pendingRun, options });
             }
           }}
