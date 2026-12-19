@@ -167,7 +167,7 @@ export function WorkflowAlertSettings({
             ) : null}
 
             <FieldError match={groupRequiredError} className="mt-1">
-              暂无通知组，请先在告警中心创建
+暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组
             </FieldError>
 
             <Link
