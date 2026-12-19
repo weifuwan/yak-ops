@@ -59,7 +59,7 @@ export function TaskActions({
             : runtimeLabel(record, policy, latest, workflow),
           className:
             primary === "STOP"
-              ? "text-[var(--yak-components-danger-text)]"
+              ? "!text-[var(--yak-components-danger-text)] hover:!text-[var(--yak-components-danger-text)] hover:!bg-[var(--yak-components-badge-danger-bg)]"
               : primary || canStart
                 ? "text-[var(--yak-color-primary)]"
                 : "text-[var(--yak-components-collapse-section-icon)]",
