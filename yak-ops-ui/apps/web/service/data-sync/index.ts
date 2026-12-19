@@ -177,6 +177,7 @@ export const updateDataSyncTaskAlert = async (
         name: task.name,
         remark: task.remark ?? "",
         expectedRevision: task.revision,
+        expectedAlertRevision: task.alertRevision ?? 0,
         warningType: alert.warningType,
         warningGroupId: alert.warningType === "NONE" ? undefined : alert.warningGroupId,
       },
