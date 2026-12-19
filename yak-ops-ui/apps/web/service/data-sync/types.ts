@@ -150,6 +150,7 @@ export interface DataSyncTaskRecord {
   tableMappings: DataSyncTableMapping[];
   warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
   warningGroupId?: number;
+  alertRevision?: number;
 }
 
 export interface DataSyncTaskPageParams {
@@ -250,6 +251,7 @@ export interface DataSyncParameters {
   definition: DataSyncPipelineDefinition;
   warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
   warningGroupId?: number;
+  alertRevision?: number;
 }
 
 export interface TaskDefinitionRecord {
