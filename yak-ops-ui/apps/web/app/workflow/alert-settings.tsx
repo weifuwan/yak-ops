@@ -16,7 +16,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "@/hooks/use-auth";
-import { listAlertGroups } from "@/service/alert";
+import { listAlertGroups, parseAlertInstanceIds } from "@/service/alert";
 import type { WorkflowAlertOptions, WorkflowWarningType } from "@/service/workflow/execution";
 
 export const WORKFLOW_WARNING_LABELS: Record<WorkflowWarningType, string> = {
