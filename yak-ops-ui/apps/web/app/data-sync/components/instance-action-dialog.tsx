@@ -89,7 +89,7 @@ export function InstanceActionConfirmDialog({
           </Button>
           <Button
             size="sm"
-            variant="primary"
+            variant={action === "STOP" ? "danger" : "primary"}
             isPending={pending}
             isDisabled={!action}
             onClick={() => onConfirm(savepoint)}
