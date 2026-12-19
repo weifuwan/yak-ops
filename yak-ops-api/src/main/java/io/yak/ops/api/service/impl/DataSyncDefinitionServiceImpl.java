@@ -71,6 +71,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -385,6 +386,31 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         return view;
     }
 
+    private static JsonNode applyAlertOptions(JsonNode source, DataSyncTaskRequest request) {
+        if (request.getWarningType() == null) {
+            return source;
+        }
+        String warningType = request.getWarningType().trim().toUpperCase(Locale.ROOT);
+        if (!Arrays.asList("NONE", "FAILURE", "SUCCESS", "ALL").contains(warningType)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningType");
+        }
+        if (warningType.equals("NONE") && request.getWarningGroupId() != null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        if (!warningType.equals("NONE")
+                && (request.getWarningGroupId() == null || request.getWarningGroupId() <= 0)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        ObjectNode result = source.deepCopy();
+        result.put("warningType", warningType);
+        if (warningType.equals("NONE")) {
+            result.remove("warningGroupId");
+        } else {
+            result.put("warningGroupId", request.getWarningGroupId());
+        }
+        return result;
+    }
+
     private PreparedRequest prepareRequest(DataSyncTaskRequest request, long projectCode) {
         SyncDefinition input = request.getParameters();
         if (input == null) {
@@ -440,7 +466,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     @Transactional
     public DataSyncTaskVO createTask(User user, long projectCode, DataSyncTaskRequest request) {
         authorizeWrite(user, projectCode);
-        JsonNode parameters = validateRequest(request, projectCode);
+        JsonNode parameters = applyAlertOptions(validateRequest(request, projectCode), request);
         long taskCode = CodeGenerateUtils.genCode();
         TaskDefinitionLog task = newTask(taskCode, user, projectCode, request, parameters);
         WorkflowTaskRelationLog relation = newRelation(taskCode, Constants.VERSION_FIRST, task.getName());
@@ -472,6 +498,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         } else {
             parameters = validateRequest(request, projectCode);
         }
+        parameters = applyAlertOptions(parameters, request);
         TaskDefinitionLog updated = newTask(taskCode, user, projectCode, request, parameters);
         updated.setVersion(original.getVersion());
         if (Objects.equals(original.getName(), updated.getName())
