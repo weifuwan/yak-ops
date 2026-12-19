@@ -15,12 +15,6 @@
     <dependencies>
         <dependency>
             <groupId>io.yak.ops</groupId>
-            <artifactId>yak-ops-connector-jdbc</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.yak.ops</groupId>
             <artifactId>yak-ops-datasource-api</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -44,6 +38,16 @@
             <artifactId>yak-ops-datasource-all</artifactId>
             <version>${project.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-cdc-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.yak.ops</groupId>
+            <artifactId>yak-ops-cdc-composer</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>io.yak.ops</groupId>

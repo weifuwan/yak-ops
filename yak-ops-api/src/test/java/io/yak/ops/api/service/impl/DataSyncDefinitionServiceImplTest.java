@@ -114,7 +114,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         DataSource source = new DataSource();
         source.setType(DbType.MYSQL);
         DataSource sink = new DataSource();
-        sink.setType(DbType.POSTGRESQL);
+        sink.setType(DbType.SQLSERVER);
         when(dataSourceDao.queryByIdAndProjectCode(1, PROJECT_CODE)).thenReturn(source);
         when(dataSourceDao.queryByIdAndProjectCode(2, PROJECT_CODE)).thenReturn(sink);
 
@@ -336,7 +336,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         task.setVersion(4);
         WorkflowDefinition workflow = workflow(101L, 99L);
         WorkflowTaskRelation relation = relation(101L, 99L);
-        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
+        when(taskDefinitionDao.queryByCodeForUpdate(99L)).thenReturn(task);
         when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(relation));
         when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
                 .thenReturn(Collections.singletonList(relation));
@@ -357,7 +357,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         task.setVersion(4);
         WorkflowDefinition workflow = workflow(101L, 99L);
         WorkflowTaskRelation relation = relation(101L, 99L);
-        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
+        when(taskDefinitionDao.queryByCodeForUpdate(99L)).thenReturn(task);
         when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(relation));
         when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
                 .thenReturn(Collections.singletonList(relation));
@@ -381,7 +381,8 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
 
     @Test
     void updateRejectsRacingRevisionChanges() {
-        prepareDataSyncTask(ReleaseState.OFFLINE);
+        TaskDefinition task = prepareDataSyncTask(ReleaseState.OFFLINE);
+        when(taskDefinitionDao.queryByCodeForUpdate(99L)).thenReturn(task);
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("changed_sync");
         request.setRemark("updated");
@@ -398,7 +399,9 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
 
     @Test
     void updateSkipsUnchangedDefinitionsWithoutConsumingRevision() {
-        prepareDataSyncTask(ReleaseState.OFFLINE);
+        TaskDefinition task = prepareDataSyncTask(ReleaseState.OFFLINE);
+        when(taskDefinitionDao.queryByCodeForUpdate(99L)).thenReturn(task);
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("order_sync");
         request.setRemark("original");
@@ -439,7 +442,8 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
 
     @Test
     void publishCurrentVersionThroughWorkflowService() {
-        prepareDataSyncTask(ReleaseState.OFFLINE);
+        TaskDefinition task = prepareDataSyncTask(ReleaseState.OFFLINE);
+        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
         definitionService.publish(testUser(), PROJECT_CODE, 99L, publication(4));
         verify(workflowDefinitionService).onlineWorkflowDefinition(any(), eq(PROJECT_CODE), eq(101L));
     }

@@ -47,8 +47,10 @@ class SyncPlannerTest {
         compiled.remove("intent");
         assertEquals(2, compiler.restore(compiled, resolve).upgrade(request.scope())
                 .at("/intent/version").asInt());
-        ((ObjectNode) compiled.path("definition")).put("custom", true);
+        ((ObjectNode) compiled.at("/definition/pipeline")).put("name", "legacy-pipeline");
         assertFalse(compiler.restore(compiled, resolve).upgrade(request.scope()).has("intent"));
+        ((ObjectNode) compiled.path("definition")).put("custom", true);
+        assertThrows(IllegalArgumentException.class, () -> compiler.restore(compiled, resolve));
         from.setConnectionParams("{\"database\":\"sales\"}");
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(request, resolve));
     }

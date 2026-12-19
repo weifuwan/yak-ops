@@ -16,6 +16,7 @@ import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.dao.AlertDao;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.entity.TaskDefinition;
@@ -26,6 +27,7 @@ import io.yak.ops.dao.entity.WorkflowInstance;
 import io.yak.ops.dao.entity.WorkflowTaskRelation;
 import io.yak.ops.dao.model.DataSyncExecutionDailyRow;
 import io.yak.ops.dao.model.DataSyncOverviewTaskRow;
+import io.yak.ops.dao.repository.AlertGroupDao;
 import io.yak.ops.dao.repository.DataSourceDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 import io.yak.ops.dao.repository.TaskDefinitionDao;
@@ -49,6 +51,10 @@ abstract class AbstractDataSyncServiceTest {
 
     @Mock
     protected ProjectService projectService;
+    @Mock
+    protected AlertDao alertDao;
+    @Mock
+    protected AlertGroupDao alertGroupDao;
     @Mock
     protected DataSourceDao dataSourceDao;
     @Mock
@@ -82,7 +88,8 @@ abstract class AbstractDataSyncServiceTest {
         DataSyncExecutorService dataSyncExecutorService = new DataSyncExecutorServiceImpl(
                 taskInstanceService, dataSyncRecoveryPointDao, dataSyncExecutionReportService,
                 workflowDefinitionService, workflowInstanceDao, executorService);
-        definitionService = new DataSyncDefinitionServiceImpl(projectService, dataSourceDao, taskDefinitionDao,
+        definitionService = new DataSyncDefinitionServiceImpl(
+                projectService, alertDao, alertGroupDao, dataSourceDao, taskDefinitionDao,
                 taskInstanceDao, workflowDefinitionDao, workflowInstanceDao, workflowTaskRelationDao,
                 workflowDefinitionService);
         instanceService = new DataSyncInstanceServiceImpl(projectService, taskDefinitionDao, taskInstanceDao,
@@ -124,7 +131,7 @@ abstract class AbstractDataSyncServiceTest {
         return user;
     }
 
-    protected void prepareDataSyncTask(ReleaseState releaseState) {
+    protected TaskDefinition prepareDataSyncTask(ReleaseState releaseState) {
         TaskDefinition task = taskDefinition(99L);
         task.setVersion(4);
         task.setName("order_sync");
@@ -134,7 +141,6 @@ abstract class AbstractDataSyncServiceTest {
         WorkflowDefinition workflow = workflow(101L, 99L);
         workflow.setReleaseState(releaseState);
         WorkflowTaskRelation relation = relation(101L, 99L);
-        when(taskDefinitionDao.queryByCode(99L)).thenReturn(task);
         when(workflowTaskRelationDao.queryByTaskCode(99L)).thenReturn(Collections.singletonList(relation));
         when(workflowTaskRelationDao.queryByWorkflowDefinitionCode(101L))
                 .thenReturn(Collections.singletonList(relation));
@@ -144,6 +150,7 @@ abstract class AbstractDataSyncServiceTest {
         mysql.setType(DbType.MYSQL);
         when(dataSourceDao.queryByIdAndProjectCode(1, PROJECT_CODE)).thenReturn(mysql);
         when(dataSourceDao.queryByIdAndProjectCode(2, PROJECT_CODE)).thenReturn(mysql);
+        return task;
     }
 
     protected static com.fasterxml.jackson.databind.JsonNode validParameters() {
