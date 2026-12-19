@@ -20,6 +20,7 @@ public class DataSyncCapabilitiesVO {
         private String connectorType;
         private String label;
         private List<String> dbTypes;
+        private List<String> schemaTypes;
         private String mode;
         private String schema;
         private Map<String, Object> defaults;
@@ -33,6 +34,7 @@ public class DataSyncCapabilitiesVO {
     public static class Sink {
         private String connectorType;
         private List<String> dbTypes;
+        private List<String> schemaTypes;
         private boolean schemaPath;
     }
 

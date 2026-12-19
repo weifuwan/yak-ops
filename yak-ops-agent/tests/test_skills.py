@@ -46,33 +46,16 @@ class CreateTaskSkillTests(unittest.TestCase):
         blocks = re.findall(r"```json\n(.*?)```", self.skill.markdown, re.DOTALL)
         for block in blocks:
             json.loads(block)
-        skeleton = next(block for block in blocks if '"datasource-id": "2"' in block)
-        payload = json.loads(skeleton)
-
-        definition = payload["definition"]
-        self.assertEqual(definition["source"]["type"], "mysql")
-        self.assertEqual(definition["source"]["datasource-id"], "2")
-        self.assertEqual(definition["sink"]["type"], "jdbc")
-        self.assertEqual(len(definition["route"]), 1)
-        self.assertEqual(definition["pipeline"]["execution.runtime-mode"], "STREAMING")
-
-    def test_skill_covers_modes_routes_and_stop_rule(self) -> None:
-        for expected in (
-            "scan.startup.mode",
-            "latest-offset",
-            "snapshot",
-            "route: every source table",
-            "replace-symbol",
-            "止损规则",
-            "禁止猜",
-        ):
-            with self.subTest(expected=expected):
-                self.assertIn(expected, self.skill.markdown)
-
-    def test_database_scope_pattern_is_json_escaped(self) -> None:
-        # Flink CDC's database pattern is "db.\.*"; JSON text needs "\\."
-        self.assertIn(r'"tables": "ecommerce_demo.\\.*"', self.skill.markdown)
-        self.assertIn(r'"source-table": "ecommerce_demo.\\.*"', self.skill.markdown)
+        payload = json.loads(blocks[0])
+        self.assertEqual(set(payload), {"scope", "intent"})
+        intent = payload["intent"]
+        self.assertEqual(intent["version"], 2)
+        self.assertEqual(intent["source"]["datasourceId"], "2")
+        self.assertEqual(intent["sink"]["type"], "jdbc")
+        self.assertEqual(len(intent["tables"]), 1)
+        self.assertNotIn("pipeline", intent)
+        for term in ("FULL_INCREMENTAL", "INCREMENTAL", "DATABASE", "止损规则", "禁止猜"):
+            self.assertIn(term, self.skill.markdown)
 
     def test_system_prompt_points_to_the_create_skill(self) -> None:
         self.assertIn("data-sync-create", compose_system_prompt(["data-sync"]))

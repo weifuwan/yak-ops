@@ -60,12 +60,12 @@ operations:
     path: /projects/{project_code}/data-sync/tasks/preview
     summary: 预览数据同步任务（校验参数并渲染 YAML，无副作用）
     description: |
-      校验 pipeline 参数并渲染生成的 YAML，不产生任何写入。创建或修改任务前必须先预览，
+      校验 同步需求参数并渲染生成的 YAML，不产生任何写入。创建或修改任务前必须先预览，
       以便尽早发现参数错误并向用户展示将要生成的内容。
-      parameters_json 必须是 {"definition":{"source":{},"sink":{},"route":[],"pipeline":{}}}
+      parameters_json 必须是包含 scope 和 intent（version 为 2）
       的 JSON 对象文本；完整骨架与字段规则见技能 data-sync-create，项目没有现成任务时也用它。
     params:
-      - { name: parameters_json, type: string, required: true, description: pipeline 参数字符串（JSON 对象），通常从 get_sync_task 复制后修改, location: body, as: parameters, json: true }
+      - { name: parameters_json, type: string, required: true, description: 同步需求参数字符串（JSON 对象），通常从 get_sync_task 复制后修改, location: body, as: parameters, json: true }
       - { name: name, type: string, required: false, description: 预览使用的任务名, location: body, default: preview }
 
   - id: get_sync_overview
@@ -131,7 +131,7 @@ operations:
     response: { raw: true, truncate: 16000 }
 
   # ---------------- datasource catalog (read) ----------------
-  # 新建/修改同步任务需要真实的 datasource-id、database、表名和字段；
+  # 新建/修改同步任务需要真实的 datasourceId、database、表名和字段；
   # 这些只读接口与数据同步页面的编辑流程使用同一套目录。
 
   - id: list_data_sources
@@ -158,7 +158,7 @@ operations:
     summary: 获取数据源详情
     description: |
       获取单个数据源的连接配置和默认 database。密码等敏感字段由服务端脱敏（******），
-      不会返回明文。用于确认同步任务 source/sink 的 datasource-id 与库名。
+      不会返回明文。用于确认同步任务 source/sink 的 datasourceId 与库名。
     params:
       - { name: data_source_id, type: integer, required: true, description: 数据源 ID，来自 list_data_sources, location: path }
 
@@ -202,15 +202,15 @@ operations:
     summary: 创建数据同步任务（需确认）
     description: |
       创建新的数据同步任务。参数可从已有任务（get_sync_task）复制并修改，且必须先通过 preview_sync_task 校验。
-      parameters_json 的结构是 {"definition":{"source":{},"sink":{},"route":[],"pipeline":{}}}；
+      parameters_json 的结构包含 scope 和 intent（version 为 2）；
       项目没有现成任务时使用技能 data-sync-create 的骨架，禁止猜字段层级。
-      新建任务的 datasource-id、database、表名和字段必须来自数据源目录工具
+      新建任务的 datasourceId、database、表名和字段必须来自数据源目录工具
       （list_data_sources / get_data_source / list_data_source_tables / list_data_source_columns），禁止编造。
       新建任务默认离线（OFFLINE），需发布后才可被执行。
     params:
       - { name: name, type: string, required: true, description: 项目内唯一的任务名, location: body }
       - { name: remark, type: string, required: false, description: 备注说明, location: body, default: "" }
-      - { name: parameters_json, type: string, required: true, description: pipeline 参数字符串（JSON 对象）, location: body, as: parameters, json: true }
+      - { name: parameters_json, type: string, required: true, description: 同步需求参数字符串（JSON 对象）, location: body, as: parameters, json: true }
 
   - id: update_sync_task
     domain: data-sync
@@ -224,10 +224,10 @@ operations:
       parameters_json 结构见技能 data-sync-create。
     params:
       - { name: task_code, type: integer, required: true, description: 任务编码, location: path }
-      - { name: parameters_json, type: string, required: true, description: 完整 pipeline 参数字符串（JSON 对象）, location: body, as: parameters, json: true }
-      - { name: name, type: string, required: false, description: 新任务名，不传则保持不变, location: body }
-      - { name: remark, type: string, required: false, description: 新备注，不传则保持不变, location: body }
-      - { name: expected_revision, type: integer, required: false, description: 任务当前 revision（来自 get_sync_task）, location: body, as: expectedRevision }
+      - { name: parameters_json, type: string, required: true, description: 完整 同步需求参数字符串（JSON 对象）, location: body, as: parameters, json: true }
+      - { name: name, type: string, required: true, description: 任务名，未改名时传原值, location: body }
+      - { name: remark, type: string, required: false, description: 备注，未修改时传原值, location: body }
+      - { name: expected_revision, type: integer, required: true, description: 任务当前 revision（来自 get_sync_task）, location: body, as: expectedRevision }
 
   - id: publish_sync_task
     domain: data-sync
@@ -239,7 +239,7 @@ operations:
     params:
       - { name: task_code, type: integer, required: true, description: 任务编码, location: path }
       - { name: version, type: integer, required: true, description: 要发布的定义版本（definitionVersion）, location: body }
-      - { name: expected_revision, type: integer, required: false, description: 任务当前 revision, location: body, as: expectedRevision }
+      - { name: expected_revision, type: integer, required: true, description: 任务当前 revision, location: body, as: expectedRevision }
 
   - id: unpublish_sync_task
     domain: data-sync

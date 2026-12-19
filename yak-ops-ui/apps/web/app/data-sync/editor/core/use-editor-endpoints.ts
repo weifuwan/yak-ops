@@ -2,7 +2,8 @@ import { useEditorDataSources } from "../connectors/use-editor-data-sources";
 import { useConnectors } from "../connectors/use-connectors";
 import { normalizeDataSourceType } from "@/app/datasource/constants";
 import type { TaskEditorProps } from "./editor-types";
-import { endpointNamespace, selectDatasource, type SyncForm } from "@/service/data-sync/sync-form";
+import { usesSchema } from "@/service/data-sync/connectors/catalog";
+import { selectDatasource, type SyncForm } from "@/service/data-sync/sync-form";
 import type { DataSyncScope, DataSyncType } from "@/service/data-sync";
 import { modes } from "../modes";
 
@@ -44,10 +45,14 @@ export function useEditorEndpoints(
     (query.isSuccess && (!source || !sink)
       ? "当前环境不支持任务使用的来源或目标连接器，配置仅供查看。"
       : "") ||
-    (sourceDatasource?.database && !endpointNamespace(sourceDatasource)
+    (sourceDatasource?.database &&
+    usesSchema(sourceType, source?.schemaTypes) &&
+    !sourceDatasource.schema?.trim()
       ? "请在来源数据源中配置 Schema"
       : "") ||
-    (sinkDatasource?.database && !endpointNamespace(sinkDatasource)
+    (sinkDatasource?.database &&
+    usesSchema(sinkType, sink?.schemaTypes) &&
+    !sinkDatasource.schema?.trim()
       ? "请在目标数据源中配置 Schema"
       : "");
   const changeSource = (id: string) => edit(selectDatasource(definition, "source", id));

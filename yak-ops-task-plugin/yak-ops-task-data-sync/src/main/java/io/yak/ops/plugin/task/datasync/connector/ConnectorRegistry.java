@@ -30,7 +30,9 @@ public final class ConnectorRegistry {
     public ConnectorRegistry() {
         ServiceLoader.load(SourceProvider.class).forEach(provider -> {
             SourceProvider profile = sourceProfiles.putIfAbsent(provider.getConnectorType(), provider);
-            if (profile != null && (profile.getSourceType() != provider.getSourceType()
+            if (profile != null && (profile.mode() != provider.mode()
+                    || !profile.schemaPolicy().equals(provider.schemaPolicy())
+                    || profile.supportsChunkKey() != provider.supportsChunkKey()
                     || profile.supportsTableExclusions() != provider.supportsTableExclusions()
                     || profile.supportsSchemaEvolution() != provider.supportsSchemaEvolution()
                     || profile.hasPersistentResources() != provider.hasPersistentResources()
@@ -124,6 +126,15 @@ public final class ConnectorRegistry {
             throw new IllegalArgumentException("Unsupported DATA_SYNC sink type: " + connector);
         }
         return profile;
+    }
+
+    public List<String> schemaTypes(String connector, boolean source) {
+        return Arrays.stream(DbType.values()).filter(type -> {
+            if (source) {
+                return sources.values().stream().anyMatch(p -> p.supports(type, connector) && p.requiresSchema(type));
+            }
+            return sinks.values().stream().anyMatch(p -> p.supports(type, connector) && p.supportsSchemaPath(type));
+        }).map(Enum::name).sorted().collect(Collectors.toList());
     }
 
     public List<String> supportedSourceTypes(String connector) {

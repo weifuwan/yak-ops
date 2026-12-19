@@ -17721,6 +17721,55 @@
         "summary": "Clear Cookie Session Id",
         "x-agent-summary-derived": true
       }
+    },
+    "/projects/{projectCode}/data-sync/capabilities": {
+      "get": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "dataSyncCapabilities",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DataSyncCapabilitiesVO"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "failed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21158,7 +21207,7 @@
             "format": "int32"
           },
           "parameters": {
-            "$ref": "#/components/schemas/JsonNode"
+            "$ref": "#/components/schemas/SyncDefinition"
           }
         }
       },
@@ -28814,6 +28863,304 @@
           },
           "failed": {
             "type": "boolean"
+          }
+        }
+      },
+      "SyncDefinition": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SINGLE_TABLE",
+              "MULTI_TABLE",
+              "DATABASE"
+            ]
+          },
+          "intent": {
+            "$ref": "#/components/schemas/SyncIntent"
+          }
+        },
+        "required": [
+          "scope",
+          "intent"
+        ]
+      },
+      "SyncIntent": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              2
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "REALTIME"
+            ]
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "INCREMENTAL",
+              "FULL_INCREMENTAL"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SyncEndpoint"
+          },
+          "sink": {
+            "$ref": "#/components/schemas/SyncEndpoint"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncTable"
+            }
+          },
+          "excludeTables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "properties": {
+              "behavior": {
+                "type": "string"
+              },
+              "exclude": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "execution": {
+            "type": "object",
+            "properties": {
+              "parallelism": {
+                "type": "integer"
+              },
+              "timeZone": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object",
+                "properties": {
+                  "checkpointInterval": {
+                    "type": "string"
+                  },
+                  "retainedCheckpoints": {
+                    "type": "integer"
+                  },
+                  "checkpointDirectory": {
+                    "type": "string"
+                  },
+                  "restartAttempts": {
+                    "type": "integer"
+                  },
+                  "restartDelay": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "version",
+          "mode",
+          "strategy",
+          "source",
+          "sink",
+          "tables",
+          "excludeTables",
+          "schema",
+          "execution"
+        ]
+      },
+      "SyncEndpoint": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "datasourceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "datasourceId",
+          "options"
+        ]
+      },
+      "SyncTable": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "type": "string"
+              },
+              "schema": {
+                "type": "string"
+              },
+              "table": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "table"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "chunkKey": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "target"
+              ]
+            }
+          },
+          "projection": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "string"
+          },
+          "primary-keys": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "DataSyncCapabilitiesVO": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connectorType": {
+                  "type": "string"
+                },
+                "dbTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "schemaTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "label": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "schema": {
+                  "type": "string"
+                },
+                "defaults": {
+                  "type": "object"
+                },
+                "chunkKeyColumn": {
+                  "type": "boolean"
+                },
+                "excludeTables": {
+                  "type": "boolean"
+                },
+                "schemaEvolution": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "sinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connectorType": {
+                  "type": "string"
+                },
+                "dbTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "schemaTypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "schemaPath": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "realtimeSourceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "offlineSourceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sinkTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

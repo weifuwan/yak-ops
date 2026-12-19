@@ -2,29 +2,51 @@ package io.yak.ops.plugin.task.datasync.connector;
 
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
-import io.yak.ops.spi.enums.DbType;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.TableRef;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-public final class TableNamespace {
+public record TableNamespace(String database, String schema) {
 
-    private TableNamespace() {
-    }
-
-    public static String resolve(DataSourceParameters resource) {
+    public static TableNamespace resolve(DataSourceParameters resource, boolean schemaRequired) {
         JsonNode connection = JSONUtils.parseObject(resource.getConnectionParams(), JsonNode.class);
-        String database = part(connection, "database");
-        if (resource.getType() == DbType.POSTGRESQL) {
-            return database + "." + part(connection, "schema");
+        if (connection == null || !connection.path("database").isTextual()
+                || (schemaRequired && !connection.path("schema").isTextual())) {
+            throw new IllegalArgumentException("数据源连接参数无效");
         }
-        return database;
+        String database = identifier(connection.path("database").asText(null), "database");
+        String schema = null;
+        if (schemaRequired) {
+            schema = identifier(connection.path("schema").asText(null), "schema");
+        }
+        return new TableNamespace(database, schema);
     }
 
-    private static String part(JsonNode connection, String key) {
-        if (connection == null || !connection.path(key).isTextual()
-                || !connection.path(key).asText().matches("[A-Za-z0-9_$-]+")) {
-            throw new IllegalArgumentException("请检查数据源的 " + key + " 配置");
+    public String path() {
+        if (schema == null) {
+            return database;
         }
-        return connection.path(key).asText();
+        return database + "." + schema;
+    }
+
+    public String qualify(String table) {
+        return path() + "." + identifier(table, "table");
+    }
+
+    public String resolveTable(TableRef ref) {
+        if (ref.database() != null && !database.equals(ref.database())) {
+            throw new IllegalArgumentException("来源库已变更，请重新选择表");
+        }
+        if (ref.schema() != null && !ref.schema().isBlank() && !ref.schema().equals(schema)) {
+            throw new IllegalArgumentException("来源 Schema 不匹配");
+        }
+        return qualify(ref.table());
+    }
+
+    private static String identifier(String value, String key) {
+        if (value == null || !value.matches("[A-Za-z0-9_$-]+")) {
+            throw new IllegalArgumentException("无效的 " + key);
+        }
+        return value;
     }
 }

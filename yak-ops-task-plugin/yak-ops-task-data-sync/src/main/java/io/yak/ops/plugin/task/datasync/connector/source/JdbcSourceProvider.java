@@ -6,7 +6,7 @@ import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
-import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
@@ -42,9 +42,13 @@ public final class JdbcSourceProvider implements SourceProvider {
     }
 
     @Override
-    public SourceType getSourceType() {
-        return SourceType.JDBC;
-    }
+    public Mode mode() { return Mode.OFFLINE; }
+
+    @Override
+    public String schemaPolicy() { return "optional"; }
+
+    @Override
+    public boolean requiresSchema(DbType type) { return type == DbType.POSTGRESQL; }
 
     @Override
     public String getConnectorType() {

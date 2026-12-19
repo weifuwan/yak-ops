@@ -105,13 +105,13 @@ class PageToolGuard:
             raise PageScopeViolation("parameters_json must be valid JSON") from ex
         if not isinstance(parameters, dict):
             raise PageScopeViolation("parameters_json must be a JSON object")
-        definition = parameters.get("definition")
+        definition = parameters.get("intent")
         if not isinstance(definition, dict):
-            raise PageScopeViolation("parameters_json requires a definition object")
+            raise PageScopeViolation("parameters_json requires an intent object")
         allowed = await self._task_datasource_ids()
         for section in ("source", "sink"):
             endpoint = definition.get(section)
-            value = endpoint.get("datasource-id") if isinstance(endpoint, dict) else None
+            value = endpoint.get("datasourceId") if isinstance(endpoint, dict) else None
             if value is None or str(value) not in allowed:
                 raise PageScopeViolation(
                     f"{section} datasource {value!r} is not referenced by the current task"
@@ -172,7 +172,11 @@ def _collect_datasource_ids(task: dict[str, Any]) -> set[str]:
             return set()
     if not isinstance(parameters, dict):
         return set()
-    definition = parameters.get("definition")
+    definition = parameters.get("intent")
+    key = "datasourceId"
+    if "intent" not in parameters:
+        definition = parameters.get("definition")
+        key = "datasource-id"
     if not isinstance(definition, dict):
         return set()
     ids: set[str] = set()
@@ -180,7 +184,7 @@ def _collect_datasource_ids(task: dict[str, Any]) -> set[str]:
         endpoint = definition.get(section)
         if not isinstance(endpoint, dict):
             continue
-        value = endpoint.get("datasource-id")
+        value = endpoint.get(key)
         if value is not None:
             ids.add(str(value))
     return ids

@@ -58,21 +58,22 @@ pages:
     form:
       id: data-sync-task-editor
       mode: update
-      version: 1
+      version: 2
       fields:
+        /mode: string
+        /strategy: string
         /source/type: string
-        /source/datasource-id: string
-        /source/tables: string
-        /source/scan.startup.mode: string
+        /source/datasourceId: string
         /sink/type: string
-        /sink/datasource-id: string
-        /route/*/source-table: string
-        /route/*/sink-table: string
-        /pipeline/execution.runtime-mode: string
-        /pipeline/parallelism: integer
-        /transform/*/projection: string
-        /transform/*/filter: string
-        /transform/*/primary-keys: string
+        /sink/datasourceId: string
+        /tables/*/source/table: string
+        /tables/*/target: string
+        /tables/*/chunkKey: string
+        /tables/*/projection: string
+        /tables/*/filter: string
+        /tables/*/primary-keys: string
+        /execution/parallelism: integer
+        /execution/timeZone: string
       sensitive_paths: [/source/password, /sink/password]
       max_patch_bytes: 16384
       max_items: 100

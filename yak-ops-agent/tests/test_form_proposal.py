@@ -22,15 +22,15 @@ class FormProposalTests(unittest.TestCase):
     def test_valid_patch_creates_a_proposal_without_submitting(self) -> None:
         chunk = asyncio.run(
             self.tool.call(
-                summary="将目标表改为 dst_db.orders",
-                patch=[{"path": "/route/0/sink-table", "value": "dst_db.orders"}],
+                summary="将目标表改为 orders",
+                patch=[{"path": "/tables/0/target", "value": "orders"}],
                 warnings=["需要确认目标库权限"],
             )
         )
 
         proposal = chunk.metadata["form_proposal"]
         self.assertEqual(proposal["page"], "data-sync.task.editor")
-        self.assertEqual(proposal["patch"][0]["value"], "dst_db.orders")
+        self.assertEqual(proposal["patch"][0]["value"], "orders")
         self.assertEqual(len(self.proposals), 1)
         self.assertEqual(self.proposals[0]["proposalId"], proposal["proposalId"])
 
@@ -63,7 +63,7 @@ class FormProposalTests(unittest.TestCase):
         chunk = asyncio.run(
             self.tool.call(
                 summary="bad",
-                patch=[{"path": "/pipeline/parallelism", "value": "many"}],
+                patch=[{"path": "/execution/parallelism", "value": "many"}],
             )
         )
 
@@ -74,7 +74,7 @@ class FormProposalTests(unittest.TestCase):
         chunk = asyncio.run(
             self.tool.call(
                 summary="route",
-                patch=[{"path": "/route/0/sink-table", "value": "dst_db.orders"}],
+                patch=[{"path": "/tables/0/target", "value": "orders"}],
             )
         )
 
@@ -85,7 +85,7 @@ class FormProposalTests(unittest.TestCase):
         non_numeric = asyncio.run(
             self.tool.call(
                 summary="bad",
-                patch=[{"path": "/route/foo/sink-table", "value": "dst_db.orders"}],
+                patch=[{"path": "/tables/foo/target", "value": "orders"}],
             )
         )
         duplicate = asyncio.run(

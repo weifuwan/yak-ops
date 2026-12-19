@@ -24,7 +24,9 @@ export function useSourceTables(
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const database = sourceDatasource?.database || "";
-  const schemaAware = usesSchema(sourceDatasource?.dbType);
+  const schemaAware =
+    usesSchema(sourceDatasource?.dbType, sourceConnector?.schemaTypes) ||
+    (!sourceConnector?.schemaTypes && Boolean(sourceDatasource?.schema));
   const schema = schemaAware ? sourceDatasource?.schema?.trim() : undefined;
   const enabled = Boolean(
     currentUser?.id && currentWorkspace?.id && sourceId && database && (!schemaAware || schema),

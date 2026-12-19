@@ -10,7 +10,6 @@ import type { SourceConnector } from "./connectors/types";
 import type { DirectFieldMapping } from "./field-mapping";
 import type { SyncEndpoint } from "./connectors/catalog";
 import type { PipelineTable, PipelineTransformKey } from "./pipeline/types";
-import * as legacy from "./native-pipeline";
 
 export { endpointNamespace, type SyncEndpoint } from "./connectors/catalog";
 export { SCHEMA_CHANGE_BEHAVIORS, SCHEMA_CHANGE_EVENTS } from "./pipeline/validator";
@@ -145,104 +144,12 @@ export const changeColumns = (
   columns: readonly DirectFieldMapping[],
 ) => update(form, source, { columns, projection: undefined });
 
-function readEngineSettings(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const keys: Record<string, string> = {
-    "execution.checkpointing.interval": "checkpointInterval",
-    "execution.checkpointing.num-retained": "retainedCheckpoints",
-    "execution.checkpointing.dir": "checkpointDirectory",
-    "restart-strategy.fixed-delay.attempts": "restartAttempts",
-    "restart-strategy.fixed-delay.delay": "restartDelay",
-    "state.checkpoints.dir": "checkpointDirectory",
-  };
-  const settings: Record<string, unknown> = {};
-  for (const [key, option] of Object.entries(value)) {
-    if (keys[key]) settings[keys[key]] = option;
-    else if (
-      ![
-        "execution.checkpointing.storage",
-        "execution.checkpointing.externalized-checkpoint-retention",
-        "restart-strategy.type",
-      ].includes(key)
-    )
-      throw new Error("旧版自定义引擎参数仅支持只读查看");
-  }
-  return settings;
+export function readSyncForm(params: DataSyncParameters): SyncForm {
+  if (!params.intent) throw new Error("旧版任务无法无损转换，仅支持只读查看");
+  if (params.intent.version !== 2) throw new Error("不支持的同步表单版本");
+  return params.intent;
 }
 
-// Only the legacy read path interprets engine keys. All writes use the business form.
-export function readSyncForm(params: DataSyncParameters): SyncForm {
-  if (params.intent) {
-    if (params.intent.version !== 2) throw new Error("不支持的同步表单版本");
-    return params.intent;
-  }
-  const old = legacy.readPipelineDefinition(params);
-  const {
-    "datasource-id": sourceId,
-    type: sourceType,
-    tables,
-    "tables.exclude": exclude,
-    "scan.startup.mode": startup,
-    "scan.incremental.snapshot.chunk.key-column": chunk,
-    ...sourceOptions
-  } = old.source;
-  const {
-    "datasource-id": sinkId,
-    type: sinkType,
-    "exclude.schema.changes": events,
-    ...sinkOptions
-  } = old.sink;
-  const {
-    "execution.runtime-mode": runtime,
-    "schema.change.behavior": behavior,
-    "flink-conf": settings,
-    parallelism,
-    "local-time-zone": zone,
-    ...extra
-  } = old.pipeline;
-  const scope = legacy.databaseScope(tables);
-  if (
-    Object.keys(old).some(
-      (k) => !["source", "sink", "pipeline", "route", "transform"].includes(k),
-    ) ||
-    (!scope && legacy.pipelineTableMappings(old).length !== old.route.length) ||
-    (scope && !legacy.pipelineDatabaseRoute(old)) ||
-    scope?.legacy ||
-    Object.keys(extra).length ||
-    old.route.some((rule) =>
-      Object.keys(rule).some((k) => !["source-table", "sink-table", "replace-symbol"].includes(k)),
-    ) ||
-    old.transform?.some((rule) =>
-      Object.keys(rule).some(
-        (k) => !["source-table", "projection", "primary-keys", "filter"].includes(k),
-      ),
-    )
-  )
-    throw new Error("旧版自定义规则仅支持只读查看");
-  const mode = legacy.isOfflineSourceDefinition(old) ? "OFFLINE" : "REALTIME";
-  return {
-    version: 2,
-    mode,
-    strategy: strategy(legacy.pipelineSteps(old)),
-    source: { type: sourceType, datasourceId: sourceId, options: sourceOptions },
-    sink: { type: sinkType, datasourceId: sinkId, options: sinkOptions },
-    schema: { behavior: behavior ?? "lenient", exclude: events ?? [] },
-    execution: {
-      parallelism: Number(parallelism ?? 1),
-      timeZone: zone as string | undefined,
-      settings: readEngineSettings(settings),
-    },
-    excludeTables: legacy.databaseExcludedTablePaths(old).map((path) => path.split(".").pop()!),
-    tables: legacy.pipelineTableMappings(old).map(({ source, target }) => ({
-      source,
-      target: target.table,
-      chunkKey: legacy.chunkKeyColumn(old, source),
-      projection: legacy.transformValue(old, source, "projection"),
-      filter: legacy.transformValue(old, source, "filter"),
-      "primary-keys": legacy.transformValue(old, source, "primary-keys"),
-    })),
-  };
-}
 export function createTaskRequest(
   name: string,
   remark: string,

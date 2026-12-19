@@ -3,7 +3,7 @@ package io.yak.ops.plugin.task.datasync.connector.source;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.TableNamespace;
-import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 import io.yak.ops.spi.enums.DbType;
 
 import java.util.Collections;
@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 public interface SourceProvider {
-    default String namespace(DataSourceParameters resource) {
-        return TableNamespace.resolve(resource);
+    default TableNamespace namespace(DataSourceParameters resource) {
+        return TableNamespace.resolve(resource, requiresSchema(resource.getType()));
     }
 
     DbType getDbType();
@@ -20,11 +20,17 @@ public interface SourceProvider {
 
     String getLabel();
 
-    SourceType getSourceType();
+    default Mode mode() { return Mode.REALTIME; }
 
-    default boolean supportsTableExclusions() { return getSourceType().isRealtime(); }
+    default boolean supportsChunkKey() { return false; }
 
-    default boolean supportsSchemaEvolution() { return getSourceType().isRealtime(); }
+    default String schemaPolicy() { return "none"; }
+
+    default boolean requiresSchema(DbType type) { return "required".equals(schemaPolicy()); }
+
+    default boolean supportsTableExclusions() { return mode() == Mode.REALTIME; }
+
+    default boolean supportsSchemaEvolution() { return mode() == Mode.REALTIME; }
 
     default boolean hasPersistentResources() { return false; }
 

@@ -58,7 +58,7 @@ prompts/
 | `list_data_source_tables` | `GET .../datasources/tables`（库下表 + primaryKeys） |
 | `list_data_source_columns` | `GET .../datasources/tableColumns`（字段、类型、主键） |
 
-新建/修改同步任务时，先用以上工具取得真实的 datasource-id、库、表和字段，再构造
+新建/修改同步任务时，先用以上工具取得真实的 datasourceId、库、表和字段，再构造
 `parameters`；不允许编造数据源 ID 或表名。
 
 | 读工具（自动执行） | REST 端点 |
@@ -245,5 +245,5 @@ SSE 事件类型：
 
 - 前端 assistant drawer 的对接接口由 HTTP 服务（`python -m yak_agent.server`）提供，CLI 为本地运维入口；
 - 工具调用审计以 JSONL 形式落盘（`logs/audit/`），可配置重定向；
-- 创建/修改任务需要完整的 pipeline `parameters` JSON——system prompt 引导模型从 `get_sync_task` 取模板修改并用 `preview_sync_task` 验证，避免凭空构造；
+- 创建/修改任务需要v2 同步需求 `parameters`（scope 和 intent） JSON——system prompt 引导模型从 `get_sync_task` 取模板修改并用 `preview_sync_task` 验证，避免凭空构造；
 - 验收（5 个只读 Golden 问题、冷启动稳定性、写操作全生命周期演练）在开发环境以真实模型与真实后端执行；验收脚本强依赖 LLM 与内网后端、运行会产生真实副作用与调用成本，因此**不随仓库分发**。

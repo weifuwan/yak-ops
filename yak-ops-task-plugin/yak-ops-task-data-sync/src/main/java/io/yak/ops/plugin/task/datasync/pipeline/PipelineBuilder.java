@@ -5,6 +5,7 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
+import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
@@ -38,6 +39,16 @@ public final class PipelineBuilder {
 
     private PipelineBuilder(ConnectorConfigurationBuilder connectorConfigurationBuilder) {
         this.connectorConfigurationBuilder = connectorConfigurationBuilder;
+    }
+
+    public ObjectNode build(SyncPlan plan) {
+        ObjectNode parameters = plan.request().toParameters();
+        PipelineValidator.rejectCredentials(parameters);
+        ObjectNode definition = new PlanRenderer().render(plan);
+        ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
+        runtimeConfigConfigurer.configure(pipeline.deepCopy(), executionMode(pipeline));
+        parameters.set("definition", definition);
+        return parameters;
     }
 
     public String preview(

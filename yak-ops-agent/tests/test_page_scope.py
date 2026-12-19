@@ -42,9 +42,11 @@ def _fake_execute(op, auth, values, project_code, **kwargs):
 def _preview_parameters(source_id: str = "1", sink_id: str = "2") -> str:
     return json.dumps(
         {
-            "definition": {
-                "source": {"datasource-id": source_id},
-                "sink": {"datasource-id": sink_id},
+            "scope": "SINGLE_TABLE",
+            "intent": {
+                "version": 2,
+                "source": {"datasourceId": source_id},
+                "sink": {"datasourceId": sink_id},
             }
         }
     )

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition;
 import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.enums.Status;
@@ -90,7 +91,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("order_sync");
         request.setParameters(JSONUtils.parseObject(
-                "{\"definition\":{\"source\":{\"type\":\"mysql\",\"datasource-id\":\"1\",\"tables\":\"src_db.orders\",\"scan.startup.mode\":\"initial\"},\"sink\":{\"type\":\"jdbc\",\"datasource-id\":\"2\",\"exclude.schema.changes\":[\"drop.column\"]},\"route\":[{\"source-table\":\"src_db.orders\",\"sink-table\":\"dst_db.orders\"}],\"pipeline\":{\"execution.runtime-mode\":\"STREAMING\"}}}"));
+                "{\"definition\":{\"source\":{\"type\":\"mysql\",\"datasource-id\":\"1\",\"tables\":\"src_db.orders\",\"scan.startup.mode\":\"initial\"},\"sink\":{\"type\":\"jdbc\",\"datasource-id\":\"2\",\"exclude.schema.changes\":[\"drop.column\"]},\"route\":[{\"source-table\":\"src_db.orders\",\"sink-table\":\"dst_db.orders\"}],\"pipeline\":{\"execution.runtime-mode\":\"STREAMING\"}}}", SyncDefinition.class));
         DataSource source = new DataSource();
         source.setType(DbType.MYSQL);
         when(dataSourceDao.queryByIdAndProjectCode(1, PROJECT_CODE)).thenReturn(source);
@@ -109,7 +110,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("order_sync");
         request.setParameters(JSONUtils.parseObject(
-                "{\"definition\":{\"source\":{\"type\":\"mysql\",\"datasource-id\":\"1\",\"tables\":\"src_db.orders\",\"scan.startup.mode\":\"initial\"},\"sink\":{\"type\":\"jdbc\",\"datasource-id\":\"2\",\"exclude.schema.changes\":[\"drop.column\"]},\"route\":[{\"source-table\":\"src_db.orders\",\"sink-table\":\"dst_db.orders\"}],\"pipeline\":{\"execution.runtime-mode\":\"STREAMING\"}}}"));
+                "{\"definition\":{\"source\":{\"type\":\"mysql\",\"datasource-id\":\"1\",\"tables\":\"src_db.orders\",\"scan.startup.mode\":\"initial\"},\"sink\":{\"type\":\"jdbc\",\"datasource-id\":\"2\",\"exclude.schema.changes\":[\"drop.column\"]},\"route\":[{\"source-table\":\"src_db.orders\",\"sink-table\":\"dst_db.orders\"}],\"pipeline\":{\"execution.runtime-mode\":\"STREAMING\"}}}", SyncDefinition.class));
         DataSource source = new DataSource();
         source.setType(DbType.MYSQL);
         DataSource sink = new DataSource();
@@ -129,7 +130,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("order_sync");
         request.setParameters(JSONUtils.parseObject(
-                "{\"definition\":{\"source\":{\"auth\":{\"token\":\"must-not-be-saved\"}}}}"));
+                "{\"definition\":{\"source\":{\"auth\":{\"token\":\"must-not-be-saved\"}}}}", SyncDefinition.class));
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> definitionService.createTask(new User(), PROJECT_CODE, request));
@@ -144,7 +145,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
     void rejectsTaskDefinitionWithoutPipelineDefinition() {
         DataSyncTaskRequest request = new DataSyncTaskRequest();
         request.setName("order_sync");
-        request.setParameters(JSONUtils.parseObject("{}"));
+        request.setParameters(JSONUtils.parseObject("{}", SyncDefinition.class));
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> definitionService.createTask(new User(), PROJECT_CODE, request));
@@ -368,7 +369,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         request.setName("changed_sync");
         request.setRemark("updated");
         request.setExpectedRevision(4);
-        request.setParameters(validParameters());
+        request.setParameters(JSONUtils.parseObject(JSONUtils.toJsonString(validParameters()), SyncDefinition.class));
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> definitionService.updateTask(testUser(), PROJECT_CODE, 99L, request));
@@ -385,7 +386,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         request.setName("changed_sync");
         request.setRemark("updated");
         request.setExpectedRevision(4);
-        request.setParameters(validParameters());
+        request.setParameters(JSONUtils.parseObject(JSONUtils.toJsonString(validParameters()), SyncDefinition.class));
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> definitionService.updateTask(testUser(), PROJECT_CODE, 99L, request));
@@ -402,7 +403,7 @@ class DataSyncDefinitionServiceImplTest extends AbstractDataSyncServiceTest {
         request.setName("order_sync");
         request.setRemark("original");
         request.setExpectedRevision(4);
-        request.setParameters(validParameters());
+        request.setParameters(JSONUtils.parseObject(JSONUtils.toJsonString(validParameters()), SyncDefinition.class));
 
         definitionService.updateTask(testUser(), PROJECT_CODE, 99L, request);
 

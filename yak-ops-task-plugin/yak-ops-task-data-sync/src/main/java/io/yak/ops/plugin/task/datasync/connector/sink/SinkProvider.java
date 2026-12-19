@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 public interface SinkProvider {
-    default String namespace(DataSourceParameters resource) {
-        return TableNamespace.resolve(resource);
+    default TableNamespace namespace(DataSourceParameters resource) {
+        return TableNamespace.resolve(resource, supportsSchemaPath(resource.getType()));
     }
 
     DbType getDbType();

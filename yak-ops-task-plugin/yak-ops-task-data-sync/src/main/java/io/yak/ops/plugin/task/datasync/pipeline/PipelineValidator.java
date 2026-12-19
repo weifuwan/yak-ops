@@ -3,7 +3,7 @@ package io.yak.ops.plugin.task.datasync.pipeline;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
-import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -68,7 +68,6 @@ public final class PipelineValidator {
     }
 
     private void validateDefinition(JsonNode definition, String scope, SourceProvider provider) {
-        SourceType profile = provider.getSourceType();
         JsonNode source = definition.path("source");
         JsonNode sink = definition.path("sink");
         JsonNode pipeline = definition.path("pipeline");
@@ -78,8 +77,8 @@ public final class PipelineValidator {
 
         datasourceId(source);
         datasourceId(sink);
-        boolean jdbcSource = profile.isJdbc();
-        boolean schemaSource = profile == SourceType.SCHEMA_CDC;
+        boolean jdbcSource = provider.mode() == Mode.OFFLINE;
+        boolean schemaSource = "required".equals(provider.schemaPolicy());
         boolean schemaSink = ConnectorRegistry.installed().sinkProfile(text(sink, "type")).supportsSchemaPath();
         JsonNode runtimeModeNode = pipeline.path("execution.runtime-mode");
         String runtimeMode = (runtimeModeNode.isMissingNode()
@@ -135,7 +134,7 @@ public final class PipelineValidator {
             String schema = schemaSource ? fixedPostgresSchema(sourceTables.get(0)) : null;
             if (excludedTables.stream().anyMatch(value ->
                             value.isEmpty()
-                                    || !isSourceTablePath(value, profile)
+                                    || !isSourceTablePath(value, provider)
                                     || !database.equals(sourceDatabase(value))
                                     || (schema != null && !value.startsWith(database + "." + schema + ".")))
                     || new LinkedHashSet<>(excludedTables).size() != excludedTables.size()) {
@@ -150,7 +149,7 @@ public final class PipelineValidator {
         }
         if (!databaseScope
                 && (sourceTables.isEmpty()
-                        || sourceTables.stream().anyMatch(value -> !isSourceTablePath(value, profile))
+                        || sourceTables.stream().anyMatch(value -> !isSourceTablePath(value, provider))
                         || new LinkedHashSet<>(sourceTables).size() != sourceTables.size())) {
             throw new IllegalArgumentException(
                     "source.tables: expected unique database.table or database.schema.table values "
@@ -195,7 +194,7 @@ public final class PipelineValidator {
                 object(route, "route[" + index + "]");
                 String routeSource = text(route, "source-table");
                 String routeTarget = text(route, "sink-table");
-                if (!isSourceTablePath(routeSource, profile)
+                if (!isSourceTablePath(routeSource, provider)
                         || !sourceTableSet.contains(routeSource)
                         || !routedSources.add(routeSource)) {
                     throw new IllegalArgumentException(
@@ -254,7 +253,7 @@ public final class PipelineValidator {
 
         JsonNode chunkKeyColumn =
                 source.path("scan.incremental.snapshot.chunk.key-column");
-        if (!profile.supportsChunkKey() && !chunkKeyColumn.isMissingNode()) {
+        if (!provider.supportsChunkKey() && !chunkKeyColumn.isMissingNode()) {
             throw new IllegalArgumentException(
                     "source.scan.incremental.snapshot.chunk.key-column is not supported by this source");
         }
@@ -358,11 +357,11 @@ public final class PipelineValidator {
         return separator < 0 ? tablePath : tablePath.substring(0, separator);
     }
 
-    private static boolean isSourceTablePath(String value, SourceType profile) {
-        if (profile == SourceType.SCHEMA_CDC) {
+    private static boolean isSourceTablePath(String value, SourceProvider provider) {
+        if ("required".equals(provider.schemaPolicy())) {
             return isThreePartTablePath(value);
         }
-        if (profile.isJdbc()) {
+        if (provider.mode() == Mode.OFFLINE) {
             return isTwoPartTablePath(value) || isThreePartTablePath(value);
         }
         return isTwoPartTablePath(value);

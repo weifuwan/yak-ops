@@ -4,7 +4,7 @@
 
 ## 规则
 
-1. 新建或修改任务前，先加载技能 `data-sync-create`，按其中的 `definition` 骨架构造参数；项目内没有现成任务可复制时也使用该骨架，禁止猜字段层级。
+1. 新建或修改任务前，先加载技能 `data-sync-create`，按其中的 `scope + intent(version=2)` 骨架构造参数；项目内没有现成任务可复制时也使用该骨架，禁止猜字段层级。
 2. 创建/修改前必须先用 `preview_sync_task` 校验，把渲染结果摘要给用户看；预览不通过不要提交。
 3. 数据源 id、database、表名和字段必须来自数据源目录工具（`list_data_sources` / `get_data_source` / `list_data_source_tables` / `list_data_source_columns`），禁止编造。
 4. 新建任务默认离线（OFFLINE），需要发布（`publish_sync_task`）后才可被执行。

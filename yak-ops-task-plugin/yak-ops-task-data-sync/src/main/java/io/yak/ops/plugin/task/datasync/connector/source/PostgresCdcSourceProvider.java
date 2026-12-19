@@ -6,7 +6,6 @@ import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
-import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
@@ -54,9 +53,7 @@ public final class PostgresCdcSourceProvider implements SourceProvider {
     }
 
     @Override
-    public SourceType getSourceType() {
-        return SourceType.SCHEMA_CDC;
-    }
+    public String schemaPolicy() { return "required"; }
 
     @Override
     public String getConnectorType() {

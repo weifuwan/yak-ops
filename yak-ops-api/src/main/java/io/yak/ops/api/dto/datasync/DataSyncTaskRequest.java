@@ -1,6 +1,6 @@
 package io.yak.ops.api.dto.datasync;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition;
 
 import lombok.Data;
 
@@ -10,5 +10,5 @@ public class DataSyncTaskRequest {
     private String name;
     private String remark;
     private Integer expectedRevision;
-    private JsonNode parameters;
+    private SyncDefinition parameters;
 }
