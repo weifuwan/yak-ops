@@ -394,6 +394,18 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         return view;
     }
 
+    private static JsonNode preserveAlertOptions(JsonNode source, String existingTaskParams) {
+        JsonNode previous = JSONUtils.parseObject(existingTaskParams);
+        ObjectNode result = source.deepCopy();
+        if (previous.has("warningType")) {
+            result.set("warningType", previous.get("warningType"));
+        }
+        if (previous.has("warningGroupId")) {
+            result.set("warningGroupId", previous.get("warningGroupId"));
+        }
+        return result;
+    }
+
     private static JsonNode applyAlertOptions(JsonNode source, DataSyncTaskRequest request) {
         if (request.getWarningType() == null) {
             return source;
@@ -515,6 +527,9 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             parameters = validateRequest(request, projectCode);
         }
         parameters = applyAlertOptions(parameters, request);
+        if (request.getWarningType() == null) {
+            parameters = preserveAlertOptions(parameters, original.getTaskParams());
+        }
         TaskDefinitionLog updated = newTask(taskCode, user, projectCode, request, parameters);
         updated.setVersion(original.getVersion());
         if (Objects.equals(original.getName(), updated.getName())
