@@ -254,8 +254,8 @@ export function StageProgress({
     );
   }
   if (stage.status === "WAITING" ||
-      (stage.status === "RUNNING" && (stage.step === "INCREMENTAL" ||
-        (stage.progressUnit === "TABLES" && stage.progressPercent == null)))) {
+      (stage.status === "RUNNING" &&
+        stage.progressUnit === "TABLES" && stage.progressPercent == null)) {
     const text = stage.status === "WAITING" ? "等待中" : stage.step === "INCREMENTAL" ? "同步中" : "统计中";
     return (
       <div className="sync-execution-progress" data-mode="idle" role="status" aria-label={label}>
