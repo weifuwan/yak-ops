@@ -325,14 +325,26 @@ public class AlertDao {
      */
     public List<AlertPluginInstance> listInstanceByAlertGroupId(int alertGroupId) {
         String alertInstanceIdsParam = alertGroupMapper.queryAlertGroupInstanceIdsById(alertGroupId);
-        if (!Strings.isNullOrEmpty(alertInstanceIdsParam)) {
-            String[] idsArray = alertInstanceIdsParam.split(",");
-            List<Integer> ids = Arrays.stream(idsArray)
-                    .map(s -> Integer.parseInt(s.trim()))
-                    .collect(Collectors.toList());
-            return alertPluginInstanceMapper.queryByIds(ids);
+        if (Strings.isNullOrEmpty(alertInstanceIdsParam)) {
+            return new ArrayList<>();
         }
-        return null;
+
+        List<Integer> ids = new ArrayList<>();
+        for (String value : alertInstanceIdsParam.split(",")) {
+            String normalized = value.trim();
+            if (!NumberUtils.isDigits(normalized)) {
+                log.warn("Ignore invalid alert channel id '{}' in alert group {}", normalized, alertGroupId);
+                continue;
+            }
+            int id = NumberUtils.toInt(normalized, 0);
+            if (id > 0 && !ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        if (ids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return alertPluginInstanceMapper.queryByIds(ids);
     }
 
     public void deleteByWorkflowInstanceId(Integer workflowInstanceId) {
