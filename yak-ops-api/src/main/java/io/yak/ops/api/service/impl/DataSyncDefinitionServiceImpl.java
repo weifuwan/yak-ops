@@ -534,7 +534,11 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             }
             return getTask(user, projectCode, taskCode);
         }
-        TaskDefinition original = requireTask(projectCode, taskCode);
+        TaskDefinition original = taskDefinitionDao.queryByCodeForUpdate(taskCode);
+        if (original == null || original.getProjectCode() != projectCode
+                || !TASK_TYPE.equals(original.getTaskType()) || original.getFlag() == Flag.NO) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+        }
         if (workflow.getReleaseState() == ReleaseState.ONLINE) {
             throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getCode());
         }
