@@ -166,6 +166,23 @@ export const getDataSyncTask = async (
     }),
   );
 
+export const updateDataSyncTaskAlert = async (
+  task: DataSyncTaskRecord,
+  alert: import("@/service/workflow/execution").WorkflowAlertOptions,
+): Promise<DataSyncTaskRecord> =>
+  toSyncTaskRecord(
+    await HttpUtils.putData<TaskDefinitionRecord>(
+      url("/tasks/" + encodeURIComponent(task.id)),
+      {
+        name: task.name,
+        remark: task.remark ?? "",
+        expectedRevision: task.revision,
+        warningType: alert.warningType,
+        warningGroupId: alert.warningType === "NONE" ? undefined : alert.warningGroupId,
+      },
+    ),
+  );
+
 export const deleteDataSyncTask = async (id: string) => {
   await HttpUtils.deleteData<void>(url("/tasks/" + encodeURIComponent(id)));
 };
