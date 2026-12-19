@@ -377,8 +377,16 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         if (scope != null && !parameters.has("intent")) {
             try {
                 DataSources resources = resolveDataSources(view.getName(), parameters, projectCode);
-                view.setParameters(LegacySyncDefinition.upgrade(parameters, SyncDefinition.Scope.valueOf(scope.name()),
-                        connectorRegistry, resources.source, resources.sink));
+                JsonNode upgraded = LegacySyncDefinition.upgrade(parameters, SyncDefinition.Scope.valueOf(scope.name()),
+                        connectorRegistry, resources.source, resources.sink);
+                ObjectNode merged = upgraded.deepCopy();
+                if (parameters.has("warningType")) {
+                    merged.set("warningType", parameters.get("warningType"));
+                }
+                if (parameters.has("warningGroupId")) {
+                    merged.set("warningGroupId", parameters.get("warningGroupId"));
+                }
+                view.setParameters(merged);
             } catch (IllegalArgumentException | ServiceException unavailable) {
                 log.debug("Legacy DATA_SYNC task {} remains read-only", taskCode);
             }
