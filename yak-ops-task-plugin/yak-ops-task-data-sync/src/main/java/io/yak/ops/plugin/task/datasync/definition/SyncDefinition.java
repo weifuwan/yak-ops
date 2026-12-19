@@ -3,6 +3,7 @@ package io.yak.ops.plugin.task.datasync.definition;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,7 +19,9 @@ public final class SyncDefinition {
     private final Intent intent;
     private final JsonNode definition;
 
-    public SyncDefinition(Scope scope, Intent intent, JsonNode definition) {
+    @JsonCreator
+    public SyncDefinition(@JsonProperty("scope") Scope scope, @JsonProperty("intent") Intent intent,
+                          @JsonProperty("definition") JsonNode definition) {
         this.scope = scope;
         this.intent = intent;
         this.definition = definition;
@@ -50,8 +53,12 @@ public final class SyncDefinition {
         private final SchemaPolicy schema;
         private final Execution execution;
 
-        public Intent(Integer version, Mode mode, Strategy strategy, Endpoint source, Endpoint sink,
-                      List<Table> tables, List<String> excludeTables, SchemaPolicy schema, Execution execution) {
+        @JsonCreator
+    public Intent(@JsonProperty("version") Integer version, @JsonProperty("mode") Mode mode,
+                      @JsonProperty("strategy") Strategy strategy, @JsonProperty("source") Endpoint source,
+                      @JsonProperty("sink") Endpoint sink, @JsonProperty("tables") List<Table> tables,
+                      @JsonProperty("excludeTables") List<String> excludeTables,
+                      @JsonProperty("schema") SchemaPolicy schema, @JsonProperty("execution") Execution execution) {
             this.version = version; this.mode = mode; this.strategy = strategy; this.source = source;
             this.sink = sink; this.tables = tables; this.excludeTables = excludeTables;
             this.schema = schema; this.execution = execution;
@@ -80,7 +87,9 @@ public final class SyncDefinition {
         private final String type;
         private final String datasourceId;
         private final Map<String, JsonNode> options;
-        public Endpoint(String type, String datasourceId, Map<String, JsonNode> options) {
+        @JsonCreator
+        public Endpoint(@JsonProperty("type") String type, @JsonProperty("datasourceId") String datasourceId,
+                        @JsonProperty("options") Map<String, JsonNode> options) {
             this.type = type; this.datasourceId = datasourceId; this.options = options;
         }
         public String type() { return type; }
@@ -101,8 +110,11 @@ public final class SyncDefinition {
         private final String filter;
         @JsonProperty("primary-keys")
         private final String primaryKeys;
-        public Table(TableRef source, String target, String chunkKey, List<Column> columns,
-                     String projection, String filter, String primaryKeys) {
+        @JsonCreator
+        public Table(@JsonProperty("source") TableRef source, @JsonProperty("target") String target,
+                     @JsonProperty("chunkKey") String chunkKey, @JsonProperty("columns") List<Column> columns,
+                     @JsonProperty("projection") String projection, @JsonProperty("filter") String filter,
+                     @JsonProperty("primary-keys") String primaryKeys) {
             this.source = source; this.target = target; this.chunkKey = chunkKey; this.columns = columns;
             this.projection = projection; this.filter = filter; this.primaryKeys = primaryKeys;
         }
@@ -127,7 +139,9 @@ public final class SyncDefinition {
         private final String database;
         private final String schema;
         private final String table;
-        public TableRef(String database, String schema, String table) {
+        @JsonCreator
+        public TableRef(@JsonProperty("database") String database, @JsonProperty("schema") String schema,
+                        @JsonProperty("table") String table) {
             this.database = database; this.schema = schema; this.table = table;
         }
         public String database() { return database; }
@@ -141,7 +155,8 @@ public final class SyncDefinition {
     public static final class Column {
         private final String source;
         private final String target;
-        public Column(String source, String target) { this.source = source; this.target = target; }
+        @JsonCreator
+        public Column(@JsonProperty("source") String source, @JsonProperty("target") String target) { this.source = source; this.target = target; }
         public String source() { return source; }
         public String target() { return target; }
         public String getSource() { return source; }
@@ -152,7 +167,8 @@ public final class SyncDefinition {
     public static final class SchemaPolicy {
         private final String behavior;
         private final List<String> exclude;
-        public SchemaPolicy(String behavior, List<String> exclude) { this.behavior = behavior; this.exclude = exclude; }
+        @JsonCreator
+        public SchemaPolicy(@JsonProperty("behavior") String behavior, @JsonProperty("exclude") List<String> exclude) { this.behavior = behavior; this.exclude = exclude; }
         public String behavior() { return behavior; }
         public List<String> exclude() { return exclude; }
         public String getBehavior() { return behavior; }
@@ -164,7 +180,9 @@ public final class SyncDefinition {
         private final Integer parallelism;
         private final String timeZone;
         private final Settings settings;
-        public Execution(Integer parallelism, String timeZone, Settings settings) {
+        @JsonCreator
+        public Execution(@JsonProperty("parallelism") Integer parallelism, @JsonProperty("timeZone") String timeZone,
+                          @JsonProperty("settings") Settings settings) {
             this.parallelism = parallelism; this.timeZone = timeZone; this.settings = settings;
         }
         public Integer parallelism() { return parallelism; }
@@ -182,8 +200,12 @@ public final class SyncDefinition {
         private final String checkpointDirectory;
         private final Integer restartAttempts;
         private final String restartDelay;
-        public Settings(String checkpointInterval, Integer retainedCheckpoints, String checkpointDirectory,
-                        Integer restartAttempts, String restartDelay) {
+        @JsonCreator
+        public Settings(@JsonProperty("checkpointInterval") String checkpointInterval,
+                        @JsonProperty("retainedCheckpoints") Integer retainedCheckpoints,
+                        @JsonProperty("checkpointDirectory") String checkpointDirectory,
+                        @JsonProperty("restartAttempts") Integer restartAttempts,
+                        @JsonProperty("restartDelay") String restartDelay) {
             this.checkpointInterval = checkpointInterval; this.retainedCheckpoints = retainedCheckpoints;
             this.checkpointDirectory = checkpointDirectory; this.restartAttempts = restartAttempts;
             this.restartDelay = restartDelay;
