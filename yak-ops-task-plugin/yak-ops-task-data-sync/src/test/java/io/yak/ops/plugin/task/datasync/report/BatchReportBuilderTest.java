@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import io.yak.ops.common.enums.DataSyncReportType;
 import io.yak.ops.extract.master.transportor.DataSyncBatchReport;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionHandle;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
@@ -96,7 +97,7 @@ class BatchReportBuilderTest {
         assertDoesNotThrow(() -> reporter.publish(
                 handle,
                 1L,
-                "SNAPSHOT",
+                DataSyncReportType.SNAPSHOT,
                 ExecutionMode.BATCH,
                 ExecutionState.RUNNING,
                 snapshot,

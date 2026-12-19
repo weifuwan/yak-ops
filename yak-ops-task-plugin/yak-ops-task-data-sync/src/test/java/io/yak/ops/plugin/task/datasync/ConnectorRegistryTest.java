@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorProvider.Direction;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.connector.sink.JdbcSinkProvider;
 import io.yak.ops.spi.enums.DbType;
@@ -24,6 +25,16 @@ import org.junit.jupiter.api.Test;
 class ConnectorRegistryTest {
     private final ConnectorRegistry registry = new ConnectorRegistry();
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void resolvesSourceAndSinkIndependentlyForTheSameConnector() {
+        assertEquals(registry.source(DbType.MYSQL, "jdbc"),
+                registry.provider(Direction.SOURCE, DbType.MYSQL, "jdbc"));
+        assertEquals(registry.sink(DbType.MYSQL, "jdbc"),
+                registry.provider(Direction.SINK, DbType.MYSQL, "jdbc"));
+        assertTrue(registry.schemaTypes("jdbc", Direction.SOURCE).contains(DbType.POSTGRESQL.name()));
+        assertFalse(registry.schemaTypes("jdbc", Direction.SOURCE).contains(DbType.MYSQL.name()));
+    }
 
     @Test
     void exposesConnectorSpecificSchemasAndCustomPrefixes() {

@@ -6,11 +6,11 @@ import io.yak.ops.dao.model.DataSyncOverviewTaskRow;
 import io.yak.ops.dao.model.DataSyncTaskPageRow;
 import io.yak.ops.dao.model.DataSyncTaskWorkflowRow;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
 
 /**
  * Task Instance DAO
@@ -50,6 +50,10 @@ public interface TaskDefinitionDao extends IDao<TaskDefinition> {
 
     /** Locks the task definition to serialize actions across different historical instances. */
     TaskDefinition queryByCodeForUpdate(long taskCode);
+
+    List<DataSyncOverviewTaskRow> queryDataSyncScopeCandidates(
+            long projectCode, String taskType, String keyword, Long taskCode,
+            Integer releaseState, TaskExecuteType taskExecuteType);
 
     IPage<DataSyncTaskPageRow> queryDataSyncPage(IPage<DataSyncTaskPageRow> page, long projectCode,
                                              String taskType, String keyword, Long taskCode,

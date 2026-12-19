@@ -1,4 +1,4 @@
-import type { DataSyncType } from "../types";
+import type { DataSyncSourceMode } from "../types";
 
 interface Connector {
   type: string;
@@ -9,7 +9,7 @@ interface Connector {
 
 export interface SourceConnector extends Connector {
   label: string;
-  mode: DataSyncType;
+  mode: DataSyncSourceMode;
   schema: "required" | "optional" | "none";
   chunkKeyColumn: boolean;
   schemaEvolution: boolean;

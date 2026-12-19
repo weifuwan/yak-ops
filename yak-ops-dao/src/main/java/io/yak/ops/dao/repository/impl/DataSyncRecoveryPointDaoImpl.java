@@ -1,15 +1,18 @@
 package io.yak.ops.dao.repository.impl;
 
+import io.yak.ops.common.enums.DataSyncRecoveryState;
+import io.yak.ops.common.enums.DataSyncRecoveryType;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
 import io.yak.ops.dao.mapper.DataSyncRecoveryPointMapper;
 import io.yak.ops.dao.repository.BaseDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 
+import org.apache.commons.collections4.CollectionUtils;
+
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -48,7 +51,7 @@ public class DataSyncRecoveryPointDaoImpl
         return mybatisMapper.selectOne(
                 new QueryWrapper<DataSyncRecoveryPoint>()
                         .eq("task_instance_id", taskInstanceId)
-                        .eq("state", "CREATING")
+                        .eq("state", DataSyncRecoveryState.CREATING.name())
                         .orderByDesc("created_at")
                         .last("LIMIT 1"));
     }
@@ -58,7 +61,7 @@ public class DataSyncRecoveryPointDaoImpl
         return mybatisMapper.selectOne(
                 new QueryWrapper<DataSyncRecoveryPoint>()
                         .eq("task_instance_id", taskInstanceId)
-                        .eq("state", "AVAILABLE")
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())
                         .isNotNull("restore_path")
                         .ne("restore_path", "")
                         .orderByDesc("completed_at")
@@ -91,14 +94,14 @@ public class DataSyncRecoveryPointDaoImpl
                 new QueryWrapper<DataSyncRecoveryPoint>()
                         .eq("task_instance_id", point.getTaskInstanceId())
                         .eq("execution_id", point.getExecutionId())
-                        .eq("recovery_type", "CHECKPOINT")
-                        .eq("state", "AVAILABLE")
+                        .eq("recovery_type", DataSyncRecoveryType.CHECKPOINT.name())
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())
                         .orderByDesc("completed_at")
                         .last("LIMIT 3"));
         if (retained.size() >= 3 && !isNewerCheckpoint(point, retained.get(retained.size() - 1))) {
             return false;
         }
-        point.setState("AVAILABLE");
+        point.setState(DataSyncRecoveryState.AVAILABLE.name());
         try {
             if (mybatisMapper.insert(point) <= 0) {
                 return false;
@@ -111,8 +114,8 @@ public class DataSyncRecoveryPointDaoImpl
                 new QueryWrapper<DataSyncRecoveryPoint>()
                         .eq("task_instance_id", point.getTaskInstanceId())
                         .eq("execution_id", point.getExecutionId())
-                        .eq("recovery_type", "CHECKPOINT")
-                        .eq("state", "AVAILABLE")
+                        .eq("recovery_type", DataSyncRecoveryType.CHECKPOINT.name())
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())
                         .orderByDesc("completed_at"));
         for (int index = 3; index < afterInsert.size(); index++) {
             mybatisMapper.deleteById(afterInsert.get(index).getId());
@@ -150,7 +153,7 @@ public class DataSyncRecoveryPointDaoImpl
             long id, String restorePath, Date completedAt,
             String executionId, String jobId, String runtimeMode) {
         DataSyncRecoveryPoint update = new DataSyncRecoveryPoint();
-        update.setState("AVAILABLE");
+        update.setState(DataSyncRecoveryState.AVAILABLE.name());
         update.setRestorePath(restorePath);
         update.setCompletedAt(completedAt);
         update.setExecutionId(executionId);
@@ -160,39 +163,39 @@ public class DataSyncRecoveryPointDaoImpl
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("id", id)
-                        .eq("state", "CREATING")) > 0;
+                        .eq("state", DataSyncRecoveryState.CREATING.name())) > 0;
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public boolean markFailed(long id) {
         DataSyncRecoveryPoint update = new DataSyncRecoveryPoint();
-        update.setState("FAILED");
+        update.setState(DataSyncRecoveryState.FAILED.name());
         return mybatisMapper.update(
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("id", id)
-                        .eq("state", "CREATING")) > 0;
+                        .eq("state", DataSyncRecoveryState.CREATING.name())) > 0;
     }
 
     @Override
     public boolean markUsed(long id, int workflowInstanceId) {
         DataSyncRecoveryPoint update = new DataSyncRecoveryPoint();
-        update.setState("USED");
+        update.setState(DataSyncRecoveryState.USED.name());
         update.setUsedByWorkflowInstanceId(workflowInstanceId);
         update.setUsedAt(new Date());
         return mybatisMapper.update(
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("id", id)
-                        .eq("state", "AVAILABLE")) > 0;
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())) > 0;
     }
 
     @Override
     public boolean markUsedByInstance(String recoveryPointId, int instanceId, int workflowInstanceId) {
         QueryWrapper<DataSyncRecoveryPoint> alreadyLinked = new QueryWrapper<DataSyncRecoveryPoint>()
                 .eq("recovery_point_id", recoveryPointId)
-                .eq("state", "USED")
+                .eq("state", DataSyncRecoveryState.USED.name())
                 .eq("used_by_workflow_instance_id", workflowInstanceId)
                 .eq("used_by_instance_id", instanceId);
         if (mybatisMapper.selectCount(alreadyLinked) > 0) {
@@ -205,7 +208,7 @@ public class DataSyncRecoveryPointDaoImpl
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("recovery_point_id", recoveryPointId)
-                        .eq("state", "USED")
+                        .eq("state", DataSyncRecoveryState.USED.name())
                         .eq("used_by_workflow_instance_id", workflowInstanceId)
                         .isNull("used_by_instance_id")) > 0;
     }
@@ -213,22 +216,22 @@ public class DataSyncRecoveryPointDaoImpl
     @Override
     public boolean markSuperseded(long id) {
         DataSyncRecoveryPoint update = new DataSyncRecoveryPoint();
-        update.setState("SUPERSEDED");
+        update.setState(DataSyncRecoveryState.SUPERSEDED.name());
         return mybatisMapper.update(
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("id", id)
-                        .eq("state", "AVAILABLE")) > 0;
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())) > 0;
     }
 
     @Override
     public boolean markAllAvailableSuperseded(int taskInstanceId) {
         DataSyncRecoveryPoint update = new DataSyncRecoveryPoint();
-        update.setState("SUPERSEDED");
+        update.setState(DataSyncRecoveryState.SUPERSEDED.name());
         return mybatisMapper.update(
                 update,
                 new UpdateWrapper<DataSyncRecoveryPoint>()
                         .eq("task_instance_id", taskInstanceId)
-                        .eq("state", "AVAILABLE")) > 0;
+                        .eq("state", DataSyncRecoveryState.AVAILABLE.name())) > 0;
     }
 }

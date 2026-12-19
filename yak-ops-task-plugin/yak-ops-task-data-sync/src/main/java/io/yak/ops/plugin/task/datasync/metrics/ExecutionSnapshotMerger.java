@@ -1,5 +1,7 @@
 package io.yak.ops.plugin.task.datasync.metrics;
 
+import io.yak.ops.common.enums.DataSyncMetricsState;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +50,7 @@ public final class ExecutionSnapshotMerger {
                         current.getSchemaPreparedTables(), previous.getSchemaPreparedTables()))
                 .tableSplits(mergeTableSplits(current.getTableSplits(), previous.getTableSplits()))
                 .tables(mergeTableMetrics(current.getTables(), previous.getTables(), counter))
-                .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
+                .metricsState(completeCurrentSample ? current.getMetricsState() : DataSyncMetricsState.PARTIAL.name())
                 .build();
     }
 
@@ -69,7 +71,7 @@ public final class ExecutionSnapshotMerger {
             }
         }
         for (TableMetrics previousTable : previousByTable.values()) {
-            merged.add(copyTableMetric(previousTable, "PARTIAL"));
+            merged.add(copyTableMetric(previousTable, DataSyncMetricsState.PARTIAL.name()));
         }
         return merged;
     }
@@ -83,7 +85,7 @@ public final class ExecutionSnapshotMerger {
                         ? current.getSourceTable() : previous.getSourceTable())
                 .sinkTable(current.getSinkTable() != null
                         ? current.getSinkTable() : previous.getSinkTable())
-                .metricsState(completeCurrentSample ? current.getMetricsState() : "PARTIAL")
+                .metricsState(completeCurrentSample ? current.getMetricsState() : DataSyncMetricsState.PARTIAL.name())
                 .readRecords(counter.apply(current.getReadRecords(), previous.getReadRecords()))
                 .snapshotRecords(counter.apply(current.getSnapshotRecords(), previous.getSnapshotRecords()))
                 .incrementalRecords(counter.apply(current.getIncrementalRecords(), previous.getIncrementalRecords()))

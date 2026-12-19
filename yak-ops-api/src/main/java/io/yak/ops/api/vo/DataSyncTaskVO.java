@@ -1,5 +1,6 @@
 package io.yak.ops.api.vo;
 
+import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.common.enums.ReleaseState;
 
 import java.util.Date;
@@ -17,6 +18,7 @@ public class DataSyncTaskVO {
     private String workflowCode;
     private String name;
     private String taskType;
+    private DataSyncType syncType;
     private ReleaseState status;
     private int definitionVersion;
     private int revision;

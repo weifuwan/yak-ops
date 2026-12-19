@@ -1,8 +1,5 @@
 package io.yak.ops.plugin.task.datasync;
 
-import io.yak.ops.plugin.task.datasync.pipeline.SyncCompiler;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,6 +13,8 @@ import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.api.parameters.resource.ResourceParametersHelper;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.pipeline.SyncCompiler;
 import io.yak.ops.spi.enums.DbType;
 
 import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
@@ -64,6 +63,17 @@ class DataSyncPipelineBuilderTest {
                 .path("execution.checkpointing.dir").asText().startsWith("file:"));
         assertEquals("drop.column", pipeline.path("sink").path("exclude.schema.changes").get(0).asText());
         assertFalse(yaml.contains("datasource-id"));
+    }
+
+    @Test
+    void normalizesRuntimeModeForFlinkWithoutChangingTheStoredSnapshot() throws Exception {
+        DataSyncParameters parameters = DataSyncParametersTest.valid();
+        com.fasterxml.jackson.databind.node.ObjectNode pipeline =
+                (com.fasterxml.jackson.databind.node.ObjectNode) parameters.getDefinition().path("pipeline");
+        pipeline.put("execution.runtime-mode", " streaming ");
+        JsonNode runtime = YAML.readTree(new SyncCompiler().runtime(context(), parameters));
+        assertEquals("STREAMING", runtime.path("pipeline").path("execution.runtime-mode").asText());
+        assertEquals(" streaming ", pipeline.path("execution.runtime-mode").asText());
     }
 
     @Test
@@ -116,7 +126,7 @@ class DataSyncPipelineBuilderTest {
         assertEquals("cdc_reader", pipeline.path("source").path("username").asText());
         assertEquals("secret_source", pipeline.path("source").path("password").asText());
         assertEquals("pgoutput", pipeline.path("source").path("decoding.plugin.name").asText());
-        assertEquals("yak_ops_9001", pipeline.path("source").path("slot.name").asText());
+        assertEquals("yak_ops_9001_n3aaj8", pipeline.path("source").path("slot.name").asText());
         assertEquals("true", pipeline.path("source").path("table-id.include-database").asText());
         assertEquals("src_db.public.orders", pipeline.path("source").path("tables").asText());
     }

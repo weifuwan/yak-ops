@@ -1,6 +1,7 @@
 package io.yak.ops.plugin.task.datasync.connector;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorProvider.Direction;
 import io.yak.ops.plugin.task.datasync.connector.sink.SinkProvider;
 import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.spi.enums.DbType;
@@ -30,7 +31,7 @@ public final class ConnectorRegistry {
         ServiceLoader.load(SourceProvider.class).forEach(provider -> {
             SourceProvider profile = sourceProfiles.putIfAbsent(provider.getConnectorType(), provider);
             if (profile != null && (profile.mode() != provider.mode()
-                    || !profile.schemaPolicy().equals(provider.schemaPolicy())
+                    || profile.schemaPolicy() != provider.schemaPolicy()
                     || profile.supportsChunkKey() != provider.supportsChunkKey()
                     || profile.supportsTableExclusions() != provider.supportsTableExclusions()
                     || profile.supportsSchemaEvolution() != provider.supportsSchemaEvolution()
@@ -127,9 +128,20 @@ public final class ConnectorRegistry {
         return profile;
     }
 
-    public List<String> schemaTypes(String connector, boolean source) {
+    public ConnectorProvider provider(Direction direction, DbType type, String connector) {
+        switch (direction) {
+            case SOURCE:
+                return source(type, connector);
+            case SINK:
+                return sink(type, connector);
+            default:
+                throw new IllegalArgumentException("Unsupported direction " + direction);
+        }
+    }
+
+    public List<String> schemaTypes(String connector, Direction direction) {
         return Arrays.stream(DbType.values()).filter(type -> {
-            if (source) {
+            if (direction == Direction.SOURCE) {
                 return sources.values().stream().anyMatch(p -> p.supports(type, connector) && p.requiresSchema(type));
             }
             return sinks.values().stream().anyMatch(p -> p.supports(type, connector) && p.supportsSchemaPath(type));

@@ -95,6 +95,12 @@ export type SyncConnectorOptions = {
   customOptionPrefixes: Array<string>;
 };
 
+export type SyncExecutionType = "OFFLINE" | "REALTIME";
+
+export type SyncWarningType = "NONE" | "SUCCESS" | "FAILURE" | "ALL";
+
+export type SyncInstanceAction = "STOP" | "RESUME" | "RECOVER_FAILURE" | "RERUN";
+
 export const SCHEMA_CHANGE_BEHAVIORS: readonly SyncSchemaBehavior[] = ["ignore", "lenient", "try_evolve", "evolve", "exception"];
 
 export const SCHEMA_CHANGE_EVENTS: readonly SyncSchemaEvent[] = ["create.table", "add.column", "alter.column.type", "rename.column", "drop.column", "truncate.table", "drop.table", "alter.table.comment"];

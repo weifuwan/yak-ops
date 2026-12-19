@@ -1,6 +1,8 @@
 package io.yak.ops.plugin.task.datasync.pipeline;
 
+import org.apache.flink.cdc.common.event.SchemaChangeEventType;
 import org.apache.flink.cdc.common.pipeline.PipelineOptions;
+import org.apache.flink.cdc.common.pipeline.SchemaChangeBehavior;
 
 import java.util.List;
 import java.util.Map;
@@ -14,8 +16,10 @@ public final class SyncDefaults {
     public static final int MAX_RESTART_ATTEMPTS = 100;
     public static final String RESTART_DELAY = "10s";
     public static final String CHECKPOINT_INTERVAL = "30s";
-    public static final String SCHEMA_BEHAVIOR = "evolve";
-    public static final List<String> EXCLUDED_EVENTS = List.of("drop.column", "truncate.table", "drop.table");
+    public static final String SCHEMA_BEHAVIOR = SchemaChangeBehavior.EVOLVE.name().toLowerCase(java.util.Locale.ROOT);
+    public static final List<String> EXCLUDED_EVENTS = List.of(
+            SchemaChangeEventType.DROP_COLUMN.getTag(), SchemaChangeEventType.TRUNCATE_TABLE.getTag(),
+            SchemaChangeEventType.DROP_TABLE.getTag());
 
     private SyncDefaults() {
     }

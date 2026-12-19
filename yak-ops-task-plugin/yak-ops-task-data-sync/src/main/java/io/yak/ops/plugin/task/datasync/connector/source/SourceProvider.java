@@ -1,22 +1,18 @@
 package io.yak.ops.plugin.task.datasync.connector.source;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorProvider;
 import io.yak.ops.plugin.task.datasync.connector.TableNamespace;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 import io.yak.ops.spi.enums.DbType;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 
-public interface SourceProvider {
+public interface SourceProvider extends ConnectorProvider {
     default TableNamespace namespace(DataSourceParameters resource) {
         return TableNamespace.resolve(resource, requiresSchema(resource.getType()));
     }
-
-    DbType getDbType();
-    String getConnectorType();
 
     String getLabel();
 
@@ -24,9 +20,17 @@ public interface SourceProvider {
 
     default boolean supportsChunkKey() { return false; }
 
-    default String schemaPolicy() { return "none"; }
+    enum SchemaRequirement {
+        NONE,
+        OPTIONAL,
+        REQUIRED
+    }
 
-    default boolean requiresSchema(DbType type) { return "required".equals(schemaPolicy()); }
+    default SchemaRequirement schemaPolicy() {
+        return SchemaRequirement.NONE;
+    }
+
+    default boolean requiresSchema(DbType type) { return schemaPolicy() == SchemaRequirement.REQUIRED; }
 
     default boolean supportsTableExclusions() { return mode() == Mode.REALTIME; }
 
@@ -38,17 +42,7 @@ public interface SourceProvider {
 
     default Map<String, Object> getInitialOptions() { return Collections.emptyMap(); }
 
-    default boolean supports(DbType type, String connectorType) {
-        return getDbType() == type && getConnectorType().equalsIgnoreCase(connectorType);
-    }
-
     Map<String, String> connectionOptions(DataSourceParameters source, long taskInstanceId, int parallelism);
-
-    /** User-configurable options exposed by this source connector. */
-    default List<ConnectorOption> getOptions() { return Collections.emptyList(); }
-
-    /** Prefixes accepted for connector-specific options not listed in the standard schema. */
-    default List<String> getCustomOptionPrefixes() { return Collections.emptyList(); }
 
     default Map<String, String> connectionOptions(
             DataSourceParameters source, long taskInstanceId, int parallelism, long logicalTaskId) {

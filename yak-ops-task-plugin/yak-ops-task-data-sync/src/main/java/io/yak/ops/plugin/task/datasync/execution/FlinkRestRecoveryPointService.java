@@ -1,12 +1,13 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
+import io.yak.ops.common.enums.DataSyncRecoveryType;
 import io.yak.ops.plugin.task.datasync.flink.FlinkRestClient;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
-
-import org.apache.commons.lang3.StringUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -116,7 +117,7 @@ public class FlinkRestRecoveryPointService {
         return RecoveryPointSnapshot.builder()
                 .recoveryPointId(recoveryPointId)
                 .checkpointId(checkpointId)
-                .recoveryType("CHECKPOINT")
+                .recoveryType(DataSyncRecoveryType.CHECKPOINT.name())
                 .restorePath(restorePath)
                 .completedAt(completedAt)
                 .build();

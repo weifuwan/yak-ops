@@ -52,7 +52,7 @@ export function toSyncTaskRecord(task: TaskDefinitionRecord): DataSyncTaskRecord
     targetTable: target.table,
     scope: pipelineScope(pipeline, task.parameters.scope),
     steps: pipelineSteps(pipeline),
-    syncType: pipelineSyncType(pipeline),
+    syncType: task.syncType ?? pipelineSyncType(pipeline),
     writeMode: "UPSERT",
     tableMappings: displayMappings.map((mapping) => ({ ...mapping, writeMode: "UPSERT" })),
     warningType: task.parameters.warningType ?? "NONE",

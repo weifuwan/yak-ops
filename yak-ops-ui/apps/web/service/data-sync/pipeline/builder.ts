@@ -3,18 +3,31 @@ import type { DataSyncScope, DataSyncStep, DataSyncType } from "../types";
 import type { PipelineDefinition } from "./types";
 import { databaseScope, sourcePaths } from "./route.ts";
 
+export function executionSyncType(executeType: unknown): DataSyncType {
+  switch (executeType) {
+    case "BATCH":
+      return "OFFLINE";
+    case "STREAM":
+      return "REALTIME";
+    default:
+      throw new Error("无法识别任务执行类型");
+  }
+}
+
 export function isOfflineSourceDefinition(definition: PipelineDefinition): boolean {
   const profile = builtinSource(definition.source.type);
   if (profile) return profile.mode === "OFFLINE";
   return (
-    definition.pipeline["execution.runtime-mode"] === "BATCH" &&
+    pipelineSyncType(definition) === "OFFLINE" &&
     definition.source["scan.startup.mode"] === undefined
   );
 }
 
 export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
   if (isOfflineSourceDefinition(definition)) return ["SCHEMA", "FULL"];
-  const mode = definition.source["scan.startup.mode"];
+  const startup = definition.source["scan.startup.mode"];
+  if (typeof startup !== "string") throw new Error("缺少 CDC 启动模式");
+  const mode = startup.toLowerCase();
   if (mode === "snapshot") return ["SCHEMA", "FULL"];
   if (mode === "latest-offset") return ["SCHEMA", "INCREMENTAL"];
   if (mode === "initial") return ["SCHEMA", "FULL", "INCREMENTAL"];
@@ -22,7 +35,16 @@ export function pipelineSteps(definition: PipelineDefinition): DataSyncStep[] {
 }
 
 export function pipelineSyncType(definition: PipelineDefinition): DataSyncType {
-  return definition.pipeline["execution.runtime-mode"] === "STREAMING" ? "REALTIME" : "OFFLINE";
+  const mode = definition.pipeline["execution.runtime-mode"];
+  if (mode === undefined) return "REALTIME";
+  switch (typeof mode === "string" && mode.trim().toUpperCase()) {
+    case "BATCH":
+      return "OFFLINE";
+    case "STREAMING":
+      return "REALTIME";
+    default:
+      throw new Error("无法识别 Pipeline 运行模式");
+  }
 }
 
 export function pipelineScope(

@@ -1,5 +1,5 @@
 import { toBackendType } from "../../datasource/adapter.ts";
-import type { DataSyncCapabilities, DataSyncType } from "../types";
+import type { DataSyncCapabilities, DataSyncSourceMode } from "../types";
 import type { SourceConnector, SinkConnector } from "./types";
 import { jdbcSource } from "./source/jdbc.ts";
 import { mysqlSource } from "./source/mysql.ts";
@@ -47,7 +47,7 @@ function resolve<T extends SourceConnector | SinkConnector>(
 
 function createRegistry(sourceProfiles: SourceConnector[], sinkProfiles: SinkConnector[]) {
   return {
-    source: (db: string, mode: DataSyncType, type?: string) =>
+    source: (db: string, mode: DataSyncSourceMode, type?: string) =>
       resolve(
         sourceProfiles.filter((item) => item.mode === mode),
         db,
@@ -90,7 +90,7 @@ export function connectorRegistry(data?: DataSyncCapabilities) {
   return createRegistry(sourceProfiles, sinkProfiles);
 }
 
-export function sourceConnectorForDataSourceType(db: string, mode?: DataSyncType) {
+export function sourceConnectorForDataSourceType(db: string, mode?: DataSyncSourceMode) {
   const match = mode
     ? registeredConnectors.source(db, mode)
     : (registeredConnectors.source(db, "REALTIME") ?? registeredConnectors.source(db, "OFFLINE"));

@@ -53,6 +53,13 @@ public interface TaskDefinitionMapper extends BaseMapper<TaskDefinition> {
                                @Param("expectedRevision") int expectedRevision,
                                @Param("nextRevision") int nextRevision);
 
+    List<DataSyncOverviewTaskRow> queryDataSyncScopeCandidates(@Param("projectCode") long projectCode,
+                                                               @Param("taskType") String taskType,
+                                                               @Param("keyword") String keyword,
+                                                               @Param("taskCode") Long taskCode,
+                                                               @Param("releaseState") Integer releaseState,
+                                                               @Param("taskExecuteType") TaskExecuteType taskExecuteType);
+
     IPage<DataSyncTaskPageRow> queryDataSyncPage(IPage<DataSyncTaskPageRow> page,
                                             @Param("projectCode") long projectCode,
                                             @Param("taskType") String taskType,

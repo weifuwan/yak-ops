@@ -1,8 +1,8 @@
 package io.yak.ops.plugin.task.datasync.report;
 
 import io.yak.ops.extract.master.transportor.DataSyncBatchReport;
-import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionState;
+import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.TableMetrics;
 import io.yak.ops.plugin.task.datasync.metrics.TableSplitMetrics;
@@ -61,12 +61,12 @@ public final class BatchReportBuilder {
                     .map(TableSplitMetrics::getCompletedSplits)
                     .collect(Collectors.toList()));
 
-            String status = resolveStatus(state, plannedSplits);
+            StageStatus status = resolveStatus(state, plannedSplits);
             Integer progress = resolveProgress(status, plannedSplits, completedSplits);
             results.add(DataSyncBatchReport.TableResult.builder()
                     .mappingIndex(index)
                     .step("FULL")
-                    .status(status)
+                    .status(status.name())
                     .progressPercent(progress)
                     .progressUnit("SPLITS")
                     .readRows(readRows)
@@ -87,21 +87,21 @@ public final class BatchReportBuilder {
                 .build();
     }
 
-    private static String resolveStatus(ExecutionState state, Long plannedSplits) {
+    private static StageStatus resolveStatus(ExecutionState state, Long plannedSplits) {
         if (state == ExecutionState.FINISHED) {
-            return "FINISHED";
+            return StageStatus.FINISHED;
         }
         if (state == ExecutionState.FAILED) {
-            return "FAILED";
+            return StageStatus.FAILED;
         }
         if (state == ExecutionState.CANCELED) {
-            return "CANCELED";
+            return StageStatus.CANCELED;
         }
-        return plannedSplits != null && plannedSplits > 0L ? "RUNNING" : "WAITING";
+        return plannedSplits != null && plannedSplits > 0L ? StageStatus.RUNNING : StageStatus.WAITING;
     }
 
-    private static Integer resolveProgress(String status, Long plannedSplits, Long completedSplits) {
-        if ("FINISHED".equals(status)) {
+    private static Integer resolveProgress(StageStatus status, Long plannedSplits, Long completedSplits) {
+        if (status == StageStatus.FINISHED) {
             return 100;
         }
         if (plannedSplits == null || plannedSplits <= 0L || completedSplits == null) {

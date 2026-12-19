@@ -1,5 +1,7 @@
 package io.yak.ops.api.vo;
 
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
+
 import java.util.List;
 import java.util.Map;
 
@@ -22,7 +24,7 @@ public class DataSyncCapabilitiesVO {
         private String label;
         private List<String> dbTypes;
         private List<String> schemaTypes;
-        private String mode;
+        private Mode mode;
         private String schema;
         private Map<String, Object> defaults;
         private boolean chunkKeyColumn;

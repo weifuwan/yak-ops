@@ -9,22 +9,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.dao.entity.DataSyncExecutionReport;
 import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncTableReport;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
+import io.yak.ops.dao.repository.DataSyncOffsetPointDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
 import io.yak.ops.dao.repository.DataSyncTableReportDao;
-import io.yak.ops.dao.repository.DataSyncOffsetPointDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
+import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
-import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
-import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
-import io.yak.ops.common.enums.TaskExecuteType;
+import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -237,6 +237,7 @@ class DataSyncExecutionReportServiceImplTest {
                 .taskCode(99L)
                 .taskDefinitionVersion(3)
                 .taskType("DATA_SYNC")
+                .taskExecuteType(TaskExecuteType.STREAM)
                 .workflowInstanceId(200)
                 .build();
         when(taskInstanceDao.queryByIdForUpdate(42)).thenReturn(taskInstance);

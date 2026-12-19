@@ -8,7 +8,7 @@ SPEC = MODULE / "src/main/resources/openapi/yak-ops-3.1.json"
 OUTPUT = MODULE.parent / "yak-ops-ui/apps/web/service/data-sync/contract.generated.ts"
 MODELS = ("SyncDefinition", "SyncIntent", "SyncEndpoint", "SyncTable", "SyncSchemaBehavior",
           "SyncSchemaEvent", "SyncEngineDefaults", "SyncOptionType", "SyncConnectorOption",
-          "SyncConnectorOptions")
+          "SyncConnectorOptions", "SyncExecutionType", "SyncWarningType", "SyncInstanceAction")
 
 
 def ts(schema, level=0):

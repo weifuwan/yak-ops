@@ -1,15 +1,20 @@
 package io.yak.ops.plugin.task.datasync.pipeline;
 
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider.SchemaRequirement;
 import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
-import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
-
-import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Scope;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
+import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
 
+import org.apache.flink.cdc.common.event.SchemaChangeEventType;
+import org.apache.flink.cdc.common.pipeline.PipelineOptions;
+import org.apache.flink.cdc.common.pipeline.SchemaChangeBehavior;
+
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,19 +34,15 @@ public final class PipelineValidator {
 
     private final FlinkPipelineParser flinkPipelineParser = new FlinkPipelineParser();
 
-    private static final Set<String> SCHEMA_CHANGE_BEHAVIORS =
-            Set.of("ignore", "lenient", "try_evolve", "evolve", "exception");
+    private static final Set<SchemaChangeBehavior> SCHEMA_CHANGE_BEHAVIORS = EnumSet.of(
+            SchemaChangeBehavior.IGNORE, SchemaChangeBehavior.LENIENT, SchemaChangeBehavior.TRY_EVOLVE,
+            SchemaChangeBehavior.EVOLVE, SchemaChangeBehavior.EXCEPTION);
 
-    private static final Set<String> SCHEMA_CHANGE_EVENTS =
-            Set.of(
-                    "create.table",
-                    "add.column",
-                    "alter.column.type",
-                    "rename.column",
-                    "drop.column",
-                    "truncate.table",
-                    "drop.table",
-                    "alter.table.comment");
+    private static final Set<String> SCHEMA_CHANGE_EVENTS = EnumSet.of(
+            SchemaChangeEventType.CREATE_TABLE, SchemaChangeEventType.ADD_COLUMN, SchemaChangeEventType.ALTER_COLUMN_TYPE,
+            SchemaChangeEventType.RENAME_COLUMN, SchemaChangeEventType.DROP_COLUMN, SchemaChangeEventType.TRUNCATE_TABLE,
+            SchemaChangeEventType.DROP_TABLE, SchemaChangeEventType.ALTER_TABLE_COMMENT)
+            .stream().map(SchemaChangeEventType::getTag).collect(Collectors.toSet());
 
     private static final Set<String> SUPPORTED_TRANSFORM_KEYS =
             Set.of("source-table", "projection", "filter", "primary-keys");
@@ -81,16 +82,11 @@ public final class PipelineValidator {
 
         datasourceId(source);
         datasourceId(sink);
-        boolean jdbcSource = provider.mode() == Mode.OFFLINE;
-        boolean schemaSource = "required".equals(provider.schemaPolicy());
+        boolean offlineSource = provider.mode() == Mode.OFFLINE;
+        boolean schemaSource = provider.schemaPolicy() == SchemaRequirement.REQUIRED;
         boolean schemaSink = ConnectorRegistry.installed().sinkProfile(text(sink, "type")).supportsSchemaPath();
-        JsonNode runtimeModeNode = pipeline.path("execution.runtime-mode");
-        String configuredMode = null;
-        if (!runtimeModeNode.isMissingNode()) {
-            configuredMode = text(pipeline, "execution.runtime-mode");
-        }
-        ExecutionMode runtimeMode = ExecutionMode.fromRuntimeMode(configuredMode);
-        if (jdbcSource) {
+        ExecutionMode runtimeMode = ExecutionMode.fromPipeline(pipeline);
+        if (offlineSource) {
             if (runtimeMode != ExecutionMode.BATCH) {
                 throw new IllegalArgumentException(
                         "JDBC source only supports pipeline.execution.runtime-mode=BATCH");
@@ -147,7 +143,7 @@ public final class PipelineValidator {
             }
         }
 
-        if (jdbcSource && databaseScope) {
+        if (offlineSource && databaseScope) {
             throw new IllegalArgumentException(
                     "JDBC source V1 requires explicit tables and does not support database-wide patterns");
         }
@@ -304,9 +300,9 @@ public final class PipelineValidator {
             }
         }
         if (provider.supportsSchemaEvolution()) {
-            String evolution = pipeline.path("schema.change.behavior").asText("lenient")
-                    .toLowerCase(Locale.ROOT);
-            if (!SCHEMA_CHANGE_BEHAVIORS.contains(evolution)) {
+            String evolution = pipeline.path(PipelineOptions.PIPELINE_SCHEMA_CHANGE_BEHAVIOR.key())
+                    .asText(PipelineOptions.PIPELINE_SCHEMA_CHANGE_BEHAVIOR.defaultValue().name());
+            if (SCHEMA_CHANGE_BEHAVIORS.stream().noneMatch(value -> value.name().equalsIgnoreCase(evolution))) {
                 throw new IllegalArgumentException("pipeline.schema.change.behavior: unsupported setting");
             }
             JsonNode excludes = sink.path("exclude.schema.changes");
@@ -331,10 +327,10 @@ public final class PipelineValidator {
     }
 
     private static boolean isSourceTablePath(String value, SourceProvider provider) {
-        if ("required".equals(provider.schemaPolicy())) {
+        if (provider.schemaPolicy() == SchemaRequirement.REQUIRED) {
             return isThreePartTablePath(value);
         }
-        if (provider.mode() == Mode.OFFLINE) {
+        if (provider.schemaPolicy() == SchemaRequirement.OPTIONAL) {
             return isTwoPartTablePath(value) || isThreePartTablePath(value);
         }
         return isTwoPartTablePath(value);

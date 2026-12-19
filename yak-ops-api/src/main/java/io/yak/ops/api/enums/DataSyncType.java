@@ -1,19 +1,38 @@
 package io.yak.ops.api.enums;
 
 import io.yak.ops.common.enums.TaskExecuteType;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 
 public enum DataSyncType {
 
-    OFFLINE(TaskExecuteType.BATCH),
-    REALTIME(TaskExecuteType.STREAM);
+    OFFLINE(ExecutionMode.BATCH),
+    REALTIME(ExecutionMode.STREAMING);
 
-    private final TaskExecuteType taskExecuteType;
+    private final ExecutionMode mode;
 
-    DataSyncType(TaskExecuteType taskExecuteType) {
-        this.taskExecuteType = taskExecuteType;
+    DataSyncType(ExecutionMode mode) {
+        this.mode = mode;
+    }
+
+    public static DataSyncType fromExecution(ExecutionMode mode) {
+        for (DataSyncType type : values()) {
+            if (type.mode == mode) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("Unsupported execution mode: " + mode);
+    }
+
+    public static String label(int code) {
+        for (DataSyncType type : values()) {
+            if (type.toTaskExecuteType().getCode() == code) {
+                return type.name();
+            }
+        }
+        return "UNKNOWN";
     }
 
     public TaskExecuteType toTaskExecuteType() {
-        return taskExecuteType;
+        return mode.taskType();
     }
 }

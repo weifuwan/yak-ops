@@ -40,8 +40,7 @@ public final class JobRunner {
             return;
         }
 
-        ExecutionMode executionMode = ExecutionMode.fromRuntimeMode(
-                parameters.getDefinition().path("pipeline").path("execution.runtime-mode").asText());
+        ExecutionMode executionMode = ExecutionMode.fromPipeline(parameters.getDefinition().path("pipeline"));
         String pipelineDefinition = compiler.runtime(context, parameters);
         PipelineDef pipeline = new FlinkPipelineParser().parse(pipelineDefinition);
         if (coordinator.isCancelRequested()) {

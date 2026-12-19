@@ -1,5 +1,7 @@
 package io.yak.ops.plugin.task.datasync.report;
 
+import io.yak.ops.common.enums.DataSyncMetricsState;
+import io.yak.ops.common.enums.DataSyncReportType;
 import io.yak.ops.extract.master.transportor.DataSyncBatchReport;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionSummary;
@@ -31,7 +33,7 @@ public final class ExecutionReporter {
     public void publish(
             ExecutionHandle current,
             long sequence,
-            String reportType,
+            DataSyncReportType reportType,
             ExecutionMode executionMode,
             ExecutionState state,
             ExecutionSnapshot snapshot,
@@ -58,7 +60,7 @@ public final class ExecutionReporter {
     private void publishReport(
             ExecutionHandle current,
             long sequence,
-            String reportType,
+            DataSyncReportType reportType,
             ExecutionMode executionMode,
             ExecutionState state,
             ExecutionSnapshot snapshot,
@@ -97,8 +99,8 @@ public final class ExecutionReporter {
                 .map(table -> DataSyncTableMetrics.builder()
                         .sourceTable(table.getSourceTable())
                         .sinkTable(table.getSinkTable())
-                        .metricsState("STALE".equals(snapshot.getMetricsState())
-                                ? "STALE"
+                        .metricsState(DataSyncMetricsState.STALE.matches(snapshot.getMetricsState())
+                                ? DataSyncMetricsState.STALE.name()
                                 : (table.getMetricsState() == null
                                         ? snapshot.getMetricsState()
                                         : table.getMetricsState()))
@@ -122,14 +124,14 @@ public final class ExecutionReporter {
                 .clusterId(current.getClusterId())
                 .sequence(sequence)
                 .submittedAt(current.getSubmittedAt())
-                .reportType(reportType)
+                .reportType(reportType.name())
                 .executionState(state.name())
                 .metricsState(snapshot.getMetricsState())
                 .collectedAt(snapshot.getCollectedAt())
                 .metricsError(snapshot.getErrorMessage())
                 .summary(summary)
                 .tables(tables)
-                .offsets("STALE".equals(snapshot.getMetricsState())
+                .offsets(DataSyncMetricsState.STALE.matches(snapshot.getMetricsState())
                         ? Collections.emptyList() : snapshot.getSourceOffsets())
                 .recoveryPoint(recoveryPoint == null ? null : DataSyncRecoveryPointReport.builder()
                         .recoveryPointId(recoveryPoint.getRecoveryPointId())

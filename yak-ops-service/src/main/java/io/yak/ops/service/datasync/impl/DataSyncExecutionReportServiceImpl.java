@@ -1,30 +1,36 @@
 package io.yak.ops.service.datasync.impl;
 
+import io.yak.ops.common.enums.DataSyncMetricsState;
+import io.yak.ops.common.enums.DataSyncRecoveryState;
+import io.yak.ops.common.enums.DataSyncRecoveryType;
+import io.yak.ops.common.enums.DataSyncReportType;
+import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.service.BaseServiceImpl;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSyncExecutionReport;
-import io.yak.ops.dao.entity.DataSyncTableReport;
 import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
+import io.yak.ops.dao.entity.DataSyncTableReport;
 import io.yak.ops.dao.entity.TaskInstance;
-import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.dao.repository.DataSyncExecutionReportDao;
-import io.yak.ops.dao.repository.DataSyncTableReportDao;
 import io.yak.ops.dao.repository.DataSyncOffsetPointDao;
 import io.yak.ops.dao.repository.DataSyncRecoveryPointDao;
+import io.yak.ops.dao.repository.DataSyncTableReportDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
 import io.yak.ops.extract.master.transportor.DataSyncExecutionMetrics;
+import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
 import io.yak.ops.extract.master.transportor.DataSyncReportRequest;
-import io.yak.ops.extract.master.transportor.DataSyncRecoveryPointReport;
-import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
 import io.yak.ops.extract.master.transportor.DataSyncSourceOffset;
+import io.yak.ops.extract.master.transportor.DataSyncTableMetrics;
 import io.yak.ops.service.datasync.DataSyncExecutionReportService;
 import io.yak.ops.service.datasync.model.DataSyncExecutionReportDetail;
 
-import java.nio.charset.StandardCharsets;
+import org.apache.commons.lang3.StringUtils;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,11 +42,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import org.apache.commons.lang3.StringUtils;
-
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -91,7 +96,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
 
         long latestSequence = report == null ? 0L : valueOrZero(report.getLatestSequence());
         long incomingSequence = request.getSequence();
-        boolean finalReport = "FINAL".equals(request.getReportType());
+        boolean finalReport = DataSyncReportType.FINAL.matches(request.getReportType());
         if (incomingSequence < latestSequence) {
             return DataSyncReportAck.rejected("STALE", latestSequence, "Report sequence is older than latest");
         }
@@ -102,8 +107,8 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         Date now = new Date();
         long collectedAt = request.getCollectedAt() == null ? now.getTime() : request.getCollectedAt();
         String summaryJson = JSONUtils.toJsonString(request.getSummary());
-        boolean repeatedStale = !finalReport && report != null && "STALE".equals(request.getMetricsState())
-                && "STALE".equals(report.getMetricsState())
+        boolean repeatedStale = !finalReport && report != null && DataSyncMetricsState.STALE.matches(request.getMetricsState())
+                && DataSyncMetricsState.STALE.matches(report.getMetricsState())
                 && Objects.equals(report.getLatestCollectedAt(), collectedAt);
         if (report == null) {
             report = DataSyncExecutionReport.builder()
@@ -172,7 +177,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
                 taskInstanceId,
                 report.getExecutionId(),
                 persistedTableRows == null ? 0 : persistedTableRows.size(),
-                finalized ? "FINAL" : "LATEST");
+                finalized ? DataSyncReportType.FINAL.name() : "LATEST");
         List<DataSyncOffsetPoint> latestOffsetPoints =
                 offsetPointDao.queryLatestByExecutionId(report.getExecutionId(), 300);
         List<DataSyncOffsetPoint> offsetPoints = latestOffsetPoints == null
@@ -368,7 +373,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         if (report == null) {
             return;
         }
-        if (!"CHECKPOINT".equals(report.getRecoveryType())
+        if (!DataSyncRecoveryType.CHECKPOINT.matches(report.getRecoveryType())
                 || StringUtils.isBlank(report.getRecoveryPointId())
                 || StringUtils.isBlank(report.getRestorePath())
                 || report.getCompletedAt() == null
@@ -390,7 +395,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
                 .runtimeMode(request.getDeploymentMode())
                 .recoveryType(report.getRecoveryType())
                 .restorePath(report.getRestorePath())
-                .state("AVAILABLE")
+                .state(DataSyncRecoveryState.AVAILABLE.name())
                 .createdAt(completedAt == null ? now : completedAt)
                 .completedAt(completedAt)
                 .build();
@@ -467,7 +472,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         if (!changes.isEmpty()) {
             tableReportDao.writeBatch(changes);
         }
-        if (finalReport || "AVAILABLE".equals(request.getMetricsState())) {
+        if (finalReport || DataSyncMetricsState.AVAILABLE.matches(request.getMetricsState())) {
             for (DataSyncTableReport row : remaining.values()) {
                 if (finalReport || row.getLatestMetricsJson() != null) {
                     tableReportDao.clearSnapshotFields(
@@ -493,7 +498,7 @@ public class DataSyncExecutionReportServiceImpl extends BaseServiceImpl
         if (request.getSequence() == null || request.getSequence() <= 0) {
             return "Report sequence must be positive";
         }
-        if (!"SNAPSHOT".equals(request.getReportType()) && !"FINAL".equals(request.getReportType())) {
+        if (!DataSyncReportType.SNAPSHOT.matches(request.getReportType()) && !DataSyncReportType.FINAL.matches(request.getReportType())) {
             return "Unsupported report type";
         }
         if (StringUtils.isBlank(request.getDeploymentMode())

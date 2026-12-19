@@ -1,12 +1,14 @@
 package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
+import io.yak.ops.common.enums.DataSyncMetricsState;
+import io.yak.ops.common.enums.DataSyncReportType;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
+import io.yak.ops.plugin.task.datasync.flink.metrics.FlinkRestMetricsCollector;
 import io.yak.ops.plugin.task.datasync.mapping.TableMapping;
+import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshot;
 import io.yak.ops.plugin.task.datasync.metrics.ExecutionSnapshotMerger;
-import io.yak.ops.plugin.task.datasync.metrics.ExecutionMetricsCollector;
-import io.yak.ops.plugin.task.datasync.flink.metrics.FlinkRestMetricsCollector;
 import io.yak.ops.plugin.task.datasync.report.ExecutionReporter;
 import io.yak.ops.plugin.task.datasync.report.ExecutionSummaryTracker;
 import io.yak.ops.plugin.task.datasync.report.ReportPublisher;
@@ -151,7 +153,7 @@ public class ExecutionCoordinator {
                     executionReporter.publish(
                             handle,
                             ++sequence,
-                            "FINAL",
+                            DataSyncReportType.FINAL,
                             executionMode,
                             state,
                             latestSnapshot,
@@ -182,7 +184,7 @@ public class ExecutionCoordinator {
                     executionReporter.publish(
                             handle,
                             ++sequence,
-                            "SNAPSHOT",
+                            DataSyncReportType.SNAPSHOT,
                             executionMode,
                             state,
                             latestSnapshot,
@@ -363,37 +365,37 @@ public class ExecutionCoordinator {
             if (collected == null) {
                 throw new IllegalStateException("Metrics collector returned a null snapshot");
             }
-            if (previous == null || "UNAVAILABLE".equals(previous.getMetricsState())) {
+            if (previous == null || DataSyncMetricsState.UNAVAILABLE.matches(previous.getMetricsState())) {
                 return collected;
             }
-            if ("UNAVAILABLE".equals(collected.getMetricsState())) {
+            if (DataSyncMetricsState.UNAVAILABLE.matches(collected.getMetricsState())) {
                 return previous.toBuilder()
-                        .metricsState("STALE")
+                        .metricsState(DataSyncMetricsState.STALE.name())
                         .errorMessage(collected.getErrorMessage())
                         .build();
             }
             if (preserveBatchMetrics) {
                 return ExecutionSnapshotMerger.mergeBatchMetrics(collected, previous);
             }
-            return "PARTIAL".equals(collected.getMetricsState()) && collected.getErrorMessage() != null
+            return DataSyncMetricsState.PARTIAL.matches(collected.getMetricsState()) && collected.getErrorMessage() != null
                     ? ExecutionSnapshotMerger.mergePartialStreamMetrics(collected, previous)
                     : collected;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw exception;
         } catch (Exception exception) {
-            if (previous == null || !"STALE".equals(previous.getMetricsState())) {
+            if (previous == null || !DataSyncMetricsState.STALE.matches(previous.getMetricsState())) {
                 log.warn("Failed to collect Flink CDC metrics, taskInstanceId={}, executionId={}, jobId={}, reason={}",
                         current.getTaskInstanceId(), current.getExecutionId(), current.getJobId(), exception.getMessage());
             }
-            if (previous != null && !"UNAVAILABLE".equals(previous.getMetricsState())) {
+            if (previous != null && !DataSyncMetricsState.UNAVAILABLE.matches(previous.getMetricsState())) {
                 return previous.toBuilder()
-                        .metricsState("STALE")
+                        .metricsState(DataSyncMetricsState.STALE.name())
                         .errorMessage(exception.getMessage())
                         .build();
             }
             return ExecutionSnapshot.builder()
-                    .metricsState("UNAVAILABLE")
+                    .metricsState(DataSyncMetricsState.UNAVAILABLE.name())
                     .errorMessage(exception.getMessage())
                     .collectedAt(System.currentTimeMillis())
                     .build();

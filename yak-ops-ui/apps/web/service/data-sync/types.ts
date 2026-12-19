@@ -5,7 +5,8 @@ import type { DataSyncWorkflowInstance } from "./workflow";
 
 export type DataSyncWriteMode = "UPSERT";
 
-export type DataSyncType = Contract.SyncIntent["mode"];
+export type DataSyncSourceMode = Contract.SyncIntent["mode"];
+export type DataSyncType = Contract.SyncExecutionType;
 
 export interface DataSyncCapabilities {
   engineDefaults: Contract.SyncEngineDefaults;
@@ -124,10 +125,10 @@ export interface DataSyncTaskRecord {
   targetTable: string;
   scope: DataSyncScope;
   steps: DataSyncStep[];
-  syncType: DataSyncType | string;
+  syncType: DataSyncType;
   writeMode: DataSyncWriteMode;
   tableMappings: DataSyncTableMapping[];
-  warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
+  warningType?: Contract.SyncWarningType;
   warningGroupId?: number;
   alertRevision?: number;
 }
@@ -214,12 +215,13 @@ export interface DataSyncParameters {
   intent?: import("./sync-form").SyncForm;
   scope?: DataSyncScope;
   definition: DataSyncPipelineDefinition;
-  warningType?: "NONE" | "SUCCESS" | "FAILURE" | "ALL";
+  warningType?: Contract.SyncWarningType;
   warningGroupId?: number;
   alertRevision?: number;
 }
 
 export interface TaskDefinitionRecord {
+  syncType?: DataSyncType;
   id: string;
   workflowCode: string;
   name: string;
@@ -264,7 +266,7 @@ export interface DataSyncDefinitionSnapshot {
   steps?: DataSyncStep[];
   taskName: string;
   taskVersion: number;
-  syncType?: DataSyncType | string;
+  syncType?: DataSyncType;
   writeMode?: DataSyncWriteMode | string;
   source: DataSyncEndpointSnapshot;
   target: DataSyncEndpointSnapshot;
@@ -326,7 +328,7 @@ export interface DataSyncMetricsExecutionReport {
   offsetPoints?: DataSyncOffsetPoint[];
 }
 
-export type DataSyncInstanceAction = "STOP" | "RESUME" | "RECOVER_FAILURE" | "RERUN";
+export type DataSyncInstanceAction = Contract.SyncInstanceAction;
 
 export interface DataSyncInstanceActionMetadata {
   workflowStatus?: string | null;
@@ -361,7 +363,7 @@ export interface DataSyncInstanceRecord extends DataSyncInstanceActionMetadata {
   taskId: string;
   taskName: string;
   taskVersion: number;
-  syncType: DataSyncType | string;
+  syncType: DataSyncType;
   triggerType?: string;
   scheduledTime?: string | null;
   status: DataSyncInstanceStatus;

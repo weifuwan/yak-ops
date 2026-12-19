@@ -4,6 +4,7 @@ import type {
 import type { DataSyncInstanceActionMetadata, DataSyncInstancePageParams, DataSyncInstanceRecord } from "./types";
 import { canStopWorkflow, type WorkflowExecutionStatus } from "./workflow-state";
 import {
+  executionSyncType,
   pipelineDatabaseRoute,
   pipelineScope,
   pipelineSteps,
@@ -69,7 +70,10 @@ export function toDataSyncInstanceRecord(
   const displayMappings = databaseRoute ? [{ source, target }] : mappings;
   const scope = pipelineScope(definition);
   const steps = pipelineSteps(definition);
-  const syncType = pipelineSyncType(definition);
+  let syncType = pipelineSyncType(definition);
+  if (instance.executeType !== undefined) {
+    syncType = executionSyncType(instance.executeType);
+  }
   const tableMappings = displayMappings.map((mapping) => ({
     ...mapping,
     writeMode: "UPSERT" as const,

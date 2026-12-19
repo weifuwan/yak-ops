@@ -183,8 +183,7 @@
           and t.flag = 1
     </select>
 
-    <select id="queryDataSyncPage" resultType="io.yak.ops.dao.model.DataSyncTaskPageRow">
-        select t.*, w.code as workflow_code, w.release_state as workflow_release_state
+    <sql id="dataSyncTaskFilters">
         from t_yak_ops_task_definition t
         join t_yak_ops_workflow_task_relation r
           on r.post_task_code = t.code and r.pre_task_code = 0 and r.project_code = t.project_code
@@ -196,12 +195,6 @@
         where t.project_code = #{projectCode}
           and t.task_type = #{taskType}
           and t.flag = 1
-        <if test="taskCodes != null">
-            and t.code in
-            <foreach collection="taskCodes" item="code" open="(" separator="," close=")">
-                #{code}
-            </foreach>
-        </if>
         <if test="releaseState != null">
             and w.release_state = #{releaseState}
         </if>
@@ -214,6 +207,22 @@
                 or t.code = #{taskCode}
             </if>
             )
+        </if>
+    </sql>
+
+    <select id="queryDataSyncScopeCandidates" resultType="io.yak.ops.dao.model.DataSyncOverviewTaskRow">
+        select t.code as task_code, t.task_params as task_params
+        <include refid="dataSyncTaskFilters"/>
+    </select>
+
+    <select id="queryDataSyncPage" resultType="io.yak.ops.dao.model.DataSyncTaskPageRow">
+        select t.*, w.code as workflow_code, w.release_state as workflow_release_state
+        <include refid="dataSyncTaskFilters"/>
+        <if test="taskCodes != null">
+            and t.code in
+            <foreach collection="taskCodes" item="code" open="(" separator="," close=")">
+                #{code}
+            </foreach>
         </if>
         order by t.update_time desc, t.id desc
     </select>

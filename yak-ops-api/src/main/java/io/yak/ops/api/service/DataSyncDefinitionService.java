@@ -2,7 +2,6 @@ package io.yak.ops.api.service;
 
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
-import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataSyncCapabilitiesVO;
@@ -12,12 +11,13 @@ import io.yak.ops.api.vo.DataSyncTaskVO;
 import io.yak.ops.api.vo.DataSyncTaskVersionVO;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.dao.entity.User;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Scope;
 
 public interface DataSyncDefinitionService {
 
     PageInfo<DataSyncTaskVO> listTasks(User user, long projectCode,
                                        int pageNo, int pageSize, String keyword, ReleaseState status,
-                                       DataSyncScope scope, DataSyncType syncType);
+                                       Scope scope, DataSyncType syncType);
 
     DataSyncOverviewVO getOverview(User user, long projectCode);
 

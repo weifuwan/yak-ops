@@ -117,6 +117,14 @@ public class TaskDefinitionDaoImpl extends BaseDao<TaskDefinition, TaskDefinitio
     }
 
     @Override
+    public List<DataSyncOverviewTaskRow> queryDataSyncScopeCandidates(
+            long projectCode, String taskType, String keyword, Long taskCode,
+            Integer releaseState, TaskExecuteType taskExecuteType) {
+        return mybatisMapper.queryDataSyncScopeCandidates(
+                projectCode, taskType, keyword, taskCode, releaseState, taskExecuteType);
+    }
+
+    @Override
     public IPage<DataSyncTaskPageRow> queryDataSyncPage(IPage<DataSyncTaskPageRow> page, long projectCode,
                                                     String taskType, String keyword, Long taskCode,
                                                     Integer releaseState, List<Long> taskCodes, TaskExecuteType taskExecuteType) {

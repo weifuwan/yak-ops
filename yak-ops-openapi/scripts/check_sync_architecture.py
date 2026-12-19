@@ -49,13 +49,41 @@ def check_models(schemas):
     types = read(TASK / "connector/ConnectorOptionType.java").split("enum ConnectorOptionType", 1)[1]
     check(set(re.findall(r"[A-Z_]+", types)) == set(schemas["SyncOptionType"]["enum"]), "Option type drift")
     validator = read(TASK / "pipeline/PipelineValidator.java")
-    for key, name in (("SCHEMA_CHANGE_BEHAVIORS", "SyncSchemaBehavior"),
-                      ("SCHEMA_CHANGE_EVENTS", "SyncSchemaEvent")):
-        values = re.findall(r'"([^"]+)"', validator.split(key + " =", 1)[1].split(";", 1)[0])
-        check(values == schemas[name]["enum"], key + " drift")
+    cdc = ROOT / "yak-ops-cdc/yak-ops-cdc-common/src/main/java/org/apache/flink/cdc/common"
+    tags = dict(re.findall(r'^\s+([A-Z_]+)\("([^"]+)"\)', read(cdc / "event/SchemaChangeEventType.java"), re.M))
+    behaviors = validator.split("SCHEMA_CHANGE_BEHAVIORS =", 1)[1].split(";", 1)[0]
+    events = validator.split("SCHEMA_CHANGE_EVENTS =", 1)[1].split(";", 1)[0]
+    check({name.lower() for name in re.findall(r"SchemaChangeBehavior\.([A-Z_]+)", behaviors)}
+          == set(schemas["SyncSchemaBehavior"]["enum"]), "SchemaChangeBehavior drift")
+    check({tags[name] for name in re.findall(r"SchemaChangeEventType\.([A-Z_]+)", events)}
+          == set(schemas["SyncSchemaEvent"]["enum"]), "SchemaChangeEventType drift")
     defaults = read(TASK / "pipeline/SyncDefaults.java").split("return Map.of(", 1)[1].split(");", 1)[0]
     check(set(re.findall(r'"(\w+)"', defaults)) == set(schemas["SyncEngineDefaults"]["properties"]),
           "SyncDefaults and OpenAPI disagree")
+
+
+def check_api(spec):
+    api = API.parents[2]
+    schemas = spec["components"]["schemas"]
+    base = "/projects/{projectCode}/data-sync"
+    controller = read(api / "controller/DataSyncController.java")
+    for method, route in re.findall(r'@(Get|Post|Put|Delete)Mapping\("([^"]+)"\)', controller):
+        check(method.lower() in spec["paths"].get(base + route, {}), f"Missing {method} {route}")
+    for route in ("/tasks", "/instances"):
+        params = spec["paths"][base + route]["get"]["parameters"]
+        check(any(p["name"] == "syncType" and p["schema"].get("$ref") == "#/components/schemas/SyncExecutionType"
+                  for p in params), f"Missing syncType filter on {route}")
+    for path in ("dto/datasync/DataSyncTaskRequest", "dto/datasync/DataSyncInstanceActionRequest",
+                 "vo/DataSyncTaskVO", "vo/DataSyncInstanceVO", "vo/DataSyncExecutionReportVO"):
+        fields = set(re.findall(r"private \S+ (\w+);", read(api / (path + ".java"))))
+        expected = set(schemas[Path(path).name]["properties"])
+        check(fields == expected, f"{path} contract drift: {fields ^ expected}")
+    common = ROOT / "yak-ops-common/src/main/java/io/yak/ops/common/enums"
+    for path, name in ((api / "enums/DataSyncType.java", "SyncExecutionType"),
+                       (api / "enums/DataSyncInstanceAction.java", "SyncInstanceAction"),
+                       (common / "WarningType.java", "SyncWarningType")):
+        names = re.findall(r"^    ([A-Z][A-Z_]+)(?=\(|,|;|\s*$)", read(path), re.M)
+        check(set(names) == set(schemas[name]["enum"]), name + " drift")
 
 
 def check_ownership():
@@ -82,7 +110,9 @@ def check_ownership():
 
 
 if __name__ == "__main__":
-    check_models(json.loads(read(SPEC))["components"]["schemas"])
+    spec = json.loads(read(SPEC))
+    check_models(spec["components"]["schemas"])
+    check_api(spec)
     check_ownership()
     check(read(OUTPUT) == generate(), "Regenerate data-sync types with generate_sync_types.py")
     print("Data Sync contract and compiler ownership checks passed")

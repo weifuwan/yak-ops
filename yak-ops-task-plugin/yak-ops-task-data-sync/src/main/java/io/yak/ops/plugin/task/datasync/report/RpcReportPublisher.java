@@ -1,5 +1,6 @@
 package io.yak.ops.plugin.task.datasync.report;
 
+import io.yak.ops.common.enums.DataSyncReportType;
 import io.yak.ops.extract.base.client.Clients;
 import io.yak.ops.extract.master.IDataSyncReportListener;
 import io.yak.ops.extract.master.transportor.DataSyncReportAck;
@@ -97,7 +98,7 @@ public class RpcReportPublisher implements ReportPublisher {
 
     private DataSyncReportAck onDeliveryFailure(
             DataSyncReportRequest request, Exception exception) throws Exception {
-        if (request == null || !"FINAL".equals(request.getReportType())) {
+        if (request == null || !DataSyncReportType.FINAL.matches(request.getReportType())) {
             throw exception;
         }
 

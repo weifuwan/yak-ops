@@ -9719,6 +9719,15 @@
                 "SINGLE_TABLE"
               ]
             }
+          },
+          {
+            "name": "syncType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SyncExecutionType"
+            },
+            "description": "按执行类型筛选，CDC 仅全量按离线执行统计"
           }
         ],
         "responses": {
@@ -15663,6 +15672,15 @@
                 "DISPATCH"
               ]
             }
+          },
+          {
+            "name": "syncType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SyncExecutionType"
+            },
+            "description": "按执行类型筛选，CDC 仅全量按离线执行统计"
           }
         ],
         "responses": {
@@ -17834,6 +17852,183 @@
                       "$ref": "#/components/schemas/SyncConnectorOptions"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectCode}/data-sync/tasks/batch-delete": {
+      "post": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "batchDeleteDataSyncTasks",
+        "summary": "批量删除同步任务",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "taskCodes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "逗号分隔的任务编码，最多 100 个"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectCode}/data-sync/instances/{id}/actions": {
+      "post": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "operateDataSyncInstance",
+        "summary": "操作同步实例",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultDataSyncInstanceActionResultVO"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataSyncInstanceActionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectCode}/data-sync/instances/{id}/report": {
+      "get": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "getDataSyncInstanceReport",
+        "summary": "查询同步实例执行报告",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultDataSyncExecutionReportVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectCode}/data-sync/execution-states/latest": {
+      "get": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "latestDataSyncExecutionStates",
+        "summary": "查询任务最新执行状态",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "taskCodes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListDataSyncTaskExecutionStateVO"
                 }
               }
             }
@@ -21278,8 +21473,21 @@
           },
           "parameters": {
             "$ref": "#/components/schemas/SyncDefinition"
+          },
+          "expectedAlertRevision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "更新告警时提交当前告警版本，未设置过告警时为 0"
+          },
+          "warningType": {
+            "$ref": "#/components/schemas/SyncWarningType"
+          },
+          "warningGroupId": {
+            "type": "integer",
+            "format": "int32"
           }
-        }
+        },
+        "description": "未提交 warningType 时保留原告警配置。更新已有任务的告警时必须同时提供 expectedRevision 和 expectedAlertRevision。NONE 清除通知组，其他类型需要有效通知组。"
       },
       "JsonNode": {
         "type": "object"
@@ -21305,9 +21513,6 @@
               "OFFLINE",
               "ONLINE"
             ]
-          },
-          "archived": {
-            "type": "boolean"
           },
           "definitionVersion": {
             "type": "integer",
@@ -21337,6 +21542,9 @@
           },
           "updateBy": {
             "type": "string"
+          },
+          "syncType": {
+            "$ref": "#/components/schemas/SyncExecutionType"
           }
         }
       },
@@ -27009,6 +27217,43 @@
           "workflowInstanceId": {
             "type": "integer",
             "format": "int32"
+          },
+          "workflowStatus": {
+            "type": "string"
+          },
+          "availableActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncInstanceAction"
+            }
+          },
+          "currentAttempt": {
+            "type": "boolean"
+          },
+          "recoveryPointAvailable": {
+            "type": "boolean"
+          },
+          "recoveryPointTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recoveryPointUsedByWorkflowInstanceId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recoveryPointUsedByInstanceId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recoveryUnavailableReason": {
+            "type": "string"
+          },
+          "executionReport": {
+            "type": "string"
+          },
+          "scheduledTime": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -29168,10 +29413,19 @@
                   "type": "string"
                 },
                 "mode": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "OFFLINE",
+                    "REALTIME"
+                  ]
                 },
                 "schema": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "required",
+                    "optional"
+                  ]
                 },
                 "defaults": {
                   "type": "object"
@@ -29423,6 +29677,344 @@
           "options",
           "customOptionPrefixes"
         ]
+      },
+      "SyncExecutionType": {
+        "type": "string",
+        "enum": [
+          "OFFLINE",
+          "REALTIME"
+        ]
+      },
+      "SyncWarningType": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "SUCCESS",
+          "FAILURE",
+          "ALL"
+        ]
+      },
+      "SyncInstanceAction": {
+        "type": "string",
+        "enum": [
+          "STOP",
+          "RESUME",
+          "RECOVER_FAILURE",
+          "RERUN"
+        ]
+      },
+      "DataSyncInstanceActionRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SyncInstanceAction"
+          },
+          "savepoint": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "DataSyncInstanceActionResultVO": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SyncInstanceAction"
+          },
+          "sourceInstanceId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newWorkflowInstanceId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DataSyncTaskExecutionStateVO": {
+        "type": "object",
+        "properties": {
+          "taskCode": {
+            "type": "string"
+          },
+          "workflow": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "workflowDefinitionCode": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "state": {
+                "type": "string"
+              },
+              "startTime": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endTime": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "taskInstance": {
+            "$ref": "#/components/schemas/DataSyncInstanceVO"
+          }
+        }
+      },
+      "DataSyncMetricsSnapshotVO": {
+        "type": "object",
+        "properties": {
+          "readRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "snapshotRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incrementalRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "insertRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updateRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleteRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "committedRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ddlEvents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errorRecords": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DataSyncTableReportVO": {
+        "type": "object",
+        "properties": {
+          "sourceTable": {
+            "type": "string"
+          },
+          "sinkTable": {
+            "type": "string"
+          },
+          "metricsState": {
+            "type": "string"
+          },
+          "readRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "snapshotRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incrementalRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "insertRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updateRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleteRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "committedRecords": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ddlEvents": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DataSyncOffsetPointVO": {
+        "type": "object",
+        "properties": {
+          "sourceKey": {
+            "type": "string"
+          },
+          "offsetType": {
+            "type": "string"
+          },
+          "displayValue": {
+            "type": "string"
+          },
+          "positionValue": {
+            "type": "string"
+          },
+          "positionDelta": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "collectedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DataSyncExecutionReportVO": {
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "deploymentMode": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "string"
+          },
+          "executionState": {
+            "type": "string"
+          },
+          "metricsState": {
+            "type": "string"
+          },
+          "latestSequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finalSequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latestCollectedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finalCollectedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finalized": {
+            "type": "boolean"
+          },
+          "metricsError": {
+            "type": "string"
+          },
+          "latestSnapshot": {
+            "$ref": "#/components/schemas/DataSyncMetricsSnapshotVO"
+          },
+          "finalSnapshot": {
+            "$ref": "#/components/schemas/DataSyncMetricsSnapshotVO"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSyncTableReportVO"
+            }
+          },
+          "offsetPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSyncOffsetPointVO"
+            }
+          }
+        }
+      },
+      "ResultDataSyncInstanceActionResultVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DataSyncInstanceActionResultVO"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "failed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResultDataSyncExecutionReportVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DataSyncExecutionReportVO"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "failed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResultListDataSyncTaskExecutionStateVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSyncTaskExecutionStateVO"
+            }
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "failed": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "securitySchemes": {

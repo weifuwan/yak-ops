@@ -8,6 +8,8 @@ import io.yak.ops.api.service.DataSyncExecutorService;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.api.service.TaskInstanceService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
+import io.yak.ops.common.enums.DataSyncRecoveryState;
+import io.yak.ops.common.enums.DataSyncRecoveryType;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
@@ -129,7 +131,7 @@ public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
                     "该实例的恢复点正在生成，请稍后刷新");
         }
         if (recoveryPoint != null
-                && "SAVEPOINT".equals(recoveryPoint.getRecoveryType())
+                && DataSyncRecoveryType.SAVEPOINT.matches(recoveryPoint.getRecoveryType())
                 && recoveryPoint.isUsable()) {
             // A retried stop request returns the already persisted Savepoint.
             return;
@@ -142,8 +144,8 @@ public class DataSyncExecutorServiceImpl implements DataSyncExecutorService {
                 .taskDefinitionVersion(instance.getTaskDefinitionVersion())
                 .recoveryPointId("savepoint:" + java.util.UUID.randomUUID())
                 .runtimeMode("LOCAL_MINICLUSTER")
-                .recoveryType("SAVEPOINT")
-                .state("CREATING")
+                .recoveryType(DataSyncRecoveryType.SAVEPOINT.name())
+                .state(DataSyncRecoveryState.CREATING.name())
                 .createdAt(new Date())
                 .build();
         if (!recoveryPointDao.insertPending(point)) {

@@ -8,6 +8,7 @@ import type {
   TaskInstanceDefinitionRecord,
 } from "@/service/task-execution/types";
 
+import { executionSyncType } from "./pipeline/builder";
 import { projectSyncTaskPage, toSyncTaskRecord } from "./definition";
 import { toDataSyncInstanceRecord } from "./execution";
 import { YAK_OPS_API_PREFIX } from "@/config/api";
@@ -282,7 +283,7 @@ export const listDataSyncInstances = async (
       taskName: instance.taskName,
       taskVersion: instance.definitionVersion,
       workflowInstanceId: instance.workflowInstanceId,
-      syncType: instance.executeType === "BATCH" ? ("OFFLINE" as const) : ("REALTIME" as const),
+      syncType: executionSyncType(instance.executeType),
       triggerType: instance.triggerType,
       status: instance.status,
       startTime: instance.startTime ?? undefined,

@@ -1,5 +1,6 @@
 package io.yak.ops.plugin.task.datasync.pipeline;
 
+import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
@@ -7,6 +8,7 @@ import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.plugin.task.datasync.definition.LegacySyncDefinition;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition;
+import io.yak.ops.plugin.task.datasync.definition.SyncSnapshot;
 import io.yak.ops.plugin.task.datasync.planner.SyncPlanner;
 
 import java.util.function.IntFunction;
@@ -83,14 +85,24 @@ public final class SyncCompiler {
 
     public final class Compiled {
         private final JsonNode parameters;
+        private final SyncSnapshot snapshot;
         private final DataSourceParameters source;
         private final DataSourceParameters sink;
 
         private Compiled(JsonNode parameters, DataSourceParameters source, DataSourceParameters sink) {
             builder.validateTarget(parameters.path("definition"), source, sink);
             this.parameters = parameters.deepCopy();
+            this.snapshot = new SyncSnapshot(this.parameters);
             this.source = source;
             this.sink = sink;
+        }
+
+        public SyncSnapshot snapshot() {
+            return snapshot;
+        }
+
+        public TaskExecuteType taskExecuteType() {
+            return snapshot.executionMode().taskType();
         }
 
         public JsonNode parameters() {

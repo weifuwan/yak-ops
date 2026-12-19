@@ -1,10 +1,13 @@
 package io.yak.ops.plugin.task.datasync.pipeline.common;
 
-import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 
 import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
 import org.apache.flink.cdc.common.configuration.Configuration;
+import org.apache.flink.cdc.common.pipeline.PipelineOptions;
+import org.apache.flink.cdc.common.pipeline.SchemaChangeBehavior;
 import org.apache.flink.cdc.composer.definition.PipelineDef;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,9 +21,12 @@ public final class FlinkPipelineParser {
     }
 
     public ObjectNode normalize(ObjectNode definition) {
+        ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
+        pipeline.put(PipelineOptions.PIPELINE_EXECUTION_RUNTIME_MODE.key(), ExecutionMode.fromPipeline(pipeline).name());
         if (!ConnectorRegistry.installed().sourceProfile(
                 definition.path("source").path("type").asText()).supportsSchemaEvolution()) {
-            ((ObjectNode) definition.path("pipeline")).put("schema.change.behavior", "ignore");
+            pipeline.put(PipelineOptions.PIPELINE_SCHEMA_CHANGE_BEHAVIOR.key(),
+                    SchemaChangeBehavior.IGNORE.name().toLowerCase(java.util.Locale.ROOT));
             ((ObjectNode) definition.path("sink")).remove("exclude.schema.changes");
         }
         return definition;

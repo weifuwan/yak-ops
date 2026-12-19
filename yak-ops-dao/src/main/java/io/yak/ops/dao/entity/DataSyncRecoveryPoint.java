@@ -1,5 +1,7 @@
 package io.yak.ops.dao.entity;
 
+import io.yak.ops.common.enums.DataSyncRecoveryState;
+
 import java.util.Date;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -58,7 +60,7 @@ public class DataSyncRecoveryPoint {
     private Date usedAt;
 
     public boolean isUsable() {
-        return "AVAILABLE".equals(state)
+        return DataSyncRecoveryState.AVAILABLE.matches(state)
                 && restorePath != null
                 && !restorePath.trim().isEmpty();
     }

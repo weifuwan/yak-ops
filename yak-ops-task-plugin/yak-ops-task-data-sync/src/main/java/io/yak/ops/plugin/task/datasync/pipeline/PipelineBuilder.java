@@ -3,12 +3,13 @@ package io.yak.ops.plugin.task.datasync.pipeline;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
-import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
+import io.yak.ops.plugin.task.datasync.definition.SyncSnapshot;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkRuntimeConfigConfigurer;
+import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
 
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
 
@@ -39,7 +40,7 @@ final class PipelineBuilder {
         PipelineValidator.rejectCredentials(parameters);
         ObjectNode definition = new PlanRenderer().render(plan);
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
-        runtimeConfigConfigurer.configure(pipeline.deepCopy(), executionMode(pipeline));
+        runtimeConfigConfigurer.configure(pipeline.deepCopy(), ExecutionMode.fromPipeline(pipeline));
         parameters.set("definition", definition);
         return parameters;
     }
@@ -80,7 +81,7 @@ final class PipelineBuilder {
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
 
         int parallelism = pipeline.path("parallelism").asInt(SyncDefaults.PARALLELISM);
-        ExecutionMode executionMode = executionMode(pipeline);
+        ExecutionMode executionMode = ExecutionMode.fromPipeline(pipeline);
         long taskId = 0L;
         long logicalTaskId = 0L;
         String database = null;
@@ -90,7 +91,7 @@ final class PipelineBuilder {
                 logicalTaskId = context.getWorkflowDefinitionCode();
             }
             connectorConfigurationBuilder.validateTaskIdentity(sourceResource, source, logicalTaskId);
-            database = sourceDatabase(source);
+            database = SyncSnapshot.sourceDatabase(source);
             pipeline.put("name", context.getTaskName() + "-" + taskId);
         }
         Map<String, String> sourceOptions = connectorConfigurationBuilder.sourceOptions(
@@ -130,16 +131,6 @@ final class PipelineBuilder {
                         "Three-part sink table routes (database.schema.table) require a PostgreSQL JDBC target");
             }
         }
-    }
-
-    private static String sourceDatabase(ObjectNode source) {
-        String tables = source.path("tables").asText();
-        int separator = tables.indexOf('.');
-        return separator > 0 ? tables.substring(0, separator) : null;
-    }
-
-    private static ExecutionMode executionMode(ObjectNode pipeline) {
-        return ExecutionMode.fromRuntimeMode(pipeline.path("execution.runtime-mode").asText());
     }
 
     private static void maskPassword(ObjectNode endpoint) {

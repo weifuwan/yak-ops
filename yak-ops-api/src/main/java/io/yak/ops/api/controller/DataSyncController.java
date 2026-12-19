@@ -1,12 +1,10 @@
 package io.yak.ops.api.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.dto.datasync.DataSyncInstanceActionRequest;
 import io.yak.ops.api.dto.datasync.DataSyncPublishRequest;
 import io.yak.ops.api.dto.datasync.DataSyncTaskRequest;
-import io.yak.ops.api.enums.DataSyncScope;
 import io.yak.ops.api.enums.DataSyncType;
 import io.yak.ops.api.service.DataSyncDefinitionService;
 import io.yak.ops.api.service.DataSyncInstanceService;
@@ -27,6 +25,7 @@ import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Scope;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -43,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -94,7 +94,7 @@ public class DataSyncController extends BaseController {
                                                       @RequestParam(defaultValue = "20") int pageSize,
                                                       @RequestParam(required = false) String keyword,
                                                       @RequestParam(required = false) ReleaseState status,
-                                                      @RequestParam(required = false) DataSyncScope scope,
+                                                      @RequestParam(required = false) Scope scope,
                                                       @RequestParam(required = false) DataSyncType syncType) {
         checkPageParams(pageNo, pageSize);
         return Result.success(
