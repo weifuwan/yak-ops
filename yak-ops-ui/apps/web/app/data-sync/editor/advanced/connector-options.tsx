@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@yak-ops/yak-ui";
-import { type PipelineDefinition } from "@/service/data-sync/native-pipeline";
+import { type SyncForm } from "@/service/data-sync/sync-form";
 import { ConnectorParameterEditor } from "./connector/connector-parameter-editor";
 
 type EndpointTab = "source" | "sink";
@@ -14,7 +14,7 @@ export function AdvancedParameters({
   onChange,
   onReset,
 }: {
-  definition: PipelineDefinition;
+  definition: SyncForm;
   sourceDbType: string;
   sinkDbType: string;
   endpointTab: EndpointTab;
@@ -36,7 +36,7 @@ export function AdvancedParameters({
             direction="SOURCE"
             dbType={sourceDbType}
             connectorType={definition.source.type}
-            values={definition.source}
+            values={definition.source.options}
             onChange={onChange}
             onReset={onReset}
           />
@@ -48,7 +48,7 @@ export function AdvancedParameters({
             direction="SINK"
             dbType={sinkDbType}
             connectorType={definition.sink.type}
-            values={definition.sink}
+            values={definition.sink.options}
             onChange={onChange}
             onReset={onReset}
           />

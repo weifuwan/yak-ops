@@ -4,11 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { nativeDraftKey, writeNativeDraft } from "@/service/data-sync/native-draft";
-import {
-  pipelineSteps,
-  validatePipelineDefinition,
-  type PipelineDefinition,
-} from "@/service/data-sync/native-pipeline";
+import { formSteps, type SyncForm } from "@/service/data-sync/sync-form";
 import type { DataSyncScope } from "@/service/data-sync";
 import type { AuthoredTask, EditorValidator, TaskEditorProps } from "./editor-types";
 import { useEditorSubmit } from "./use-editor-submit";
@@ -37,8 +33,8 @@ export function useEditorSession(props: TaskEditorProps, scope: DataSyncScope) {
 
   const [error, setError] = useState("");
   const definition = authored.definition;
-  const steps = useMemo(() => pipelineSteps(definition), [definition]);
-  const edit = (value: PipelineDefinition) => {
+  const steps = useMemo(() => formSteps(definition), [definition]);
+  const edit = (value: SyncForm) => {
     setAuthored((current) => ({ ...current, definition: value }));
     setError("");
   };
@@ -112,7 +108,7 @@ export function useEditorSession(props: TaskEditorProps, scope: DataSyncScope) {
     }
     try {
       validateScope();
-      validatePipelineDefinition(definition, scope, { source, sink });
+
       const value = {
         name: authored.name.trim(),
         remark: authored.remark.trim(),

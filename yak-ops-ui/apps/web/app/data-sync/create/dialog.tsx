@@ -1,23 +1,24 @@
 import { useWorkspace } from "@/hooks/use-workspace";
 import { modes } from "../editor/modes";
 import { scopePaths, scopeLabels } from "../routes";
-import { Button, Checkbox, Field, FieldLabel, Input, Modal, Radio, RadioGroup } from "@yak-ops/yak-ui";
+import {
+  Button,
+  Checkbox,
+  Field,
+  FieldLabel,
+  Input,
+  Modal,
+  Radio,
+  RadioGroup,
+} from "@yak-ops/yak-ui";
 import { useConnectors } from "../editor/connectors/use-connectors";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { COMMON_DB_OPTIONS, normalizeDataSourceType } from "@/app/datasource/constants";
 import DatabaseIcons from "@/app/datasource/icons/DatabaseIcons";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  createPipelineDefinition,
-  setPipelineSinkConnector,
-  setPipelineSteps,
-} from "@/service/data-sync/native-pipeline";
-import {
-  type DataSyncScope,
-  type DataSyncStep,
-  type DataSyncType,
-} from "@/service/data-sync";
+import { createSyncForm, changeSteps } from "@/service/data-sync/sync-form";
+import { type DataSyncScope, type DataSyncStep, type DataSyncType } from "@/service/data-sync";
 import {
   nativeDraftKey,
   readNativeDraft,
@@ -42,8 +43,12 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   const previous = useRef(readNativeDraft(key));
   const initialSyncType = previous.current?.syncType ?? "REALTIME";
   const [syncType, setSyncType] = useState<DataSyncType>(initialSyncType);
-  const [sourceType, setSourceType] = useState(normalizeDataSourceType(previous.current?.sourceType));
-  const [targetType, setTargetType] = useState(normalizeDataSourceType(previous.current?.targetType));
+  const [sourceType, setSourceType] = useState(
+    normalizeDataSourceType(previous.current?.sourceType),
+  );
+  const [targetType, setTargetType] = useState(
+    normalizeDataSourceType(previous.current?.targetType),
+  );
   const [scope, setScope] = useState<DataSyncScope>(previous.current?.scope || "DATABASE");
   const [steps, setSteps] = useState<DataSyncStep[]>(
     previous.current?.steps ?? modes[initialSyncType].defaultSteps(),
@@ -55,13 +60,17 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
     const profile = registry.source(option.value, syncType);
     return profile ? [{ ...option, label: profile.databaseLabel ?? option.label }] : [];
   });
-  const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) => registry.sink(option.value));
+  const targetOptions = COMMON_DB_OPTIONS_WITH_ICONS.filter((option) =>
+    registry.sink(option.value),
+  );
   const source = registry.source(sourceType, syncType);
   const sink = registry.sink(targetType);
   const supported = Boolean(source && sink);
-  const ready = supported && (syncType === "OFFLINE"
-    ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
-    : steps.includes("INCREMENTAL"));
+  const ready =
+    supported &&
+    (syncType === "OFFLINE"
+      ? steps.includes("FULL") && !steps.includes("INCREMENTAL")
+      : steps.includes("INCREMENTAL"));
 
   const firstSource = sourceOptions[0]?.value;
   const firstTarget = targetOptions[0]?.value;
@@ -76,9 +85,11 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
   };
 
   const changeRealtimeStrategy = (strategy: RealtimeStrategy) => {
-    setSteps(strategy === "FULL_INCREMENTAL"
-      ? ["SCHEMA", "FULL", "INCREMENTAL"]
-      : ["SCHEMA", "INCREMENTAL"]);
+    setSteps(
+      strategy === "FULL_INCREMENTAL"
+        ? ["SCHEMA", "FULL", "INCREMENTAL"]
+        : ["SCHEMA", "INCREMENTAL"],
+    );
   };
 
   const next = () => {
@@ -92,13 +103,9 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       previous.current.definition.source.type === source.type &&
       previous.current.definition.sink.type === sink.type,
     );
-    const baseDefinition = canReuse
-      ? setPipelineSteps(previous.current!.definition, steps, source)
-      : createPipelineDefinition(steps, source);
-    const definition = setPipelineSinkConnector(
-      baseDefinition,
-      sink.type,
-    );
+    const definition = canReuse
+      ? changeSteps(previous.current!.definition, steps)
+      : createSyncForm(steps, source, sink.type);
     const draft: NativeSyncDraft = {
       name: name.trim(),
       remark: previous.current?.remark || "",
@@ -127,13 +134,10 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={onClose}>取消</Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isDisabled={!ready || !name.trim()}
-            onClick={next}
-          >
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            取消
+          </Button>
+          <Button size="sm" variant="primary" isDisabled={!ready || !name.trim()} onClick={next}>
             下一步
           </Button>
         </>
@@ -148,11 +152,17 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
             onValueChange={(value) => changeSyncType(value as DataSyncType)}
             className="flex flex-wrap items-center gap-6"
           >
-            <label onClick={() => changeSyncType("REALTIME")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+            <label
+              onClick={() => changeSyncType("REALTIME")}
+              className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]"
+            >
               <Radio id="data-sync-type-realtime" value="REALTIME" />
               <span>实时同步</span>
             </label>
-            <label onClick={() => changeSyncType("OFFLINE")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]">
+            <label
+              onClick={() => changeSyncType("OFFLINE")}
+              className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-panel-text)]"
+            >
               <Radio id="data-sync-type-offline" value="OFFLINE" />
               <span>离线同步</span>
             </label>
@@ -210,11 +220,17 @@ export function CreateSyncTaskDialog({ onClose }: { onClose: () => void }) {
                 onValueChange={(value) => changeRealtimeStrategy(value as RealtimeStrategy)}
                 className="flex flex-wrap items-center gap-5"
               >
-                <label onClick={() => changeRealtimeStrategy("FULL_INCREMENTAL")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                <label
+                  onClick={() => changeRealtimeStrategy("FULL_INCREMENTAL")}
+                  className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]"
+                >
                   <Radio id="data-sync-strategy-full-incremental" value="FULL_INCREMENTAL" />
                   <span>全量 + 增量</span>
                 </label>
-                <label onClick={() => changeRealtimeStrategy("INCREMENTAL_ONLY")} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]">
+                <label
+                  onClick={() => changeRealtimeStrategy("INCREMENTAL_ONLY")}
+                  className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--yak-components-field-label)]"
+                >
                   <Radio id="data-sync-strategy-incremental-only" value="INCREMENTAL_ONLY" />
                   <span>仅增量</span>
                 </label>

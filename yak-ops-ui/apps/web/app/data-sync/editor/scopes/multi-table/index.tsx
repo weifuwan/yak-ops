@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button } from "@yak-ops/yak-ui";
 
-import {
-  addPipelineSourceTables,
-} from "@/service/data-sync/native-pipeline";
+import { addTables } from "@/service/data-sync/sync-form";
 import { catalogPath, tableKey } from "../../connectors/catalog/table-catalog";
 import { ContentSection } from "../../layout/content-layout";
 import type { TaskEditorProps } from "../../core/editor-types";
@@ -28,7 +26,9 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
   const [sourcePageSize, setSourcePageSize] = useState(100);
   const [sourceChecked, setSourceChecked] = useState<string[]>([]);
   const sourceCatalog = useSourceTables(editor, {
-    keyword: sourceTableKeyword, pageNo: sourcePageNo, pageSize: sourcePageSize,
+    keyword: sourceTableKeyword,
+    pageNo: sourcePageNo,
+    pageSize: sourcePageSize,
   });
   const catalogTables = sourceCatalog.tables.map(catalogPath);
   const { selectedTables } = sourceCatalog;
@@ -71,17 +71,11 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
 
       if (!selected.length) return;
 
-      const next = addPipelineSourceTables(
-        editor.definition,
-        selected,
-        editor.sinkDatasource,
-      );
+      const next = addTables(editor.definition, selected);
       edit(next);
       setSourceChecked([]);
     } catch (failure) {
-      setCatalogError(
-        failure instanceof Error ? failure.message : "来源表无效",
-      );
+      setCatalogError(failure instanceof Error ? failure.message : "来源表无效");
     }
   };
 
@@ -145,11 +139,7 @@ export function MultiTableTaskEditor(props: TaskEditorProps) {
         {sourceCatalog.error || catalogError ? (
           <Alert>
             {sourceCatalog.error || catalogError}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={sourceCatalog.refresh}
-            >
+            <Button variant="secondary" size="sm" onClick={sourceCatalog.refresh}>
               刷新
             </Button>
           </Alert>

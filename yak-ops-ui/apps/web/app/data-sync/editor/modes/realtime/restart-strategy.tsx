@@ -2,13 +2,13 @@ import { Input } from "@yak-ops/yak-ui";
 
 import { EngineParameterRow } from "../../advanced/engine-parameter-row";
 export function RestartStrategy({
-  flinkConf,
-  updateFlinkConfig,
+  settings,
+  updateSettings,
 }: {
-  flinkConf: Record<string, unknown>;
-  updateFlinkConfig: (key: string, value: unknown) => void;
+  settings: Record<string, unknown>;
+  updateSettings: (key: string, value: unknown) => void;
 }) {
-  const restartAttemptsValue = Number(flinkConf["restart-strategy.fixed-delay.attempts"] ?? 3);
+  const restartAttemptsValue = Number(settings["restartAttempts"] ?? 3);
   const restartAttempts =
     Number.isInteger(restartAttemptsValue) &&
     restartAttemptsValue >= 0 &&
@@ -16,9 +16,7 @@ export function RestartStrategy({
       ? restartAttemptsValue
       : 3;
   const restartDelay =
-    typeof flinkConf["restart-strategy.fixed-delay.delay"] === "string"
-      ? flinkConf["restart-strategy.fixed-delay.delay"]
-      : "10s";
+    typeof settings["restartDelay"] === "string" ? settings["restartDelay"] : "10s";
 
   return (
     <>
@@ -40,7 +38,7 @@ export function RestartStrategy({
             if (!raw) return;
             const next = Number(raw);
             if (Number.isInteger(next) && next >= 0 && next <= 100) {
-              updateFlinkConfig("restart-strategy.fixed-delay.attempts", next);
+              updateSettings("restartAttempts", next);
             }
           }}
         />
@@ -56,8 +54,8 @@ export function RestartStrategy({
           value={restartDelay}
           placeholder="例如 10s"
           onChange={(event) =>
-            updateFlinkConfig(
-              "restart-strategy.fixed-delay.delay",
+            updateSettings(
+              "restartDelay",
               event.target.value.trim() ? event.target.value : undefined,
             )
           }

@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@yak-ops/yak-ui";
 import { CircleHelp } from "lucide-react";
-import { SCHEMA_CHANGE_BEHAVIORS, SCHEMA_CHANGE_EVENTS } from "@/service/data-sync/native-pipeline";
+import { SCHEMA_CHANGE_BEHAVIORS, SCHEMA_CHANGE_EVENTS } from "@/service/data-sync/sync-form";
 import {
   type DataSyncSchemaChangeBehavior,
   type DataSyncSchemaChangeEvent,

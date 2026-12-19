@@ -1,8 +1,4 @@
-import {
-  databaseScope,
-  endpointNamespace,
-  sourceTables,
-} from "@/service/data-sync/native-pipeline";
+import { endpointNamespace, sourceTables } from "@/service/data-sync/sync-form";
 import { OfflineDatabase } from "./offline-database";
 import { RealtimeDatabase } from "./realtime-database";
 import { ContentSection } from "../../layout/content-layout";
@@ -19,12 +15,6 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
   const editor = useEditorSession(props, "DATABASE");
   const offline = editor.mode.database === "fixed";
   const source = editor.sourceDatasource;
-  const scope = databaseScope(editor.definition.source.tables);
-  const targetPattern = editor.definition.route[0]?.["sink-table"] || "";
-  const targetLabel = targetPattern
-    .replace("$1", "<schema>")
-    .replace("$2", "<table>")
-    .replace("<>", "<table>");
   const validateDatabase = () => {
     if (!editor.sourceDatasource?.database || !editor.sinkDatasource?.database) {
       throw new Error("整库同步必须配置来源数据库和目标数据库");
@@ -55,15 +45,8 @@ export function DatabaseTaskEditor(props: TaskEditorProps) {
             {offline ? "离线固定表映射" : "实时整库路由"}
           </div>
           <div className="mt-1 font-mono text-sm font-medium text-[var(--yak-components-field-label)]">
-            {offline
-              ? (endpointNamespace(source) || "-") +
-                ".* → " +
-                (endpointNamespace(editor.sinkDatasource) || "-") +
-                ".*"
-              : (scope?.namespace || "-") +
-                (scope?.legacy ? ".<schema>" : "") +
-                ".<table> → " +
-                (targetLabel || "-")}
+            {endpointNamespace(source) || "-"}.&lt;table&gt; →{" "}
+            {endpointNamespace(editor.sinkDatasource) || "-"}.&lt;table&gt;
           </div>
         </div>
       </ContentSection>

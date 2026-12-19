@@ -3,14 +3,13 @@ import { Alert, Button, Input } from "@yak-ops/yak-ui";
 
 import {
   chunkKeyColumn,
-  setPipelineChunkKeyColumn,
-  setPipelineSinkDatabase,
-  setPipelineSourceTable,
-  setPipelineTargetTableName,
-  setPipelineTransformValue,
+  changeChunkKey,
+  selectTable,
+  changeTarget,
+  changeTransform,
   targetTableName,
   transformValue,
-} from "@/service/data-sync/native-pipeline";
+} from "@/service/data-sync/sync-form";
 import { DataSyncSearchableSelect } from "../../../components/searchable-select";
 import { ContentField, ContentSection } from "../../layout/content-layout";
 import type { TaskEditorProps } from "../../core/editor-types";
@@ -31,7 +30,10 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
   const [sourceTableSearch, setSourceTableSearch] = useState("");
   const [sourceTableKeyword, setSourceTableKeyword] = useState("");
   const sourceCatalog = useSourceTables(editor, {
-    keyword: sourceTableKeyword, pageNo: 1, pageSize: 100, single: true,
+    keyword: sourceTableKeyword,
+    pageNo: 1,
+    pageSize: 100,
+    single: true,
   });
   const selectedSource = sourceCatalog.selectedTables[0];
   const sourceTableOptions = Array.from(sourceCatalog.metadata, ([value, table]) => ({
@@ -61,12 +63,12 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
     const selected = sourceCatalog.metadata.get(tableValue);
     if (!selected) return;
 
-    let next = setPipelineSourceTable(editor.definition, {
+    const next = selectTable(editor.definition, {
       database: selected.database || database,
       schema: selected.schema,
       table: selected.name,
     });
-    if (editor.sinkDatasource) next = setPipelineSinkDatabase(next, editor.sinkDatasource);
+
     edit(next);
   };
 
@@ -92,9 +94,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
         )}
         <ContentField label="表" required>
           <DataSyncSearchableSelect
-            value={selectedSource
-              ? sourceCatalog.identity(selectedSource)
-              : null}
+            value={selectedSource ? sourceCatalog.identity(selectedSource) : null}
             options={sourceTableOptions}
             placeholder={editor.sourceId ? "请选择来源表" : "请先选择来源数据源"}
             searchPlaceholder="搜索表名"
@@ -124,19 +124,9 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
                   size="small"
                   variant="outlined"
                   value={chunkKeyColumn(editor.definition, selectedSource)}
-                  placeholder={
-                    selectedSource.primaryKeys?.length
-                      ? "自动使用主键"
-                      : "请输入切分列"
-                  }
+                  placeholder={selectedSource.primaryKeys?.length ? "自动使用主键" : "请输入切分列"}
                   onChange={(event) =>
-                    edit(
-                      setPipelineChunkKeyColumn(
-                        editor.definition,
-                        selectedSource,
-                        event.target.value,
-                      ),
-                    )
+                    edit(changeChunkKey(editor.definition, selectedSource, event.target.value))
                   }
                 />
               </ContentField>
@@ -146,15 +136,11 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
               <Input
                 size="small"
                 variant="outlined"
-                value={transformValue(
-                  editor.definition,
-                  selectedSource,
-                  "filter",
-                )}
+                value={transformValue(editor.definition, selectedSource, "filter")}
                 placeholder="如 id > 0"
                 onChange={(event) =>
                   edit(
-                    setPipelineTransformValue(
+                    changeTransform(
                       editor.definition,
                       selectedSource,
                       "filter",
@@ -179,7 +165,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
               disabled={!editor.sinkDatasource?.database}
               onChange={(event) =>
                 edit(
-                  setPipelineTargetTableName(
+                  changeTarget(
                     editor.definition,
                     selectedSource,
                     editor.sinkDatasource,
@@ -198,6 +184,7 @@ export function SingleTableTaskEditor(props: TaskEditorProps) {
         <FieldMappingSection
           definition={editor.definition}
           source={selectedSource}
+          targetSchema={editor.sinkDatasource?.schema}
           targetDatabase={editor.sinkDatasource?.database || ""}
           onChange={edit}
         />

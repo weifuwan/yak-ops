@@ -2,23 +2,19 @@ import { Input } from "@yak-ops/yak-ui";
 
 import { EngineParameterRow } from "../../advanced/engine-parameter-row";
 export function CheckpointConfig({
-  flinkConf,
-  updateFlinkConfig,
+  settings,
+  updateSettings,
 }: {
-  flinkConf: Record<string, unknown>;
-  updateFlinkConfig: (key: string, value: unknown) => void;
+  settings: Record<string, unknown>;
+  updateSettings: (key: string, value: unknown) => void;
 }) {
   const checkpointInterval =
-    typeof flinkConf["execution.checkpointing.interval"] === "string"
-      ? flinkConf["execution.checkpointing.interval"]
-      : "30s";
-  const retainedValue = Number(flinkConf["execution.checkpointing.num-retained"] ?? 3);
+    typeof settings["checkpointInterval"] === "string" ? settings["checkpointInterval"] : "30s";
+  const retainedValue = Number(settings["retainedCheckpoints"] ?? 3);
   const retainedCheckpoints =
     Number.isInteger(retainedValue) && retainedValue >= 3 ? retainedValue : 3;
   const checkpointDirectory =
-    typeof flinkConf["execution.checkpointing.dir"] === "string"
-      ? flinkConf["execution.checkpointing.dir"]
-      : "";
+    typeof settings["checkpointDirectory"] === "string" ? settings["checkpointDirectory"] : "";
   return (
     <>
       <EngineParameterRow
@@ -31,9 +27,7 @@ export function CheckpointConfig({
           variant="outlined"
           value={checkpointInterval}
           placeholder="例如 30s"
-          onChange={(event) =>
-            updateFlinkConfig("execution.checkpointing.interval", event.target.value)
-          }
+          onChange={(event) => updateSettings("checkpointInterval", event.target.value)}
         />
       </EngineParameterRow>
       <EngineParameterRow
@@ -52,7 +46,7 @@ export function CheckpointConfig({
           onChange={(event) => {
             const next = Number(event.target.value);
             if (Number.isInteger(next) && next >= 3 && next <= 100) {
-              updateFlinkConfig("execution.checkpointing.num-retained", next);
+              updateSettings("retainedCheckpoints", next);
             }
           }}
         />
@@ -68,8 +62,8 @@ export function CheckpointConfig({
           value={checkpointDirectory}
           placeholder="例如 hdfs://namenode/yak/checkpoints"
           onChange={(event) =>
-            updateFlinkConfig(
-              "execution.checkpointing.dir",
+            updateSettings(
+              "checkpointDirectory",
               event.target.value.trim() ? event.target.value : undefined,
             )
           }

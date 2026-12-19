@@ -4,11 +4,7 @@ import { Alert, Button } from "@yak-ops/yak-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { listAllDataSourceTables } from "@/service/datasource";
-import {
-  endpointNamespace,
-  setPipelineDatabaseTables,
-  sourceTables,
-} from "@/service/data-sync/native-pipeline";
+import { endpointNamespace, replaceTables, sourceTables } from "@/service/data-sync/sync-form";
 import type { EditorSession } from "../../core/use-editor-session";
 import { tableKey, tablePathLabel } from "../../connectors/catalog/table-catalog";
 export function OfflineDatabase({ editor }: { editor: EditorSession }) {
@@ -16,7 +12,7 @@ export function OfflineDatabase({ editor }: { editor: EditorSession }) {
   const { currentWorkspace } = useWorkspace();
   const source = editor.sourceDatasource;
   const selectedTables = sourceTables(editor.definition);
-  const [replaceTableList, setReplaceTableList] = useState(!editor.definition.source.tables);
+  const [replaceTableList, setReplaceTableList] = useState(!editor.definition.tables.length);
   const tablesQuery = useQuery({
     queryKey: [
       "data-sync-offline-database-tables",
@@ -53,8 +49,8 @@ export function OfflineDatabase({ editor }: { editor: EditorSession }) {
       schema: table.schema,
       table: table.name,
     }));
-    const next = setPipelineDatabaseTables(editor.definition, tables, editor.sinkDatasource);
-    if (next.source.tables !== editor.definition.source.tables) editor.edit(next);
+    const next = replaceTables(editor.definition, tables);
+    editor.edit(next);
     setReplaceTableList(false);
   }, [
     editor.locked,
@@ -64,7 +60,7 @@ export function OfflineDatabase({ editor }: { editor: EditorSession }) {
     tablesQuery.data,
     editor.sourceDatasource?.database,
     editor.sinkDatasource,
-    editor.definition.source.tables,
+    editor.definition.tables.length,
     editor.edit,
   ]);
 

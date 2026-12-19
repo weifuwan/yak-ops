@@ -5,33 +5,9 @@ export interface DirectFieldMapping {
   target: string;
 }
 
-export type DirectProjection =
-  | { all: true }
-  | { all: false; fields: DirectFieldMapping[] };
+export type DirectProjection = { all: true } | { all: false; fields: DirectFieldMapping[] };
 
-const quoteColumn = (name: string) => "`" + name.replaceAll("`", "``") + "`";
-
-export function fieldProjection(fields: readonly DirectFieldMapping[]): string {
-  if (!fields.length) throw new Error("至少保留一个同步字段");
-  if (fields.some(({ source, target }) => !source.trim() || !target.trim())) {
-    throw new Error("来源字段和去向字段不能为空");
-  }
-  const targets = fields.map(({ target }) => target.trim().toLowerCase());
-  if (new Set(targets).size !== targets.length) {
-    throw new Error("去向字段不能重复");
-  }
-  return fields
-    .map(({ source, target }) =>
-      source === target
-        ? quoteColumn(source)
-        : quoteColumn(source) + " AS " + quoteColumn(target),
-    )
-    .join(", ");
-}
-
-export function readDirectProjection(
-  projection?: string,
-): DirectProjection | undefined {
+export function readDirectProjection(projection?: string): DirectProjection | undefined {
   if (!projection?.trim() || projection.trim() === "*") return { all: true };
 
   const column = /`((?:``|[^`])*)`(?: AS `((?:``|[^`])*)`)?/gy;
@@ -57,7 +33,7 @@ export function readDirectProjection(
   if (
     !fields.length ||
     new Set(fields.map((field) => field.source)).size !== fields.length ||
-    fieldProjection(fields) !== projection
+    new Set(fields.map((field) => field.target.toLowerCase())).size !== fields.length
   ) {
     return undefined;
   }
@@ -69,9 +45,7 @@ export function sameNameFieldMappings(
   source: readonly DataSourceCatalogColumn[],
   target?: readonly DataSourceCatalogColumn[],
 ): DirectFieldMapping[] {
-  const targetNames = target
-    ? new Set(target.map((column) => column.name))
-    : undefined;
+  const targetNames = target ? new Set(target.map((column) => column.name)) : undefined;
 
   return source
     .filter((column) => !targetNames || targetNames.has(column.name))

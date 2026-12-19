@@ -7,9 +7,7 @@ export type DataSyncWriteMode = "UPSERT";
 export type DataSyncType = "OFFLINE" | "REALTIME";
 
 export interface DataSyncCapabilities {
-  sources?: Array<
-    Omit<SourceConnector, "type" | "databaseLabel" | "validateOptions"> & { connectorType: string }
-  >;
+  sources?: Array<Omit<SourceConnector, "type" | "databaseLabel"> & { connectorType: string }>;
   sinks?: Array<Omit<SinkConnector, "type" | "databaseLabel"> & { connectorType: string }>;
   realtimeSourceTypes: string[];
   offlineSourceTypes: string[];
@@ -46,9 +44,17 @@ export interface DataSyncConnectorOptions {
 export type DataSyncScope = "SINGLE_TABLE" | "MULTI_TABLE" | "DATABASE";
 export type DataSyncStep = "SCHEMA" | "FULL" | "INCREMENTAL";
 
-export interface DataSyncTablePath { database?: string; schema?: string; table: string; }
+export interface DataSyncTablePath {
+  database?: string;
+  schema?: string;
+  table: string;
+}
 
-export interface DataSyncTableMapping { source: DataSyncTablePath; target: DataSyncTablePath; writeMode: "UPSERT"; }
+export interface DataSyncTableMapping {
+  source: DataSyncTablePath;
+  target: DataSyncTablePath;
+  writeMode: "UPSERT";
+}
 
 export interface DataSyncTableResult {
   mappingIndex: number;
@@ -200,10 +206,12 @@ export interface DataSyncPipelineDefinition {
     "datasource-id": string;
     "exclude.schema.changes"?: DataSyncSchemaChangeEvent[];
   };
-  route: Array<Record<string, unknown> & {
-    "source-table": string;
-    "sink-table": string;
-  }>;
+  route: Array<
+    Record<string, unknown> & {
+      "source-table": string;
+      "sink-table": string;
+    }
+  >;
   pipeline: Record<string, unknown> & {
     "execution.runtime-mode": "BATCH" | "STREAMING";
     "schema.change.behavior"?: DataSyncSchemaChangeBehavior;
@@ -211,29 +219,31 @@ export interface DataSyncPipelineDefinition {
   transform?: Array<Record<string, unknown>>;
 }
 
-export type DataSyncOfflinePipelineDefinition =
-  Omit<DataSyncPipelineDefinition, "source" | "sink" | "pipeline"> & {
-    source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: string };
-    sink: Omit<DataSyncPipelineDefinition["sink"], "exclude.schema.changes"> & {
-      "exclude.schema.changes"?: never;
-    };
-    pipeline: Omit<
-      DataSyncPipelineDefinition["pipeline"],
-      "execution.runtime-mode" | "schema.change.behavior"
-    > & {
-      "execution.runtime-mode": "BATCH";
-      "schema.change.behavior"?: never;
-    };
+export type DataSyncOfflinePipelineDefinition = Omit<
+  DataSyncPipelineDefinition,
+  "source" | "sink" | "pipeline"
+> & {
+  source: Omit<DataSyncPipelineDefinition["source"], "type"> & { type: string };
+  sink: Omit<DataSyncPipelineDefinition["sink"], "exclude.schema.changes"> & {
+    "exclude.schema.changes"?: never;
   };
+  pipeline: Omit<
+    DataSyncPipelineDefinition["pipeline"],
+    "execution.runtime-mode" | "schema.change.behavior"
+  > & {
+    "execution.runtime-mode": "BATCH";
+    "schema.change.behavior"?: never;
+  };
+};
 
-export type DataSyncRealtimePipelineDefinition =
-  Omit<DataSyncPipelineDefinition, "source"> & {
-    source: Omit<DataSyncPipelineDefinition["source"], "type"> & {
-      type: string;
-    };
+export type DataSyncRealtimePipelineDefinition = Omit<DataSyncPipelineDefinition, "source"> & {
+  source: Omit<DataSyncPipelineDefinition["source"], "type"> & {
+    type: string;
   };
+};
 
 export interface DataSyncParameters {
+  intent?: import("./sync-form").SyncForm;
   scope?: DataSyncScope;
   definition: DataSyncPipelineDefinition;
 }
@@ -258,7 +268,6 @@ export interface PublishTaskRequest {
   version: number;
   expectedRevision: number;
 }
-
 
 export type DataSyncInstanceStatus = TaskInstanceStatus;
 
@@ -289,7 +298,6 @@ export interface DataSyncDefinitionSnapshot {
   source: DataSyncEndpointSnapshot;
   target: DataSyncEndpointSnapshot;
 }
-
 
 export interface DataSyncMetricsSnapshot {
   readRecords: number | null;
@@ -368,8 +376,8 @@ export interface DataSyncInstanceActionResult {
 }
 
 /** Latest task instance enriched with server-authoritative lifecycle actions. */
-export interface DataSyncTaskInstanceRecord extends TaskInstanceRecord, DataSyncInstanceActionMetadata {}
-
+export interface DataSyncTaskInstanceRecord
+  extends TaskInstanceRecord, DataSyncInstanceActionMetadata {}
 
 export interface DataSyncInstanceRecord extends DataSyncInstanceActionMetadata {
   executionReport?: DataSyncExecutionReport;
@@ -426,5 +434,3 @@ export interface DataSyncInstancePageParams {
   startTimeStart?: string;
   startTimeEnd?: string;
 }
-
-

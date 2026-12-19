@@ -451,7 +451,7 @@ public final class PipelineValidator {
         }
     }
 
-    private static void rejectCredentials(JsonNode value) {
+    public static void rejectCredentials(JsonNode value) {
         if (value.isArray()) {
             value.forEach(PipelineValidator::rejectCredentials);
             return;

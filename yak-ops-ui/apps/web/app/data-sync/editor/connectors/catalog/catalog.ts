@@ -7,7 +7,7 @@ import {
   listDataSourceTableMetadata,
   type DataSourceCatalogTable,
 } from "@/service/datasource";
-import type { PipelineTable } from "@/service/data-sync/native-pipeline";
+import type { PipelineTable } from "@/service/data-sync/sync-form";
 
 interface TableQuery {
   database: string;

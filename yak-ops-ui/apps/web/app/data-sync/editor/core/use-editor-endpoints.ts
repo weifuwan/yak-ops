@@ -2,31 +2,24 @@ import { useEditorDataSources } from "../connectors/use-editor-data-sources";
 import { useConnectors } from "../connectors/use-connectors";
 import { normalizeDataSourceType } from "@/app/datasource/constants";
 import type { TaskEditorProps } from "./editor-types";
-import {
-  endpointNamespace,
-  isOfflineSourceDefinition,
-  setPipelineDatasource,
-  setPipelineDatabaseScope,
-  setPipelineSinkDatabase,
-  type PipelineDefinition,
-} from "@/service/data-sync/native-pipeline";
+import { endpointNamespace, selectDatasource, type SyncForm } from "@/service/data-sync/sync-form";
 import type { DataSyncScope, DataSyncType } from "@/service/data-sync";
 import { modes } from "../modes";
 
 export function useEditorEndpoints(
   { initialDraft, connections = [] }: TaskEditorProps,
-  definition: PipelineDefinition,
-  scope: DataSyncScope,
-  edit: (value: PipelineDefinition) => void,
-  setError: (message: string) => void,
+  definition: SyncForm,
+  _scope: DataSyncScope,
+  edit: (value: SyncForm) => void,
+  _setError: (message: string) => void,
 ) {
   const { dataSources, dataSourcesLoading, dataSourcesError, loadDataSources } =
     useEditorDataSources(connections);
   const { registry, query } = useConnectors();
-  const syncType: DataSyncType = isOfflineSourceDefinition(definition) ? "OFFLINE" : "REALTIME";
+  const syncType: DataSyncType = definition.mode;
   const mode = modes[syncType];
-  const sourceId = definition.source["datasource-id"];
-  const sinkId = definition.sink["datasource-id"];
+  const sourceId = definition.source.datasourceId;
+  const sinkId = definition.sink.datasourceId;
   const sourceDatasource = dataSources.find((item) => item.id === sourceId);
   const sinkDatasource = dataSources.find((item) => item.id === sinkId);
 
@@ -57,31 +50,8 @@ export function useEditorEndpoints(
     (sinkDatasource?.database && !endpointNamespace(sinkDatasource)
       ? "请在目标数据源中配置 Schema"
       : "");
-  const changeSource = (id: string) => {
-    const source = dataSources.find((item) => item.id === id);
-    const next = setPipelineDatasource(definition, "source", id);
-    if (
-      scope !== "DATABASE" ||
-      mode.database === "fixed" ||
-      !source ||
-      !endpointNamespace(source)
-    ) {
-      edit(next);
-      return;
-    }
-    try {
-      edit(setPipelineDatabaseScope(next, source, sinkDatasource));
-    } catch (failure) {
-      edit(next);
-      setError(failure instanceof Error ? failure.message : "来源数据源配置无效");
-    }
-  };
-
-  const changeSink = (id: string) => {
-    const target = dataSources.find((item) => item.id === id);
-    const next = setPipelineDatasource(definition, "sink", id);
-    edit(setPipelineSinkDatabase(next, target ?? {}));
-  };
+  const changeSource = (id: string) => edit(selectDatasource(definition, "source", id));
+  const changeSink = (id: string) => edit(selectDatasource(definition, "sink", id));
 
   return {
     source,

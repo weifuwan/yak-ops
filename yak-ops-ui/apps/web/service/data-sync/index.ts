@@ -5,14 +5,10 @@ import { BizError } from "@/service/http/request";
 import { startWorkflowInstance, type StartWorkflowOptions } from "@/service/workflow/execution";
 import type {
   TaskInstanceRecord,
-  TaskSubmissionResult,
   TaskInstanceDefinitionRecord,
 } from "@/service/task-execution/types";
 
-import {
-  projectSyncTaskPage,
-  toSyncTaskRecord,
-} from "./definition";
+import { projectSyncTaskPage, toSyncTaskRecord } from "./definition";
 import { toDataSyncInstanceRecord } from "./execution";
 import { YAK_OPS_API_PREFIX } from "@/config/api";
 import { requireActiveProjectCode } from "@/service/workspace/project-scope";
@@ -54,7 +50,11 @@ const qp = (params: Record<string, string | number | boolean | undefined>) => {
 };
 
 const url = (path: string) =>
-  YAK_OPS_API_PREFIX + "/projects/" + encodeURIComponent(requireActiveProjectCode()) + "/data-sync" + path;
+  YAK_OPS_API_PREFIX +
+  "/projects/" +
+  encodeURIComponent(requireActiveProjectCode()) +
+  "/data-sync" +
+  path;
 
 export const getDataSyncCapabilities = (): Promise<DataSyncCapabilities> =>
   HttpUtils.getData<DataSyncCapabilities>(url("/capabilities"));
@@ -145,17 +145,13 @@ export const listDataSyncWorkflowNames = async (
   const remainingPages =
     firstPage.totalPage > 1
       ? await Promise.all(
-          Array.from({ length: firstPage.totalPage - 1 }, (_, index) =>
-            fetchPage(index + 2),
-          ),
+          Array.from({ length: firstPage.totalPage - 1 }, (_, index) => fetchPage(index + 2)),
         )
       : [];
 
   return [firstPage, ...remainingPages].flatMap((page) =>
     page.totalList.flatMap((task) =>
-      task.workflowCode
-        ? [{ workflowCode: String(task.workflowCode), name: task.name }]
-        : [],
+      task.workflowCode ? [{ workflowCode: String(task.workflowCode), name: task.name }] : [],
     ),
   );
 };
@@ -218,10 +214,9 @@ const instanceDefinition = async (
   base: string,
   signal?: AbortSignal,
 ): Promise<TaskInstanceDefinitionRecord> =>
-  HttpUtils.getData<TaskInstanceDefinitionRecord>(
-    instanceUrl(id, base) + "/definition",
-    { signal },
-  );
+  HttpUtils.getData<TaskInstanceDefinitionRecord>(instanceUrl(id, base) + "/definition", {
+    signal,
+  });
 
 export const getDataSyncInstance = async (
   id: string,
@@ -229,7 +224,9 @@ export const getDataSyncInstance = async (
 ): Promise<DataSyncInstanceRecord> => {
   const base = url("");
   const [instance, definition] = await Promise.all([
-    HttpUtils.getData<TaskInstanceRecord & DataSyncInstanceActionMetadata>(instanceUrl(id, base), { signal }),
+    HttpUtils.getData<TaskInstanceRecord & DataSyncInstanceActionMetadata>(instanceUrl(id, base), {
+      signal,
+    }),
     instanceDefinition(id, base, signal),
   ]);
   return toDataSyncInstanceRecord(instance, definition);
@@ -240,15 +237,14 @@ export const getDataSyncInstanceReport = async (
   id: string,
   signal?: AbortSignal,
 ): Promise<DataSyncMetricsExecutionReport | null> =>
-  HttpUtils.getData<DataSyncMetricsExecutionReport | null>(
-    instanceUrl(id) + "/report",
-    { signal },
-  );
+  HttpUtils.getData<DataSyncMetricsExecutionReport | null>(instanceUrl(id) + "/report", { signal });
 
 export const listDataSyncInstances = async (
   params: DataSyncInstancePageParams,
 ): Promise<PageInfo<DataSyncInstanceSummary>> => {
-  const page = await HttpUtils.getData<PageInfo<TaskInstanceRecord & { taskName: string } & DataSyncInstanceActionMetadata>>(
+  const page = await HttpUtils.getData<
+    PageInfo<TaskInstanceRecord & { taskName: string } & DataSyncInstanceActionMetadata>
+  >(
     url(
       "/instances?" +
         qp({
@@ -268,7 +264,7 @@ export const listDataSyncInstances = async (
       taskName: instance.taskName,
       taskVersion: instance.definitionVersion,
       workflowInstanceId: instance.workflowInstanceId,
-      syncType: instance.executeType === "BATCH" ? "OFFLINE" as const : "REALTIME" as const,
+      syncType: instance.executeType === "BATCH" ? ("OFFLINE" as const) : ("REALTIME" as const),
       triggerType: instance.triggerType,
       status: instance.status,
       startTime: instance.startTime ?? undefined,
@@ -313,10 +309,10 @@ export const operateDataSyncInstance = async (
   action: DataSyncInstanceAction,
   savepoint?: boolean,
 ): Promise<DataSyncInstanceActionResult> =>
-  HttpUtils.postData<DataSyncInstanceActionResult>(
-    instanceUrl(instanceId) + "/actions",
-    { action, ...(savepoint === undefined ? {} : { savepoint }) },
-  );
+  HttpUtils.postData<DataSyncInstanceActionResult>(instanceUrl(instanceId) + "/actions", {
+    action,
+    ...(savepoint === undefined ? {} : { savepoint }),
+  });
 
 export const getDataSyncInstanceLogs = async (
   id: string,
@@ -337,6 +333,4 @@ export const getDataSyncInstanceLogs = async (
 };
 
 export const downloadDataSyncInstanceLogs = (id: string): Promise<Blob> =>
-  HttpUtils.download(
-    YAK_OPS_API_PREFIX + "/log/download-log?" + qp({ taskInstanceId: id }),
-  );
+  HttpUtils.download(YAK_OPS_API_PREFIX + "/log/download-log?" + qp({ taskInstanceId: id }));

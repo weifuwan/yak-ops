@@ -9,10 +9,7 @@ import {
   type TaskDefinitionRecord,
 } from "@/service/data-sync";
 import { nativeDraftKey, readNativeDraft } from "@/service/data-sync/native-draft";
-import {
-  readPipelineDefinition,
-  type PipelineDefinition,
-} from "@/service/data-sync/native-pipeline";
+import { readSyncForm, type SyncForm } from "@/service/data-sync/sync-form";
 import { isTaskInstanceActive } from "@/service/data-sync/execution";
 import { getDataSource, type DataSourceRecord } from "@/service/datasource";
 import { TaskEditor } from "./task-editor";
@@ -24,7 +21,7 @@ import { TaskEditorSkeleton } from "./layout/task-editor-skeleton";
 interface EditPayload {
   kind: "editable";
   task: TaskDefinitionRecord;
-  definition: PipelineDefinition;
+  definition: SyncForm;
   connections: DataSourceRecord[];
 }
 
@@ -41,10 +38,7 @@ export function DataSyncTaskEditorPage() {
   const { currentWorkspace } = useWorkspace();
   if (!currentUser || !currentWorkspace) return <TaskEditorSkeleton />;
   const key = nativeDraftKey(currentUser.id, currentWorkspace.id);
-  if (id)
-    return (
-      <ExistingTask key={key + ":" + id} id={id} projectId={currentWorkspace.id} />
-    );
+  if (id) return <ExistingTask key={key + ":" + id} id={id} projectId={currentWorkspace.id} />;
   const draft = readNativeDraft(key);
   if (!draft) return <Navigate replace to="/data-sync?create=1" />;
   const path = scopePaths[draft.scope];
@@ -80,9 +74,9 @@ function ExistingTask({ id, projectId }: { id: string; projectId: string }) {
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const task = await getTaskDefinition(id, signal);
-      let definition: PipelineDefinition;
+      let definition: SyncForm;
       try {
-        definition = readPipelineDefinition(task.parameters);
+        definition = readSyncForm(task.parameters);
       } catch (error) {
         return {
           kind: "readonly",
@@ -91,8 +85,8 @@ function ExistingTask({ id, projectId }: { id: string; projectId: string }) {
         };
       }
       const connections = await Promise.all([
-        getDataSource(definition.source["datasource-id"], signal),
-        getDataSource(definition.sink["datasource-id"], signal),
+        getDataSource(definition.source.datasourceId, signal),
+        getDataSource(definition.sink.datasourceId, signal),
       ]);
       return { kind: "editable", task, definition, connections };
     },

@@ -1,5 +1,5 @@
 import { Input } from "@yak-ops/yak-ui";
-import { type PipelineDefinition } from "@/service/data-sync/native-pipeline";
+import { type SyncForm } from "@/service/data-sync/sync-form";
 
 import { EngineParameterRow } from "./engine-parameter-row";
 import { StreamingOptions } from "../modes/realtime/streaming-options";
@@ -7,16 +7,16 @@ export function EngineConfig({
   definition,
   onChange,
 }: {
-  definition: PipelineDefinition;
-  onChange: (mutate: (definition: PipelineDefinition) => void) => void;
+  definition: SyncForm;
+  onChange: (mutate: (definition: SyncForm) => void) => void;
 }) {
-  const streaming = definition.pipeline["execution.runtime-mode"] === "STREAMING";
-  const parallelismValue = definition.pipeline.parallelism;
+  const streaming = definition.mode === "REALTIME" && definition.strategy !== "FULL";
+  const parallelismValue = definition.execution.parallelism;
 
   const parallelism =
     typeof parallelismValue === "number" ? parallelismValue : Number(parallelismValue ?? 1);
 
-  const timeZoneValue = definition.pipeline["local-time-zone"];
+  const timeZoneValue = definition.execution.timeZone;
 
   const timeZone = typeof timeZoneValue === "string" ? timeZoneValue : "";
 
@@ -53,9 +53,9 @@ export function EngineConfig({
 
               onChange((nextDefinition) => {
                 if (next === 1) {
-                  delete nextDefinition.pipeline.parallelism;
+                  delete nextDefinition.execution.parallelism;
                 } else {
-                  nextDefinition.pipeline.parallelism = next;
+                  nextDefinition.execution.parallelism = next;
                 }
               });
             }}
@@ -77,9 +77,9 @@ export function EngineConfig({
 
               onChange((nextDefinition) => {
                 if (next.trim()) {
-                  nextDefinition.pipeline["local-time-zone"] = next;
+                  nextDefinition.execution.timeZone = next;
                 } else {
-                  delete nextDefinition.pipeline["local-time-zone"];
+                  delete nextDefinition.execution.timeZone;
                 }
               });
             }}

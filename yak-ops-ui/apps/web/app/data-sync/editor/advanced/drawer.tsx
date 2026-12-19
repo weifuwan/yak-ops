@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Tabs, TabsList, TabsPanel, TabsTab } from "@yak-ops/yak-ui";
-import { SCHEMA_CHANGE_EVENTS, type PipelineDefinition } from "@/service/data-sync/native-pipeline";
+import { SCHEMA_CHANGE_EVENTS, type SyncForm } from "@/service/data-sync/sync-form";
 import {
   type DataSyncSchemaChangeBehavior,
   type DataSyncSchemaChangeEvent,
@@ -33,16 +33,14 @@ const MAIN_TAB_CLASS = [
   "data-active:before:bg-[var(--yak-color-primary)]",
 ].join(" ");
 
-function effectiveExcluded(definition: PipelineDefinition): DataSyncSchemaChangeEvent[] {
-  const configured = definition.sink["exclude.schema.changes"];
+function effectiveExcluded(definition: SyncForm): DataSyncSchemaChangeEvent[] {
+  const configured = definition.schema.exclude;
 
   if (Array.isArray(configured)) {
     return configured;
   }
 
-  return (definition.pipeline["schema.change.behavior"] ?? "lenient") === "lenient"
-    ? ["truncate.table", "drop.table"]
-    : [];
+  return ["drop.column", "truncate.table", "drop.table"];
 }
 
 export function AdvancedConfigDrawer({
@@ -57,16 +55,16 @@ export function AdvancedConfigDrawer({
   sinkDbType,
 }: {
   schemaEvolution: boolean;
-  value: PipelineDefinition;
+  value: SyncForm;
   sourceDbType: string;
   sinkDbType: string;
   open: boolean;
-  onApply: (value: PipelineDefinition) => void;
+  onApply: (value: SyncForm) => void;
   onClose: () => void;
   onClosed: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
-  const [form, setForm] = useState<PipelineDefinition>(() => structuredClone(value));
+  const [form, setForm] = useState<SyncForm>(() => structuredClone(value));
 
   const [mainTab, setMainTab] = useState<MainTab>("parameters");
 
@@ -89,7 +87,7 @@ export function AdvancedConfigDrawer({
     }
   }, [schemaEvolution, mainTab]);
 
-  const change = (mutate: (definition: PipelineDefinition) => void) => {
+  const change = (mutate: (definition: SyncForm) => void) => {
     const next = structuredClone(form);
 
     mutate(next);
@@ -106,7 +104,7 @@ export function AdvancedConfigDrawer({
     defaultValue: unknown,
   ) => {
     change((definition) => {
-      const target = definition[endpoint];
+      const target = definition[endpoint].options;
 
       if (optionValue === defaultValue || optionValue === undefined || optionValue === null) {
         delete target[key];
@@ -119,13 +117,13 @@ export function AdvancedConfigDrawer({
 
   const resetEndpointOption = (endpoint: Endpoint, key: string) => {
     change((definition) => {
-      delete definition[endpoint][key];
+      delete definition[endpoint].options[key];
     });
   };
 
   const changeBehavior = (nextBehavior: DataSyncSchemaChangeBehavior) => {
     change((definition) => {
-      definition.pipeline["schema.change.behavior"] = nextBehavior;
+      definition.schema.behavior = nextBehavior;
     });
   };
 
@@ -139,13 +137,11 @@ export function AdvancedConfigDrawer({
         values.delete(event);
       }
 
-      definition.sink["exclude.schema.changes"] = SCHEMA_CHANGE_EVENTS.filter((item) =>
-        values.has(item),
-      );
+      definition.schema.exclude = SCHEMA_CHANGE_EVENTS.filter((item) => values.has(item));
     });
   };
 
-  const behavior = form.pipeline["schema.change.behavior"] ?? "lenient";
+  const behavior = form.schema.behavior ?? "evolve";
 
   const excluded = effectiveExcluded(form);
 

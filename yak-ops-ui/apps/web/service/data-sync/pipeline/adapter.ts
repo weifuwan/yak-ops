@@ -1,13 +1,10 @@
-import type { DataSyncParameters, DataSyncScope } from "../types";
 import type { PipelineDefinition } from "./types";
 import { object } from "./types.ts";
-import { isOfflineSourceDefinition, pipelineSteps, withDefaultCheckpointConfig } from "./builder.ts";
+import { isOfflineSourceDefinition, pipelineSteps } from "./builder.ts";
 import { assertReadableDefinition } from "./validator.ts";
 
 /** Removes CDC-only settings from legacy JDBC task definitions. */
-export function normalizePipelineDefinition(
-  definition: PipelineDefinition,
-): PipelineDefinition {
+export function normalizePipelineDefinition(definition: PipelineDefinition): PipelineDefinition {
   const next = structuredClone(definition);
   if (isOfflineSourceDefinition(next)) {
     delete next.pipeline["schema.change.behavior"];
@@ -27,45 +24,7 @@ export function readPipelineDefinition(parameters: unknown): PipelineDefinition 
   if (rawScope !== undefined && !validScopes.includes(String(rawScope))) {
     throw new Error("同步范围配置无效");
   }
-  withDefaultCheckpointConfig(definition);
+
   pipelineSteps(definition);
   return definition;
-}
-
-export function pipelineParameters(
-  definition: PipelineDefinition,
-  scope: DataSyncScope,
-): DataSyncParameters {
-  const normalized = normalizePipelineDefinition(definition);
-  return { scope, definition: normalized };
-}
-
-/** API payloads are built directly from the same persisted Pipeline tree. */
-export function createTaskRequest(
-  name: string,
-  remark: string,
-  definition: PipelineDefinition,
-  scope: DataSyncScope,
-) {
-  return { name, remark, parameters: pipelineParameters(definition, scope) };
-}
-
-export function updateTaskRequest(
-  name: string,
-  remark: string,
-  definition: PipelineDefinition,
-  scope: DataSyncScope,
-  expectedRevision: number,
-  parametersChanged: boolean,
-) {
-  return {
-    name,
-    remark,
-    expectedRevision,
-    ...(parametersChanged ? { parameters: pipelineParameters(definition, scope) } : {}),
-  };
-}
-
-export function publishTaskRequest(version: number, expectedRevision: number) {
-  return { version, expectedRevision };
 }

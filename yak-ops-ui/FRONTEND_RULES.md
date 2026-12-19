@@ -54,10 +54,10 @@ This document defines durable frontend engineering constraints. Current source c
 
 ## Verification and Architecture
 
-- Frontend formatting is local-only: use `npm run format` to apply Oxfmt and `npm run format:check` to verify it. GitHub Actions does not run frontend formatting or frontend tests; browser automation and frontend test cases have been removed from the repository.
+- Frontend formatting is local-only: use `npm run format` to apply Oxfmt and `npm run format:check` to verify it.
 - Maintain service, HTTP, and component dependency boundaries during code review. Do not introduce deep imports across private features.
 - For UI changes, developers may manually exercise affected interaction, focus, keyboard, responsive and error flows; record what was actually verified.
-- Local lint, TypeScript and production builds remain available but are not enforced by the GitHub CI.
+- CI runs TypeScript and production builds. Lint runs locally.
 
 ## Design System and Interaction
 

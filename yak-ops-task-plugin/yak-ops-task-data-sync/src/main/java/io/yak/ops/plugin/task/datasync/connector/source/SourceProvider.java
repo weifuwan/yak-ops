@@ -2,6 +2,7 @@ package io.yak.ops.plugin.task.datasync.connector.source;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.TableNamespace;
 import io.yak.ops.plugin.task.datasync.pipeline.common.SourceType;
 import io.yak.ops.spi.enums.DbType;
 
@@ -10,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 public interface SourceProvider {
+    default String namespace(DataSourceParameters resource) {
+        return TableNamespace.resolve(resource);
+    }
+
     DbType getDbType();
     String getConnectorType();
 

@@ -6,57 +6,54 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { listColumns, pageTables } from "../connectors/catalog/catalog";
 import {
-  fieldProjection,
+  type DirectFieldMapping,
   mappedSourcePrimaryKeys,
   readDirectProjection,
   sameNameFieldMappings,
 } from "@/service/data-sync/field-mapping";
 import {
-  pipelineTableMappings,
-  setPipelineTransformValue,
+  selectedColumns,
+  changeColumns,
+  changeTransform,
   targetTableName,
   transformValue,
-  type PipelineDefinition,
+  type SyncForm,
   type PipelineTable,
-} from "@/service/data-sync/native-pipeline";
+} from "@/service/data-sync/sync-form";
 import { ContentField, ContentSection } from "../layout/content-layout";
 import { FieldMappingCanvas } from "./field-mapping-canvas";
 
 interface Props {
-  definition: PipelineDefinition;
+  definition: SyncForm;
   source: PipelineTable & { primaryKeys?: string[] };
   targetDatabase: string;
-  onChange: (definition: PipelineDefinition) => void;
+  targetSchema?: string;
+  onChange: (definition: SyncForm) => void;
 }
 
 export function FieldMappingSection({
   definition,
   source,
   targetDatabase,
+  targetSchema,
   onChange,
 }: Props) {
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const [mappingError, setMappingError] = useState("");
 
-  const sourceDataSourceId = definition.source["datasource-id"];
-  const targetDataSourceId = definition.sink["datasource-id"];
-  const targetPath = pipelineTableMappings(definition).find(
-    (mapping) =>
-      mapping.source.database === source.database &&
-      mapping.source.schema === source.schema &&
-      mapping.source.table === source.table,
-  )?.target;
-  const targetCatalogDatabase = targetPath?.database || targetDatabase;
-  const targetCatalogSchema = targetPath?.schema;
+  const sourceDataSourceId = definition.source.datasourceId;
+  const targetDataSourceId = definition.sink.datasourceId;
+  const targetCatalogDatabase = targetDatabase;
+  const targetCatalogSchema = targetSchema;
   const targetTable = targetTableName(definition, source);
   const ready = Boolean(
     sourceDataSourceId &&
-      targetDataSourceId &&
-      source.database &&
-      source.table &&
-      targetDatabase &&
-      targetTable,
+    targetDataSourceId &&
+    source.database &&
+    source.table &&
+    targetDatabase &&
+    targetTable,
   );
 
   const sourceColumnsQuery = useQuery({
@@ -84,13 +81,18 @@ export function FieldMappingSection({
       targetCatalogSchema,
       targetTable,
     ],
-    queryFn: ({ signal }) => pageTables(targetDataSourceId, {
-      database: targetCatalogDatabase,
-      schema: targetCatalogSchema,
-      keyword: targetTable,
-      pageNo: 1,
-      pageSize: 100,
-    }, signal),
+    queryFn: ({ signal }) =>
+      pageTables(
+        targetDataSourceId,
+        {
+          database: targetCatalogDatabase,
+          schema: targetCatalogSchema,
+          keyword: targetTable,
+          pageNo: 1,
+          pageSize: 100,
+        },
+        signal,
+      ),
     enabled: ready,
     retry: false,
   });
@@ -109,11 +111,16 @@ export function FieldMappingSection({
       targetCatalogSchema,
       targetTable,
     ],
-    queryFn: ({ signal }) => listColumns(targetDataSourceId, {
-      database: targetCatalogDatabase,
-      schema: targetCatalogSchema,
-      table: targetTable,
-    }, signal),
+    queryFn: ({ signal }) =>
+      listColumns(
+        targetDataSourceId,
+        {
+          database: targetCatalogDatabase,
+          schema: targetCatalogSchema,
+          table: targetTable,
+        },
+        signal,
+      ),
     enabled: ready && targetTableQuery.isSuccess && targetExists,
     retry: false,
   });
@@ -121,26 +128,19 @@ export function FieldMappingSection({
   const sourceColumns = sourceColumnsQuery.data ?? [];
   const targetColumns = targetExists ? targetColumnsQuery.data : undefined;
   const projection = transformValue(definition, source, "projection");
-  const direct = useMemo(
-    () => readDirectProjection(projection),
-    [projection],
-  );
+  const direct = useMemo(() => readDirectProjection(projection), [projection]);
 
-  const fields = direct
-    ? direct.all
-      ? sameNameFieldMappings(sourceColumns)
-      : direct.fields
-    : undefined;
+  const chosen = selectedColumns(definition, source);
+  const fields = useMemo(() => {
+    if (chosen) return [...chosen];
+    if (!direct) return undefined;
+    if (direct.all) return sameNameFieldMappings(sourceColumns);
+    return direct.fields;
+  }, [chosen, direct, sourceColumns]);
 
   const inheritedPrimaryKeys = source.primaryKeys ?? [];
-  const mappedPrimaryKeys = fields
-    ? mappedSourcePrimaryKeys(fields, sourceColumns)
-    : undefined;
-  const primaryKeyOverride = transformValue(
-    definition,
-    source,
-    "primary-keys",
-  );
+  const mappedPrimaryKeys = fields ? mappedSourcePrimaryKeys(fields, sourceColumns) : undefined;
+  const primaryKeyOverride = transformValue(definition, source, "primary-keys");
 
   const loading =
     ready &&
@@ -153,30 +153,13 @@ export function FieldMappingSection({
     (targetExists && targetColumnsQuery.isError);
   const disabled = !ready || loading || metadataError;
 
-  const setFields = (nextFields: Parameters<typeof fieldProjection>[0]) => {
-    try {
-      const nextProjection = fieldProjection(nextFields);
-      setMappingError("");
-      onChange(
-        setPipelineTransformValue(
-          definition,
-          source,
-          "projection",
-          nextProjection,
-        ),
-      );
-    } catch (error) {
-      setMappingError(
-        error instanceof Error ? error.message : "字段映射无效",
-      );
-    }
+  const setFields = (nextFields: DirectFieldMapping[]) => {
+    setMappingError("");
+    onChange(changeColumns(definition, source, nextFields));
   };
 
   const replaceWithSameName = () => {
-    const next = sameNameFieldMappings(
-      sourceColumns,
-      targetExists ? targetColumns : undefined,
-    );
+    const next = sameNameFieldMappings(sourceColumns, targetExists ? targetColumns : undefined);
     if (!next.length) {
       setMappingError("来源表与去向表没有可同名映射的字段");
       return;
@@ -207,9 +190,9 @@ export function FieldMappingSection({
         </div>
       ) : (
         <>
-          {targetPath?.schema ? (
+          {targetSchema ? (
             <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">
-              目标位置：{targetCatalogDatabase}.{targetPath.schema}.{targetTable || "表名"}
+              目标位置：{targetCatalogDatabase}.{targetSchema}.{targetTable || "表名"}
             </div>
           ) : null}
           <ContentField label="目标同步主键">
@@ -217,20 +200,9 @@ export function FieldMappingSection({
               size="small"
               variant="outlined"
               value={primaryKeyOverride}
-              placeholder={
-                mappedPrimaryKeys?.join(",") ||
-                inheritedPrimaryKeys.join(",") ||
-                "可选"
-              }
+              placeholder={mappedPrimaryKeys?.join(",") || inheritedPrimaryKeys.join(",") || "可选"}
               onChange={(event) =>
-                onChange(
-                  setPipelineTransformValue(
-                    definition,
-                    source,
-                    "primary-keys",
-                    event.target.value,
-                  ),
-                )
+                onChange(changeTransform(definition, source, "primary-keys", event.target.value))
               }
             />
           </ContentField>
@@ -261,14 +233,7 @@ export function FieldMappingSection({
                   variant="outlined"
                   value={projection}
                   onChange={(event) =>
-                    onChange(
-                      setPipelineTransformValue(
-                        definition,
-                        source,
-                        "projection",
-                        event.target.value,
-                      ),
-                    )
+                    onChange(changeTransform(definition, source, "projection", event.target.value))
                   }
                 />
               </ContentField>

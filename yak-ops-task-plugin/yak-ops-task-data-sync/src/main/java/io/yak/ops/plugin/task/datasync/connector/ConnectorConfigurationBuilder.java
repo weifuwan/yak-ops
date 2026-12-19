@@ -46,8 +46,10 @@ public final class ConnectorConfigurationBuilder {
             long logicalTaskId,
             String sourceDatabase) {
         SourceProvider provider = registry.source(resource.getType(), endpoint.path("type").asText());
-        return provider.connectionOptions(
-                resource, taskInstanceId, parallelism, logicalTaskId, sourceDatabase);
+        Map<String, String> options = new LinkedHashMap<>(provider.connectionOptions(
+                resource, taskInstanceId, parallelism, logicalTaskId, sourceDatabase));
+        applyDefaults(options, endpoint, provider.getOptions());
+        return options;
     }
 
     public Map<String, String> sinkOptions(
@@ -57,7 +59,14 @@ public final class ConnectorConfigurationBuilder {
         SinkProvider provider = registry.sink(resource.getType(), endpoint.path("type").asText());
         Map<String, String> options = new LinkedHashMap<>(provider.connectionOptions(resource));
 
-        for (ConnectorOption option : provider.getOptions()) {
+        applyDefaults(options, endpoint, provider.getOptions());
+        options.putAll(provider.executionOptions(executionMode));
+        return options;
+    }
+
+    private static void applyDefaults(Map<String, String> options, JsonNode endpoint,
+                                      java.util.List<ConnectorOption> descriptors) {
+        for (ConnectorOption option : descriptors) {
             JsonNode configured = endpoint.get(option.getKey());
             if (configured != null && !configured.isNull()) {
                 options.remove(option.getKey());
@@ -68,8 +77,5 @@ public final class ConnectorConfigurationBuilder {
                 options.put(option.getKey(), String.valueOf(defaultValue));
             }
         }
-
-        options.putAll(provider.executionOptions(executionMode));
-        return options;
     }
 }

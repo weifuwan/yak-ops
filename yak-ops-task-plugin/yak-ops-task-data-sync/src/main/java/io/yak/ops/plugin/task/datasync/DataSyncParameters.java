@@ -25,6 +25,8 @@ public class DataSyncParameters extends AbstractParameters {
 
     private String scope;
 
+    private JsonNode intent;
+
     private JsonNode definition;
 
     public void validate() {

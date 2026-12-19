@@ -1,5 +1,5 @@
 import { registeredConnectors, builtinSource, builtinSink } from "./connectors/registry.ts";
-import type { PipelineDefinition } from "./native-pipeline";
+import type { SyncForm } from "./sync-form";
 import type { DataSyncScope, DataSyncStep, DataSyncType } from "./types";
 
 export interface NativeSyncDraft {
@@ -10,7 +10,7 @@ export interface NativeSyncDraft {
   targetType: string;
   scope: DataSyncScope;
   steps: DataSyncStep[];
-  definition: PipelineDefinition;
+  definition: SyncForm;
 }
 
 const PREFIX = "yak.data-sync.native-draft:";
@@ -25,7 +25,7 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
     const value = JSON.parse(stored);
     const draft = value?.draft;
     if (
-      (value?.version !== 2 && value?.version !== 3) ||
+      value?.version !== 4 ||
       !draft ||
       typeof draft.sourceType !== "string" ||
       typeof draft.targetType !== "string" ||
@@ -59,7 +59,7 @@ export function readNativeDraft(key: string): NativeSyncDraft | undefined {
 
 export function writeNativeDraft(key: string, draft: NativeSyncDraft) {
   try {
-    window.sessionStorage.setItem(key, JSON.stringify({ version: 3, draft }));
+    window.sessionStorage.setItem(key, JSON.stringify({ version: 4, draft }));
   } catch {
     // Editing remains possible without session storage.
   }

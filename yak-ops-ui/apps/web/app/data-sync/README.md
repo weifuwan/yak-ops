@@ -10,7 +10,16 @@
 | 表和字段元数据、字段映射 | [Catalog](editor/connectors/catalog/)、[映射](editor/mapping/) |
 | 高级配置 | [抽屉](editor/advanced/drawer.tsx)、[通用配置](editor/advanced/)、[实时引擎配置](editor/modes/realtime/) |
 | 状态、数据源、预览、保存和发布 | [编辑会话](editor/core/use-editor-session.ts)、[提交](editor/core/use-editor-submit.ts) |
-| Pipeline 读取与提交校验 | [适配器](../../service/data-sync/pipeline/adapter.ts)、[校验](../../service/data-sync/pipeline/validator.ts) |
+| 表单、旧版回显与提交 | [SyncForm](../../service/data-sync/sync-form.ts)、[请求](../../service/data-sync/native-definition.ts) |
+| 列表及实例读取执行快照 | [只读适配器](../../service/data-sync/pipeline/adapter.ts) |
+
+## 任务定义与执行快照
+
+预览和新建提交相同的 parameters，包含 scope 和 intent。intent.version 为 2，与任务发布版本相互独立。表单保留数据源 ID、连接器、同步策略、表选择、字段映射和显式选项。手动表达式按原文保存。服务端 SyncPlanner 按项目解析数据源后生成 definition，忽略客户端同时提交的执行快照。PipelineBuilder 对预览和 Worker 共用组装流程，凭据在组装时注入，预览返回脱敏 YAML。
+
+保存任务时同时存储表单和无凭据的 definition。发布和运行读取已保存的快照，实际连接信息和未显式设置的连接器选项仍由运行环境提供。仅修改名称或备注会复用原快照。旧任务继续使用原执行路径，编辑时读取旧定义，跨 Schema 动态规则或无法保留的自定义转换只读展示。新建草稿使用 sessionStorage 格式 4，旧版未保存草稿需重新填写。
+
+升级请先将 API 与 Worker 更新到相同版本，再上线前端。回退前端时旧编辑器只能读取 definition，重新保存可能丢失新版表单信息。
 
 离线整库在选择来源或手动刷新时获取固定表清单。实时整库保留匹配规则和排除表。修改其中一种行为时，分别进入 [offline-database.tsx](editor/scopes/database/offline-database.tsx) 或 [realtime-database.tsx](editor/scopes/database/realtime-database.tsx)。
 

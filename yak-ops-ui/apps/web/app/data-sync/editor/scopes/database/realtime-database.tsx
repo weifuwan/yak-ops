@@ -1,26 +1,21 @@
 import { useState } from "react";
 import { Button } from "@yak-ops/yak-ui";
-import {
-  databaseExcludedTablePaths,
-  databaseScope,
-  setPipelineDatabaseExcludedTables,
-} from "@/service/data-sync/native-pipeline";
+import { endpointNamespace } from "@/service/data-sync/sync-form";
 import type { EditorSession } from "../../core/use-editor-session";
 import { DatabaseExcludeTablesDialog } from "./database-exclude-tables-dialog";
 
 export function RealtimeDatabase({ editor }: { editor: EditorSession }) {
   const [excludeDialogOpen, setExcludeDialogOpen] = useState(false);
-  const excludedTablePaths = databaseExcludedTablePaths(editor.definition);
-  const scope = databaseScope(editor.definition.source.tables);
+  const scope = editor.sourceDatasource;
+  const namespace = endpointNamespace(scope);
+  const excludedTablePaths = editor.definition.excludeTables.map((name) => namespace + "." + name);
   return (
     <>
       <div className="space-y-3">
         <div className="rounded-sm border border-[var(--yak-components-panel-border)] bg-white px-4 py-3">
           <div className="text-xs text-[var(--yak-components-muted-text)]">来源范围</div>
           <div className="mt-1 text-sm font-medium text-[var(--yak-components-field-label)]">
-            {scope
-              ? scope.namespace + (scope.legacy ? " 下所有 Schema 的表" : " 下的全部表")
-              : "请选择来源数据源"}
+            {scope ? namespace + " 下的全部表" : "请选择来源数据源"}
           </div>
         </div>
         {editor.source?.excludeTables && (
@@ -51,7 +46,10 @@ export function RealtimeDatabase({ editor }: { editor: EditorSession }) {
           excludedPaths={excludedTablePaths}
           onCancel={() => setExcludeDialogOpen(false)}
           onConfirm={(paths) => {
-            editor.edit(setPipelineDatabaseExcludedTables(editor.definition, paths, editor.source));
+            editor.edit({
+              ...editor.definition,
+              excludeTables: paths.map((path) => path.split(".").pop()!),
+            });
             setExcludeDialogOpen(false);
           }}
         />

@@ -3,6 +3,7 @@ package io.yak.ops.plugin.task.datasync.connector.sink;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
+import io.yak.ops.plugin.task.datasync.connector.TableNamespace;
 import io.yak.ops.spi.enums.DbType;
 
 import java.util.Collections;
@@ -10,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 public interface SinkProvider {
+    default String namespace(DataSourceParameters resource) {
+        return TableNamespace.resolve(resource);
+    }
+
     DbType getDbType();
     String getConnectorType();
 

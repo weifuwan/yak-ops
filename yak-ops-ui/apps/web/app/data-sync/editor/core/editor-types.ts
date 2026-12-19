@@ -1,11 +1,11 @@
 import type { TaskDefinitionRecord } from "@/service/data-sync";
 import type { DataSourceRecord } from "@/service/datasource";
-import type { PipelineDefinition } from "@/service/data-sync/native-pipeline";
+import type { SyncForm } from "@/service/data-sync/sync-form";
 
 export interface TaskEditorProps {
   initialDraft?: import("@/service/data-sync/native-draft").NativeSyncDraft;
   initialTask?: TaskDefinitionRecord;
-  initialDefinition?: PipelineDefinition;
+  initialDefinition?: SyncForm;
   connections?: DataSourceRecord[];
   executionLocked?: boolean;
   executionLockMessage?: string;
@@ -14,7 +14,7 @@ export interface TaskEditorProps {
 export interface AuthoredTask {
   name: string;
   remark: string;
-  definition: PipelineDefinition;
+  definition: SyncForm;
 }
 
 export type EditorValidator = () => void;
