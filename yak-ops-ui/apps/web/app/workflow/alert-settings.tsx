@@ -47,14 +47,18 @@ export function WorkflowAlertSettings({
   });
   const groups = groupsQuery.data ?? [];
   const alertEnabled = value.warningType !== "NONE";
+  const usableGroups = groups.filter(
+    (group) => parseAlertInstanceIds(group.alertInstanceIds).length > 0,
+  );
   const configuredGroupExists =
-    value.warningGroupId !== undefined && groups.some((group) => group.id === value.warningGroupId);
+    value.warningGroupId !== undefined &&
+    usableGroups.some((group) => group.id === value.warningGroupId);
   const effectiveGroupId = alertEnabled
     ? configuredGroupExists
       ? value.warningGroupId
-      : groups[0]?.id
+      : usableGroups[0]?.id
     : undefined;
-  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && groups.length === 0;
+  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && usableGroups.length === 0;
   const groupLoadError = alertEnabled && groupsQuery.isError && groups.length === 0;
   const valid =
     !alertEnabled ||
