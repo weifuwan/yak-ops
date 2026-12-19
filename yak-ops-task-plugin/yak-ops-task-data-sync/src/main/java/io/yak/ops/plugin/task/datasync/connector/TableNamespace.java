@@ -6,7 +6,18 @@ import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.TableRef;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-public record TableNamespace(String database, String schema) {
+/** Database and optional schema selected for a data source. */
+public final class TableNamespace {
+    private final String database;
+    private final String schema;
+
+    public TableNamespace(String database, String schema) {
+        this.database = database;
+        this.schema = schema;
+    }
+
+    public String database() { return database; }
+    public String schema() { return schema; }
 
     public static TableNamespace resolve(DataSourceParameters resource, boolean schemaRequired) {
         JsonNode connection = JSONUtils.parseObject(resource.getConnectionParams(), JsonNode.class);
