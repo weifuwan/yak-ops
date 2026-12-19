@@ -4,6 +4,7 @@ import org.apache.flink.cdc.common.annotation.PublicEvolving;
 import org.apache.flink.cdc.common.configuration.description.Description;
 import org.apache.flink.cdc.common.utils.Preconditions;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.stream.Stream;
@@ -51,14 +52,59 @@ public class ConfigOption<T> {
     private final Class<?> clazz;
 
     private final boolean isList;
+    private final Long minimum;
+    private final Long maximum;
+
+    /** Inclusive bounds. Duration values are measured in milliseconds. */
+    public ConfigOption<T> withBounds(long min, Long max) {
+        if (isList || (clazz != Integer.class && clazz != Long.class && clazz != Duration.class)
+                || (max != null && max < min)) {
+            throw new IllegalArgumentException("Invalid bounds for " + key);
+        }
+        ConfigOption<T> result = new ConfigOption<>(
+                key, clazz, description, defaultValue, isList, fallbackKeys, min, max);
+        if (defaultValue != null) {
+            result.validateValue(defaultValue);
+        }
+        return result;
+    }
+
+    public Long minimum() {
+        return minimum;
+    }
+
+    public Long maximum() {
+        return maximum;
+    }
+
+    public void validateValue(T value) {
+        if (minimum == null) {
+            return;
+        }
+        if (value == null) {
+            throw new IllegalArgumentException(key + " requires a value");
+        }
+        long number;
+        if (value instanceof Duration) {
+            number = ((Duration) value).toMillis();
+        } else {
+            number = ((Number) value).longValue();
+        }
+        if (number < minimum) {
+            throw new IllegalArgumentException(key + " must be at least " + minimum);
+        }
+        if (maximum != null && number > maximum) {
+            throw new IllegalArgumentException(key + " must be at most " + maximum);
+        }
+    }
 
     // ------------------------------------------------------------------------
 
-    Class<?> getClazz() {
+    public Class<?> getClazz() {
         return clazz;
     }
 
-    boolean isList() {
+    public boolean isList() {
         return isList;
     }
 
@@ -80,6 +126,14 @@ public class ConfigOption<T> {
             T defaultValue,
             boolean isList,
             FallbackKey... fallbackKeys) {
+        this(key, clazz, description, defaultValue, isList, fallbackKeys, null, null);
+    }
+
+    private ConfigOption(
+            String key, Class<?> clazz, Description description, T defaultValue, boolean isList,
+            FallbackKey[] fallbackKeys, Long minimum, Long maximum) {
+        this.minimum = minimum;
+        this.maximum = maximum;
         this.key = Preconditions.checkNotNull(key);
         this.description = description;
         this.defaultValue = defaultValue;
@@ -110,7 +164,7 @@ public class ConfigOption<T> {
         final FallbackKey[] mergedAlternativeKeys =
                 Stream.concat(newFallbackKeys, currentAlternativeKeys).toArray(FallbackKey[]::new);
         return new ConfigOption<>(
-                key, clazz, description, defaultValue, isList, mergedAlternativeKeys);
+                key, clazz, description, defaultValue, isList, mergedAlternativeKeys, minimum, maximum);
     }
 
     /**
@@ -134,7 +188,7 @@ public class ConfigOption<T> {
                 Stream.concat(currentAlternativeKeys, newDeprecatedKeys)
                         .toArray(FallbackKey[]::new);
         return new ConfigOption<>(
-                key, clazz, description, defaultValue, isList, mergedAlternativeKeys);
+                key, clazz, description, defaultValue, isList, mergedAlternativeKeys, minimum, maximum);
     }
 
     /**
@@ -156,7 +210,7 @@ public class ConfigOption<T> {
      * @return A new config option, with given description.
      */
     public ConfigOption<T> withDescription(final Description description) {
-        return new ConfigOption<>(key, clazz, description, defaultValue, isList, fallbackKeys);
+        return new ConfigOption<>(key, clazz, description, defaultValue, isList, fallbackKeys, minimum, maximum);
     }
 
     // ------------------------------------------------------------------------

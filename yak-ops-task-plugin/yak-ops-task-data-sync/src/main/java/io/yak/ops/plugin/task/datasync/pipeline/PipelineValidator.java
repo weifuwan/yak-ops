@@ -5,6 +5,10 @@ import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
+import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Scope;
+import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
+
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -81,11 +85,13 @@ public final class PipelineValidator {
         boolean schemaSource = "required".equals(provider.schemaPolicy());
         boolean schemaSink = ConnectorRegistry.installed().sinkProfile(text(sink, "type")).supportsSchemaPath();
         JsonNode runtimeModeNode = pipeline.path("execution.runtime-mode");
-        String runtimeMode = (runtimeModeNode.isMissingNode()
-                ? "STREAMING"
-                : text(pipeline, "execution.runtime-mode")).toUpperCase(Locale.ROOT);
+        String configuredMode = null;
+        if (!runtimeModeNode.isMissingNode()) {
+            configuredMode = text(pipeline, "execution.runtime-mode");
+        }
+        ExecutionMode runtimeMode = ExecutionMode.fromRuntimeMode(configuredMode);
         if (jdbcSource) {
-            if (!"BATCH".equals(runtimeMode)) {
+            if (runtimeMode != ExecutionMode.BATCH) {
                 throw new IllegalArgumentException(
                         "JDBC source only supports pipeline.execution.runtime-mode=BATCH");
             }
@@ -96,11 +102,7 @@ public final class PipelineValidator {
             ConnectorRegistry.installed().validateSourceOptions(source, provider);
         } else {
             String startupMode = text(source, "scan.startup.mode").toLowerCase(Locale.ROOT);
-            if (!Set.of("initial", "snapshot", "latest-offset").contains(startupMode)) {
-                throw new IllegalArgumentException("source.scan.startup.mode: unsupported value");
-            }
-            if (("snapshot".equals(startupMode) && !"BATCH".equals(runtimeMode))
-                    || (!"snapshot".equals(startupMode) && !"STREAMING".equals(runtimeMode))) {
+            if (runtimeMode != ExecutionMode.forStrategy(ExecutionMode.strategy(startupMode))) {
                 throw new IllegalArgumentException(
                         "pipeline.execution.runtime-mode does not match source.scan.startup.mode");
             }
@@ -115,7 +117,9 @@ public final class PipelineValidator {
                 && (schemaSource
                         ? isPostgresDatabasePattern(sourceTables.get(0))
                         : isDatabasePattern(sourceTables.get(0)));
-        validateScope(scope, jdbcSource, databaseScope, sourceTables);
+        if (scope != null && !scope.trim().isEmpty()) {
+            SyncPlan.validateScope(Scope.valueOf(scope), provider.mode(), databaseScope, sourceTables.size());
+        }
 
         JsonNode excludedTablesNode = source.path("tables.exclude");
         if (!excludedTablesNode.isMissingNode()) {
@@ -292,7 +296,7 @@ public final class PipelineValidator {
         if (!parallelism.isMissingNode()) {
             try {
                 int count = Integer.parseInt(parallelism.asText());
-                if (count < 1 || count > 128) {
+                if (count < 1 || count > SyncDefaults.MAX_PARALLELISM) {
                     throw new IllegalArgumentException("pipeline.parallelism must be between 1 and 128");
                 }
             } catch (NumberFormatException e) {
@@ -319,37 +323,6 @@ public final class PipelineValidator {
             }
         }
         flinkPipelineParser.validate(definition);
-    }
-
-    private static void validateScope(
-            String scope,
-            boolean jdbcSource,
-            boolean databasePattern,
-            List<String> sourceTables) {
-        if (scope == null || scope.trim().isEmpty()) {
-            return;
-        }
-        boolean valid;
-        switch (scope) {
-            case "SINGLE_TABLE":
-                valid = !databasePattern && sourceTables.size() == 1;
-                break;
-            case "MULTI_TABLE":
-                valid = !databasePattern && sourceTables.size() >= 2;
-                break;
-            case "DATABASE":
-                // CDC uses a live database pattern; JDBC stores the fixed table list.
-                valid = jdbcSource
-                        ? !databasePattern && !sourceTables.isEmpty()
-                        : databasePattern;
-                break;
-            default:
-                throw new IllegalArgumentException("scope: unsupported value");
-        }
-        if (!valid) {
-            throw new IllegalArgumentException(
-                    "scope does not match the source table selection: " + scope);
-        }
     }
 
     private static String sourceDatabase(String tablePath) {

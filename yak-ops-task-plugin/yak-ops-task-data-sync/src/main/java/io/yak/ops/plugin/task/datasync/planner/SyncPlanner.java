@@ -46,6 +46,7 @@ public final class SyncPlanner {
         TableNamespace source = reader.namespace(from);
         TableNamespace target = writer.namespace(to);
         boolean dynamic = request.scope() == Scope.DATABASE && form.mode() == Mode.REALTIME;
+        SyncPlan.validateScope(request.scope(), form.mode(), dynamic, form.tables().size());
         List<String> exclusions = new ArrayList<>();
         if (dynamic) {
             require(form.tables().isEmpty(), "动态整库不接受固定映射");
@@ -55,10 +56,6 @@ public final class SyncPlanner {
             }
         } else {
             require(form.excludeTables().isEmpty(), "仅实时整库支持排除表");
-            int count = form.tables().size();
-            require(count > 0, "请选择来源表");
-            require(request.scope() != Scope.SINGLE_TABLE || count == 1, "单表同步只能选择一张表");
-            require(request.scope() != Scope.MULTI_TABLE || count >= 2, "多表同步至少选择两张表");
         }
         List<SyncPlan.Mapping> mappings = new ArrayList<>();
         Set<String> sources = new HashSet<>();
@@ -81,11 +78,10 @@ public final class SyncPlanner {
             mappings.add(new SyncPlan.Mapping(path, destination, table));
         }
         return new SyncPlan(new SyncDefinition(request.scope(), form, null), source.path(), target.path(),
-                dynamic, mappings, exclusions, reader.supportsSchemaEvolution(), reader.getInitialOptions());
+                dynamic, mappings, exclusions, reader.supportsSchemaEvolution());
     }
 
     private static void validateOptions(Endpoint endpoint, List<ConnectorOption> options, List<String> prefixes) {
-        require(required(endpoint.datasourceId(), "datasourceId").matches("[1-9][0-9]*"), "datasourceId");
         require(endpoint.options() != null, "options");
         endpoint.options().forEach((key, value) -> {
             require(options.stream().anyMatch(option -> key.equals(option.getKey()))

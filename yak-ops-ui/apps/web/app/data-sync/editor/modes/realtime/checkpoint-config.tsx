@@ -1,26 +1,25 @@
+import type { SyncEngineDefaults } from "@/service/data-sync/contract.generated";
 import { Input } from "@yak-ops/yak-ui";
 
 import { EngineParameterRow } from "../../advanced/engine-parameter-row";
 export function CheckpointConfig({
+  defaults,
   settings,
   updateSettings,
 }: {
+  defaults: SyncEngineDefaults;
   settings: Record<string, unknown>;
   updateSettings: (key: string, value: unknown) => void;
 }) {
-  const checkpointInterval =
-    typeof settings["checkpointInterval"] === "string" ? settings["checkpointInterval"] : "30s";
-  const retainedValue = Number(settings["retainedCheckpoints"] ?? 3);
-  const retainedCheckpoints =
-    Number.isInteger(retainedValue) && retainedValue >= 3 ? retainedValue : 3;
-  const checkpointDirectory =
-    typeof settings["checkpointDirectory"] === "string" ? settings["checkpointDirectory"] : "";
+  const checkpointInterval = String(settings.checkpointInterval ?? defaults.checkpointInterval);
+  const retainedCheckpoints = Number(settings.retainedCheckpoints ?? defaults.retainedCheckpoints);
+  const checkpointDirectory = String(settings.checkpointDirectory ?? "");
   return (
     <>
       <EngineParameterRow
         label="Checkpoint 间隔"
         description="周期性触发 Checkpoint，同时驱动 Sink 提交缓冲数据。"
-        defaultValue="30s"
+        defaultValue={defaults.checkpointInterval}
       >
         <Input
           size="small"
@@ -32,20 +31,19 @@ export function CheckpointConfig({
       </EngineParameterRow>
       <EngineParameterRow
         label="保留 Checkpoint 数量"
-        description="保留最近完成的恢复点，至少保留 3 个以满足平台恢复策略。"
-        defaultValue="3"
+        description="保留最近完成的恢复点，用于故障恢复。"
+        defaultValue={String(defaults.retainedCheckpoints)}
       >
         <Input
           type="number"
           size="small"
           variant="outlined"
-          min={3}
-          max={100}
+          min={defaults.retainedCheckpoints}
           step={1}
           value={retainedCheckpoints}
           onChange={(event) => {
             const next = Number(event.target.value);
-            if (Number.isInteger(next) && next >= 3 && next <= 100) {
+            if (Number.isInteger(next)) {
               updateSettings("retainedCheckpoints", next);
             }
           }}

@@ -64,14 +64,6 @@ function NumberOptionInput({
       setError(option.type === "INTEGER" ? "请输入整数" : "请输入有效数字");
       return;
     }
-    if (option.min != null && next < option.min) {
-      setError(`不能小于 ${option.min}`);
-      return;
-    }
-    if (option.max != null && next > option.max) {
-      setError(`不能大于 ${option.max}`);
-      return;
-    }
     setError("");
     onChange(next);
   };

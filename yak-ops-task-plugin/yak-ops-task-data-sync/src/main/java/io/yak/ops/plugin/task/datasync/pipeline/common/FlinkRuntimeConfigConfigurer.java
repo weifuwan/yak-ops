@@ -2,6 +2,8 @@ package io.yak.ops.plugin.task.datasync.pipeline.common;
 
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 
+import io.yak.ops.plugin.task.datasync.pipeline.SyncDefaults;
+
 import java.io.File;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
@@ -86,9 +88,9 @@ public final class FlinkRuntimeConfigConfigurer {
                     "pipeline.flink-conf.execution.checkpointing.num-retained must be an integer >= 3",
                     exception);
         }
-        if (retainedCount < 3) {
+        if (retainedCount < SyncDefaults.RETAINED_CHECKPOINTS) {
             // Keep enough recovery points for the Master's retention window.
-            flinkConf.put("execution.checkpointing.num-retained", 3);
+            flinkConf.put("execution.checkpointing.num-retained", SyncDefaults.RETAINED_CHECKPOINTS);
         }
         String retention = flinkConf.path("execution.checkpointing.externalized-checkpoint-retention").asText();
         if (!"RETAIN_ON_CANCELLATION".equalsIgnoreCase(retention)) {
@@ -120,7 +122,7 @@ public final class FlinkRuntimeConfigConfigurer {
 
         String attemptsKey = "restart-strategy.fixed-delay.attempts";
         JsonNode configuredAttempts = flinkConf.get(attemptsKey);
-        int attempts = 3;
+        int attempts = SyncDefaults.RESTART_ATTEMPTS;
         if (configuredAttempts != null && !configuredAttempts.isNull()) {
             try {
                 if (configuredAttempts.isIntegralNumber() && configuredAttempts.canConvertToInt()) {
@@ -135,7 +137,7 @@ public final class FlinkRuntimeConfigConfigurer {
                         attemptsKey + " must be an integer between 0 and 100", exception);
             }
         }
-        if (attempts < 0 || attempts > 100) {
+        if (attempts < 0 || attempts > SyncDefaults.MAX_RESTART_ATTEMPTS) {
             throw new IllegalArgumentException(attemptsKey + " must be an integer between 0 and 100");
         }
         flinkConf.put(attemptsKey, attempts);
@@ -143,7 +145,7 @@ public final class FlinkRuntimeConfigConfigurer {
         String delayKey = "restart-strategy.fixed-delay.delay";
         JsonNode configuredDelay = flinkConf.get(delayKey);
         String delay = configuredDelay == null || configuredDelay.isNull()
-                ? "10s"
+                ? SyncDefaults.RESTART_DELAY
                 : configuredDelay.asText().trim();
         if (!isPositiveDuration(delay)) {
             throw new IllegalArgumentException(delayKey + " must be a positive duration, for example 10s");

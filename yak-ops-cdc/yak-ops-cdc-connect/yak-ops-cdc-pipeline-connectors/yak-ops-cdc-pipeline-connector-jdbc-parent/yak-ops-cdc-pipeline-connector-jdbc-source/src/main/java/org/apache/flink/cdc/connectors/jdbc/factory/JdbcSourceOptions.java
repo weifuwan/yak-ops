@@ -2,6 +2,7 @@ package org.apache.flink.cdc.connectors.jdbc.factory;
 
 import org.apache.flink.cdc.common.configuration.ConfigOption;
 import org.apache.flink.cdc.common.configuration.ConfigOptions;
+import org.apache.flink.cdc.connectors.jdbc.config.JdbcSourceConfig;
 
 /** Configuration options for the bounded JDBC source. */
 public final class JdbcSourceOptions {
@@ -18,12 +19,13 @@ public final class JdbcSourceOptions {
             ConfigOptions.key("password").stringType().defaultValue("");
     public static final ConfigOption<String> TABLES =
             ConfigOptions.key("tables").stringType().noDefaultValue();
-    public static final ConfigOption<Integer> FETCH_SIZE =
-            ConfigOptions.key("scan.fetch-size").intType().defaultValue(1000);
-    public static final ConfigOption<Integer> BATCH_SIZE =
-            ConfigOptions.key("scan.batch-size").intType().defaultValue(1024);
-    public static final ConfigOption<Integer> SPLIT_SIZE =
-            ConfigOptions.key("scan.split-size").intType().defaultValue(100000);
-    public static final ConfigOption<Integer> QUERY_TIMEOUT =
-            ConfigOptions.key("scan.query-timeout").intType().defaultValue(0);
+    public static final ConfigOption<Integer> FETCH_SIZE = option(JdbcSourceConfig.FETCH_SIZE);
+    public static final ConfigOption<Integer> BATCH_SIZE = option(JdbcSourceConfig.BATCH_SIZE);
+    public static final ConfigOption<Integer> SPLIT_SIZE = option(JdbcSourceConfig.SPLIT_SIZE);
+    public static final ConfigOption<Integer> QUERY_TIMEOUT = option(JdbcSourceConfig.QUERY_TIMEOUT);
+
+    private static ConfigOption<Integer> option(JdbcSourceConfig.IntOption option) {
+        return ConfigOptions.key(option.key).intType().defaultValue(option.defaultValue)
+                .withBounds(option.min, (long) option.max);
+    }
 }

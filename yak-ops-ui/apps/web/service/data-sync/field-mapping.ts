@@ -1,9 +1,8 @@
 import type { DataSourceCatalogColumn } from "../datasource/types";
 
-export interface DirectFieldMapping {
-  source: string;
-  target: string;
-}
+export type DirectFieldMapping = NonNullable<
+  import("./contract.generated").SyncTable["columns"]
+>[number];
 
 export type DirectProjection = { all: true } | { all: false; fields: DirectFieldMapping[] };
 

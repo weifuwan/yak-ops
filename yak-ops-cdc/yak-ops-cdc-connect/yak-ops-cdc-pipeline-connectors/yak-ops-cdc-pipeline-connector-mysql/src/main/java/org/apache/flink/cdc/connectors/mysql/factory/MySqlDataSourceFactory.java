@@ -154,11 +154,11 @@ public class MySqlDataSourceFactory implements DataSourceFactory {
         boolean isAssignUnboundedChunkFirst =
                 config.get(SCAN_INCREMENTAL_SNAPSHOT_UNBOUNDED_CHUNK_FIRST_ENABLED);
 
-        validateIntegerOption(SCAN_INCREMENTAL_SNAPSHOT_CHUNK_SIZE, splitSize, 1);
-        validateIntegerOption(CHUNK_META_GROUP_SIZE, splitMetaGroupSize, 1);
-        validateIntegerOption(SCAN_SNAPSHOT_FETCH_SIZE, fetchSize, 1);
-        validateIntegerOption(CONNECTION_POOL_SIZE, connectionPoolSize, 1);
-        validateIntegerOption(CONNECT_MAX_RETRIES, connectMaxRetries, 0);
+        SCAN_INCREMENTAL_SNAPSHOT_CHUNK_SIZE.validateValue(splitSize);
+        CHUNK_META_GROUP_SIZE.validateValue(splitMetaGroupSize);
+        SCAN_SNAPSHOT_FETCH_SIZE.validateValue(fetchSize);
+        CONNECTION_POOL_SIZE.validateValue(connectionPoolSize);
+        CONNECT_MAX_RETRIES.validateValue(connectMaxRetries);
         validateDistributionFactorUpper(distributionFactorUpper);
         validateDistributionFactorLower(distributionFactorLower);
 
@@ -467,16 +467,6 @@ public class MySqlDataSourceFactory implements DataSourceFactory {
             }
         }
         return serverIdValue;
-    }
-
-    /** Checks the value of given integer option is valid. */
-    private void validateIntegerOption(
-            ConfigOption<Integer> option, int optionValue, int exclusiveMin) {
-        checkState(
-                optionValue > exclusiveMin,
-                String.format(
-                        "The value of option '%s' must larger than %d, but is %d",
-                        option.key(), exclusiveMin, optionValue));
     }
 
     /** Checks the value of given evenly distribution factor upper bound is valid. */

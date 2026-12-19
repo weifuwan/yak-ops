@@ -1,11 +1,5 @@
-import type {
-  DataSyncParameters,
-  DataSyncScope,
-  DataSyncStep,
-  DataSyncType,
-  DataSyncSchemaChangeBehavior,
-  DataSyncSchemaChangeEvent,
-} from "./types";
+import type { SyncIntent, SyncTable } from "./contract.generated";
+import type { DataSyncParameters, DataSyncScope, DataSyncStep } from "./types";
 import type { SourceConnector } from "./connectors/types";
 import type { DirectFieldMapping } from "./field-mapping";
 import type { SyncEndpoint } from "./connectors/catalog";
@@ -15,28 +9,12 @@ export { endpointNamespace, type SyncEndpoint } from "./connectors/catalog";
 export { SCHEMA_CHANGE_BEHAVIORS, SCHEMA_CHANGE_EVENTS } from "./pipeline/validator";
 export type { PipelineTable } from "./pipeline/types";
 
-type Endpoint = { type: string; datasourceId: string; options: Record<string, unknown> };
-interface TableChoice {
+type TableChoice = Omit<SyncTable, "source" | "columns"> & {
   source: PipelineTable;
-  target?: string;
-  chunkKey?: string;
   columns?: readonly DirectFieldMapping[];
-  projection?: string;
-  filter?: string;
-  "primary-keys"?: string;
-}
+};
 
-export interface SyncForm {
-  version: 2;
-  mode: DataSyncType;
-  strategy: "FULL" | "FULL_INCREMENTAL" | "INCREMENTAL";
-  source: Endpoint;
-  sink: Endpoint;
-  tables: TableChoice[];
-  excludeTables: string[];
-  schema: { behavior?: DataSyncSchemaChangeBehavior; exclude?: DataSyncSchemaChangeEvent[] };
-  execution: { parallelism?: number; timeZone?: string; settings?: Record<string, unknown> };
-}
+export type SyncForm = Omit<SyncIntent, "tables"> & { tables: TableChoice[] };
 
 function strategy(steps: readonly DataSyncStep[]): SyncForm["strategy"] {
   if (!steps.includes("INCREMENTAL")) return "FULL";

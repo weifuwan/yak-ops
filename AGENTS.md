@@ -34,3 +34,10 @@
 32. 禁止引入 MVP、临时兼容逻辑、无意义的包装类和过度设计。
 33. 禁止添加无意义的防御性校验、解释性注释及冗余代码。
 34. 代码格式统一遵循项目现有的 Spotless 配置。
+
+## Data Sync
+
+- 可视化表单、Agent 和外部调用统一提交 SyncDefinition。新需求使用 SyncCompiler.compile，已保存快照使用 restore，Worker 使用 runtime。不得另行拼装 Pipeline 或 YAML。
+- 连接器的参数类型、默认值、取值范围由原生 ConfigOption 提供。Provider 通过 catalog.expose 选择允许编辑的参数并补充展示信息。只有 Factory 未命名的前缀属性可以使用 custom。禁止在 Provider、表单或 Agent 再声明原生默认值。
+- 平台执行策略维护在 SyncDefaults。修改 API 契约时更新 OpenAPI，并运行 `python3 yak-ops-openapi/scripts/generate_sync_types.py`。生成文件不得手工修改。
+- 提交前运行 `python3 yak-ops-openapi/scripts/check_sync_architecture.py` 和 `python3 yak-ops-openapi/scripts/check_agent_operations.py`。连接器变更还应执行后端 ConnectorRegistryTest，验证插件实际暴露的原生选项。

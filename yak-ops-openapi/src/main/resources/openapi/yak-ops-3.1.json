@@ -17770,6 +17770,76 @@
           }
         }
       }
+    },
+    "/projects/{projectCode}/data-sync/connectors/options": {
+      "get": {
+        "tags": [
+          "data-sync"
+        ],
+        "operationId": "connectorOptions",
+        "parameters": [
+          {
+            "name": "projectCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SOURCE",
+                "SINK"
+              ]
+            }
+          },
+          {
+            "name": "dbType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectorType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SyncConnectorOptions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -28932,12 +29002,12 @@
             "type": "object",
             "properties": {
               "behavior": {
-                "type": "string"
+                "$ref": "#/components/schemas/SyncSchemaBehavior"
               },
               "exclude": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/SyncSchemaEvent"
                 }
               }
             }
@@ -29161,8 +29231,198 @@
             "items": {
               "type": "string"
             }
+          },
+          "engineDefaults": {
+            "$ref": "#/components/schemas/SyncEngineDefaults"
           }
         }
+      },
+      "SyncSchemaBehavior": {
+        "type": "string",
+        "enum": [
+          "ignore",
+          "lenient",
+          "try_evolve",
+          "evolve",
+          "exception"
+        ]
+      },
+      "SyncSchemaEvent": {
+        "type": "string",
+        "enum": [
+          "create.table",
+          "add.column",
+          "alter.column.type",
+          "rename.column",
+          "drop.column",
+          "truncate.table",
+          "drop.table",
+          "alter.table.comment"
+        ]
+      },
+      "SyncEngineDefaults": {
+        "type": "object",
+        "properties": {
+          "parallelism": {
+            "type": "integer"
+          },
+          "maxParallelism": {
+            "type": "integer"
+          },
+          "retainedCheckpoints": {
+            "type": "integer"
+          },
+          "checkpointInterval": {
+            "type": "string"
+          },
+          "restartAttempts": {
+            "type": "integer"
+          },
+          "maxRestartAttempts": {
+            "type": "integer"
+          },
+          "restartDelay": {
+            "type": "string"
+          },
+          "schemaBehavior": {
+            "$ref": "#/components/schemas/SyncSchemaBehavior"
+          },
+          "excludedEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncSchemaEvent"
+            }
+          }
+        },
+        "required": [
+          "parallelism",
+          "maxParallelism",
+          "retainedCheckpoints",
+          "checkpointInterval",
+          "restartAttempts",
+          "maxRestartAttempts",
+          "restartDelay",
+          "schemaBehavior",
+          "excludedEvents"
+        ]
+      },
+      "SyncOptionType": {
+        "type": "string",
+        "enum": [
+          "INTEGER",
+          "DECIMAL",
+          "STRING",
+          "BOOLEAN"
+        ]
+      },
+      "SyncConnectorOption": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SyncOptionType"
+          },
+          "defaultValue": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "groupLabel": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "advanced": {
+            "type": "boolean"
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "suffix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "placeholder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "type",
+          "defaultValue",
+          "group",
+          "groupLabel",
+          "required",
+          "advanced"
+        ]
+      },
+      "SyncConnectorOptions": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "SINK"
+            ]
+          },
+          "dbType": {
+            "type": "string"
+          },
+          "connectorType": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncConnectorOption"
+            }
+          },
+          "customOptionPrefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "direction",
+          "dbType",
+          "connectorType",
+          "options",
+          "customOptionPrefixes"
+        ]
       }
     },
     "securitySchemes": {

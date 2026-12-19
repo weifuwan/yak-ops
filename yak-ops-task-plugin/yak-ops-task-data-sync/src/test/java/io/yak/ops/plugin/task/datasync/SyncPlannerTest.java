@@ -6,10 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
-import io.yak.ops.plugin.task.datasync.definition.LegacySyncDefinition;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition;
-import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
-import io.yak.ops.plugin.task.datasync.planner.SyncPlanner;
+import io.yak.ops.plugin.task.datasync.pipeline.SyncCompiler;
 import io.yak.ops.spi.enums.DbType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,19 +33,23 @@ class SyncPlannerTest {
         DataSourceParameters to = new DataSourceParameters();
         to.setType(DbType.MYSQL);
         to.setConnectionParams("{\"database\":\"archive\"}");
-        SyncPlanner planner = new SyncPlanner(registry);
-        ObjectNode compiled = new PipelineBuilder(registry).build(planner.plan(request, from, to));
+        SyncCompiler compiler = new SyncCompiler(registry);
+        java.util.function.IntFunction<DataSourceParameters> resolve = id -> {
+            if (id == 1) return from;
+            return to;
+        };
+        ObjectNode compiled = (ObjectNode) compiler.compile(request, resolve).parameters();
         assertEquals("sales.biz.orders", compiled.at("/definition/source/tables").asText());
         assertEquals("archive.orders_copy", compiled.at("/definition/route/0/sink-table").asText());
         assertEquals("id", compiled.at("/intent/tables/0/primary-keys").asText());
         assertEquals(8, compiled.at("/definition/pipeline/parallelism").asInt());
         assertFalse(compiled.path("definition").has("ignored"));
         compiled.remove("intent");
-        assertEquals(2, LegacySyncDefinition.upgrade(compiled, request.scope(), registry, from, to)
+        assertEquals(2, compiler.restore(compiled, resolve).upgrade(request.scope())
                 .at("/intent/version").asInt());
         ((ObjectNode) compiled.path("definition")).put("custom", true);
-        assertFalse(LegacySyncDefinition.upgrade(compiled, request.scope(), registry, from, to).has("intent"));
+        assertFalse(compiler.restore(compiled, resolve).upgrade(request.scope()).has("intent"));
         from.setConnectionParams("{\"database\":\"sales\"}");
-        assertThrows(IllegalArgumentException.class, () -> planner.plan(request, from, to));
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(request, resolve));
     }
 }

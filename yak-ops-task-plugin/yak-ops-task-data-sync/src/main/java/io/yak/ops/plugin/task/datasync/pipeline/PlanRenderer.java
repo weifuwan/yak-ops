@@ -5,9 +5,11 @@ import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Endpoint;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Intent;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Settings;
-import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Strategy;
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Table;
 import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
+
+import org.apache.flink.cdc.common.pipeline.PipelineOptions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,15 +28,10 @@ final class PlanRenderer {
         ObjectNode definition = JSON.objectNode();
         ObjectNode source = definition.putObject("source");
         ObjectNode sink = definition.putObject("sink");
-        plan.sourceDefaults().forEach((key, value) -> source.put(key, String.valueOf(value)));
         endpoint(source, intent.source());
         endpoint(sink, intent.sink());
         if (intent.mode() == Mode.REALTIME) {
-            source.put("scan.startup.mode", switch (intent.strategy()) {
-                case FULL -> "snapshot";
-                case FULL_INCREMENTAL -> "initial";
-                case INCREMENTAL -> "latest-offset";
-            });
+            source.put("scan.startup.mode", ExecutionMode.startupMode(intent.strategy()));
         }
         ArrayNode routes = definition.putArray("route");
         if (plan.dynamicTables()) {
@@ -50,18 +47,19 @@ final class PlanRenderer {
         }
         ObjectNode pipeline = definition.putObject("pipeline");
         if (plan.schemaEvolution()) {
-            pipeline.put("schema.change.behavior", Objects.requireNonNullElse(intent.schema().behavior(), "evolve"));
+            pipeline.put(PipelineOptions.PIPELINE_SCHEMA_CHANGE_BEHAVIOR.key(),
+                    Objects.requireNonNullElse(intent.schema().behavior(), SyncDefaults.SCHEMA_BEHAVIOR));
             List<String> excluded = Objects.requireNonNullElse(intent.schema().exclude(),
-                    List.of("drop.column", "truncate.table", "drop.table"));
+                    SyncDefaults.EXCLUDED_EVENTS);
             ArrayNode events = sink.putArray("exclude.schema.changes");
             excluded.forEach(events::add);
         }
-        pipeline.put("parallelism", Objects.requireNonNullElse(intent.execution().parallelism(), 1).intValue());
-        putText(pipeline, "local-time-zone", intent.execution().timeZone());
-        if (intent.strategy() == Strategy.FULL) {
-            pipeline.put("execution.runtime-mode", "BATCH");
-        } else {
-            pipeline.put("execution.runtime-mode", "STREAMING");
+        pipeline.put(PipelineOptions.PIPELINE_PARALLELISM.key(),
+                    Objects.requireNonNullElse(intent.execution().parallelism(), SyncDefaults.PARALLELISM).intValue());
+        putText(pipeline, PipelineOptions.PIPELINE_LOCAL_TIME_ZONE.key(), intent.execution().timeZone());
+        ExecutionMode mode = ExecutionMode.forStrategy(intent.strategy());
+        pipeline.put(PipelineOptions.PIPELINE_EXECUTION_RUNTIME_MODE.key(), mode.name());
+        if (mode.isStreaming()) {
             streaming(pipeline.putObject("flink-conf"), intent.execution().settings());
         }
         return definition;
@@ -74,13 +72,13 @@ final class PlanRenderer {
     }
 
     private static void streaming(ObjectNode config, Settings settings) {
-        config.put("execution.checkpointing.interval", "30s");
-        config.put("execution.checkpointing.num-retained", 3);
+        config.put("execution.checkpointing.interval", SyncDefaults.CHECKPOINT_INTERVAL);
+        config.put("execution.checkpointing.num-retained", SyncDefaults.RETAINED_CHECKPOINTS);
         config.put("execution.checkpointing.externalized-checkpoint-retention", "RETAIN_ON_CANCELLATION");
         config.put("execution.checkpointing.storage", "filesystem");
         config.put("restart-strategy.type", "fixed-delay");
-        config.put("restart-strategy.fixed-delay.attempts", 3);
-        config.put("restart-strategy.fixed-delay.delay", "10s");
+        config.put("restart-strategy.fixed-delay.attempts", SyncDefaults.RESTART_ATTEMPTS);
+        config.put("restart-strategy.fixed-delay.delay", SyncDefaults.RESTART_DELAY);
         if (settings != null) {
             putText(config, "execution.checkpointing.interval", settings.checkpointInterval());
             putText(config, "execution.checkpointing.dir", settings.checkpointDirectory());

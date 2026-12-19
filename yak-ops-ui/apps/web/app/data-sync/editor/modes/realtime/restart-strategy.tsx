@@ -1,43 +1,38 @@
+import type { SyncEngineDefaults } from "@/service/data-sync/contract.generated";
 import { Input } from "@yak-ops/yak-ui";
 
 import { EngineParameterRow } from "../../advanced/engine-parameter-row";
 export function RestartStrategy({
+  defaults,
   settings,
   updateSettings,
 }: {
+  defaults: SyncEngineDefaults;
   settings: Record<string, unknown>;
   updateSettings: (key: string, value: unknown) => void;
 }) {
-  const restartAttemptsValue = Number(settings["restartAttempts"] ?? 3);
-  const restartAttempts =
-    Number.isInteger(restartAttemptsValue) &&
-    restartAttemptsValue >= 0 &&
-    restartAttemptsValue <= 100
-      ? restartAttemptsValue
-      : 3;
-  const restartDelay =
-    typeof settings["restartDelay"] === "string" ? settings["restartDelay"] : "10s";
-
+  const restartAttempts = Number(settings.restartAttempts ?? defaults.restartAttempts);
+  const restartDelay = String(settings.restartDelay ?? defaults.restartDelay);
   return (
     <>
       <EngineParameterRow
         label="最大重启次数"
         description="作业发生异常后，Flink 自动重启的最大次数，不包含首次运行；设为 0 时不自动重启。达到上限后任务失败。"
-        defaultValue="3"
+        defaultValue={String(defaults.restartAttempts)}
       >
         <Input
           type="number"
           size="small"
           variant="outlined"
           min={0}
-          max={100}
+          max={defaults.maxRestartAttempts}
           step={1}
           value={restartAttempts}
           onChange={(event) => {
             const raw = event.target.value.trim();
             if (!raw) return;
             const next = Number(raw);
-            if (Number.isInteger(next) && next >= 0 && next <= 100) {
+            if (Number.isInteger(next)) {
               updateSettings("restartAttempts", next);
             }
           }}
@@ -46,7 +41,7 @@ export function RestartStrategy({
       <EngineParameterRow
         label="重启间隔"
         description="两次自动重启之间的等待时间。"
-        defaultValue="10s"
+        defaultValue={defaults.restartDelay}
       >
         <Input
           size="small"

@@ -9,8 +9,9 @@ import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
 import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
+
+import org.apache.flink.cdc.common.configuration.ConfigOptions;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,64 +34,58 @@ public final class DorisSinkProvider implements SinkProvider {
         return "doris";
     }
 
-    private static final List<ConnectorOption> OPTIONS = List.of(
-            ConnectorOption.builder("auto-redirect", "FE 自动重定向")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
-                    .group("connection", "连接设置")
-                    .description("开启后由 FE 自动重定向 Stream Load 请求；关闭后使用 Connector 获取 BE 节点列表的方式。")
-                    .build(),
-            ConnectorOption.builder("sink.check-interval", "写入检查间隔")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(10000).min(1).suffix("ms")
-                    .group("write", "写入策略").description("检查写入异常的时间间隔。").build(),
-            ConnectorOption.builder("sink.max-retries", "写入重试次数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(0)
-                    .group("write", "写入策略").description("写入失败后的最大重试次数。").build(),
-            ConnectorOption.builder("sink.enable-delete", "启用删除")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
-                    .group("write", "写入策略").description("是否将删除事件同步到 Doris。").build(),
-            ConnectorOption.builder("sink.enable-2pc", "启用两阶段提交")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
-                    .group("write", "写入策略").description("启用 Stream Load 两阶段提交。").build(),
-            ConnectorOption.builder("sink.label-prefix", "Label 前缀")
-                    .type(ConnectorOptionType.STRING).defaultValue("")
-                    .group("write", "写入策略").description("Stream Load Label 的自定义前缀。").build(),
-            ConnectorOption.builder("sink.buffer-size", "缓冲区大小")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(1048576).min(1).suffix("bytes")
-                    .group("write", "写入策略").description("缓存 Stream Load 数据的缓冲区大小。").build(),
-            ConnectorOption.builder("sink.buffer-count", "缓冲区数量")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(1)
-                    .group("write", "写入策略").description("用于缓存数据的缓冲区数量。").build(),
-            ConnectorOption.builder("sink.buffer-flush.max-rows", "单批最大行数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(50000).min(1)
-                    .group("write", "写入策略").description("每批刷新数据的最大记录数。").build(),
-            ConnectorOption.builder("sink.buffer-flush.max-bytes", "单批最大字节数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(10485760).min(1).suffix("bytes")
-                    .group("write", "写入策略").description("每批刷新数据的最大字节数。").build(),
-            ConnectorOption.builder("sink.buffer-flush.interval", "缓冲刷新间隔")
-                    .type(ConnectorOptionType.STRING).defaultValue("10s").placeholder("例如 10s")
-                    .group("write", "写入策略").description("异步线程刷新缓冲区的时间间隔。").build(),
-            ConnectorOption.builder("sink.flush.queue-size", "刷新队列长度")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(2).min(1)
-                    .group("write", "写入策略").description("异步 Stream Load 刷新队列的长度。").build(),
-            ConnectorOption.builder("sink.ignore.update-before", "忽略 UPDATE_BEFORE")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(true)
-                    .group("write", "写入策略").description("忽略更新前镜像，采用 Upsert 语义。").build(),
-            ConnectorOption.builder("sink.use-cache", "启用缓存")
-                    .type(ConnectorOptionType.BOOLEAN).defaultValue(false)
-                    .group("write", "写入策略").description("是否启用断点恢复使用的缓冲缓存。").build(),
-            ConnectorOption.builder("table.create.properties.replication_num", "副本数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(1).min(1)
-                    .group("table-create", "目标表创建")
-                    .description("自动建表时设置的副本数量。").build(),
-            ConnectorOption.builder("charset-encoding", "字符编码")
-                    .type(ConnectorOptionType.STRING).defaultValue("UTF-8")
-                    .group("table-create", "目标表创建")
-                    .description("执行 Doris Schema 变更时使用的字符编码。")
-                    .build()
-    );
+    private List<ConnectorOption> options;
 
     @Override
-    public List<ConnectorOption> getOptions() { return OPTIONS; }
+    public synchronized List<ConnectorOption> getOptions() {
+        if (options == null) {
+            options = exposedOptions(ConnectorOption.sink(getConnectorType()));
+        }
+        return options;
+    }
+
+    private static List<ConnectorOption> exposedOptions(ConnectorOption.Catalog catalog) {
+        return List.of(
+                catalog.expose("auto-redirect", "FE 自动重定向")
+                        .group("connection", "连接设置")
+                        .description("开启后由 FE 自动重定向 Stream Load 请求；关闭后使用 Connector 获取 BE 节点列表的方式。")
+                        .build(),
+                catalog.expose("sink.check-interval", "写入检查间隔").suffix("ms")
+                        .group("write", "写入策略").description("检查写入异常的时间间隔。").build(),
+                catalog.expose("sink.max-retries", "写入重试次数")
+                        .group("write", "写入策略").description("写入失败后的最大重试次数。").build(),
+                catalog.expose("sink.enable-delete", "启用删除")
+                        .group("write", "写入策略").description("是否将删除事件同步到 Doris。").build(),
+                catalog.expose("sink.enable-2pc", "启用两阶段提交")
+                        .group("write", "写入策略").description("启用 Stream Load 两阶段提交。").build(),
+                catalog.expose("sink.label-prefix", "Label 前缀")
+                        .group("write", "写入策略").description("Stream Load Label 的自定义前缀。").build(),
+                catalog.expose("sink.buffer-size", "缓冲区大小").suffix("bytes")
+                        .group("write", "写入策略").description("缓存 Stream Load 数据的缓冲区大小。").build(),
+                catalog.expose("sink.buffer-count", "缓冲区数量")
+                        .group("write", "写入策略").description("用于缓存数据的缓冲区数量。").build(),
+                catalog.expose("sink.buffer-flush.max-rows", "单批最大行数")
+                        .group("write", "写入策略").description("每批刷新数据的最大记录数。").build(),
+                catalog.expose("sink.buffer-flush.max-bytes", "单批最大字节数").suffix("bytes")
+                        .group("write", "写入策略").description("每批刷新数据的最大字节数。").build(),
+                catalog.expose("sink.buffer-flush.interval", "缓冲刷新间隔").placeholder("例如 10s")
+                        .group("write", "写入策略").description("异步线程刷新缓冲区的时间间隔。").build(),
+                catalog.expose("sink.flush.queue-size", "刷新队列长度")
+                        .group("write", "写入策略").description("异步 Stream Load 刷新队列的长度。").build(),
+                catalog.expose("sink.ignore.update-before", "忽略 UPDATE_BEFORE")
+                        .group("write", "写入策略").description("忽略更新前镜像，采用 Upsert 语义。").build(),
+                catalog.expose("sink.use-cache", "启用缓存")
+                        .group("write", "写入策略").description("是否启用断点恢复使用的缓冲缓存。").build(),
+                ConnectorOption.custom(ConfigOptions.key("table.create.properties.replication_num")
+                        .intType().defaultValue(1).withBounds(1, null), "副本数")
+                        .group("table-create", "目标表创建")
+                        .description("自动建表时设置的副本数量。").build(),
+                catalog.expose("charset-encoding", "字符编码")
+                        .group("table-create", "目标表创建")
+                        .description("执行 Doris Schema 变更时使用的字符编码。")
+                        .build()
+        );
+    }
 
     @Override
     public List<String> getCustomOptionPrefixes() {

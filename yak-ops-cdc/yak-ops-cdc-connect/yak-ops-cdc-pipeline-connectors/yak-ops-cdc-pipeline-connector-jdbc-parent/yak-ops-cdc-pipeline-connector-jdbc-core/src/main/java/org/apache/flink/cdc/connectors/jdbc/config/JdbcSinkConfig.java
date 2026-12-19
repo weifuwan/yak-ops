@@ -61,13 +61,13 @@ public class JdbcSinkConfig implements Serializable {
         private String password;
         private String driverClassName;
         private String serverTimeZone;
-        private Duration connectTimeout = Duration.ofSeconds(30);
-        private int connectMaxRetries = 3;
-        private int connectionPoolSize = 20;
-        private long writeBatchIntervalMs = 1000L;
+        private Duration connectTimeout = JdbcSinkOptions.CONNECT_TIMEOUT.defaultValue();
+        private int connectMaxRetries = JdbcSinkOptions.CONNECT_MAX_RETRIES.defaultValue();
+        private int connectionPoolSize = JdbcSinkOptions.CONNECTION_POOL_SIZE.defaultValue();
+        private long writeBatchIntervalMs = JdbcSinkOptions.WRITE_BATCH_INTERVAL_MS.defaultValue();
         private int writeBatchSize = JdbcSinkOptions.WRITE_BATCH_SIZE.defaultValue();
-        private int writeMaxOpenTables = 32;
-        private int writeMaxRetries = 3;
+        private int writeMaxOpenTables = JdbcSinkOptions.WRITE_MAX_OPEN_TABLES.defaultValue();
+        private int writeMaxRetries = JdbcSinkOptions.WRITE_MAX_RETRIES.defaultValue();
         private Properties jdbcProperties;
 
         public Builder connUrl(String connUrl) {
@@ -96,47 +96,43 @@ public class JdbcSinkConfig implements Serializable {
         }
 
         public Builder connectTimeout(Duration connectTimeout) {
-            Preconditions.checkArgument(
-                    connectTimeout != null && connectTimeout.toMillis() >= 250,
-                    "connect.timeout must be at least 250ms");
+            JdbcSinkOptions.CONNECT_TIMEOUT.validateValue(connectTimeout);
             this.connectTimeout = connectTimeout;
             return this;
         }
 
         public Builder connectMaxRetries(int connectMaxRetries) {
-            Preconditions.checkArgument(connectMaxRetries >= 0, "connect.max-retries must not be negative");
+            JdbcSinkOptions.CONNECT_MAX_RETRIES.validateValue(connectMaxRetries);
             this.connectMaxRetries = connectMaxRetries;
             return this;
         }
 
         public Builder connectionPoolSize(int connectionPoolSize) {
-            Preconditions.checkArgument(connectionPoolSize > 0, "connection.pool.size must be positive");
+            JdbcSinkOptions.CONNECTION_POOL_SIZE.validateValue(connectionPoolSize);
             this.connectionPoolSize = connectionPoolSize;
             return this;
         }
 
         public Builder writeBatchIntervalMs(long writeBatchIntervalMs) {
-            Preconditions.checkArgument(
-                    writeBatchIntervalMs >= 0, "write.batch.interval.ms must not be negative");
+            JdbcSinkOptions.WRITE_BATCH_INTERVAL_MS.validateValue(writeBatchIntervalMs);
             this.writeBatchIntervalMs = writeBatchIntervalMs;
             return this;
         }
 
         public Builder writeBatchSize(int writeBatchSize) {
-            Preconditions.checkArgument(writeBatchSize >= 0, "write.batch.size must not be negative");
+            JdbcSinkOptions.WRITE_BATCH_SIZE.validateValue(writeBatchSize);
             this.writeBatchSize = writeBatchSize;
             return this;
         }
 
         public Builder writeMaxOpenTables(int writeMaxOpenTables) {
-            Preconditions.checkArgument(
-                    writeMaxOpenTables > 0, "write.max-open-tables must be positive");
+            JdbcSinkOptions.WRITE_MAX_OPEN_TABLES.validateValue(writeMaxOpenTables);
             this.writeMaxOpenTables = writeMaxOpenTables;
             return this;
         }
 
         public Builder writeMaxRetries(int writeMaxRetries) {
-            Preconditions.checkArgument(writeMaxRetries >= 0, "write.max-retries must not be negative");
+            JdbcSinkOptions.WRITE_MAX_RETRIES.validateValue(writeMaxRetries);
             this.writeMaxRetries = writeMaxRetries;
             return this;
         }

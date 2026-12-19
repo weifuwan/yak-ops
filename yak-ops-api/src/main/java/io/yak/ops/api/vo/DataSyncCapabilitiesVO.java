@@ -11,6 +11,7 @@ import lombok.Data;
 @Builder
 public class DataSyncCapabilitiesVO {
 
+    private Map<String, Object> engineDefaults;
     private List<Source> sources;
     private List<Sink> sinks;
 

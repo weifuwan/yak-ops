@@ -30,11 +30,17 @@ entries:
     risk: readonly
     note: 获取任务定义详情（parameters 模板、revision、definitionVersion）
 
+  - operationId: connectorOptions
+    tool: get_sync_connector_options
+    domain: data-sync
+    risk: readonly
+    note: 查询当前项目可用的连接器参数、类型和默认值
+
   - operationId: preview
     tool: preview_sync_task
     domain: data-sync
     risk: readonly
-    note: 校验 pipeline 参数并渲染 YAML（无副作用）
+    note: 校验同步需求并渲染 YAML（无副作用）
 
   - operationId: overview
     tool: get_sync_overview

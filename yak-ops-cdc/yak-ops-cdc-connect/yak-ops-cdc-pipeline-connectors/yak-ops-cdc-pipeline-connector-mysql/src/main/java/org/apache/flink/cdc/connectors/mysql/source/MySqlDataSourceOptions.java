@@ -73,6 +73,7 @@ public class MySqlDataSourceOptions {
             ConfigOptions.key("scan.incremental.snapshot.chunk.size")
                     .intType()
                     .defaultValue(8096)
+                    .withBounds(2, null)
                     .withDescription(
                             "The chunk size (number of rows) of table snapshot, captured tables are split into multiple chunks when read the snapshot of table.");
 
@@ -80,6 +81,7 @@ public class MySqlDataSourceOptions {
             ConfigOptions.key("scan.snapshot.fetch.size")
                     .intType()
                     .defaultValue(1024)
+                    .withBounds(2, null)
                     .withDescription(
                             "The maximum fetch size for per poll when read table snapshot.");
 
@@ -94,12 +96,14 @@ public class MySqlDataSourceOptions {
             ConfigOptions.key("connection.pool.size")
                     .intType()
                     .defaultValue(20)
+                    .withBounds(2, null)
                     .withDescription("The connection pool size.");
 
     public static final ConfigOption<Integer> CONNECT_MAX_RETRIES =
             ConfigOptions.key("connect.max-retries")
                     .intType()
                     .defaultValue(3)
+                    .withBounds(1, null)
                     .withDescription(
                             "The max retry times that the connector should retry to build MySQL database server connection.");
 
@@ -168,6 +172,7 @@ public class MySqlDataSourceOptions {
             ConfigOptions.key("chunk-meta.group.size")
                     .intType()
                     .defaultValue(1000)
+                    .withBounds(2, null)
                     .withDescription(
                             "The group size of chunk meta, if the meta size exceeds the group size, the meta will be divided into multiple groups.");
 

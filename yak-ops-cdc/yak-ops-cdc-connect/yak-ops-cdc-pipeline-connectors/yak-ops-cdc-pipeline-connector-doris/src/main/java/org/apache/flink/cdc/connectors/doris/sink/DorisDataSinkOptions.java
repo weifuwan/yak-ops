@@ -78,21 +78,25 @@ public class DorisDataSinkOptions {
             ConfigOptions.key("sink.check-interval")
                     .intType()
                     .defaultValue(10000)
+                    .withBounds(1, null)
                     .withDescription("check exception with the interval while loading");
     public static final ConfigOption<Integer> SINK_MAX_RETRIES =
             ConfigOptions.key("sink.max-retries")
                     .intType()
                     .defaultValue(3)
+                    .withBounds(0, null)
                     .withDescription("the max retry times if writing records to database failed.");
     public static final ConfigOption<Integer> SINK_BUFFER_SIZE =
             ConfigOptions.key("sink.buffer-size")
                     .intType()
                     .defaultValue(1024 * 1024)
+                    .withBounds(1, null)
                     .withDescription("the buffer size to cache data for stream load.");
     public static final ConfigOption<Integer> SINK_BUFFER_COUNT =
             ConfigOptions.key("sink.buffer-count")
                     .intType()
                     .defaultValue(3)
+                    .withBounds(1, null)
                     .withDescription("the buffer count to cache data for stream load.");
     public static final ConfigOption<String> SINK_LABEL_PREFIX =
             ConfigOptions.key("sink.label-prefix")
@@ -116,12 +120,14 @@ public class DorisDataSinkOptions {
             ConfigOptions.key("sink.flush.queue-size")
                     .intType()
                     .defaultValue(2)
+                    .withBounds(1, null)
                     .withDescription("Queue length for async stream load, default is 2");
 
     public static final ConfigOption<Integer> SINK_BUFFER_FLUSH_MAX_ROWS =
             ConfigOptions.key("sink.buffer-flush.max-rows")
                     .intType()
                     .defaultValue(50000)
+                    .withBounds(1, null)
                     .withDescription(
                             "The maximum number of flush items in each batch, the default is 5w");
 
@@ -129,6 +135,7 @@ public class DorisDataSinkOptions {
             ConfigOptions.key("sink.buffer-flush.max-bytes")
                     .intType()
                     .defaultValue(10 * 1024 * 1024)
+                    .withBounds(1, null)
                     .withDescription(
                             "The maximum number of bytes flushed in each batch, the default is 10MB");
 

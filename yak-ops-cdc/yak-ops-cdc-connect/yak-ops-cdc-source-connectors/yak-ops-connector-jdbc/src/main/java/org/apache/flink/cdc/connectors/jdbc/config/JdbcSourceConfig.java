@@ -10,6 +10,32 @@ public final class JdbcSourceConfig implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    public static final IntOption FETCH_SIZE = new IntOption("scan.fetch-size", 1000, 1, 100000);
+    public static final IntOption BATCH_SIZE = new IntOption("scan.batch-size", 1024, 1, 100000);
+    public static final IntOption SPLIT_SIZE = new IntOption("scan.split-size", 100000, 1, 10000000);
+    public static final IntOption QUERY_TIMEOUT = new IntOption("scan.query-timeout", 0, 0, 86400);
+
+    /** Shared with the pipeline adapter without depending on Flink CDC. */
+    public static final class IntOption {
+        public final String key;
+        public final int defaultValue;
+        public final int min;
+        public final int max;
+
+        private IntOption(String key, int defaultValue, int min, int max) {
+            this.key = key;
+            this.defaultValue = defaultValue;
+            this.min = min;
+            this.max = max;
+        }
+
+        private void validate(int value) {
+            if (value < min || value > max) {
+                throw new IllegalArgumentException(key + " must be between " + min + " and " + max);
+            }
+        }
+    }
+
     private final String url;
     private final String driverName;
     private final String username;
@@ -30,7 +56,8 @@ public final class JdbcSourceConfig implements Serializable {
             int fetchSize,
             int splitSize,
             int parallelism) {
-        this(url, driverName, username, password, tables, fetchSize, 1024, splitSize, 0, parallelism);
+        this(url, driverName, username, password, tables, fetchSize, BATCH_SIZE.defaultValue,
+                splitSize, QUERY_TIMEOUT.defaultValue, parallelism);
     }
 
     public JdbcSourceConfig(
@@ -53,19 +80,10 @@ public final class JdbcSourceConfig implements Serializable {
         if (tables == null || tables.isEmpty()) {
             throw new IllegalArgumentException("JDBC source requires at least one table");
         }
-        if (fetchSize < 1 || fetchSize > 100000) {
-            throw new IllegalArgumentException("scan.fetch-size must be between 1 and 100000");
-        }
-        if (batchSize < 1 || batchSize > 100000) {
-            throw new IllegalArgumentException("scan.batch-size must be between 1 and 100000");
-        }
-        if (splitSize < 1 || splitSize > 10000000) {
-            throw new IllegalArgumentException("scan.split-size must be between 1 and 10000000");
-        }
-        if (queryTimeoutSeconds < 0 || queryTimeoutSeconds > 86400) {
-            throw new IllegalArgumentException(
-                    "scan.query-timeout must be between 0 and 86400 seconds");
-        }
+        FETCH_SIZE.validate(fetchSize);
+        BATCH_SIZE.validate(batchSize);
+        SPLIT_SIZE.validate(splitSize);
+        QUERY_TIMEOUT.validate(queryTimeoutSeconds);
         if (parallelism < 1 || parallelism > 128) {
             throw new IllegalArgumentException("pipeline.parallelism must be between 1 and 128");
         }

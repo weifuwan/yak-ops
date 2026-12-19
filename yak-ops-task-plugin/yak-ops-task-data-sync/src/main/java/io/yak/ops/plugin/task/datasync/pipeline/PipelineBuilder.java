@@ -2,9 +2,7 @@ package io.yak.ops.plugin.task.datasync.pipeline;
 
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
-import io.yak.ops.plugin.task.api.enums.ResourceType;
 import io.yak.ops.plugin.task.api.parameters.resource.DataSourceParameters;
-import io.yak.ops.plugin.task.datasync.DataSyncParameters;
 import io.yak.ops.plugin.task.datasync.planner.SyncPlan;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorConfigurationBuilder;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorRegistry;
@@ -13,7 +11,6 @@ import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkRuntimeConfigConfigurer;
 
 import org.apache.flink.cdc.cli.utils.YamlParserUtils;
-import org.apache.flink.cdc.composer.definition.PipelineDef;
 
 import java.util.Map;
 
@@ -22,16 +19,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /** Builds, previews, and parses native Flink CDC Pipeline definitions. */
-public final class PipelineBuilder {
+final class PipelineBuilder {
 
     private final ConnectorConfigurationBuilder connectorConfigurationBuilder;
     private final FlinkPipelineParser parser = new FlinkPipelineParser();
     private final FlinkRuntimeConfigConfigurer runtimeConfigConfigurer =
             new FlinkRuntimeConfigConfigurer();
-
-    public PipelineBuilder() {
-        this(new ConnectorConfigurationBuilder());
-    }
 
     public PipelineBuilder(ConnectorRegistry registry) {
         this(new ConnectorConfigurationBuilder(registry));
@@ -41,7 +34,7 @@ public final class PipelineBuilder {
         this.connectorConfigurationBuilder = connectorConfigurationBuilder;
     }
 
-    public ObjectNode build(SyncPlan plan) {
+    ObjectNode build(SyncPlan plan) {
         ObjectNode parameters = plan.request().toParameters();
         PipelineValidator.rejectCredentials(parameters);
         ObjectNode definition = new PlanRenderer().render(plan);
@@ -51,7 +44,7 @@ public final class PipelineBuilder {
         return parameters;
     }
 
-    public String preview(
+    String preview(
             JsonNode rawDefinition,
             DataSourceParameters sourceResource,
             DataSourceParameters sinkResource) {
@@ -66,15 +59,12 @@ public final class PipelineBuilder {
         return YamlParserUtils.toBlockYAMLString(yaml);
     }
 
-    public String build(TaskExecutionContext context, DataSyncParameters parameters) {
-        parameters.validate();
-        JsonNode definition = parameters.getDefinition();
-        DataSourceParameters source = resolve(context, PipelineValidator.datasourceId(definition.path("source")));
-        DataSourceParameters sink = resolve(context, PipelineValidator.datasourceId(definition.path("sink")));
+    String runtime(TaskExecutionContext context, JsonNode definition,
+                   DataSourceParameters source, DataSourceParameters sink) {
         return JSONUtils.toJsonString(assemble(definition, source, sink, context));
     }
 
-    public void validateTarget(JsonNode definition, DataSourceParameters source, DataSourceParameters sink) {
+    void validateTarget(JsonNode definition, DataSourceParameters source, DataSourceParameters sink) {
         validateSinkRouteForTarget(definition, sink);
         connectorConfigurationBuilder.validate(definition, source, sink);
     }
@@ -89,8 +79,7 @@ public final class PipelineBuilder {
         ObjectNode sink = (ObjectNode) definition.path("sink");
         ObjectNode pipeline = (ObjectNode) definition.path("pipeline");
 
-        validateTarget(definition, sourceResource, sinkResource);
-        int parallelism = pipeline.path("parallelism").asInt(1);
+        int parallelism = pipeline.path("parallelism").asInt(SyncDefaults.PARALLELISM);
         ExecutionMode executionMode = executionMode(pipeline);
         long taskId = 0L;
         long logicalTaskId = 0L;
@@ -119,14 +108,10 @@ public final class PipelineBuilder {
             source.put("server-time-zone", pipeline.path("local-time-zone").asText());
         }
         if (!pipeline.has("parallelism")) {
-            pipeline.put("parallelism", 1);
+            pipeline.put("parallelism", parallelism);
         }
         runtimeConfigConfigurer.configure(pipeline, executionMode);
         return definition;
-    }
-
-    public PipelineDef parse(String pipelineDefinition) throws Exception {
-        return parser.parse(pipelineDefinition);
     }
 
     private void validateSinkRouteForTarget(
@@ -161,14 +146,5 @@ public final class PipelineBuilder {
         if (endpoint.has("password")) {
             endpoint.put("password", "******");
         }
-    }
-
-    private static DataSourceParameters resolve(TaskExecutionContext context, int id) {
-        DataSourceParameters datasource = (DataSourceParameters) context.getResourceParametersHelper()
-                .getResourceParameters(ResourceType.DATASOURCE, id);
-        if (datasource == null) {
-            throw new IllegalArgumentException("Datasource not available in task context: " + id);
-        }
-        return datasource;
     }
 }

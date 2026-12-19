@@ -1,3 +1,4 @@
+import { useConnectors } from "../connectors/use-connectors";
 import { useEffect, useState } from "react";
 import { Button, Tabs, TabsList, TabsPanel, TabsTab } from "@yak-ops/yak-ui";
 import { SCHEMA_CHANGE_EVENTS, type SyncForm } from "@/service/data-sync/sync-form";
@@ -32,16 +33,6 @@ const MAIN_TAB_CLASS = [
   "before:h-0.5 before:bg-transparent before:content-['']",
   "data-active:before:bg-[var(--yak-color-primary)]",
 ].join(" ");
-
-function effectiveExcluded(definition: SyncForm): DataSyncSchemaChangeEvent[] {
-  const configured = definition.schema.exclude;
-
-  if (Array.isArray(configured)) {
-    return configured;
-  }
-
-  return ["drop.column", "truncate.table", "drop.table"];
-}
 
 export function AdvancedConfigDrawer({
   schemaEvolution,
@@ -87,6 +78,13 @@ export function AdvancedConfigDrawer({
     }
   }, [schemaEvolution, mainTab]);
 
+  const { query } = useConnectors();
+  const defaults = query.data?.engineDefaults;
+  if (!defaults) {
+    if (open) return <div>暂时无法读取同步引擎配置，请检查服务版本和连接。</div>;
+    return null;
+  }
+
   const change = (mutate: (definition: SyncForm) => void) => {
     const next = structuredClone(form);
 
@@ -111,7 +109,13 @@ export function AdvancedConfigDrawer({
         return;
       }
 
-      target[key] = optionValue;
+      if (
+        typeof optionValue === "string" ||
+        typeof optionValue === "number" ||
+        typeof optionValue === "boolean"
+      ) {
+        target[key] = optionValue;
+      }
     });
   };
 
@@ -129,7 +133,7 @@ export function AdvancedConfigDrawer({
 
   const changeEvent = (event: DataSyncSchemaChangeEvent, ignored: boolean) => {
     change((definition) => {
-      const values = new Set(effectiveExcluded(definition));
+      const values = new Set(definition.schema.exclude ?? defaults.excludedEvents);
 
       if (ignored) {
         values.add(event);
@@ -141,9 +145,9 @@ export function AdvancedConfigDrawer({
     });
   };
 
-  const behavior = form.schema.behavior ?? "evolve";
+  const behavior = form.schema.behavior ?? defaults.schemaBehavior;
 
-  const excluded = effectiveExcluded(form);
+  const excluded = form.schema.exclude ?? defaults.excludedEvents;
 
   return (
     <EditorDrawer
@@ -214,7 +218,7 @@ export function AdvancedConfigDrawer({
           ) : null}
 
           <TabsPanel value="engine">
-            <EngineConfig definition={form} onChange={change} />
+            <EngineConfig defaults={defaults} definition={form} onChange={change} />
           </TabsPanel>
         </Tabs>
       </div>

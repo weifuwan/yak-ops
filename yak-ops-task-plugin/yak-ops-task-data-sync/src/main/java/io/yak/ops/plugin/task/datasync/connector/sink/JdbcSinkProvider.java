@@ -8,7 +8,6 @@ import io.yak.ops.spi.datasource.BaseConnectionParam;
 import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,32 +42,34 @@ public final class JdbcSinkProvider implements SinkProvider {
                 && (type == DbType.MYSQL || type == DbType.POSTGRESQL);
     }
 
-    private static final List<ConnectorOption> OPTIONS = List.of(
-            ConnectorOption.builder("connect.timeout", "连接超时时间")
-                    .type(ConnectorOptionType.STRING).defaultValue("30s").placeholder("例如 30s")
-                    .group("connection", "连接管理").description("连接目标数据库的最大等待时间。").build(),
-            ConnectorOption.builder("connect.max-retries", "连接重试次数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(0)
-                    .group("connection", "连接管理").description("数据库连接失败后的重试次数。").build(),
-            ConnectorOption.builder("connection.pool.size", "连接池大小")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(20).min(1)
-                    .group("connection", "连接管理").description("建表和元数据查询的连接池上限。每个写入子任务独立使用一条写入连接。").build(),
-            ConnectorOption.builder("write.batch.interval.ms", "批量写入间隔")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(1000).min(0).suffix("ms")
-                    .group("write", "写入策略").description("定时提交一批数据的间隔，0 表示关闭定时刷新。").build(),
-            ConnectorOption.builder("write.batch.size", "单批写入条数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(5000).min(1)
-                    .group("write", "写入策略").description("每批最多写入的记录数。").build(),
-            ConnectorOption.builder("write.max-open-tables", "最大打开表数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(32).min(1)
-                    .group("write", "写入策略").description("每个写入子任务缓存的表数量上限，超出时先提交并关闭最久未使用的表。").build(),
-            ConnectorOption.builder("write.max.retries", "写入重试次数")
-                    .type(ConnectorOptionType.INTEGER).defaultValue(3).min(0)
-                    .group("write", "写入策略").description("数据写入失败后的重试次数。").build()
-    );
+    private List<ConnectorOption> options;
 
     @Override
-    public List<ConnectorOption> getOptions() { return OPTIONS; }
+    public synchronized List<ConnectorOption> getOptions() {
+        if (options == null) {
+            options = exposedOptions(ConnectorOption.sink(getConnectorType()));
+        }
+        return options;
+    }
+
+    private static List<ConnectorOption> exposedOptions(ConnectorOption.Catalog catalog) {
+        return List.of(
+                catalog.expose("connect.timeout", "连接超时时间").placeholder("例如 30s")
+                        .group("connection", "连接管理").description("连接目标数据库的最大等待时间。").build(),
+                catalog.expose("connect.max-retries", "连接重试次数")
+                        .group("connection", "连接管理").description("数据库连接失败后的重试次数。").build(),
+                catalog.expose("connection.pool.size", "连接池大小")
+                        .group("connection", "连接管理").description("建表和元数据查询的连接池上限。每个写入子任务独立使用一条写入连接。").build(),
+                catalog.expose("write.batch.interval.ms", "批量写入间隔").suffix("ms")
+                        .group("write", "写入策略").description("定时提交一批数据的间隔，0 表示关闭定时刷新。").build(),
+                catalog.expose("write.batch.size", "单批写入条数")
+                        .group("write", "写入策略").description("每批最多写入的记录数，0 表示关闭按条数刷新。").build(),
+                catalog.expose("write.max-open-tables", "最大打开表数")
+                        .group("write", "写入策略").description("每个写入子任务缓存的表数量上限，超出时先提交并关闭最久未使用的表。").build(),
+                catalog.expose("write.max.retries", "写入重试次数")
+                        .group("write", "写入策略").description("数据写入失败后的重试次数。").build()
+        );
+    }
 
     @Override
     public List<String> getCustomOptionPrefixes() { return List.of("jdbc.properties."); }

@@ -53,6 +53,18 @@ operations:
     params:
       - { name: task_code, type: integer, required: true, description: 任务编码，来自 list_sync_tasks, location: path }
 
+  - id: get_sync_connector_options
+    domain: data-sync
+    risk: readonly
+    method: GET
+    path: /projects/{project_code}/data-sync/connectors/options
+    summary: 查询同步连接器开放的参数定义
+    description: 修改高级配置前查询来源或目标连接器的可用参数、默认值、类型、取值范围和允许的自定义前缀。
+    params:
+      - { name: direction, type: string, required: true, description: 连接器方向, location: query, enum: [SOURCE, SINK] }
+      - { name: db_type, type: string, required: true, description: 数据源目录返回的数据库类型, location: query, as: dbType }
+      - { name: connector_type, type: string, required: true, description: 同步需求中的连接器类型, location: query, as: connectorType }
+
   - id: preview_sync_task
     domain: data-sync
     risk: readonly

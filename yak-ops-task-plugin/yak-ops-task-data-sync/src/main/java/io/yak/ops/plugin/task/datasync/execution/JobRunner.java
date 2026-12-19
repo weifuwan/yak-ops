@@ -2,7 +2,8 @@ package io.yak.ops.plugin.task.datasync.execution;
 
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.datasync.DataSyncParameters;
-import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
+import io.yak.ops.plugin.task.datasync.pipeline.SyncCompiler;
+import io.yak.ops.plugin.task.datasync.pipeline.common.FlinkPipelineParser;
 
 import org.apache.flink.cdc.cli.parser.YamlPipelineDefinitionParser;
 import org.apache.flink.cdc.composer.definition.PipelineDef;
@@ -19,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 public final class JobRunner {
 
     private final TaskExecutionContext context;
-    private final PipelineBuilder pipelineBuilder = new PipelineBuilder();
+    private final SyncCompiler compiler = new SyncCompiler();
     private final ExecutionCoordinator coordinator;
 
     public JobRunner(TaskExecutionContext context) {
@@ -41,8 +42,8 @@ public final class JobRunner {
 
         ExecutionMode executionMode = ExecutionMode.fromRuntimeMode(
                 parameters.getDefinition().path("pipeline").path("execution.runtime-mode").asText());
-        String pipelineDefinition = pipelineBuilder.build(context, parameters);
-        PipelineDef pipeline = pipelineBuilder.parse(pipelineDefinition);
+        String pipelineDefinition = compiler.runtime(context, parameters);
+        PipelineDef pipeline = new FlinkPipelineParser().parse(pipelineDefinition);
         if (coordinator.isCancelRequested()) {
             return;
         }

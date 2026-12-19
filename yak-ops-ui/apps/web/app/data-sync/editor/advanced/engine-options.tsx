@@ -1,24 +1,21 @@
+import type { SyncEngineDefaults } from "@/service/data-sync/contract.generated";
 import { Input } from "@yak-ops/yak-ui";
 import { type SyncForm } from "@/service/data-sync/sync-form";
 
 import { EngineParameterRow } from "./engine-parameter-row";
 import { StreamingOptions } from "../modes/realtime/streaming-options";
 export function EngineConfig({
+  defaults,
   definition,
   onChange,
 }: {
+  defaults: SyncEngineDefaults;
   definition: SyncForm;
   onChange: (mutate: (definition: SyncForm) => void) => void;
 }) {
   const streaming = definition.mode === "REALTIME" && definition.strategy !== "FULL";
-  const parallelismValue = definition.execution.parallelism;
-
-  const parallelism =
-    typeof parallelismValue === "number" ? parallelismValue : Number(parallelismValue ?? 1);
-
-  const timeZoneValue = definition.execution.timeZone;
-
-  const timeZone = typeof timeZoneValue === "string" ? timeZoneValue : "";
+  const parallelism = definition.execution.parallelism ?? defaults.parallelism;
+  const timeZone = definition.execution.timeZone ?? "";
 
   return (
     <div className="pt-4">
@@ -35,24 +32,28 @@ export function EngineConfig({
           </div>
         </div>
 
-        <EngineParameterRow label="并行度" description="任务运行的默认并行度。" defaultValue="1">
+        <EngineParameterRow
+          label="并行度"
+          description="任务运行的默认并行度。"
+          defaultValue={String(defaults.parallelism)}
+        >
           <Input
             type="number"
             size="small"
             variant="outlined"
             min={1}
-            max={128}
+            max={defaults.maxParallelism}
             step={1}
-            value={Number.isFinite(parallelism) ? parallelism : 1}
+            value={parallelism}
             onChange={(event) => {
               const next = Number(event.target.value);
 
-              if (!Number.isInteger(next) || next < 1 || next > 128) {
+              if (!Number.isInteger(next)) {
                 return;
               }
 
               onChange((nextDefinition) => {
-                if (next === 1) {
+                if (next === defaults.parallelism) {
                   delete nextDefinition.execution.parallelism;
                 } else {
                   nextDefinition.execution.parallelism = next;
@@ -86,7 +87,9 @@ export function EngineConfig({
           />
         </EngineParameterRow>
 
-        {streaming ? <StreamingOptions definition={definition} onChange={onChange} /> : null}
+        {streaming ? (
+          <StreamingOptions defaults={defaults} definition={definition} onChange={onChange} />
+        ) : null}
       </div>
     </div>
   );

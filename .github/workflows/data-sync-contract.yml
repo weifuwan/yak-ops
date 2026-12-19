@@ -1,0 +1,24 @@
+name: Data Sync contract
+on:
+  pull_request:
+    paths:
+      - 'yak-ops-cdc/**'
+      - 'yak-ops-task-plugin/yak-ops-task-data-sync/**'
+      - 'yak-ops-api/**/DataSync*.java'
+      - 'yak-ops-openapi/**'
+      - 'yak-ops-ui/apps/web/service/data-sync/**'
+      - 'yak-ops-agent/yak_agent/operations.yaml'
+      - 'yak-ops-agent/yak_agent/agent-allowlist.yaml'
+      - '.github/workflows/data-sync-contract.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 yak-ops-openapi/scripts/check_sync_architecture.py
+      - run: python3 -m pip install PyYAML==6.0.2
+      - run: python3 yak-ops-openapi/scripts/check_agent_operations.py

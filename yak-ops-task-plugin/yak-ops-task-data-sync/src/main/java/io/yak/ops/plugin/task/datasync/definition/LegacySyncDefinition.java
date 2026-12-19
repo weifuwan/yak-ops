@@ -12,8 +12,9 @@ import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Settings;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Strategy;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Table;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.TableRef;
-import io.yak.ops.plugin.task.datasync.pipeline.PipelineBuilder;
-import io.yak.ops.plugin.task.datasync.planner.SyncPlanner;
+
+import io.yak.ops.plugin.task.datasync.execution.ExecutionMode;
+import io.yak.ops.plugin.task.datasync.pipeline.SyncDefaults;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,18 +31,17 @@ public final class LegacySyncDefinition {
     private LegacySyncDefinition() {
     }
 
-    public static JsonNode upgrade(JsonNode original, Scope scope, ConnectorRegistry registry,
-                                   DataSourceParameters from, DataSourceParameters to) {
+    public static SyncDefinition read(JsonNode original, Scope scope, ConnectorRegistry registry,
+                                   DataSourceParameters from) {
         JsonNode definition = original.path("definition");
         JsonNode source = definition.path("source");
         JsonNode sink = definition.path("sink");
         JsonNode pipeline = definition.path("pipeline");
         Mode mode = registry.source(from.getType(), source.path("type").asText()).mode();
-        Strategy strategy = switch (source.path("scan.startup.mode").asText("")) {
-            case "initial" -> Strategy.FULL_INCREMENTAL;
-            case "latest-offset" -> Strategy.INCREMENTAL;
-            default -> Strategy.FULL;
-        };
+        Strategy strategy = Strategy.FULL;
+        if (mode == Mode.REALTIME) {
+            strategy = ExecutionMode.strategy(source.path("scan.startup.mode").asText());
+        }
         List<String> excluded = new ArrayList<>();
         if (source.hasNonNull("tables.exclude")) {
             for (String path : source.path("tables.exclude").asText().split(",")) {
@@ -60,12 +60,7 @@ public final class LegacySyncDefinition {
                 endpoint(sink, "exclude.schema.changes"), tables, excluded,
                 new SchemaPolicy(pipeline.path("schema.change.behavior").asText(null), events),
                 execution(pipeline));
-        SyncDefinition request = new SyncDefinition(scope, intent, null);
-        JsonNode result = new PipelineBuilder(registry).build(new SyncPlanner(registry).plan(request, from, to));
-        if (definition.equals(result.path("definition"))) {
-            return result;
-        }
-        return original;
+        return new SyncDefinition(scope, intent, null);
     }
 
     private static Endpoint endpoint(JsonNode node, String... reserved) {
@@ -112,11 +107,11 @@ public final class LegacySyncDefinition {
     private static Execution execution(JsonNode pipeline) {
         JsonNode conf = pipeline.path("flink-conf");
         Settings settings = new Settings(conf.path("execution.checkpointing.interval").asText(null),
-                conf.path("execution.checkpointing.num-retained").asInt(3),
+                conf.path("execution.checkpointing.num-retained").asInt(SyncDefaults.RETAINED_CHECKPOINTS),
                 conf.path("execution.checkpointing.dir").asText(null),
-                conf.path("restart-strategy.fixed-delay.attempts").asInt(3),
+                conf.path("restart-strategy.fixed-delay.attempts").asInt(SyncDefaults.RESTART_ATTEMPTS),
                 conf.path("restart-strategy.fixed-delay.delay").asText(null));
-        return new Execution(pipeline.path("parallelism").asInt(1),
+        return new Execution(pipeline.path("parallelism").asInt(SyncDefaults.PARALLELISM),
                 pipeline.path("local-time-zone").asText(null), settings);
     }
 }

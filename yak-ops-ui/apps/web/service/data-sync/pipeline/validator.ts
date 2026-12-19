@@ -1,24 +1,6 @@
-import type { DataSyncSchemaChangeBehavior, DataSyncSchemaChangeEvent } from "../types";
 import type { PipelineDefinition } from "./types";
 import { object } from "./types.ts";
-export const SCHEMA_CHANGE_BEHAVIORS: readonly DataSyncSchemaChangeBehavior[] = [
-  "ignore",
-  "lenient",
-  "try_evolve",
-  "evolve",
-  "exception",
-];
-
-export const SCHEMA_CHANGE_EVENTS: readonly DataSyncSchemaChangeEvent[] = [
-  "create.table",
-  "add.column",
-  "alter.column.type",
-  "rename.column",
-  "drop.column",
-  "truncate.table",
-  "drop.table",
-  "alter.table.comment",
-];
+export { SCHEMA_CHANGE_BEHAVIORS, SCHEMA_CHANGE_EVENTS } from "../contract.generated";
 
 const CREDENTIAL_KEYS = new Set([
   "password",

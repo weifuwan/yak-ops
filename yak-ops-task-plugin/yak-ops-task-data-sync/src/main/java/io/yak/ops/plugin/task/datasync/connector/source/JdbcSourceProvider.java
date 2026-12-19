@@ -9,7 +9,6 @@ import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.plugin.task.datasync.definition.SyncDefinition.Mode;
 import io.yak.ops.spi.enums.DbType;
 import io.yak.ops.plugin.task.datasync.connector.ConnectorOption;
-import io.yak.ops.plugin.task.datasync.connector.ConnectorOptionType;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +28,8 @@ public final class JdbcSourceProvider implements SourceProvider {
                     DbType.MYSQL,
                     DbType.POSTGRESQL,
                     DbType.ORACLE);
+
+    private List<ConnectorOption> options;
 
     @Override
     public DbType getDbType() {
@@ -60,47 +61,11 @@ public final class JdbcSourceProvider implements SourceProvider {
         return "jdbc".equalsIgnoreCase(connectorType) && SUPPORTED_TYPES.contains(type);
     }
 
-    private static final List<ConnectorOption> OPTIONS =
-            List.of(
-                    ConnectorOption.builder("scan.fetch-size", "JDBC 驱动抓取批次")
-                            .type(ConnectorOptionType.INTEGER)
-                            .defaultValue(1000)
-                            .min(1)
-                            .max(100000)
-                            .group("read", "数据读取")
-                            .description("JDBC Driver 每次从数据库获取的记录数。")
-                            .build(),
-                    ConnectorOption.builder("scan.batch-size", "Source 输出批次")
-                            .type(ConnectorOptionType.INTEGER)
-                            .defaultValue(1024)
-                            .min(1)
-                            .max(100000)
-                            .group("read", "数据读取")
-                            .description("每次向 Flink SourceReader 返回的记录数。")
-                            .build(),
-                    ConnectorOption.builder("scan.split-size", "读取分片大小")
-                            .type(ConnectorOptionType.INTEGER)
-                            .defaultValue(100000)
-                            .min(1)
-                            .max(10000000)
-                            .group("read", "数据读取")
-                            .description("每个读取分片的目标记录数。")
-                            .build(),
-                    ConnectorOption.builder("scan.query-timeout", "查询超时")
-                            .type(ConnectorOptionType.INTEGER)
-                            .defaultValue(0)
-                            .min(0)
-                            .max(86400)
-                            .suffix("s")
-                            .group("read", "数据读取")
-                            .description("单次查询的超时时间，0 表示不限制。")
-                            .build());
-
     @Override
     public Map<String, Object> getInitialOptions() {
         Map<String, Object> defaults = new LinkedHashMap<>();
-        for (ConnectorOption option : OPTIONS) {
-            if ("scan.fetch-size".equals(option.getKey()) || "scan.split-size".equals(option.getKey())) {
+        for (ConnectorOption option : getOptions()) {
+            if (option.getDefaultValue() != null) {
                 defaults.put(option.getKey(), option.getDefaultValue());
             }
         }
@@ -108,7 +73,33 @@ public final class JdbcSourceProvider implements SourceProvider {
     }
 
     @Override
-    public List<ConnectorOption> getOptions() { return OPTIONS; }
+    public synchronized List<ConnectorOption> getOptions() {
+        if (options == null) {
+            options = exposedOptions(ConnectorOption.source(getConnectorType()));
+        }
+        return options;
+    }
+
+    private static List<ConnectorOption> exposedOptions(ConnectorOption.Catalog catalog) {
+        return List.of(
+                catalog.expose("scan.fetch-size", "JDBC 驱动抓取批次")
+                        .group("read", "数据读取")
+                        .description("JDBC Driver 每次从数据库获取的记录数。")
+                        .build(),
+                catalog.expose("scan.batch-size", "Source 输出批次")
+                        .group("read", "数据读取")
+                        .description("每次向 Flink SourceReader 返回的记录数。")
+                        .build(),
+                catalog.expose("scan.split-size", "读取分片大小")
+                        .group("read", "数据读取")
+                        .description("每个读取分片的目标记录数。")
+                        .build(),
+                catalog.expose("scan.query-timeout", "查询超时")
+                        .suffix("s")
+                        .group("read", "数据读取")
+                        .description("单次查询的超时时间，0 表示不限制。")
+                        .build());
+    }
 
     @Override
     public Map<String, String> connectionOptions(

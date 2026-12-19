@@ -5,7 +5,6 @@ import io.yak.ops.plugin.task.datasync.connector.sink.SinkProvider;
 import io.yak.ops.plugin.task.datasync.connector.source.SourceProvider;
 import io.yak.ops.spi.enums.DbType;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -171,7 +170,7 @@ public final class ConnectorRegistry {
                 }
                 continue;
             }
-            validateOptionValue(endpointName, option, value);
+            option.validate(endpointName, value);
         }
 
         endpoint.fields().forEachRemaining(field -> {
@@ -210,57 +209,6 @@ public final class ConnectorRegistry {
                 || normalized.contains("apikey")
                 || normalized.contains("privatekey")
                 || normalized.contains("credentials");
-    }
-
-    private static void validateOptionValue(String endpointName, ConnectorOption option, JsonNode value) {
-        String field = endpointName + "." + option.getKey();
-        switch (option.getType()) {
-            case INTEGER: {
-                BigDecimal number = decimalValue(value, field);
-                if (number.stripTrailingZeros().scale() > 0) {
-                    throw new IllegalArgumentException(field + " must be an integer");
-                }
-                validateRange(field, option, number);
-                break;
-            }
-            case DECIMAL:
-                validateRange(field, option, decimalValue(value, field));
-                break;
-            case BOOLEAN:
-                if (!(value.isBoolean() || (value.isTextual()
-                        && ("true".equalsIgnoreCase(value.asText())
-                                || "false".equalsIgnoreCase(value.asText()))))) {
-                    throw new IllegalArgumentException(field + " must be a boolean");
-                }
-                break;
-            case STRING:
-                if (!value.isTextual()) throw new IllegalArgumentException(field + " must be a string");
-                break;
-            default:
-                throw new IllegalArgumentException(field + " has an unsupported option type");
-        }
-    }
-
-    private static void validateRange(String field, ConnectorOption option, BigDecimal number) {
-        if (option.getMin() != null
-                && number.compareTo(new BigDecimal(option.getMin().toString())) < 0) {
-            throw new IllegalArgumentException(field + " must be greater than or equal to " + option.getMin());
-        }
-        if (option.getMax() != null
-                && number.compareTo(new BigDecimal(option.getMax().toString())) > 0) {
-            throw new IllegalArgumentException(field + " must be less than or equal to " + option.getMax());
-        }
-    }
-
-    private static BigDecimal decimalValue(JsonNode value, String field) {
-        if (!(value.isNumber() || value.isTextual())) {
-            throw new IllegalArgumentException(field + " must be numeric");
-        }
-        try {
-            return new BigDecimal(value.asText().trim());
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException(field + " must be numeric", exception);
-        }
     }
 
     private static String key(DbType type, String connector) {

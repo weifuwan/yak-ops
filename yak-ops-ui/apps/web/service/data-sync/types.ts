@@ -1,12 +1,14 @@
+import type * as Contract from "./contract.generated";
 import type { SourceConnector, SinkConnector } from "./connectors/types";
 import type { TaskInstanceRecord, TaskInstanceStatus } from "../task-execution/types";
 import type { DataSyncWorkflowInstance } from "./workflow";
 
 export type DataSyncWriteMode = "UPSERT";
 
-export type DataSyncType = "OFFLINE" | "REALTIME";
+export type DataSyncType = Contract.SyncIntent["mode"];
 
 export interface DataSyncCapabilities {
+  engineDefaults: Contract.SyncEngineDefaults;
   sources?: Array<Omit<SourceConnector, "type" | "databaseLabel"> & { connectorType: string }>;
   sinks?: Array<Omit<SinkConnector, "type" | "databaseLabel"> & { connectorType: string }>;
   realtimeSourceTypes: string[];
@@ -14,34 +16,11 @@ export interface DataSyncCapabilities {
   sinkTypes: string[];
 }
 
-export type DataSyncConnectorDirection = "SOURCE" | "SINK";
-export type DataSyncConnectorOptionType = "INTEGER" | "DECIMAL" | "STRING" | "BOOLEAN";
-
-export interface DataSyncConnectorOption {
-  key: string;
-  label: string;
-  description: string;
-  type: DataSyncConnectorOptionType;
-  defaultValue: string | number | boolean | null;
-  min?: number | null;
-  max?: number | null;
-  suffix?: string | null;
-  placeholder?: string | null;
-  group: string;
-  groupLabel: string;
-  required: boolean;
-  advanced: boolean;
-}
-
-export interface DataSyncConnectorOptions {
-  direction: DataSyncConnectorDirection;
-  dbType: string;
-  connectorType: string;
-  options: DataSyncConnectorOption[];
-  customOptionPrefixes: string[];
-}
-
-export type DataSyncScope = "SINGLE_TABLE" | "MULTI_TABLE" | "DATABASE";
+export type DataSyncConnectorDirection = Contract.SyncConnectorOptions["direction"];
+export type DataSyncConnectorOptionType = Contract.SyncOptionType;
+export type DataSyncConnectorOption = Contract.SyncConnectorOption;
+export type DataSyncConnectorOptions = Contract.SyncConnectorOptions;
+export type DataSyncScope = Contract.SyncDefinition["scope"];
 export type DataSyncStep = "SCHEMA" | "FULL" | "INCREMENTAL";
 
 export interface DataSyncTablePath {
@@ -180,22 +159,8 @@ export interface DataSyncUnreadableTaskRecord {
 export type DataSyncTaskListRecord = DataSyncTaskRecord | DataSyncUnreadableTaskRecord;
 
 /** Shared persisted Data Sync definition. Mode-specific types keep JDBC and CDC settings distinct. */
-export type DataSyncSchemaChangeBehavior =
-  | "ignore"
-  | "lenient"
-  | "try_evolve"
-  | "evolve"
-  | "exception";
-
-export type DataSyncSchemaChangeEvent =
-  | "create.table"
-  | "add.column"
-  | "alter.column.type"
-  | "rename.column"
-  | "drop.column"
-  | "truncate.table"
-  | "drop.table"
-  | "alter.table.comment";
+export type DataSyncSchemaChangeBehavior = Contract.SyncSchemaBehavior;
+export type DataSyncSchemaChangeEvent = Contract.SyncSchemaEvent;
 
 export interface DataSyncPipelineDefinition {
   source: Record<string, unknown> & {
