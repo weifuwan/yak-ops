@@ -25,6 +25,8 @@ import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.enums.WorkflowExecutionTypeEnum;
 import io.yak.ops.common.utils.CodeGenerateUtils;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.dao.AlertDao;
+import io.yak.ops.dao.entity.AlertGroup;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskDefinitionLog;
@@ -35,6 +37,7 @@ import io.yak.ops.dao.entity.WorkflowTaskRelation;
 import io.yak.ops.dao.entity.WorkflowTaskRelationLog;
 import io.yak.ops.dao.model.DataSyncOverviewTaskRow;
 import io.yak.ops.dao.model.DataSyncTaskPageRow;
+import io.yak.ops.dao.repository.AlertGroupDao;
 import io.yak.ops.dao.repository.DataSourceDao;
 import io.yak.ops.dao.repository.TaskDefinitionDao;
 import io.yak.ops.dao.repository.TaskInstanceDao;
@@ -85,6 +88,8 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
     private static final int MAX_BATCH_DELETE_TASK_CODES = 100;
 
     private final ProjectService projectService;
+    private final AlertDao alertDao;
+    private final AlertGroupDao alertGroupDao;
     private final DataSourceDao dataSourceDao;
     private final TaskDefinitionDao taskDefinitionDao;
     private final TaskInstanceDao taskInstanceDao;
@@ -412,7 +417,7 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
         return result;
     }
 
-    private static JsonNode applyAlertOptions(JsonNode source, DataSyncTaskRequest request) {
+    private JsonNode applyAlertOptions(JsonNode source, DataSyncTaskRequest request) {
         if (request.getWarningType() == null) {
             return source;
         }
@@ -427,6 +432,9 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
                 && (request.getWarningGroupId() == null || request.getWarningGroupId() <= 0)) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
         }
+        if (!warningType.equals("NONE")) {
+            validateAlertGroup(request.getWarningGroupId());
+        }
         ObjectNode result = source.deepCopy();
         result.put("warningType", warningType);
         if (warningType.equals("NONE")) {
@@ -435,6 +443,18 @@ public class DataSyncDefinitionServiceImpl implements DataSyncDefinitionService 
             result.put("warningGroupId", request.getWarningGroupId());
         }
         return result;
+    }
+
+    private void validateAlertGroup(Integer warningGroupId) {
+        AlertGroup alertGroup = alertGroupDao.queryById(warningGroupId);
+        if (alertGroup == null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
+        List<io.yak.ops.dao.entity.AlertPluginInstance> channels =
+                alertDao.listInstanceByAlertGroupId(warningGroupId);
+        if (channels == null || channels.isEmpty()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
+        }
     }
 
     private PreparedRequest prepareRequest(DataSyncTaskRequest request, long projectCode) {
