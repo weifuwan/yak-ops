@@ -123,7 +123,7 @@ export function WorkflowAlertSettings({
                 disabled ||
                 groupsQuery.isPending ||
                 groupsQuery.isFetching ||
-                groups.length === 0
+                usableGroups.length === 0
               }
               items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
               value={effectiveGroupId ? String(effectiveGroupId) : null}
@@ -167,7 +167,7 @@ export function WorkflowAlertSettings({
             ) : null}
 
             <FieldError match={groupRequiredError} className="mt-1">
-暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组
+              暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组
             </FieldError>
 
             <Link
