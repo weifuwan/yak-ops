@@ -53,29 +53,18 @@ export function WorkflowAlertSettings({
   const configuredGroupExists =
     value.warningGroupId !== undefined &&
     usableGroups.some((group) => group.id === value.warningGroupId);
-  const effectiveGroupId = alertEnabled
-    ? configuredGroupExists
-      ? value.warningGroupId
-      : usableGroups[0]?.id
-    : undefined;
-  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && usableGroups.length === 0;
+  const groupRequiredError = alertEnabled && groupsQuery.isSuccess && !configuredGroupExists;
   const groupLoadError = alertEnabled && groupsQuery.isError && groups.length === 0;
   const valid =
     !alertEnabled ||
     (!groupsQuery.isPending &&
       !groupsQuery.isFetching &&
       !groupLoadError &&
-      Boolean(effectiveGroupId));
+      configuredGroupExists);
 
   useEffect(() => {
     onValidChange?.(valid);
   }, [onValidChange, valid]);
-
-  useEffect(() => {
-    if (alertEnabled && effectiveGroupId && value.warningGroupId !== effectiveGroupId) {
-      onChange({ ...value, warningGroupId: effectiveGroupId });
-    }
-  }, [alertEnabled, effectiveGroupId, onChange, value]);
 
   return (
     <div className="space-y-2.5">
@@ -126,7 +115,7 @@ export function WorkflowAlertSettings({
                 usableGroups.length === 0
               }
               items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
-              value={effectiveGroupId ? String(effectiveGroupId) : null}
+              value={configuredGroupExists ? String(value.warningGroupId) : null}
               onValueChange={(next) => {
                 if (next) {
                   onChange({ ...value, warningGroupId: Number(next) });
@@ -167,7 +156,11 @@ export function WorkflowAlertSettings({
             ) : null}
 
             <FieldError match={groupRequiredError} className="mt-1">
-              暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组
+              {usableGroups.length === 0
+                ? "暂无包含有效通知渠道的通知组，请先在告警中心配置通知渠道并关联到通知组"
+                : value.warningGroupId !== undefined
+                  ? "原通知组已失效，请重新选择通知组"
+                  : "请选择通知组"}
             </FieldError>
 
             <Link
