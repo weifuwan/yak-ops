@@ -143,7 +143,7 @@ export function WorkflowAlertSettings({
                 />
               </SelectTrigger>
               <SelectContent>
-                {groups.map((group) => (
+                {usableGroups.map((group) => (
                   <SelectItem key={group.id} value={String(group.id)}>
                     <SelectItemText>{group.groupName}</SelectItemText>
                     <SelectItemIndicator />
