@@ -2,6 +2,7 @@ package org.apache.flink.cdc.composer.flink;
 
 import org.apache.flink.cdc.composer.PipelineExecution;
 import org.apache.flink.client.deployment.executors.PipelineExecutorUtils;
+import org.apache.flink.configuration.Configuration;
 import org.apache.flink.core.execution.JobClient;
 import org.apache.flink.runtime.jobgraph.JobGraph;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
@@ -54,10 +55,11 @@ public class FlinkPipelineExecution implements PipelineExecution {
      */
     public JobGraph getJobGraph() {
         try {
-            org.apache.flink.configuration.Configuration configuration =
-                    (org.apache.flink.configuration.Configuration) env.getConfiguration();
+            Configuration configuration = (Configuration) env.getConfiguration();
             return PipelineExecutorUtils.getJobGraph(
-                    env.getStreamGraph(), configuration, Thread.currentThread().getContextClassLoader());
+                    env.getStreamGraph(),
+                    configuration,
+                    Thread.currentThread().getContextClassLoader());
         } catch (MalformedURLException exception) {
             throw new IllegalStateException(
                     "Failed to resolve Flink pipeline JAR and classpath dependencies", exception);
