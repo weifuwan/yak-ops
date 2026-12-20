@@ -31,8 +31,14 @@ mkdir -p "${NPM_CACHE_DIR}" "${MAVEN_REPO_DIR}"
 
 echo "[1/4] Installing UI dependencies and building the frontend..."
 echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
-(cd "${UI_DIR}" && npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}" && npm run build)
-[[ -f "${UI_DIST}/index.html" ]] || { echo "Frontend build did not produce ${UI_DIST}/index.html." >&2; exit 1; }
+(
+  cd "${UI_DIR}"
+  npm ci --prefer-offline --no-audit --no-fund --cache "${NPM_CACHE_DIR}"
+  echo "Cleaning frontend output: ${UI_DIST}"
+  rm -rf -- "${UI_DIST}"
+  npm run build
+)
+[[ -s "${UI_DIST}/index.html" ]] || { echo "Frontend build did not produce a valid ${UI_DIST}/index.html." >&2; exit 1; }
 
 echo "[2/4] Building API, Master, Worker, Alert and distribution tools..."
 echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
@@ -52,7 +58,11 @@ ARCHIVE="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin.tar.gz"
   echo "Expected archive:   ${ARCHIVE}" >&2
   exit 1
 }
-echo "[3/4] Verifying service and CDC packaging..."
+echo "[3/4] Verifying frontend, service and CDC packaging..."
+if ! diff -qr "${UI_DIST}" "${DIST_DIR}/api-server/web"; then
+  echo "Packaged API Web UI differs from the frontend build in ${UI_DIST}." >&2
+  exit 1
+fi
 bash "${ROOT_DIR}/deploy/production/verify-production-packaging.sh" "${DIST_DIR}"
 echo "[4/4] Production distribution is ready:"
 echo "  Directory: ${DIST_DIR}"
