@@ -54,7 +54,10 @@ cp -- "${ARCHIVE}" "${STAGE_DIR}/yak-ops-${VERSION}-bin.tar.gz"
   cd "${STAGE_DIR}"
   sha256sum "yak-ops-${VERSION}-bin.tar.gz" > SHA256SUMS
   sha256sum -c SHA256SUMS
+  chmod 0644 "yak-ops-${VERSION}-bin.tar.gz" SHA256SUMS
 )
+chmod 0755 "${STAGE_DIR}"
+chmod 0755 "${RELEASE_DIR}"
 
 echo "[2/5] Publishing package files..."
 if [[ -d "${RELEASE_DIR}/${TAG}" ]]; then
@@ -119,7 +122,9 @@ try:
         stream.write("\n")
         stream.flush()
         os.fsync(stream.fileno())
+    os.chmod(temporary, 0o644)
     os.replace(temporary, manifest)
+    os.chmod(manifest, 0o644)
 except Exception:
     try:
         os.unlink(temporary)
