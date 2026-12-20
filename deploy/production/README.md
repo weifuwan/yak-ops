@@ -1,6 +1,6 @@
 # Yak Ops 生产发行
 
-当前 `main` 分支版本为 `2.0.1`。发行目录和压缩包版本由根目录 `pom.xml` 自动决定；升级平台版本时，以构建脚本生成的实际文件名为准。
+当前 `main` 分支版本为 `2.0.2`。发行目录和压缩包版本由根目录 `pom.xml` 自动决定；升级平台版本时，以构建脚本生成的实际文件名为准。
 
 生产发行采用 API、Master、Worker、Alert 四个独立服务。Standalone 继续保留给测试和集成环境使用，不参与这套生产发行的组装。
 
@@ -27,8 +27,8 @@
 
 ~~~text
 yak-ops-dist/target/
-├── yak-ops-2.0.1-bin/
-└── yak-ops-2.0.1-bin.tar.gz
+├── yak-ops-2.0.2-bin/
+└── yak-ops-2.0.2-bin.tar.gz
 ~~~
 
 ## 2. tar.gz 部署
@@ -36,8 +36,8 @@ yak-ops-dist/target/
 上传并解压完整发行包：
 
 ~~~bash
-tar -xzf yak-ops-2.0.1-bin.tar.gz
-cd yak-ops-2.0.1-bin
+tar -xzf yak-ops-2.0.2-bin.tar.gz
+cd yak-ops-2.0.2-bin
 ~~~
 
 编辑唯一的公共配置文件：
@@ -101,7 +101,7 @@ alert-server/bin/start.sh
 ## 3. 发行目录
 
 ~~~text
-yak-ops-2.0.1-bin/
+yak-ops-2.0.2-bin/
 ├── api-server/
 │   ├── bin/
 │   ├── conf/
@@ -241,7 +241,7 @@ docker compose --env-file .env -f docker/compose.yaml up -d --scale worker=3
 
 在仓库根目录，先执行 build-production.sh 生成发行目录，再构建镜像。
 
-构建脚本和生产 Compose 默认使用 `weifuwan` 作为镜像前缀，例如 `weifuwan/yak-ops-api:2.0.1`。使用自定义仓库时，请在构建环境和部署用的 `.env` 中设置相同的 `IMAGE_PREFIX`。
+构建脚本和生产 Compose 默认使用 `weifuwan` 作为镜像前缀，例如 `weifuwan/yak-ops-api:2.0.2`。使用自定义仓库时，请在构建环境和部署用的 `.env` 中设置相同的 `IMAGE_PREFIX`。
 
 本地单架构：
 

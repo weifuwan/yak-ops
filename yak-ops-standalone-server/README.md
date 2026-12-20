@@ -24,7 +24,7 @@ See [Docker deployment guide](../../deploy/standalone/README.md) for persistent 
 
 # Yak Ops Standalone Server
 
-The distribution archive version is derived from the root Maven `pom.xml`. The current `main` branch produces `standalone-server-2.0.1.tar.gz`; use the actual versioned filename printed by `build-standalone.sh` when upgrading.
+The distribution archive version is derived from the root Maven `pom.xml`. The current `main` branch produces `standalone-server-2.0.2.tar.gz`; use the actual versioned filename printed by `build-standalone.sh` when upgrading.
 
 This module assembles the API, Master, Worker, Alert Server, runtime plugins, configuration, SQL initialization scripts, and built UI into one deployable StandaloneServer distribution.
 
@@ -52,7 +52,7 @@ Output:
 
 ```text
 yak-ops-standalone-server/target/standalone-server/
-yak-ops-standalone-server/target/standalone-server-2.0.1.tar.gz
+yak-ops-standalone-server/target/standalone-server-2.0.2.tar.gz
 ```
 
 The distribution contains:
@@ -108,7 +108,7 @@ If MySQL is managed elsewhere, create an empty `yak_ops` database and a dedicate
 
 ```bash
 sudo mkdir -p /opt/yak-ops
-sudo tar -xzf standalone-server-2.0.1.tar.gz -C /opt/yak-ops
+sudo tar -xzf standalone-server-2.0.2.tar.gz -C /opt/yak-ops
 cd /opt/yak-ops/standalone-server
 ```
 
