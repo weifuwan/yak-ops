@@ -45,13 +45,8 @@ echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
 echo "Using persistent Maven repository: ${MAVEN_REPO_DIR}"
 (cd "${ROOT_DIR}" && "${MVN}" -s "${MAVEN_SETTINGS}" -Dmaven.repo.local="${MAVEN_REPO_DIR}" -B -Pstaging,production -Dmaven.test.skip=true -pl yak-ops-dist -am clean package)
 
-# Maven Assembly uses finalName as its output directory and baseDirectory
-# as the distribution root, so the unpacked directory contains one nested
-# yak-ops-${VERSION}-bin folder. The tar.gz itself already has the correct
-# single top-level distribution directory.
-ASSEMBLY_OUTPUT="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin"
-DIST_DIR="${ASSEMBLY_OUTPUT}/yak-ops-${VERSION}-bin"
-ARCHIVE="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin.tar.gz"
+DIST_DIR="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin"
+ARCHIVE="${DIST_DIR}.tar.gz"
 [[ -d "${DIST_DIR}" && -f "${ARCHIVE}" ]] || {
   echo "Production distribution was not assembled at the expected path." >&2
   echo "Expected directory: ${DIST_DIR}" >&2

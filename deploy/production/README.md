@@ -31,6 +31,8 @@ yak-ops-dist/target/
 └── yak-ops-2.0.2-bin.tar.gz
 ~~~
 
+构建完成后，可直接进入 `yak-ops-dist/target/yak-ops-2.0.2-bin/` 查看 `bin/`、`api-server/` 和 `docker/` 等目录。镜像构建脚本直接使用该目录。将压缩包解压到空目录后，也会得到同样的单层发行目录。
+
 ## 2. tar.gz 部署
 
 上传并解压完整发行包：
