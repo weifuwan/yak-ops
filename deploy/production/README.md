@@ -185,8 +185,8 @@ Compose 文件位于 `docker/` 子目录，而公共 `.env` 放在发行目录�
 先检查 Compose 配置并启动四个 Java 服务及 Nginx Gateway：
 
 ~~~bash
-docker compose --env-file .env -f docker/compose.yaml config
-docker compose --env-file .env -f docker/compose.yaml up -d
+docker compose -f docker/compose.yaml config
+docker compose -f docker/compose.yaml up -d
 ~~~
 
 浏览器仍通过 API_PORT（默认 12345）访问。Gateway 将普通请求转发给 API，并将 /yak-ops/agent-api/ 的 SSE 请求转发给 Data Agent。Master、Worker、Alert 的 RPC 和管理端口不发布到宿主机。
@@ -218,14 +218,14 @@ YAK_AGENT_SERVICE_TOKEN=替换为随机长密钥
 启动 Data Agent Profile：
 
 ~~~bash
-docker compose --profile agent --env-file .env -f docker/compose.yaml up -d
+docker compose --profile agent -f docker/compose.yaml up -d
 ~~~
 
 检查状态和日志：
 
 ~~~bash
-docker compose --profile agent --env-file .env -f docker/compose.yaml ps
-docker compose --profile agent --env-file .env -f docker/compose.yaml logs -f agent
+docker compose --profile agent -f docker/compose.yaml ps
+docker compose --profile agent -f docker/compose.yaml logs -f agent
 ~~~
 
 Agent 不向宿主机发布独立端口；浏览器通过同源的 /yak-ops/agent-api/ 路径访问，Gateway 负责转发、会话头传递和 SSE 透传。Agent 会话、记忆和审计数据持久化在 docker/data/agent。
@@ -233,13 +233,13 @@ Agent 不向宿主机发布独立端口；浏览器通过同源的 /yak-ops/agen
 停止 Agent 但保留会话数据：
 
 ~~~bash
-docker compose --profile agent --env-file .env -f docker/compose.yaml stop agent
+docker compose --profile agent -f docker/compose.yaml stop agent
 ~~~
 
 扩展 Worker：
 
 ~~~bash
-docker compose --env-file .env -f docker/compose.yaml up -d --scale worker=3
+docker compose -f docker/compose.yaml up -d --scale worker=3
 ~~~
 
 ## 6. Buildx 多架构镜像
