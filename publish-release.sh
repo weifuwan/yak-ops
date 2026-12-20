@@ -9,6 +9,8 @@ ARCHIVE="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin.tar.gz"
 TAG="v${VERSION}"
 STAGE_DIR=""
 BACKUP_DIR=""
+TARGET_PUBLISHED="false"
+PUBLISHED="false"
 
 fail() {
   echo "ERROR: $*" >&2
@@ -34,8 +36,13 @@ cleanup() {
   if [[ -n "${STAGE_DIR}" && -d "${STAGE_DIR}" ]]; then
     rm -rf -- "${STAGE_DIR}"
   fi
-  if [[ -n "${BACKUP_DIR}" && -d "${BACKUP_DIR}" && ! -d "${RELEASE_DIR}/${TAG}" ]]; then
-    mv -- "${BACKUP_DIR}" "${RELEASE_DIR}/${TAG}" || true
+  if [[ "${PUBLISHED}" != "true" && "${TARGET_PUBLISHED}" == "true" ]]; then
+    rm -rf -- "${RELEASE_DIR}/${TAG}"
+    if [[ -n "${BACKUP_DIR}" && -d "${BACKUP_DIR}" ]]; then
+      mv -- "${BACKUP_DIR}" "${RELEASE_DIR}/${TAG}" || true
+    fi
+  elif [[ "${PUBLISHED}" == "true" && -n "${BACKUP_DIR}" && -d "${BACKUP_DIR}" ]]; then
+    rm -rf -- "${BACKUP_DIR}"
   fi
 }
 trap cleanup EXIT
@@ -55,6 +62,7 @@ if [[ -d "${RELEASE_DIR}/${TAG}" ]]; then
 fi
 mv -- "${STAGE_DIR}" "${RELEASE_DIR}/${TAG}"
 STAGE_DIR=""
+TARGET_PUBLISHED="true"
 
 echo "[3/5] Updating releases.json..."
 YAK_RELEASE_VERSION="${VERSION}" YAK_RELEASE_DIR="${RELEASE_DIR}" YAK_RELEASE_KEEP="${KEEP_VERSIONS}" python3 <<'PY'
@@ -121,6 +129,8 @@ except Exception:
 
 print("Retained versions: " + ", ".join(item["version"] for item in data["releases"]))
 PY
+
+PUBLISHED="true"
 
 echo "[4/5] Removing packages outside the retained version list..."
 python3 - "${RELEASE_DIR}" "${KEEP_VERSIONS}" <<'PY'
