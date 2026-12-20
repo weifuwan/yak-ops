@@ -5,7 +5,7 @@ VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_
 DIST_DIR="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin/yak-ops-${VERSION}-bin"
 if [[ ! -f "${DIST_DIR}/docker/Dockerfile" ]]; then echo "Production distribution not found. Run ./build-production.sh first." >&2; exit 1; fi
 if ! docker buildx version >/dev/null 2>&1; then echo "Docker Buildx is required to build production images." >&2; exit 1; fi
-IMAGE_PREFIX="${IMAGE_PREFIX:-yak-ops}"
+IMAGE_PREFIX="${IMAGE_PREFIX:-weifuwan}"
 IMAGE_PREFIX="${IMAGE_PREFIX%/}"
 IMAGE_TAG="${IMAGE_TAG:-${VERSION}}"
 PLATFORMS="${PLATFORMS:-linux/amd64}"

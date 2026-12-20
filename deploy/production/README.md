@@ -241,6 +241,8 @@ docker compose --env-file .env -f docker/compose.yaml up -d --scale worker=3
 
 在仓库根目录，先执行 build-production.sh 生成发行目录，再构建镜像。
 
+构建脚本和生产 Compose 默认使用 `weifuwan` 作为镜像前缀，例如 `weifuwan/yak-ops-api:2.0.1`。使用自定义仓库时，请在构建环境和部署用的 `.env` 中设置相同的 `IMAGE_PREFIX`。
+
 本地单架构：
 
 ~~~bash
