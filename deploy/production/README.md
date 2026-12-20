@@ -268,3 +268,23 @@ IMAGE_PREFIX=ghcr.io/your-org PUSH=true PLATFORMS=linux/amd64,linux/arm64 ./buil
 - build-production-images.sh：从同一份发行源码构建 API、Master、Worker、Alert 四个 Java 镜像及独立 Data Agent 镜像。
 - docker/compose.yaml：部署四个独立服务。
 - build-standalone.sh：继续用于 Standalone 测试/集成发行，不被生产发行流程替代。
+
+
+## 8. 官网下载包发布
+
+在云服务器的 Yak Ops 仓库根目录执行：
+
+~~~bash
+./publish-release.sh
+~~~
+
+脚本从根目录 `pom.xml` 读取版本，并发布 `yak-ops-dist/target/yak-ops-<version>-bin.tar.gz` 到 `/opt/release/v<version>/`。它会校验压缩包、生成 SHA256SUMS、原子更新 `releases.json`，并默认只保留最新两个版本。重复执行同一版本会替换该版本的安装包；不会重启官网 Nginx 或 Yak Ops 服务。
+
+也可以显式指定版本，或调整发布目录和保留数量：
+
+~~~bash
+./publish-release.sh 2.0.2
+YAK_OPS_RELEASE_DIR=/opt/release YAK_OPS_RELEASE_KEEP_VERSIONS=2 ./publish-release.sh
+~~~
+
+发布前请确保构建产物已经存在，且 `/opt/release/releases.json` 已初始化。该命令只负责官网静态下载包和版本清单，不负责修复官网 API 反向代理或 502。
