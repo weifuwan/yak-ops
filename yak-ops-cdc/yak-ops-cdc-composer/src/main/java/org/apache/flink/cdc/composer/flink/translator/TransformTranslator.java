@@ -25,7 +25,6 @@ import org.apache.flink.cdc.runtime.typeutils.EventTypeInfo;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
-import java.net.URL;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -224,10 +223,7 @@ public class TransformTranslator {
                             model.getType(), AiModelClientFactory.class);
 
             ClassLoader factoryClassLoader = factory.getClass().getClassLoader();
-            List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(factory);
-            if (!pluginJars.isEmpty()) {
-                FlinkEnvironmentUtils.addJar(env, pluginJars);
-            }
+            FlinkEnvironmentUtils.addPluginJars(env, factory);
 
             FactoryHelper.DefaultContext factoryContext =
                     new FactoryHelper.DefaultContext(

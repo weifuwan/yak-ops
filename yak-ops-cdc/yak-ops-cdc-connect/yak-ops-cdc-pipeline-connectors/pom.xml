@@ -35,4 +35,43 @@
         </dependency>
     </dependencies>
 
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Merge the root's default shade execution. Assembly deploys the main JAR. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-shade-plugin</artifactId>
+                    <version>${maven.shade.plugin.version}</version>
+                    <configuration>
+                        <shadedArtifactAttached>false</shadedArtifactAttached>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>prepare-debezium</id>
+                            <phase>prepare-package</phase>
+                            <goals>
+                                <goal>exec</goal>
+                            </goals>
+                            <configuration>
+                                <executable>${java.home}/bin/java</executable>
+                                <classpathScope>runtime</classpathScope>
+                                <arguments>
+                                    <argument>${project.basedir}/../PrepareDebezium.java</argument>
+                                    <argument>${project.build.directory}/debezium-classes.jar</argument>
+                                    <argument>${debezium.version}</argument>
+                                    <argument>${project.version}</argument>
+                                    <classpath/>
+                                </arguments>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

@@ -35,9 +35,6 @@ import org.apache.flink.streaming.api.transformations.LegacySinkTransformation;
 import org.apache.flink.streaming.api.transformations.PhysicalTransformation;
 import org.apache.flink.streaming.runtime.operators.sink.CommitterOperatorFactory;
 
-import java.net.URL;
-import java.util.List;
-
 /** Translator used to build {@link DataSink} for given {@link DataStream}. */
 @Internal
 public class DataSinkTranslator {
@@ -52,10 +49,7 @@ public class DataSinkTranslator {
                         sinkDef.getType(), DataSinkFactory.class);
 
         ClassLoader factoryClassLoader = sinkFactory.getClass().getClassLoader();
-        List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(sinkFactory);
-        if (!pluginJars.isEmpty()) {
-            FlinkEnvironmentUtils.addJar(env, pluginJars);
-        }
+        FlinkEnvironmentUtils.addPluginJars(env, sinkFactory);
 
         FactoryHelper.DefaultContext context =
                 new FactoryHelper.DefaultContext(

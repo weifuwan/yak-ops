@@ -26,25 +26,17 @@ import org.apache.flink.cdc.composer.flink.translator.OperatorUidGenerator;
 import org.apache.flink.cdc.composer.flink.translator.PartitioningTranslator;
 import org.apache.flink.cdc.composer.flink.translator.SchemaOperatorTranslator;
 import org.apache.flink.cdc.composer.flink.translator.TransformTranslator;
+import org.apache.flink.cdc.composer.utils.ConnectorClassLoadingPolicy;
 import org.apache.flink.cdc.composer.utils.FactoryDiscoveryUtils;
 import org.apache.flink.cdc.runtime.partitioning.PartitioningEvent;
-import org.apache.flink.cdc.runtime.serializer.event.EventSerializer;
-import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.core.fs.Path;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
 import javax.annotation.Nullable;
 
-import java.net.URI;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /** Composer for translating data pipeline to a Flink DataStream job. */
 @Internal
@@ -56,8 +48,7 @@ public class FlinkPipelineComposer implements PipelineComposer {
 
     @VisibleForTesting
     public static FlinkPipelineComposer ofMiniCluster() {
-        return new FlinkPipelineComposer(
-                StreamExecutionEnvironment.getExecutionEnvironment(), true);
+        return ofMiniCluster(new org.apache.flink.configuration.Configuration(), List.of());
     }
 
     public static FlinkPipelineComposer ofMiniCluster(
@@ -68,57 +59,11 @@ public class FlinkPipelineComposer implements PipelineComposer {
                     "Only local Flink execution is supported; unsupported target: " + target);
         }
         flinkConfig.set(org.apache.flink.configuration.DeploymentOptions.TARGET, "local");
-        configurePluginClassLoading(flinkConfig);
+        ConnectorClassLoadingPolicy.configure(flinkConfig);
         StreamExecutionEnvironment env =
                 StreamExecutionEnvironment.getExecutionEnvironment(flinkConfig);
         addAdditionalJars(env, additionalJars);
         return new FlinkPipelineComposer(env, true);
-    }
-
-    /**
-     * Keeps Flink/CDC APIs shared with the parent while loading connector implementations and
-     * connector-private dependencies from the current job's pipeline.jars.
-     *
-     * <p>Flink's default parent-first patterns include all org.apache.flink.* packages. That would
-     * prevent connector implementations under org.apache.flink.cdc.connectors.* and
-     * org.apache.flink.connector.jdbc.* from being loaded from the job's plugin JARs.
-     */
-    private static void configurePluginClassLoading(
-            org.apache.flink.configuration.Configuration flinkConfig) {
-        flinkConfig.set(CoreOptions.CLASSLOADER_RESOLVE_ORDER, "child-first");
-        flinkConfig.set(
-                CoreOptions.ALWAYS_PARENT_FIRST_LOADER_PATTERNS,
-                List.of(
-                        "java.",
-                        "scala.",
-                        "org.apache.flink.api.",
-                        "org.apache.flink.annotation.",
-                        "org.apache.flink.configuration.",
-                        "org.apache.flink.connector.base.",
-                        "org.apache.flink.core.",
-                        "org.apache.flink.metrics.",
-                        "org.apache.flink.runtime.",
-                        "org.apache.flink.shaded.",
-                        "org.apache.flink.streaming.",
-                        "org.apache.flink.table.",
-                        "org.apache.flink.types.",
-                        "org.apache.flink.util.",
-                        "org.apache.flink.cdc.common.",
-                        "org.apache.flink.cdc.composer.",
-                        "org.apache.flink.cdc.runtime.",
-                        "com.esotericsoftware.kryo",
-                        "org.apache.hadoop.",
-                        "javax.annotation.",
-                        "org.xml",
-                        "javax.xml",
-                        "org.apache.xerces",
-                        "org.w3c",
-                        "org.rocksdb.",
-                        "org.slf4j",
-                        "org.apache.log4j",
-                        "org.apache.logging",
-                        "org.apache.commons.logging",
-                        "ch.qos.logback"));
     }
 
     private static void addAdditionalJars(
@@ -152,9 +97,6 @@ public class FlinkPipelineComposer implements PipelineComposer {
         env.getConfig().setParallelism(parallelism);
 
         translate(env, pipelineDef);
-
-        // Add framework JARs
-        addFrameworkJars();
 
         return new FlinkPipelineExecution(
                 env, pipelineDefConfig.get(PipelineOptions.PIPELINE_NAME), isBlocking);
@@ -342,37 +284,6 @@ public class FlinkPipelineComposer implements PipelineComposer {
                 isBatchMode,
                 schemaOperatorIDGenerator.generate(),
                 operatorUidGenerator);
-    }
-
-    private void addFrameworkJars() {
-        try {
-            Set<URI> frameworkJars = new HashSet<>();
-            // Common JAR
-            // We use the core interface (Event) to search the JAR
-            Optional<URL> commonJar = getContainingJar(Event.class);
-            if (commonJar.isPresent()) {
-                frameworkJars.add(commonJar.get().toURI());
-            }
-            // Runtime JAR
-            // We use the serializer of the core interface (EventSerializer) to search the JAR
-            Optional<URL> runtimeJar = getContainingJar(EventSerializer.class);
-            if (runtimeJar.isPresent()) {
-                frameworkJars.add(runtimeJar.get().toURI());
-            }
-            for (URI jar : frameworkJars) {
-                FlinkEnvironmentUtils.addJar(env, jar.toURL());
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to search and add Flink CDC framework JARs", e);
-        }
-    }
-
-    private Optional<URL> getContainingJar(Class<?> clazz) throws Exception {
-        URL container = clazz.getProtectionDomain().getCodeSource().getLocation();
-        if (Files.isDirectory(Paths.get(container.toURI()))) {
-            return Optional.empty();
-        }
-        return Optional.of(container);
     }
 
     private void validatePipelineConfiguration(Configuration pipelineConfig) {

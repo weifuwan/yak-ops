@@ -7,6 +7,7 @@ import io.yak.ops.cdc.common.metrics.DataSyncExecutionMetricsRegistry;
 import org.apache.flink.api.common.JobID;
 import org.apache.flink.api.common.JobStatus;
 import org.apache.flink.cdc.composer.flink.FlinkPipelineExecution;
+import org.apache.flink.cdc.composer.utils.ConnectorClassLoadingPolicy;
 import org.apache.flink.client.program.MiniClusterClient;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.MetricOptions;
@@ -85,6 +86,7 @@ public class MiniClusterExecutionService implements ExecutionService {
         }
 
         Configuration configuration = new Configuration();
+        ConnectorClassLoadingPolicy.configure(configuration);
         configuration.set(RestOptions.ADDRESS, "127.0.0.1");
         configuration.set(RestOptions.BIND_ADDRESS, "127.0.0.1");
         // Keep the JobManager metric cache fresh enough for short-lived batch jobs whose

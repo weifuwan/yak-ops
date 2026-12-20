@@ -22,31 +22,6 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
     private static final String FACTORY_SERVICE_RESOURCE =
             "META-INF/services/" + Factory.class.getName();
 
-    private static final List<String> PARENT_FIRST_PREFIXES =
-            List.of(
-                    "java.",
-                    "javax.annotation.",
-                    "javax.xml.",
-                    "jdk.",
-                    "sun.",
-                    "org.slf4j.",
-                    "org.apache.logging.log4j.",
-                    "org.apache.flink.api.",
-                    "org.apache.flink.annotation.",
-                    "org.apache.flink.configuration.",
-                    "org.apache.flink.connector.base.",
-                    "org.apache.flink.core.",
-                    "org.apache.flink.metrics.",
-                    "org.apache.flink.runtime.",
-                    "org.apache.flink.shaded.",
-                    "org.apache.flink.streaming.",
-                    "org.apache.flink.table.",
-                    "org.apache.flink.types.",
-                    "org.apache.flink.util.",
-                    "org.apache.flink.cdc.common.",
-                    "org.apache.flink.cdc.composer.",
-                    "org.apache.flink.cdc.runtime.");
-
     static {
         registerAsParallelCapable();
     }
@@ -67,7 +42,7 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
         synchronized (getClassLoadingLock(name)) {
             Class<?> loaded = findLoadedClass(name);
             if (loaded == null) {
-                if (isParentFirst(name)) {
+                if (ConnectorClassLoadingPolicy.isParentFirst(name)) {
                     try {
                         loaded = loadFromParent(name);
                     } catch (ClassNotFoundException ignored) {
@@ -129,14 +104,5 @@ final class ConnectorPluginClassLoader extends URLClassLoader {
     private Class<?> loadFromParent(String name) throws ClassNotFoundException {
         ClassLoader parent = getParent();
         return parent == null ? Class.forName(name, false, null) : parent.loadClass(name);
-    }
-
-    private boolean isParentFirst(String className) {
-        for (String prefix : PARENT_FIRST_PREFIXES) {
-            if (className.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

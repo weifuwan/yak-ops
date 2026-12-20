@@ -24,19 +24,23 @@
         <plugins>
 
             <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>shade-flink</id>
+                        <id>default</id>
                         <phase>package</phase>
                         <goals>
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <!-- Standalone Assembly consumes the main artifact from libs; keep the shaded connector as that artifact instead of attaching a separate -shade JAR. -->
-                            <shadedArtifactAttached>false</shadedArtifactAttached>
+                            <extraJars>
+                                <extraJar>${project.build.directory}/debezium-classes.jar</extraJar>
+                            </extraJars>
                             <artifactSet>
                                 <includes>
                                     <include>io.debezium:debezium-api</include>
@@ -54,11 +58,9 @@
                                     <include>com.google.guava:*</include>
                                     <include>com.esri.geometry:esri-geometry-api</include>
                                     <include>com.zaxxer:HikariCP</include>
-                                    <!--  Include fixed version 30.1.1-jre-14.0 of flink shaded guava  -->
-                                    <include>org.apache.flink:flink-shaded-guava</include>
                                 </includes>
                             </artifactSet>
-                            <filters>
+                            <filters combine.children="append">
                                 <filter>
                                     <artifact>org.apache.kafka:*</artifact>
                                     <excludes>
@@ -71,33 +73,17 @@
                                         <exclude>common/**</exclude>
                                     </excludes>
                                 </filter>
+                                <!-- Classes come from the exact-path merge. Keep resources and SPI. -->
                                 <filter>
-                                    <artifact>io.debezium:debezium-connector-mysql</artifact>
+                                    <artifact>io.debezium:*</artifact>
                                     <excludes>
-                                        <!-- These classes are overridden by the Yak Ops MySQL CDC source. -->
-                                        <exclude>io/debezium/connector/mysql/GtidUtils*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/MySqlConnection*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/MySqlDefaultValueConverter*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/MySqlSnapshotChangeEventSource*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/MySqlStreamingChangeEventSource*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/MySqlValueConverters*.class</exclude>
-                                        <exclude>io/debezium/connector/mysql/antlr/listener/DefaultValueParserListener*.class</exclude>
+                                        <exclude>io/debezium/**/*.class</exclude>
                                     </excludes>
                                 </filter>
                                 <filter>
-                                    <artifact>io.debezium:debezium-core</artifact>
+                                    <artifact>com.zendesk:mysql-binlog-connector-java</artifact>
                                     <excludes>
-                                        <!-- These shared classes are overridden by yak-ops-connector-debezium. -->
-                                        <exclude>io/debezium/relational/HistorizedRelationalDatabaseConnectorConfig*.class</exclude>
-                                        <exclude>io/debezium/relational/RelationalChangeRecordEmitter*.class</exclude>
-                                        <exclude>io/debezium/relational/RelationalTableFilters*.class</exclude>
-                                    </excludes>
-                                </filter>
-                                <filter>
-                                    <artifact>io.debezium:debezium-embedded</artifact>
-                                    <excludes>
-                                        <!-- Use the Yak Ops implementation of the embedded engine event. -->
-                                        <exclude>io/debezium/embedded/EmbeddedEngineChangeEvent*.class</exclude>
+                                        <exclude>com/github/shyiko/mysql/binlog/**/*.class</exclude>
                                     </excludes>
                                 </filter>
                             </filters>

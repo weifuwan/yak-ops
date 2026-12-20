@@ -7,7 +7,8 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
+import java.net.URL;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,27 +17,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlinkPipelineExecutionTest {
 
     @Test
-    void shouldAttachConfiguredPipelineJarsToJobGraph() {
+    void shouldAttachConfiguredPipelineJarsToJobGraph() throws Exception {
         Configuration configuration = new Configuration();
-        configuration.set(
-                PipelineOptions.JARS,
-                Arrays.asList(
-                        "file:/opt/yak-ops/plugins/cdc/mysql/mysql-connector.jar",
-                        "file:/opt/yak-ops/plugins/cdc/jdbc/jdbc-connector.jar"));
+        URL mysql = new URL("file:/opt/yak-ops/plugins/cdc/mysql/mysql-connector.jar");
+        URL jdbc = new URL("file:/opt/yak-ops/plugins/cdc/jdbc/jdbc-connector.jar");
+        configuration.set(PipelineOptions.JARS, List.of(mysql.toExternalForm()));
+        configuration.set(PipelineOptions.CLASSPATHS, List.of("file:/opt/yak-ops/udfs/"));
 
-        StreamExecutionEnvironment environment =
-                StreamExecutionEnvironment.getExecutionEnvironment(configuration);
-        FlinkPipelineExecution execution =
-                new FlinkPipelineExecution(environment, "pipeline-jars-regression", true);
+        try (StreamExecutionEnvironment environment =
+                StreamExecutionEnvironment.getExecutionEnvironment(configuration)) {
+            FlinkEnvironmentUtils.addJar(environment, List.of(mysql, jdbc));
+            FlinkEnvironmentUtils.addJar(environment, jdbc);
+            environment.fromData(1).print();
+            FlinkPipelineExecution execution =
+                    new FlinkPipelineExecution(environment, "pipeline-jars-regression", true);
 
-        JobGraph jobGraph = execution.getJobGraph();
+            JobGraph graph = execution.getJobGraph();
 
-        assertEquals(2, jobGraph.getUserJars().size());
-        assertTrue(
-                jobGraph.getUserJars().stream()
-                        .anyMatch(path -> path.toString().endsWith("/mysql-connector.jar")));
-        assertTrue(
-                jobGraph.getUserJars().stream()
-                        .anyMatch(path -> path.toString().endsWith("/jdbc-connector.jar")));
+            assertEquals(2, graph.getUserJars().size());
+            assertTrue(graph.getUserJars().get(0).toString().endsWith("/mysql-connector.jar"));
+            assertTrue(graph.getUserJars().get(1).toString().endsWith("/jdbc-connector.jar"));
+            assertEquals("file:/opt/yak-ops/udfs/", graph.getClasspaths().get(0).toString());
+        }
     }
 }

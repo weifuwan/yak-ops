@@ -139,16 +139,14 @@ limitations under the License.
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>shade-flink</id>
+                        <id>default</id>
                         <phase>package</phase>
                         <goals>
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <shadeTestJar>false</shadeTestJar>
                             <artifactSet>
                                 <includes>
                                     <include>org.apache.doris:*</include>

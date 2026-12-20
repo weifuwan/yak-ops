@@ -142,6 +142,7 @@ check_required_class "${JDBC_PLUGIN_JAR}" 'org/postgresql/Driver.class'
 check_dialect_provider "${JDBC_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.jdbc.postgres.factory.PostgreSqlJdbcDialectFactory'
 
 check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/doris/factory/DorisDataSinkFactory.class'
+check_required_class "${DORIS_PLUGIN_JAR}" 'org/apache/doris/flink/sink/DorisSink.class'
 check_service_provider "${DORIS_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.doris.factory.DorisDataSinkFactory'
 
 # The MySQL plugin must contain its parser and relocated ANTLR runtime.
@@ -159,6 +160,15 @@ if ! jar tf "${MYSQL_PLUGIN_JAR}" > "${ENTRIES_FILE}"; then
     echo "Connector packaging verification failed: cannot inspect ${MYSQL_PLUGIN_JAR}." >&2
     exit 1
 fi
+for phase in Snapshot Streaming; do
+    for suffix in Metrics MetricsMXBean; do
+        required_class="io/debezium/connector/mysql/MySql${phase}ChangeEventSource${suffix}.class"
+        if ! grep -Fxq "${required_class}" "${ENTRIES_FILE}"; then
+            echo "Connector packaging verification failed: ${MYSQL_PLUGIN_JAR} is missing ${required_class}." >&2
+            exit 1
+        fi
+    done
+done
 if grep -Fxq "${RAW_ANTLR_LEXER_CLASS}" "${ENTRIES_FILE}"; then
     echo "Connector packaging verification failed: unrelocated ANTLR runtime found in ${MYSQL_PLUGIN_JAR}." >&2
     exit 1
@@ -233,23 +243,6 @@ if (( ${#LEAKED_ARTIFACTS[@]} > 0 )); then
     exit 1
 fi
 
-# Check that plugin implementation classes are not duplicated on the application classpath.
-for jar_file in "${LIBS_DIR}"/*.jar; do
-    [[ -f "${jar_file}" ]] || continue
-    if ! jar tf "${jar_file}" > "${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: cannot inspect ${jar_file}." >&2
-        exit 1
-    fi
-    if grep -Eq '^io/debezium/connector/mysql/MySqlConnection(\$[^/]+)?\.class$' "${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: MySqlConnection leaked into ${jar_file}." >&2
-        exit 1
-    fi
-    if grep -Fxq 'io/debezium/connector/postgresql/PostgresConnector.class' "${ENTRIES_FILE}"; then
-        echo "Connector packaging verification failed: PostgresConnector leaked into ${jar_file}." >&2
-        exit 1
-    fi
-done
-
 # JDBC Source and Sink share one isolated plugin class loader: the source SPI is a
 # companion JAR, while the shaded JDBC artifact carries the Sink and source runtime.
 JDBC_CATALOG_CLASS='org/apache/flink/cdc/connectors/jdbc/catalog/JdbcCatalog.class'
@@ -271,5 +264,18 @@ if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATAL
     printf '%s\n' "${ABSTRACT_JDBC_CATALOG_API}" >&2
     exit 1
 fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+javac -proc:none -cp "${LIBS_DIR}/*" -d "${TMP_DIR}" "${SCRIPT_DIR}/VerifyCdcPlugins.java"
+verify_args=()
+if [[ "${2:-}" != "--static-only" ]]; then
+    verify_args+=(--smoke)
+fi
+if ! java -Xmx768m -Dyak.ops.plugins.directory="${PLUGIN_ROOT}" -cp "${TMP_DIR}:${LIBS_DIR}/*" \
+        VerifyCdcPlugins "${verify_args[@]}" > "${TMP_DIR}/verify.log" 2>&1; then
+    cat "${TMP_DIR}/verify.log" >&2
+    exit 1
+fi
+grep -E '^(Verified |MiniCluster verified |.* loader=.* source=)' "${TMP_DIR}/verify.log" || true
 
 echo "Connector packaging verified: MySQL, OceanBase, PostgreSQL, JDBC (MySQL/PostgreSQL sinks) and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."

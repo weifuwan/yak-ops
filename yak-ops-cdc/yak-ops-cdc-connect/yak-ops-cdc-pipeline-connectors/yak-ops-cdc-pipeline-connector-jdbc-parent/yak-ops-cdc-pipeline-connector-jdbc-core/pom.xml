@@ -25,11 +25,6 @@
             <artifactId>HikariCP</artifactId>
             <version>${cdc.hikari.version}</version>
         </dependency>
-        <dependency>
-            <groupId>io.yak.ops</groupId>
-            <artifactId>yak-ops-cdc-base</artifactId>
-            <version>${project.version}</version>
-        </dependency>
         <!-- Keep focused JDBC pipeline tests independent of the application test suite. -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

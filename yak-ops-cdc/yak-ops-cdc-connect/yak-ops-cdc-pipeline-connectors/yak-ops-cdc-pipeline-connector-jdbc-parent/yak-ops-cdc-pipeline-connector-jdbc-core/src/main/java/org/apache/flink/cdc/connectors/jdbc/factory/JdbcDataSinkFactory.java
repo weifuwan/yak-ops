@@ -6,12 +6,10 @@ import org.apache.flink.cdc.common.factories.DataSinkFactory;
 import org.apache.flink.cdc.common.factories.FactoryHelper;
 import org.apache.flink.cdc.common.sink.DataSink;
 import org.apache.flink.cdc.common.utils.Preconditions;
-import org.apache.flink.cdc.connectors.base.utils.OptionUtils;
 import org.apache.flink.cdc.connectors.jdbc.config.JdbcSinkConfig;
 import org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialectFactory;
 import org.apache.flink.cdc.connectors.jdbc.options.JdbcSinkOptions;
 import org.apache.flink.cdc.connectors.jdbc.sink.JdbcDataSink;
-import org.apache.flink.configuration.ConfigurationUtils;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,10 +101,7 @@ public class JdbcDataSinkFactory implements DataSinkFactory {
 
         JdbcDialectFactory<JdbcSinkConfig> dialectFactory = availableFactories.get(0);
 
-        if (LOG.isInfoEnabled()) {
-            OptionUtils.printOptions(
-                    IDENTIFIER, ConfigurationUtils.hideSensitiveValues(config.toMap()));
-        }
+        LOG.debug("Using JDBC sink dialect {}", dialectFactory.identifier());
 
         org.apache.flink.cdc.connectors.jdbc.internal.dialect.JdbcDialect targetDialect =
                 dialectFactory.createDialect(jdbcSinkConfig);

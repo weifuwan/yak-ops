@@ -198,20 +198,23 @@ limitations under the License.
     <build>
         <plugins>
             <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>shade-flink</id>
+                        <id>default</id>
                         <phase>package</phase>
                         <goals>
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <!-- Standalone Assembly consumes the shaded main artifact from libs. -->
-                            <shadedArtifactAttached>false</shadedArtifactAttached>
-                            <shadeTestJar>false</shadeTestJar>
+                            <extraJars>
+                                <extraJar>${project.build.directory}/debezium-classes.jar</extraJar>
+                            </extraJars>
                             <artifactSet>
                                 <includes>
                                     <include>io.debezium:debezium-api</include>
@@ -228,11 +231,9 @@ limitations under the License.
                                     <include>org.postgresql:postgresql</include>
                                     <include>org.locationtech.jts:jts-core</include>
                                     <include>com.fasterxml.*:*</include>
-                                    <!--  Include fixed version 30.1.1-jre-14.0 of flink shaded guava  -->
-                                    <include>org.apache.flink:flink-shaded-guava</include>
                                 </includes>
                             </artifactSet>
-                            <filters>
+                            <filters combine.children="append">
                                 <filter>
                                     <artifact>org.apache.kafka:*</artifact>
                                     <excludes>
@@ -243,6 +244,13 @@ limitations under the License.
                                             dependency graph, nor are any jersey files bundled. -->
                                         <exclude>NOTICE</exclude>
                                         <exclude>common/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <!-- Classes come from the exact-path merge. Keep resources and SPI. -->
+                                <filter>
+                                    <artifact>io.debezium:*</artifact>
+                                    <excludes>
+                                        <exclude>io/debezium/**/*.class</exclude>
                                     </excludes>
                                 </filter>
                             </filters>

@@ -45,7 +45,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -53,23 +52,12 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <!-- Standalone Assembly consumes the main artifact from plugins/cdc/jdbc.
-                                 Replace the thin JAR with the shaded artifact instead of attaching
-                                 the complete JDBC runtime under a separate -shade classifier. -->
-                            <shadedArtifactAttached>false</shadedArtifactAttached>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <filters combine.children="append">
-                                <filter combine.children="append">
-                                    <artifact>*:*</artifact>
-                                    <excludes combine.children="append">
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
                             <artifactSet>
                                 <excludes>
+                                    <exclude>com.google.code.findbugs:jsr305</exclude>
+                                    <exclude>org.checkerframework:checker-qual</exclude>
+                                    <exclude>org.slf4j:slf4j-api</exclude>
+                                    <exclude>org.apache.flink:flink-shaded-guava</exclude>
                                     <exclude>org.apache.flink:flink-core</exclude>
                                     <exclude>org.apache.flink:flink-connector-base</exclude>
                                     <exclude>org.apache.flink:flink-streaming-java</exclude>
@@ -83,7 +71,7 @@
                                     <exclude>org.apache.commons:commons-lang3</exclude>
                                 </excludes>
                             </artifactSet>
-                            <transformers>
+                            <transformers combine.self="override">
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
                             </transformers>

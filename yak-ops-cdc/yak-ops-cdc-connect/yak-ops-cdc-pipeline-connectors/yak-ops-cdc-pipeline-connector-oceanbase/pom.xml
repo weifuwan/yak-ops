@@ -142,17 +142,14 @@ limitations under the License.
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>shade-flink</id>
+                        <id>default</id>
                         <phase>package</phase>
                         <goals>
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <shadedArtifactAttached>false</shadedArtifactAttached>
-                            <shadeTestJar>false</shadeTestJar>
                             <artifactSet>
                                 <includes>
                                     <include>io.yak.ops:yak-ops-connector-oceanbase-cdc</include>
@@ -160,7 +157,7 @@ limitations under the License.
                                     <include>com.alibaba:*</include>
                                 </includes>
                             </artifactSet>
-                            <filters>
+                            <filters combine.children="append">
                                 <filter>
                                     <artifact>com.oceanbase:*</artifact>
                                     <excludes>
@@ -168,9 +165,6 @@ limitations under the License.
                                     </excludes>
                                 </filter>
                             </filters>
-                            <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
-                            </transformers>
                         </configuration>
                     </execution>
                 </executions>

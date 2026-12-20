@@ -59,7 +59,11 @@ done
 for directory in api-server worker-server; do
   service_dir="${DIST_DIR}/${directory}"
   echo "Checking CDC connector discovery in ${directory}..."
-  bash "${DEPLOY_DIR}/standalone/verify-cdc-packaging.sh" "${service_dir}/libs"
+  verify_args=()
+  if [[ "${directory}" == api-server ]]; then
+    verify_args+=(--static-only)
+  fi
+  bash "${DEPLOY_DIR}/standalone/verify-cdc-packaging.sh" "${service_dir}/libs" "${verify_args[@]}"
   java -Dyak.ops.plugins.directory="${service_dir}/plugins/cdc" \
     -cp "${service_dir}/libs/*" "${DEPLOY_DIR}/production/VerifyConnectorOptions.java" \
     || fail "${directory} cannot load the packaged Data Sync connector options"

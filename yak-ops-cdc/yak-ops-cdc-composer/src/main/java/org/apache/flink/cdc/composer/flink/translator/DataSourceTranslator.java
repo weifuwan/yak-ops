@@ -18,9 +18,6 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.DataStreamSource;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
-import java.net.URL;
-import java.util.List;
-
 /** Translator used to build {@link DataSource} which will generate a {@link DataStream}. */
 @Internal
 public class DataSourceTranslator {
@@ -79,10 +76,7 @@ public class DataSourceTranslator {
                         sourceDef.getType(), DataSourceFactory.class);
 
         ClassLoader factoryClassLoader = sourceFactory.getClass().getClassLoader();
-        List<URL> pluginJars = FactoryDiscoveryUtils.getJarPathsByIdentifier(sourceFactory);
-        if (!pluginJars.isEmpty()) {
-            FlinkEnvironmentUtils.addJar(env, pluginJars);
-        }
+        FlinkEnvironmentUtils.addPluginJars(env, sourceFactory);
 
         FactoryHelper.DefaultContext context =
                 new FactoryHelper.DefaultContext(
