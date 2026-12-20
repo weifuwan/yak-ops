@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component xmlns="http://maven.apache.org/ASSEMBLY-COMPONENT/2.1.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY-COMPONENT/2.1.0 http://maven.apache.org/xsd/assembly-component-2.1.0.xsd">
+    <dependencySets>
+        <!-- Each plugin directory has its own class loader. OceanBase reuses the MySQL source. -->
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/mysql</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</include>
+            </includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/postgresql</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/jdbc</outputDirectory>
+            <includes>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</include>
+                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-source</include>
+            </includes>
+        </dependencySet>
+        <dependencySet>
+            <useProjectArtifact>false</useProjectArtifact><useTransitiveDependencies>true</useTransitiveDependencies>
+            <scope>runtime</scope><outputDirectory>plugins/cdc/doris</outputDirectory>
+            <includes><include>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</include></includes>
+        </dependencySet>
+    </dependencySets>
+</component>

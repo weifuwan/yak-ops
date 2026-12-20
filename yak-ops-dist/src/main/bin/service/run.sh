@@ -17,7 +17,7 @@ if [[ ! -d "${SERVICE_HOME}/libs" ]] || ! compgen -G "${SERVICE_HOME}/libs/*.jar
   echo "Missing runtime libraries under ${SERVICE_HOME}/libs." >&2; exit 1
 fi
 if [[ "${SERVICE_NAME}" == "api-server" && ! -f "${SERVICE_HOME}/web/index.html" ]]; then echo "API distribution is missing web/index.html." >&2; exit 1; fi
-if [[ "${SERVICE_NAME}" == "worker-server" ]]; then
+if [[ -n "${PLUGIN_DIR}" ]]; then
   if [[ ! -d "${PLUGIN_DIR}" ]] || ! compgen -G "${PLUGIN_DIR}/*/*.jar" >/dev/null; then echo "Missing CDC connector plugins under ${PLUGIN_DIR}." >&2; exit 1; fi
 fi
 mkdir -p "${LOG_BASE}" "${RUN_DIR}"
@@ -25,7 +25,7 @@ LOGBACK_CONFIG="${SERVICE_HOME}/conf/logback-spring.xml"
 JAVA_OPTS="${JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}"
 read -r -a JAVA_ARGS <<< "${JAVA_OPTS}"
 JAVA_ARGS+=("-Duser.timezone=${SPRING_JACKSON_TIME_ZONE}" "-Dlogging.config=file:${LOGBACK_CONFIG}" "-Dlog.base=${LOG_BASE}")
-if [[ "${SERVICE_NAME}" == "worker-server" ]]; then JAVA_ARGS+=("-Dyak.ops.plugins.directory=${PLUGIN_DIR}"); fi
+if [[ -n "${PLUGIN_DIR}" ]]; then JAVA_ARGS+=("-Dyak.ops.plugins.directory=${PLUGIN_DIR}"); fi
 cd "${SERVICE_HOME}"
 echo "Starting ${SERVICE_NAME} (main=${SERVICE_MAIN_CLASS}, port=${SERVER_PORT}, java=${JAVA_VERSION})"
 exec "${JAVA_BIN}" "${JAVA_ARGS[@]}" -cp "${SERVICE_HOME}/conf:${SERVICE_HOME}/libs/*" "${SERVICE_MAIN_CLASS}" "$@"

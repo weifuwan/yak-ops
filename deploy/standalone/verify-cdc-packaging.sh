@@ -34,6 +34,7 @@ single_plugin_jar() {
 }
 
 MYSQL_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'MySQL CDC plugin')"
+OCEANBASE_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/mysql" 'yak-ops-cdc-pipeline-connector-oceanbase-*.jar' 'OceanBase CDC plugin')"
 POSTGRES_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/postgresql" 'yak-ops-cdc-pipeline-connector-postgres-*.jar' 'PostgreSQL CDC plugin')"
 # The JDBC plugin is intentionally made of exactly two sibling JARs:
 # the shaded Sink/runtime artifact (including MySQL and PostgreSQL dialects) and the bounded Source SPI component.
@@ -47,7 +48,7 @@ if (( ${#JDBC_PLUGIN_JARS[@]} != 2 )); then
 fi
 DORIS_PLUGIN_JAR="$(single_plugin_jar "${PLUGIN_ROOT}/doris" 'yak-ops-cdc-pipeline-connector-doris-*.jar' 'Doris plugin')"
 
-for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${JDBC_SOURCE_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
+for plugin_jar in "${MYSQL_PLUGIN_JAR}" "${OCEANBASE_PLUGIN_JAR}" "${POSTGRES_PLUGIN_JAR}" "${JDBC_PLUGIN_JAR}" "${JDBC_SOURCE_PLUGIN_JAR}" "${DORIS_PLUGIN_JAR}"; do
     if [[ "${plugin_jar}" == *-shade.jar ]]; then
         echo "Connector packaging verification failed: expected the shaded main artifact, not an attached -shade JAR: ${plugin_jar}" >&2
         exit 1
@@ -111,9 +112,12 @@ check_required_class() {
     fi
 }
 
-# Verify the four plugin entry points and their service registrations.
+# Verify the plugin entry points and their service registrations.
 check_required_class "${MYSQL_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/mysql/factory/MySqlDataSourceFactory.class'
 check_service_provider "${MYSQL_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.mysql.factory.MySqlDataSourceFactory'
+
+check_required_class "${OCEANBASE_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/oceanbase/factory/OceanBaseDataSourceFactory.class'
+check_service_provider "${OCEANBASE_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.oceanbase.factory.OceanBaseDataSourceFactory'
 
 check_required_class "${POSTGRES_PLUGIN_JAR}" 'org/apache/flink/cdc/connectors/postgres/factory/PostgresDataSourceFactory.class'
 check_service_provider "${POSTGRES_PLUGIN_JAR}" 'org.apache.flink.cdc.connectors.postgres.factory.PostgresDataSourceFactory'
@@ -182,6 +186,8 @@ check_required_class "${POSTGRES_PLUGIN_JAR}" 'io/debezium/connector/postgresql/
 FORBIDDEN_RUNTIME_PATTERNS=(
     'yak-ops-connector-debezium-*.jar'
     'yak-ops-connector-mysql-cdc-*.jar'
+    'yak-ops-connector-oceanbase-cdc-*.jar'
+    'yak-ops-cdc-pipeline-connector-oceanbase-*.jar'
     'yak-ops-connector-postgres-cdc-*.jar'
     'yak-ops-cdc-base-*.jar'
     'yak-ops-cdc-pipeline-connector-mysql-*.jar'
@@ -266,4 +272,4 @@ if ! grep -Fq "implements ${JDBC_CATALOG_CLASS_NAME}" <<< "${ABSTRACT_JDBC_CATAL
     exit 1
 fi
 
-echo "Connector packaging verified: MySQL, PostgreSQL, JDBC (MySQL/PostgreSQL sinks) and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."
+echo "Connector packaging verified: MySQL, OceanBase, PostgreSQL, JDBC (MySQL/PostgreSQL sinks) and Doris are distributed as isolated plugins; Debezium/ANTLR and connector-private JARs are absent from application libs."

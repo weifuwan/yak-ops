@@ -108,7 +108,8 @@ yak-ops-2.0.2-bin/
 │   ├── bin/
 │   ├── conf/
 │   ├── libs/
-│   └── web/
+│   ├── web/
+│   └── plugins/cdc/
 ├── master-server/
 │   ├── bin/
 │   ├── conf/
@@ -139,19 +140,17 @@ yak-ops-2.0.2-bin/
 
 ## 4. CDC 插件隔离
 
-Worker 的 CDC Connector 单独放在 plugins/cdc 下：
+API 在新建和预览同步任务时加载连接器参数，Worker 在执行任务时加载连接器。两者使用同一份插件清单，分别在自己的发行目录下保留完整的 `plugins/cdc/`。Docker 镜像内的路径为 `/opt/yak-ops/plugins/cdc`。
 
 ~~~text
-worker-server/plugins/cdc/
-├── mysql/
+plugins/cdc/
+├── mysql/       # MySQL 和 OceanBase
 ├── postgresql/
-├── jdbc/
+├── jdbc/        # JDBC Source 与 Sink/runtime 两个 JAR
 └── doris/
 ~~~
 
-MySQL、PostgreSQL、JDBC 和 Doris Connector 不进入 worker-server/libs。JDBC 插件保留 Sink/runtime JAR 与 Source SPI companion JAR 两个组件，由同一个隔离类加载器加载。
-
-API、Master、Worker 的 Task、Datasource、Storage SPI 实现进入各自服务的 libs；Flink CDC Connector 实现仍然只作为 Worker 的独立插件分发。
+各插件目录由独立的类加载器加载。连接器实现不进入服务公共 `libs/`。打包时会检查 API 和 Worker 的插件，并从发行目录读取连接器参数。更新连接器时，请同步更新 API 和 Worker 镜像。
 
 ## 5. Docker 镜像
 

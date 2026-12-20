@@ -156,7 +156,7 @@
                     <configuration>
                         <skipAssembly>${production.distribution.skip}</skipAssembly>
                         <finalName>distribution</finalName><appendAssemblyId>false</appendAssemblyId>
-                        <descriptors><descriptor>../yak-ops-dist/src/main/assembly/worker.xml</descriptor></descriptors>
+                        <descriptors><descriptor>../yak-ops-dist/src/main/assembly/cdc-server.xml</descriptor></descriptors>
                     </configuration>
                 </execution></executions>
             </plugin>

@@ -25,6 +25,7 @@ services:
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: api
+      YAK_OPS_PLUGIN_DIR: /opt/yak-ops/plugins/cdc
       API_JAVA_OPTS: ${API_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "12345"
     expose: ["12345"]

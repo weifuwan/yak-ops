@@ -41,7 +41,8 @@ RUN_DIR="${RUN_DIR:-${SERVICE_HOME}/run}"
 PID_FILE="${PID_FILE:-${RUN_DIR}/${SERVICE_NAME}.pid}"
 CONSOLE_LOG="${CONSOLE_LOG:-${LOG_BASE}/${SERVICE_NAME}-console.log}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${SERVER_PORT}${SERVICE_HEALTH_PATH}}"
-if [[ "${SERVICE_NAME}" == "worker-server" ]]; then
+PLUGIN_DIR=""
+if [[ "${SERVICE_NAME}" == "api-server" || "${SERVICE_NAME}" == "worker-server" ]]; then
   PLUGIN_DIR="${YAK_OPS_PLUGIN_DIR:-${SERVICE_HOME}/plugins/cdc}"
   if [[ "${PLUGIN_DIR}" != /* ]]; then PLUGIN_DIR="${SERVICE_HOME}/${PLUGIN_DIR}"; fi
   YAK_OPS_PLUGIN_DIR="${PLUGIN_DIR}"

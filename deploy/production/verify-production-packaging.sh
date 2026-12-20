@@ -10,6 +10,7 @@ declare -A SERVICE_ARTIFACTS=(
   [api]="yak-ops-api" [master]="yak-ops-master" [worker]="yak-ops-worker" [alert]="yak-ops-alert-server"
 )
 FORBIDDEN_PATTERNS=(
+  'yak-ops-connector-oceanbase-cdc-*.jar' 'yak-ops-cdc-pipeline-connector-oceanbase-*.jar'
   'yak-ops-connector-debezium-*.jar' 'yak-ops-connector-mysql-cdc-*.jar' 'yak-ops-connector-postgres-cdc-*.jar'
   'yak-ops-cdc-base-*.jar' 'yak-ops-cdc-pipeline-connector-mysql-*.jar' 'yak-ops-cdc-pipeline-connector-postgres-*.jar'
   'yak-ops-cdc-pipeline-connector-jdbc-*.jar' 'yak-ops-cdc-pipeline-connector-jdbc-core-*.jar'
@@ -55,5 +56,12 @@ for directory in api-server master-server worker-server; do
   compgen -G "${DIST_DIR}/${directory}/libs/yak-ops-task-data-sync-*.jar" >/dev/null || fail "${directory} is missing the Data Sync task provider"
   bash "${DEPLOY_DIR}/standalone/verify-flink-runtime-packaging.sh" "${DIST_DIR}/${directory}/libs"
 done
-bash "${DEPLOY_DIR}/standalone/verify-cdc-packaging.sh" "${DIST_DIR}/worker-server/libs"
+for directory in api-server worker-server; do
+  service_dir="${DIST_DIR}/${directory}"
+  echo "Checking CDC connector discovery in ${directory}..."
+  bash "${DEPLOY_DIR}/standalone/verify-cdc-packaging.sh" "${service_dir}/libs"
+  java -Dyak.ops.plugins.directory="${service_dir}/plugins/cdc" \
+    -cp "${service_dir}/libs/*" "${DEPLOY_DIR}/production/VerifyConnectorOptions.java" \
+    || fail "${directory} cannot load the packaged Data Sync connector options"
+done
 echo "Production packaging verified: API, Master, Worker, Alert, UI, tools, licenses, Flink runtime and isolated CDC plugins."

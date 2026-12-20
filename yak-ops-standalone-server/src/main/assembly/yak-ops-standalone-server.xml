@@ -150,59 +150,8 @@
 
             </excludes>
         </dependencySet>
-
-        <!-- Each connector plugin is a self-contained shaded artifact in its own load boundary. -->
-        <dependencySet>
-            <useProjectArtifact>false</useProjectArtifact>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
-            <scope>runtime</scope>
-            <outputDirectory>plugins/cdc/mysql</outputDirectory>
-            <includes>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-mysql</include>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-oceanbase</include>
-            </includes>
-        </dependencySet>
-
-        <dependencySet>
-            <useProjectArtifact>false</useProjectArtifact>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
-            <scope>runtime</scope>
-            <outputDirectory>plugins/cdc/postgresql</outputDirectory>
-            <includes>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-postgres</include>
-            </includes>
-        </dependencySet>
-
-        <dependencySet>
-            <useProjectArtifact>false</useProjectArtifact>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
-            <scope>runtime</scope>
-            <outputDirectory>plugins/cdc/jdbc</outputDirectory>
-            <includes>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc</include>
-            </includes>
-        </dependencySet>
-
-        <!-- The bounded JDBC Source SPI is a separate component loaded by the same
-             isolated JDBC plugin class loader as the shaded Sink/runtime JAR. -->
-        <dependencySet>
-            <useProjectArtifact>false</useProjectArtifact>
-            <useTransitiveDependencies>true</useTransitiveDependencies>
-            <scope>runtime</scope>
-            <outputDirectory>plugins/cdc/jdbc</outputDirectory>
-            <includes>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-jdbc-source</include>
-            </includes>
-        </dependencySet>
-
-        <dependencySet>
-            <useProjectArtifact>false</useProjectArtifact>
-            <useTransitiveDependencies>false</useTransitiveDependencies>
-            <scope>runtime</scope>
-            <outputDirectory>plugins/cdc/doris</outputDirectory>
-            <includes>
-                <include>io.yak.ops:yak-ops-cdc-pipeline-connector-doris</include>
-            </includes>
-        </dependencySet>
     </dependencySets>
+    <componentDescriptors>
+        <componentDescriptor>../yak-ops-dist/src/main/assembly/cdc-plugins.xml</componentDescriptor>
+    </componentDescriptors>
 </assembly>
