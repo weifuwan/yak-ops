@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RELEASE_DIR="${YAK_OPS_RELEASE_DIR:-/opt/release}"
 KEEP_VERSIONS="${YAK_OPS_RELEASE_KEEP_VERSIONS:-2}"
-VERSION="${1:-$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>.*/\\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)}"
+VERSION="${1:-$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>.*/\1/p' "${ROOT_DIR}/pom.xml" | head -n 1)}"
 ARCHIVE="${ROOT_DIR}/yak-ops-dist/target/yak-ops-${VERSION}-bin.tar.gz"
 TAG="v${VERSION}"
 STAGE_DIR=""
@@ -15,7 +15,7 @@ fail() {
   exit 1
 }
 
-[[ "${VERSION}" =~ ^[0-9]+(\\.[0-9]+){1,3}$ ]] || fail "Invalid version '${VERSION}'. Expected a numeric version such as 2.0.2."
+[[ "${VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || fail "Invalid version '${VERSION}'. Expected a numeric version such as 2.0.2."
 [[ "${KEEP_VERSIONS}" =~ ^[1-9][0-9]*$ ]] || fail "YAK_OPS_RELEASE_KEEP_VERSIONS must be a positive integer."
 [[ -f "${ARCHIVE}" && -s "${ARCHIVE}" ]] || fail "Release archive not found: ${ARCHIVE}"
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
@@ -137,7 +137,7 @@ with (release_dir / "releases.json").open("r", encoding="utf-8") as stream:
 retained = {f"v{item['version']}" for item in data["releases"]}
 
 for path in release_dir.iterdir():
-    if path.is_dir() and re.fullmatch(r"v[0-9]+(?:\\.[0-9]+){1,3}", path.name) and path.name not in retained:
+    if path.is_dir() and re.fullmatch(r"v[0-9]+(?:\.[0-9]+){1,3}", path.name) and path.name not in retained:
         shutil.rmtree(path)
         print(f"Removed old release: {path.name}")
 PY
@@ -148,7 +148,7 @@ echo "[5/5] Verifying published files..."
   sha256sum -c SHA256SUMS
 )
 python3 -m json.tool "${RELEASE_DIR}/releases.json" >/dev/null
-find "${RELEASE_DIR}" -mindepth 1 -maxdepth 2 -type f ! -name '.publish-release.lock' -printf '%p (%s bytes)\\n' | sort
+find "${RELEASE_DIR}" -mindepth 1 -maxdepth 2 -type f ! -name '.publish-release.lock' -printf '%p (%s bytes)\n' | sort
 
 echo
 echo "Yak Ops v${VERSION} published successfully."
