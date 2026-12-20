@@ -161,6 +161,8 @@ plugins/cdc/
 ~~~bash
 cp .env.example .env
 chmod 600 .env
+# Compose 文件位于 docker/ 子目录；建立入口让 Compose 自动读取项目根目录的 .env。
+ln -sfn ../.env docker/.env
 ~~~
 
 编辑 .env，至少设置 DB_URL、DB_USERNAME、DB_PASSWORD。默认：
@@ -177,6 +179,8 @@ JDBC Registry 默认复用 DB_URL、DB_USERNAME、DB_PASSWORD。如需独立注�
 vi conf/yak-ops_env.sh
 ./bin/init-schema.sh
 ~~~
+
+Compose 文件位于 `docker/` 子目录，而公共 `.env` 放在发行目录根目录。上面的软链接让直接执行 `docker compose -f docker/compose.yaml ...` 也能自动读取根目录配置，不需要每次额外传入 `--env-file`。
 
 先检查 Compose 配置并启动四个 Java 服务及 Nginx Gateway：
 
