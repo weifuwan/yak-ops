@@ -22,6 +22,7 @@ import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.ReleaseState;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.WorkflowExecutionStatus;
+import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSyncOffsetPoint;
 import io.yak.ops.dao.entity.DataSyncRecoveryPoint;
@@ -92,17 +93,22 @@ public class DataSyncInstanceServiceImpl implements DataSyncInstanceService {
     public DataSyncExecutionStatsVO getExecutionStats(User user, long projectCode,
                                                       LocalDate startDate, LocalDate endDate) {
         authorizeRead(user, projectCode);
+        ZoneId zone = ZoneId.of(DateUtils.getTimezone());
         if (startDate == null || endDate == null || startDate.isAfter(endDate)
-                || endDate.isAfter(LocalDate.now()) || ChronoUnit.DAYS.between(startDate, endDate) > 89) {
+                || endDate.isAfter(LocalDate.now(zone)) || ChronoUnit.DAYS.between(startDate, endDate) > 89) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dateRange");
         }
 
-        ZoneId zone = ZoneId.systemDefault();
+        // The query and its day buckets must use the same calendar, including 23/25-hour days.
+        Map<String, Date> dayEnds = new LinkedHashMap<>();
+        for (LocalDate day = startDate; !day.isAfter(endDate); day = day.plusDays(1)) {
+            dayEnds.put(day.toString(), Date.from(day.plusDays(1).atStartOfDay(zone).toInstant()));
+        }
         Date startTime = Date.from(startDate.atStartOfDay(zone).toInstant());
         Date endTime = Date.from(endDate.plusDays(1).atStartOfDay(zone).toInstant());
         Map<String, DataSyncExecutionStatsVO.Daily> days = new LinkedHashMap<>();
         for (DataSyncExecutionDailyRow row : taskInstanceDao.queryDataSyncDailyExecution(
-                projectCode, startTime, endTime)) {
+                projectCode, startTime, endTime, dayEnds)) {
             if (row.getBucketDate() == null || row.getExecuteType() == null || row.getState() == null) {
                 continue;
             }

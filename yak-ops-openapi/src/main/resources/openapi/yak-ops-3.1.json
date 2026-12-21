@@ -4852,6 +4852,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

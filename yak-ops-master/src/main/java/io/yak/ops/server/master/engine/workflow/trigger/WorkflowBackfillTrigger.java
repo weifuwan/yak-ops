@@ -18,6 +18,7 @@ import io.yak.ops.extract.master.transportor.workflow.WorkflowBackfillTriggerRes
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.List;
 
@@ -31,12 +32,22 @@ public class WorkflowBackfillTrigger
         extends
             AbstractWorkflowTrigger<WorkflowBackfillTriggerRequest, WorkflowBackfillTriggerResponse> {
 
+    static ZonedDateTime firstFire(WorkflowBackfillTriggerRequest request) {
+        List<String> times = request.getZonedBackfillTimes();
+        if (times == null) {
+            return DateUtils.stringToZoneDateTime(request.getBackfillTimeList().get(0));
+        }
+        if (times.isEmpty() || times.size() != request.getBackfillTimeList().size()) {
+            throw new IllegalArgumentException("Inconsistent backfill time lists");
+        }
+        return ZonedDateTime.parse(times.get(0));
+    }
+
     @Override
     protected ImmutablePair<WorkflowDefinition, WorkflowInstance> constructWorkflowInstance(WorkflowBackfillTriggerRequest backfillTriggerRequest) {
         final CommandType commandType = CommandType.COMPLEMENT_DATA;
         final Long workflowCode = backfillTriggerRequest.getWorkflowCode();
         final Integer workflowVersion = backfillTriggerRequest.getWorkflowVersion();
-        final List<String> backfillTimeList = backfillTriggerRequest.getBackfillTimeList();
         final WorkflowDefinition workflowDefinition = getProcessDefinition(workflowCode, workflowVersion);
 
         final WorkflowInstance workflowInstance = new WorkflowInstance();
@@ -46,7 +57,7 @@ public class WorkflowBackfillTrigger
         workflowInstance.setCommandType(commandType);
         workflowInstance.setStateWithDesc(WorkflowExecutionStatus.SUBMITTED_SUCCESS, commandType.name());
         workflowInstance.setRecovery(Flag.NO);
-        workflowInstance.setScheduleTime(DateUtils.stringToDate(backfillTimeList.get(0)));
+        workflowInstance.setScheduleTime(Date.from(firstFire(backfillTriggerRequest).toInstant()));
         workflowInstance.setStartTime(new Date());
         workflowInstance.setRestartTime(workflowInstance.getStartTime());
         workflowInstance.setRunTimes(1);
@@ -77,7 +88,8 @@ public class WorkflowBackfillTrigger
         final BackfillWorkflowCommandParam backfillWorkflowCommandParam = BackfillWorkflowCommandParam.builder()
                 .commandParams(backfillTriggerRequest.getStartParamList())
                 .startNodes(backfillTriggerRequest.getStartNodes())
-                .timeZone(DateUtils.getTimezone())
+                .timeZone(firstFire(backfillTriggerRequest).getZone().getId())
+                .zonedBackfillTimes(backfillTriggerRequest.getZonedBackfillTimes())
                 .backfillTimeList(backfillTriggerRequest.getBackfillTimeList())
                 .build();
         return Command.builder()

@@ -79,6 +79,7 @@ def request_identity(request: Request, settings: Settings) -> Identity:
             status_code=status.HTTP_403_FORBIDDEN,
             detail=messages.USER_MISMATCH,
         )
+    auth.api_time_zone = user.get("timeZone") or None
     owner, persistent = user_key(user, session_id)
     # Authorization is re-checked on every request, not only when the session
     # is created: a revoked workspace must not keep serving persisted history.

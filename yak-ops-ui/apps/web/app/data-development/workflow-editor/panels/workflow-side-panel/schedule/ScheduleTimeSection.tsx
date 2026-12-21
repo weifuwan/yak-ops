@@ -75,6 +75,7 @@ export function ScheduleTimeSection({
                     <input
                       className={SCHEDULE_CONTROL_CLASS}
                       type="datetime-local"
+                      step={1}
                       value={scheduleForm.startTime}
                       disabled={scheduleIsOnline}
                       onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -88,6 +89,7 @@ export function ScheduleTimeSection({
                     <input
                       className={SCHEDULE_CONTROL_CLASS}
                       type="datetime-local"
+                      step={1}
                       value={scheduleForm.endTime}
                       disabled={scheduleIsOnline}
                       onChange={(event: ChangeEvent<HTMLInputElement>) =>

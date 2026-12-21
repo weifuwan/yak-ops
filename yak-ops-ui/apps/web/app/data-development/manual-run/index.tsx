@@ -1,3 +1,5 @@
+import { toCalendarDate } from "@internationalized/date";
+import { apiTimeMillis, wallTime } from "@/utils/time";
 import { useMemo, useState } from "react";
 import { Play, Search, Workflow } from "lucide-react";
 import { PanelHeader } from "@yak-ops/yak-ui";
@@ -16,19 +18,10 @@ type WorkflowGroup = {
   workflows: WorkflowDefinitionRecord[];
 };
 
-function startOfDay(value: Date) {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-}
-
 function workflowGroupId(value?: string | null): WorkflowGroupId {
-  if (!value) return "older";
-  const normalized = value.includes("T") ? value : value.replace(" ", "T");
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) return "older";
-
-  const days = Math.floor(
-    (startOfDay(new Date()) - startOfDay(date)) / 86_400_000,
-  );
+  const timestamp = apiTimeMillis(value);
+  if (!Number.isFinite(timestamp)) return "older";
+  const days = toCalendarDate(wallTime(new Date())).compare(toCalendarDate(wallTime(new Date(timestamp))));
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days <= 7) return "week";

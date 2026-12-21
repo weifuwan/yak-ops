@@ -1,13 +1,6 @@
+import { durationText, formatApiTime } from "@/utils/time";
 import { GLOBAL_PARAMETER_TYPES, TASK_STATES, WORKFLOW_STATES } from "./constants";
-import type {
-  GlobalParameter,
-  GlobalParameterType,
-  WorkflowScheduleForm,
-} from "./types";
-import type {
-  WorkflowScheduleParam,
-  WorkflowScheduleRecord,
-} from "@/service/workflow/management";
+import type { GlobalParameter, GlobalParameterType } from "./types";
 
 export function parseGlobalParameters(value?: string | null): GlobalParameter[] {
   if (!value) return [];
@@ -33,94 +26,9 @@ export function parseGlobalParameters(value?: string | null): GlobalParameter[] 
   }
 }
 
-export function formatDateTimeInput(value?: string | null): string {
-  if (!value) return "";
-  const matched = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value);
-  if (matched) return matched[1] + "T" + matched[2];
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return (
-    date.getFullYear() +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    "T" +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes())
-  );
-}
-
-export function toApiDateTime(value: string): string {
-  return value.replace("T", " ") + (value.length === 16 ? ":00" : "");
-}
-
-export function defaultDateTimeInput(): string {
-  const date = new Date();
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return (
-    date.getFullYear() +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    "T" +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes())
-  );
-}
-
-export function defaultScheduleForm(): WorkflowScheduleForm {
-  return {
-    startTime: defaultDateTimeInput(),
-    endTime: "2099-12-31T23:59",
-    timezoneId: "Asia/Shanghai",
-    crontab: "",
-    missedFirePolicy: "FIRE_ALL_MISSED",
-    failureStrategy: "CONTINUE",
-    warningType: "NONE",
-    warningGroupId: 1,
-    workflowInstancePriority: "MEDIUM",
-    workerGroup: "default",
-    tenantCode: "default",
-  };
-}
-
-export function scheduleRecordToForm(record: WorkflowScheduleRecord): WorkflowScheduleForm {
-  return {
-    startTime: formatDateTimeInput(record.startTime),
-    endTime: formatDateTimeInput(record.endTime),
-    timezoneId: record.timezoneId || "Asia/Shanghai",
-    crontab: record.crontab || "",
-    missedFirePolicy: record.missedFirePolicy || "FIRE_ALL_MISSED",
-    failureStrategy: record.failureStrategy || "END",
-    warningType: record.warningType || "NONE",
-    warningGroupId: record.warningGroupId || 1,
-    workflowInstancePriority: record.workflowInstancePriority || "MEDIUM",
-    workerGroup: record.workerGroup || "default",
-    tenantCode: record.tenantCode || "default",
-  };
-}
-
-export function toScheduleParam(form: WorkflowScheduleForm): WorkflowScheduleParam {
-  return {
-    startTime: toApiDateTime(form.startTime),
-    endTime: toApiDateTime(form.endTime),
-    timezoneId: form.timezoneId,
-    crontab: form.crontab.trim(),
-    missedFirePolicy: form.missedFirePolicy,
-  };
-}
-
 export function formatTime(value?: string | null): string {
   if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("zh-CN", { hour12: false });
+  return formatApiTime(value);
 }
 
 const ACTIVE_EXECUTION_STATES = new Set([
@@ -158,20 +66,7 @@ export function formatDuration(
     if (seconds > 0 || parts.length === 0) parts.push(seconds + "秒");
     return parts.join("");
   }
-  if (!startTime || (!endTime && !isRunning)) return "-";
-
-  const start = Date.parse(startTime);
-  const end = endTime ? Date.parse(endTime) : Date.now();
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return "-";
-
-  const seconds = Math.max(0, Math.floor((end - start) / 1000));
-  if (seconds < 60) return seconds + "s";
-
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return minutes + "m " + (seconds % 60) + "s";
-
-  const hours = Math.floor(minutes / 60);
-  return hours + "h " + (minutes % 60) + "m";
+  return durationText(startTime, endTime, isRunning);
 }
 
 export function statusLabel(state?: string | null): string {

@@ -3,6 +3,7 @@ package io.yak.ops.api.interceptor;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.metrics.ApiServerMetrics;
 import io.yak.ops.api.security.Authenticator;
+import io.yak.ops.api.utils.CheckUtils;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.thread.ThreadLocalContext;
@@ -74,7 +75,15 @@ public class LoginHandlerInterceptor implements HandlerInterceptor {
             return false;
         }
         request.setAttribute(Constants.SESSION_USER, user);
-        ThreadLocalContext.setTimezone(user.getTimeZone());
+        // Yak Ops web sessions may supply a browser zone when the account has no preference.
+        String zone = user.getTimeZone();
+        if (StringUtils.isEmpty(token) && StringUtils.isBlank(zone)) {
+            String browserZone = request.getHeader("X-Yak-Time-Zone");
+            if (StringUtils.isNotBlank(browserZone) && CheckUtils.checkTimeZone(browserZone)) {
+                zone = browserZone;
+            }
+        }
+        ThreadLocalContext.setTimezone(zone);
         return true;
     }
 

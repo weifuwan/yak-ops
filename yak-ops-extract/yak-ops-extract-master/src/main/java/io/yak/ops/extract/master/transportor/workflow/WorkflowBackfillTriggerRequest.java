@@ -25,6 +25,9 @@ public class WorkflowBackfillTriggerRequest {
 
     private List<String> backfillTimeList;
 
+    // ISO zoned times in execution order. Older requests only carry the legacy wall times.
+    private List<String> zonedBackfillTimes;
+
     private Long workflowCode;
 
     private Integer workflowVersion;

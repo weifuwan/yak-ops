@@ -1,3 +1,4 @@
+import { durationText } from "@/utils/time";
 import { Button, Skeleton, type BadgeProps } from "@yak-ops/yak-ui";
 import type { ReactNode } from "react";
 
@@ -65,15 +66,7 @@ export function ExecutionStatusIcon({
 export const dataSyncDurationText = (
   record: Pick<DataSyncInstanceRecord, "status" | "startTime" | "finishTime">,
 ) => {
-  if (!record.startTime) return "-";
-  if (!record.finishTime && !isActiveDataSyncInstance(record)) return "-";
-  const start = Date.parse(record.startTime);
-  const end = record.finishTime ? Date.parse(record.finishTime) : Date.now();
-  if (Number.isNaN(start) || Number.isNaN(end)) return "-";
-  const seconds = Math.max(0, Math.floor((end - start) / 1000));
-  if (seconds < 60) return seconds + "s";
-  const minutes = Math.floor(seconds / 60);
-  return minutes + "m " + (seconds % 60) + "s";
+  return durationText(record.startTime, record.finishTime, isActiveDataSyncInstance(record));
 };
 
 function ExecutionProgressCard({ record }: DetailProps) {

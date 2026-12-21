@@ -50,6 +50,7 @@ export default function AccountMenu() {
       <DropdownMenuContent side="bottom" align="end" className="w-56">
         <div className="px-2.5 py-2">
           <div className="font-semibold text-[#161823]">{displayName}</div>
+          <div className="mt-1 text-xs text-black/55">时区 {currentUser?.timeZone}</div>
           {currentUser?.email ? (
             <div className="mt-0.5 text-xs text-black/45">{currentUser.email}</div>
           ) : null}

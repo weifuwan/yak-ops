@@ -69,6 +69,16 @@ class CurrentTimeToolTests(unittest.TestCase):
         self.assertEqual(payload["time"], platform.strftime("%H:%M:%S"))
         self.assertEqual(payload["weekday"], _WEEKDAYS[platform.weekday()])
 
+    def test_clock_follows_verified_session_zone(self) -> None:
+        auth = YakAuth(base_url="http://yak.example", api_time_zone="America/New_York")
+        tool = build_time_tools(auth)[0]
+        for zone in ("America/New_York", "Asia/Shanghai"):
+            auth.api_time_zone = zone
+            result = json.loads(asyncio.run(tool()).content[0].text)
+            local = datetime.fromisoformat(result["iso"]).astimezone(ZoneInfo(zone))
+            self.assertEqual(result["apiTimeZone"], zone)
+            self.assertEqual(result["apiTime"], local.strftime("%Y-%m-%d %H:%M:%S"))
+
     def test_build_time_tools_is_independent_of_workspace(self) -> None:
         tool = build_time_tools()[0]
 

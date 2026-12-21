@@ -13,7 +13,9 @@ import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -205,12 +207,17 @@ public class TaskInstanceMapperTest extends BaseDaoTest {
         taskInstanceMapper.updateById(previousAttempt);
         taskInstanceMapper.updateById(currentAttempt);
 
-        Date startTime = new Date(submittedAt - 24L * 60L * 60L * 1000L);
-        Date endTime = new Date(submittedAt + 24L * 60L * 60L * 1000L);
+        // 2000-01-01 00:00 UTC is still December 31 in New York.
+        Date startTime = new Date(submittedAt - 19L * 3600000);
+        Date endTime = new Date(submittedAt + 29L * 3600000);
+        Map<String, Date> dayEnds = new LinkedHashMap<>();
+        dayEnds.put("1999-12-31", new Date(submittedAt + 5L * 3600000));
+        dayEnds.put("2000-01-01", endTime);
         try {
             List<DataSyncExecutionDailyRow> rows =
-                    taskInstanceMapper.queryDataSyncDailyExecution(1L, startTime, endTime);
+                    taskInstanceMapper.queryDataSyncDailyExecution(1L, startTime, endTime, dayEnds);
 
+            Assertions.assertEquals("1999-12-31", rows.get(0).getBucketDate());
             Assertions.assertEquals(1, rows.size());
             Assertions.assertEquals(2L, rows.get(0).getInstanceCount());
             Assertions.assertEquals(TaskExecuteType.BATCH.getCode(), rows.get(0).getExecuteType());

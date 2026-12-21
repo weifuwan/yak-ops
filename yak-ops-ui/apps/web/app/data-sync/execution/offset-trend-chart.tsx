@@ -1,3 +1,4 @@
+import { sessionTimeZone } from "@/utils/time";
 import { useMemo } from "react";
 import type { ReactNode } from "react";
 import type { EChartsCoreOption } from "echarts/core";
@@ -36,6 +37,7 @@ const seriesStyles = [
 
 function timeText(value: number) {
   return new Date(value).toLocaleString("zh-CN", {
+    timeZone: sessionTimeZone(),
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -150,6 +152,7 @@ export function OffsetTrendChart({ points, controls }: Props) {
         hideOverlap: true,
         formatter: (value: number) =>
           new Date(value).toLocaleTimeString("zh-CN", {
+            timeZone: sessionTimeZone(),
             hour: "2-digit",
             minute: "2-digit",
           }),

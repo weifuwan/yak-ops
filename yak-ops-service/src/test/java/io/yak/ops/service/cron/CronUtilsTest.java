@@ -7,11 +7,14 @@ import static com.cronutils.model.field.expression.FieldExpressionFactory.questi
 
 import io.yak.ops.common.enums.CycleEnum;
 import io.yak.ops.common.utils.DateUtils;
+import io.yak.ops.dao.entity.Schedule;
 import io.yak.ops.service.exceptions.CronParseException;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -166,6 +169,20 @@ public class CronUtilsTest {
             }
         }
         Assertions.assertTrue(true);
+    }
+
+    @Test
+    public void backfillUsesScheduleZoneAndIncludesOnlyRequestedSeconds() throws CronParseException {
+        Schedule schedule = new Schedule();
+        schedule.setTimezoneId("Asia/Shanghai");
+        schedule.setCrontab("0 0 9 * * ?");
+        ZonedDateTime start = ZonedDateTime.parse("2026-12-21T00:00:00Z");
+        List<ZonedDateTime> fires = CronUtils.getSelfFireDateList(
+                start, start.plusHours(1), Collections.singletonList(schedule));
+        Assertions.assertEquals(1, fires.size());
+        Assertions.assertEquals(ZonedDateTime.parse("2026-12-21T09:00:00+08:00[Asia/Shanghai]"), fires.get(0));
+        Assertions.assertTrue(CronUtils.getSelfFireDateList(start, start.plusHours(1).minusSeconds(1),
+                Collections.singletonList(schedule)).isEmpty());
     }
 
     @Test

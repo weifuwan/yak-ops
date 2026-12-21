@@ -18,6 +18,7 @@ import {
   type ResourceItemRecord,
   type WorkflowResourceNode,
 } from "@/service/resources";
+import { apiTimeMillis } from "@/utils/time";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 import { DEFAULT_PAGE_SIZE, RESOURCE_QUERY_KEY } from "../constants";
@@ -123,8 +124,8 @@ export function useResourceManagement() {
       if (leftDirectory !== rightDirectory) return leftDirectory ? -1 : 1;
 
       if (sortBy === "updated") {
-        const leftTime = left.updateTime ? new Date(left.updateTime).getTime() : 0;
-        const rightTime = right.updateTime ? new Date(right.updateTime).getTime() : 0;
+        const leftTime = apiTimeMillis(left.updateTime) || 0;
+        const rightTime = apiTimeMillis(right.updateTime) || 0;
         return rightTime - leftTime;
       }
       if (sortBy === "size") return (right.size ?? 0) - (left.size ?? 0);

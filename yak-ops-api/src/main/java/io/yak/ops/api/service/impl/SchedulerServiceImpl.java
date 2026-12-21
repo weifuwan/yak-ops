@@ -8,6 +8,7 @@ import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.service.SchedulerService;
+import io.yak.ops.api.utils.CheckUtils;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.validator.TenantExistValidator;
@@ -40,7 +41,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.TimeZone;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -136,7 +136,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         scheduleObj.setWorkflowDefinitionCode(workflowDefinitionCode);
         scheduleObj.setWorkflowDefinitionName(workflowDefinition.getName());
 
-        ScheduleParam scheduleParam = JSONUtils.parseObject(schedule, ScheduleParam.class);
+        ScheduleParam scheduleParam = parseSchedule(schedule);
         if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {
             log.warn("The start time must not be the same as the end or time can not be null.");
             throw new ServiceException(Status.SCHEDULE_START_TIME_END_TIME_SAME);
@@ -350,6 +350,19 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         }
     }
 
+    private ScheduleParam parseSchedule(String expression) {
+        ScheduleParam param = JSONUtils.parseObject(expression, ScheduleParam.class);
+        if (param == null || param.getStartTime() == null || param.getEndTime() == null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "schedule");
+        }
+        if (StringUtils.isBlank(param.getTimezoneId())) {
+            param.setTimezoneId(ZoneId.systemDefault().getId());
+        } else if (!CheckUtils.checkTimeZone(param.getTimezoneId())) {
+            throw new ServiceException(Status.TIME_ZONE_ILLEGAL, param.getTimezoneId());
+        }
+        return param;
+    }
+
     /**
      * preview schedule
      *
@@ -360,14 +373,17 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
     @Override
     public List<String> previewSchedule(User loginUser, String schedule) {
         Cron cron;
-        ScheduleParam scheduleParam = JSONUtils.parseObject(schedule, ScheduleParam.class);
+        ScheduleParam scheduleParam = parseSchedule(schedule);
 
-        assert scheduleParam != null;
-        ZoneId zoneId = TimeZone.getTimeZone(scheduleParam.getTimezoneId()).toZoneId();
+        // Mirror QuartzCornTriggerBuilder: the persisted bounds are schedule-local wall times.
+        ZoneId zoneId = ZoneId.of(scheduleParam.getTimezoneId());
         ZonedDateTime now = ZonedDateTime.now(zoneId);
-        ZonedDateTime startTime = ZonedDateTime.ofInstant(scheduleParam.getStartTime().toInstant(), zoneId);
-        ZonedDateTime endTime = ZonedDateTime.ofInstant(scheduleParam.getEndTime().toInstant(), zoneId);
-        startTime = now.isAfter(startTime) ? now : startTime;
+        ZonedDateTime startTime = DateUtils.transformTimezoneDate(scheduleParam.getStartTime(), zoneId.getId())
+                .toInstant().atZone(zoneId);
+        ZonedDateTime endTime = DateUtils.transformTimezoneDate(scheduleParam.getEndTime(), zoneId.getId())
+                .toInstant().atZone(zoneId);
+        // nextExecution is exclusive, whereas Quartz startAt includes the first matching second.
+        startTime = now.isAfter(startTime) ? now : startTime.minusSeconds(1);
 
         try {
             cron = CronUtils.parse2Cron(scheduleParam.getCrontab());
@@ -529,11 +545,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
         // updateWorkflowInstance param
         if (!StringUtils.isEmpty(scheduleExpression)) {
-            ScheduleParam scheduleParam = JSONUtils.parseObject(scheduleExpression, ScheduleParam.class);
-            if (scheduleParam == null) {
-                log.warn("Parameter scheduleExpression is invalid, so parse cron error.");
-                throw new ServiceException(Status.PARSE_TO_CRON_EXPRESSION_ERROR);
-            }
+            ScheduleParam scheduleParam = parseSchedule(scheduleExpression);
             if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {
                 log.warn("The start time must not be the same as the end or time can not be null.");
                 throw new ServiceException(Status.SCHEDULE_START_TIME_END_TIME_SAME);

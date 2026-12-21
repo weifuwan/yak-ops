@@ -2,17 +2,25 @@ package io.yak.ops.common.utils.placeholder;
 
 import static io.yak.ops.common.constants.DateConstants.PARAMETER_FORMAT_DATE;
 import static io.yak.ops.common.constants.DateConstants.PARAMETER_FORMAT_TIME;
-import static io.yak.ops.common.utils.DateUtils.format;
-import static org.apache.commons.lang3.time.DateUtils.addDays;
 
 import io.yak.ops.common.constants.DateConstants;
 import io.yak.ops.common.enums.CommandType;
+import io.yak.ops.common.utils.DateUtils;
 
+import org.apache.commons.lang3.StringUtils;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
 public class BusinessTimeUtils {
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern(PARAMETER_FORMAT_DATE);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern(PARAMETER_FORMAT_TIME);
 
     private BusinessTimeUtils() {
         throw new IllegalStateException("BusinessTimeUtils class");
@@ -26,34 +34,17 @@ public class BusinessTimeUtils {
      * @return business time
      */
     public static Map<String, String> getBusinessTime(CommandType commandType, Date runTime, String timezone) {
-        Date businessDate = runTime;
         Map<String, String> result = new HashMap<>();
-        switch (commandType) {
-            case COMPLEMENT_DATA:
-                if (runTime == null) {
-                    return result;
-                }
-            case START_PROCESS:
-            case START_CURRENT_TASK_PROCESS:
-            case RECOVER_TOLERANCE_FAULT_PROCESS:
-            case RECOVER_SUSPENDED_PROCESS:
-            case START_FAILURE_TASK_PROCESS:
-            case REPEAT_RUNNING:
-            case SCHEDULER:
-            default:
-                businessDate = addDays(new Date(), -1);
-                if (runTime != null) {
-                    /**
-                     * If there is a scheduled time, take the scheduling time. Recovery from failed nodes, suspension of recovery, re-run for scheduling
-                     */
-                    businessDate = addDays(runTime, -1);
-                }
-                break;
+        if (commandType == CommandType.COMPLEMENT_DATA && runTime == null) {
+            return result;
         }
-        Date businessCurrentDate = addDays(businessDate, 1);
-        result.put(DateConstants.PARAMETER_CURRENT_DATE, format(businessCurrentDate, PARAMETER_FORMAT_DATE, timezone));
-        result.put(DateConstants.PARAMETER_BUSINESS_DATE, format(businessDate, PARAMETER_FORMAT_DATE, timezone));
-        result.put(DateConstants.PARAMETER_DATETIME, format(businessCurrentDate, PARAMETER_FORMAT_TIME, timezone));
+        // Yak Ops uses the command calendar for both the run date and its previous day.
+        ZoneId zone = ZoneId.of(StringUtils.defaultIfBlank(timezone, DateUtils.getTimezone()));
+        Instant instant = runTime == null ? Instant.now() : Instant.ofEpochMilli(runTime.getTime());
+        ZonedDateTime current = instant.atZone(zone);
+        result.put(DateConstants.PARAMETER_CURRENT_DATE, DAY.format(current));
+        result.put(DateConstants.PARAMETER_BUSINESS_DATE, DAY.format(current.toLocalDate().minusDays(1)));
+        result.put(DateConstants.PARAMETER_DATETIME, TIME.format(current));
         return result;
     }
 }

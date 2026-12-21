@@ -9,9 +9,9 @@ import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.vo.UserSimpleInfoVO;
 import io.yak.ops.common.constants.Constants;
-import io.yak.ops.common.constants.SystemConstants;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.UserType;
+import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.common.utils.EncryptionUtils;
 import io.yak.ops.dao.entity.AlertGroup;
 import io.yak.ops.dao.entity.DatasourceUser;
@@ -99,7 +99,8 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
                            int tenantId,
                            String phone,
                            String queue,
-                           int state) throws Exception {
+                           int state,
+                           String timeZone) throws Exception {
         if (!isAdmin(loginUser)) {
             throw new ServiceException(Status.USER_NO_OPERATION_PERM);
         }
@@ -115,7 +116,7 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
             throw new ServiceException(Status.TENANT_NOT_EXIST);
         }
 
-        User user = createUser(userName, userPassword, email, tenantId, phone, queue, state);
+        User user = insertUser(userName, userPassword, email, tenantId, phone, queue, state, timeZone);
         log.info("User is created and id is {}.", user.getId());
         return user;
     }
@@ -129,7 +130,13 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
                            String phone,
                            String queue,
                            int state) {
+        return insertUser(userName, userPassword, email, tenantId, phone, queue, state, null);
+    }
+
+    private User insertUser(String userName, String userPassword, String email, int tenantId,
+                            String phone, String queue, int state, String timeZone) {
         User user = new User();
+        applyTimeZone(user, timeZone);
         Date now = new Date();
 
         user.setUserName(userName);
@@ -150,6 +157,18 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
         // save user
         userDao.insert(user);
         return user;
+    }
+
+    private void applyTimeZone(User user, String timeZone) {
+        if (timeZone == null) {
+            return;
+        }
+        String zone = timeZone.trim();
+        if (!zone.isEmpty() && !CheckUtils.checkTimeZone(zone)) {
+            throw new ServiceException(Status.TIME_ZONE_ILLEGAL, zone);
+        }
+        // Empty clears the preference. Omitted fields leave existing preferences untouched.
+        user.setTimeZone(zone);
     }
 
     /***
@@ -369,13 +388,7 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
             throw new ServiceException(Status.NOT_ALLOW_TO_DISABLE_OWN_ACCOUNT);
         }
 
-        if (StringUtils.isNotEmpty(timeZone)) {
-            if (!CheckUtils.checkTimeZone(timeZone)) {
-                throw new ServiceException(Status.TIME_ZONE_ILLEGAL, timeZone);
-            }
-            user.setTimeZone(timeZone);
-        }
-
+        applyTimeZone(user, timeZone);
         user.setPhone(phone);
         user.setQueue(queue);
         user.setState(state);
@@ -701,9 +714,9 @@ public class UsersServiceImpl extends BaseServiceImpl implements UsersService {
             user.setTenantCode(tenant.getTenantCode());
         }
 
-        // add system default timezone if not user timezone
+        // Match the effective zone used by DateJsonSerializer for this request.
         if (StringUtils.isEmpty(user.getTimeZone())) {
-            user.setTimeZone(SystemConstants.DEFAULT_TIME_ZONE.toZoneId().getId());
+            user.setTimeZone(DateUtils.getTimezone());
         }
 
         // remove password

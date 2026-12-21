@@ -567,6 +567,7 @@ def refresh_session_auth(session: Session, auth: YakAuth | None) -> None:
     if auth is not None and session.auth is not None:
         session.auth.session_id = auth.session_id
         session.auth.base_url = auth.base_url
+        session.auth.api_time_zone = auth.api_time_zone
     elif auth is not None and session.auth is None:
         session.auth = auth
 

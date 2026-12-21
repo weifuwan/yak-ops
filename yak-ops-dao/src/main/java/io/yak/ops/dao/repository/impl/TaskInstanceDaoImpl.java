@@ -19,6 +19,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,8 +55,9 @@ public class TaskInstanceDaoImpl extends BaseDao<TaskInstance, TaskInstanceMappe
     }
 
     @Override
-    public List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(long projectCode, Date startTime, Date endTime) {
-        return mybatisMapper.queryDataSyncDailyExecution(projectCode, startTime, endTime);
+    public List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(long projectCode, Date startTime, Date endTime,
+                                                                       Map<String, Date> dayEnds) {
+        return mybatisMapper.queryDataSyncDailyExecution(projectCode, startTime, endTime, dayEnds);
     }
 
     @Override

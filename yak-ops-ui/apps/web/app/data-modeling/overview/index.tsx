@@ -1,3 +1,4 @@
+import { formatApiTime, formatDateTime } from "@/utils/time";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -100,16 +101,8 @@ function buildStatistics(
 
 function formatSubmissionTime(value?: string | number) {
   if (value === undefined || value === null || value === "") return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  if (typeof value === "string") return formatApiTime(value).slice(0, 16);
+  return formatDateTime(new Date(value)).slice(0, 16);
 }
 
 

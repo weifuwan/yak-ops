@@ -1,3 +1,4 @@
+import { apiTimeMillis } from "@/utils/time";
 import {
   COMMON_DB_OPTIONS,
   JDBC_DEFAULT_PORTS,
@@ -67,7 +68,7 @@ const FREQUENT_TYPE_LIMIT = 3;
 
 const preferenceTimestamp = (value?: string | null) => {
   if (!value) return 0;
-  const timestamp = Date.parse(value);
+  const timestamp = apiTimeMillis(value);
   return Number.isNaN(timestamp) ? 0 : timestamp;
 };
 

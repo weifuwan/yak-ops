@@ -154,7 +154,7 @@ export function ExecutionSidebar({
                         </span>
                       ) : null}
                       <span className="truncate text-xs text-[var(--yak-components-muted-text)]">
-                        {instance.startTime || instance.createTime || "-"}
+                        {instance.startTime || "-"}
                       </span>
                     </div>
                   </div>

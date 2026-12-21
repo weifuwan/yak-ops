@@ -161,6 +161,7 @@ public class CuringParamsServiceImplTest {
 
         WorkflowInstance workflowInstance = new WorkflowInstance();
         workflowInstance.setId(2);
+        workflowInstance.setScheduleTime(Date.from(java.time.Instant.parse("2026-12-20T16:30:00Z")));
         final BackfillWorkflowCommandParam backfillWorkflowCommandParam = BackfillWorkflowCommandParam.builder()
                 .timeZone("Asia/Shanghai")
                 .build();
@@ -199,6 +200,9 @@ public class CuringParamsServiceImplTest {
                 curingParamsServiceImpl.paramParsingPreparation(taskInstance, parameters, workflowInstance,
                         project.getName(), workflowDefinition.getName());
         Assertions.assertNotNull(propertyMap);
+        Assertions.assertEquals("20261221003000", propertyMap.get(DateConstants.PARAMETER_DATETIME).getValue());
+        Assertions.assertEquals("20261221", propertyMap.get(DateConstants.PARAMETER_CURRENT_DATE).getValue());
+        Assertions.assertEquals("20261220", propertyMap.get(DateConstants.PARAMETER_BUSINESS_DATE).getValue());
         Assertions.assertEquals(propertyMap.get(TaskConstants.PARAMETER_TASK_INSTANCE_ID).getValue(),
                 String.valueOf(taskInstance.getId()));
         Assertions.assertEquals(propertyMap.get(TaskConstants.PARAMETER_TASK_EXECUTE_PATH).getValue(),
@@ -338,31 +342,6 @@ public class CuringParamsServiceImplTest {
         // Check the root cause
         Truth.assertThat(exception.getCause()).isInstanceOf(IllegalArgumentException.class);
         Truth.assertThat(exception.getCause().getMessage()).contains("Parse json");
-    }
-
-    @Test
-    public void testPreBuildBusinessParams_withScheduleTime() {
-        // 1234567890 ms since epoch = 1970-01-15T06:56:07Z
-        WorkflowInstance workflowInstance = new WorkflowInstance();
-        workflowInstance.setScheduleTime(new Date(1234567890L));
-
-        Map<String, Property> result = curingParamsServiceImpl.preBuildBusinessParams(workflowInstance);
-
-        Assertions.assertTrue(MapUtils.isNotEmpty(result));
-        Assertions.assertEquals(1, result.size());
-        Assertions.assertTrue(result.containsKey(DateConstants.PARAMETER_DATETIME));
-        // Expect UTC time string
-        Assertions.assertEquals("19700115065607", result.get(DateConstants.PARAMETER_DATETIME).getValue());
-    }
-
-    @Test
-    public void testPreBuildBusinessParams_withoutScheduleTime() {
-        WorkflowInstance workflowInstance = new WorkflowInstance();
-        workflowInstance.setScheduleTime(null);
-
-        Map<String, Property> result = curingParamsServiceImpl.preBuildBusinessParams(workflowInstance);
-
-        Assertions.assertTrue(MapUtils.isEmpty(result));
     }
 
     @Test

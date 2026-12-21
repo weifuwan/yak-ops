@@ -149,16 +149,20 @@
 
     <!-- Counts execution attempts, including superseded flag=0 rows; this is not a logical workflow-run count. -->
     <select id="queryDataSyncDailyExecution" resultType="io.yak.ops.dao.model.DataSyncExecutionDailyRow">
-        select date(submit_time) as bucket_date,
-               task_execute_type as execute_type,
-               state,
-               count(*) as instance_count
-        from t_yak_ops_task_instance
-        where project_code = #{projectCode}
-          and task_type = 'DATA_SYNC'
-          and submit_time <![CDATA[ >= ]]> #{startTime}
-          and submit_time <![CDATA[ < ]]> #{endTime}
-        group by date(submit_time), task_execute_type, state
+        select bucket_date, task_execute_type as execute_type, state, count(*) as instance_count
+        from (
+            select case
+                <foreach collection="dayEnds" index="day" item="dayEnd">
+                    when submit_time <![CDATA[ < ]]> #{dayEnd} then cast(#{day} as date)
+                </foreach>
+                end as bucket_date, task_execute_type, state
+            from t_yak_ops_task_instance
+            where project_code = #{projectCode}
+              and task_type = 'DATA_SYNC'
+              and submit_time <![CDATA[ >= ]]> #{startTime}
+              and submit_time <![CDATA[ < ]]> #{endTime}
+        ) attempts
+        group by bucket_date, task_execute_type, state
         order by bucket_date
     </select>
 

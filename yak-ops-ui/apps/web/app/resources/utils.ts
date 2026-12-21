@@ -1,3 +1,4 @@
+import { apiTimeMillis, formatDateTime } from "@/utils/time";
 import type {
   ResourceItemRecord,
   WorkflowResourceNode,
@@ -83,21 +84,11 @@ export const formatSize = (size?: number) => {
 };
 
 export const getDateParts = (value?: string | number | Date) => {
-  if (!value) return { date: "—", time: "" };
-  const date = value instanceof Date ? value : new Date(value);
+  if (value == null || value === "") return { date: "—", time: "" };
+  const date = new Date(apiTimeMillis(value));
   if (Number.isNaN(date.getTime())) return { date: "—", time: "" };
-  return {
-    date: date.toLocaleDateString("zh-CN", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }),
-    time: date.toLocaleTimeString("zh-CN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }),
-  };
+  const text = formatDateTime(date);
+  return { date: text.slice(0, 10), time: text.slice(11, 16) };
 };
 
 export const findDirectoryPath = (

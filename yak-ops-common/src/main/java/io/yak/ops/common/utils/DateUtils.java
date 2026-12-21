@@ -215,7 +215,7 @@ public final class DateUtils {
                     "data: %s should be a validate data string - yyyy-MM-dd HH:mm:ss ",
                     date));
         }
-        return ZonedDateTime.ofInstant(d.toInstant(), ZoneId.systemDefault());
+        return ZonedDateTime.ofInstant(d.toInstant(), ZoneId.of(getTimezone()));
     }
 
     /**

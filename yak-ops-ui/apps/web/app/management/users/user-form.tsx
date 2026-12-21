@@ -139,7 +139,7 @@ export default function UserForm({ open, record, onClose, onSaved }: UserFormPro
         email: values.email.trim(),
         phone: values.phone.trim(),
         state: Number(values.state),
-        timeZone: values.timeZone.trim() || undefined,
+        timeZone: values.timeZone.trim(),
       };
       if (editing && record) await updateUser(record.id, payload);
       else await createUser(payload);
@@ -229,7 +229,7 @@ export default function UserForm({ open, record, onClose, onSaved }: UserFormPro
         {renderField("state", "用户状态",
           renderSelect("management-user-state", values.state, [{ value: "1", label: "启用" }, { value: "0", label: "禁用" }], "请选择状态", (value) => patch("state", value)), true)}
         {renderField("timeZone", "时区",
-          <Input size="small" variant="outlined" value={values.timeZone} placeholder="例如 Asia/Shanghai" onChange={(event) => patch("timeZone", event.target.value)} />)}
+          <Input size="small" variant="outlined" value={values.timeZone} placeholder="留空跟随浏览器，例如 Asia/Shanghai" onChange={(event) => patch("timeZone", event.target.value)} />)}
       </div>
     </Modal>
   );

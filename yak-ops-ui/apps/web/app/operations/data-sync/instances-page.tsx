@@ -1,3 +1,4 @@
+import { durationText } from "@/utils/time";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
@@ -33,8 +34,8 @@ import {
 } from "../../data-sync/components/instance-action-dialog";
 import { OperationsTableActions } from "../components/table-actions";
 import {
+  ACTIVE_INSTANCE_STATES,
   INSTANCE_STATUS_ITEMS,
-  durationText,
   instanceStatusText,
   triggerText,
 } from "../presentation";
@@ -142,7 +143,7 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
       width: "15%",
       render: (_v, r) => (
         <span className="whitespace-nowrap text-xs tabular-nums">
-          {r.startTime || r.createTime || "-"}
+          {r.startTime || "-"}
         </span>
       ),
     },
@@ -162,7 +163,7 @@ function OperationsDataSyncInstancesPage({ syncType }: { syncType: DataSyncType 
       width: "9%",
       render: (_v, r) => (
         <span className="whitespace-nowrap text-xs font-medium tabular-nums">
-          {durationText(r.startTime || r.createTime, r.finishTime)}
+          {durationText(r.startTime, r.finishTime, ACTIVE_INSTANCE_STATES.has(r.status))}
         </span>
       ),
     },

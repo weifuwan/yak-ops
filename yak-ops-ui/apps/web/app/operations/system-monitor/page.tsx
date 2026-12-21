@@ -1,3 +1,4 @@
+import { formatApiTime } from "@/utils/time";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -41,22 +42,6 @@ function average(values: Array<number | undefined>): number | undefined {
   );
   if (!valid.length) return undefined;
   return valid.reduce((sum, value) => sum + value, 0) / valid.length;
-}
-
-function formatTime(value?: string | null): string {
-  if (!value) return "—";
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return value;
-
-  return new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(timestamp);
 }
 
 function serverAddress(server: MonitorServerView): string {
@@ -224,7 +209,7 @@ const commonServerColumns: TableColumns<MonitorServerView> = [
     key: "heartbeat",
     title: "最后心跳",
     width: 180,
-    render: (_value, record) => formatTime(record.lastHeartbeatTime),
+    render: (_value, record) => formatApiTime(record.lastHeartbeatTime),
   },
 ];
 
@@ -359,7 +344,7 @@ const databaseColumns: TableColumns<DatabaseMetrics> = [
     key: "date",
     title: "采集时间",
     width: 180,
-    render: (_value, record) => formatTime(record.date),
+    render: (_value, record) => formatApiTime(record.date),
   },
 ];
 

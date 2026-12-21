@@ -8,14 +8,18 @@ import io.yak.ops.api.ApiApplicationServer;
 import io.yak.ops.api.security.Authenticator;
 import io.yak.ops.common.enums.ProfileType;
 import io.yak.ops.common.enums.UserType;
+import io.yak.ops.common.thread.ThreadLocalContext;
+import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.repository.UserDao;
 
+import java.time.Instant;
 import java.util.Date;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -27,6 +31,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @ActiveProfiles(value = {ProfileType.H2})
 @SpringBootTest(classes = ApiApplicationServer.class)
@@ -42,6 +48,44 @@ public class LoginHandlerInterceptorTest {
     private Authenticator authenticator;
     @MockBean(name = "userDao")
     private UserDao userDao;
+
+    @Autowired
+    private ObjectMapper mapper;
+
+    @AfterEach
+    void clearContext() {
+        interceptor.afterCompletion(null, null, null, null);
+    }
+
+    @Test
+    void requestTimeZoneRoundTripsThroughSpringAndDoesNotLeak() throws Exception {
+        HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+        HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
+        User user = new User();
+        user.setState(1);
+        when(authenticator.getAuthUser(request)).thenReturn(user);
+        when(request.getHeader("X-Yak-Time-Zone")).thenReturn("Asia/Shanghai");
+
+        Date start = Date.from(Instant.parse("2026-12-20T12:43:31Z"));
+        Assertions.assertTrue(interceptor.preHandle(request, response, null));
+        Assertions.assertNull(user.getTimeZone());
+        Assertions.assertEquals("Asia/Shanghai", DateUtils.getTimezone());
+        Assertions.assertEquals("\"2026-12-20 20:43:31\"", mapper.writeValueAsString(start));
+        Assertions.assertEquals(start, DateUtils.stringToDate("2026-12-20 20:43:31"));
+        interceptor.afterCompletion(request, response, null, null);
+        Assertions.assertNull(ThreadLocalContext.getTimezone());
+
+        user.setTimeZone("America/New_York");
+        Assertions.assertTrue(interceptor.preHandle(request, response, null));
+        Assertions.assertEquals("\"2026-12-20 07:43:31\"", mapper.writeValueAsString(start));
+        interceptor.afterCompletion(request, response, null, null);
+
+        user.setTimeZone(null);
+        when(request.getHeader("token")).thenReturn("test");
+        when(userDao.queryUserByToken(eq("test"), any(Date.class))).thenReturn(user);
+        Assertions.assertTrue(interceptor.preHandle(request, response, null));
+        Assertions.assertNull(ThreadLocalContext.getTimezone());
+    }
 
     @Test
     public void testPreHandle() {

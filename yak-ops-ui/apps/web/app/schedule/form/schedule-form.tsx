@@ -1,7 +1,8 @@
+import { parseDateTime as parseWallTime } from "@internationalized/date";
 import {
   Button,
   Calendar,
-  CalendarDateTime,
+  type CalendarDateTime,
   CollapseSection,
   CronSchedulerPicker,
   DateField,
@@ -57,17 +58,9 @@ const PRIORITIES = [
 ] as const;
 
 function parseDateTime(value: string): CalendarDateTime | null {
-  const matched = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
-  if (!matched) return null;
-
+  if (!value) return null;
   try {
-    return new CalendarDateTime(
-      Number(matched[1]),
-      Number(matched[2]),
-      Number(matched[3]),
-      Number(matched[4]),
-      Number(matched[5]),
-    );
+    return parseWallTime(value);
   } catch {
     return null;
   }
@@ -90,10 +83,10 @@ function ScheduleDateTimeField({
       <DateI18nProvider locale="zh-CN">
         <DatePicker<CalendarDateTime>
           aria-label={label}
-          granularity="minute"
+          granularity="second"
           value={parseDateTime(value)}
           isDisabled={disabled}
-          onChange={(next) => onChange(next ? next.toString().slice(0, 16) : "")}
+          onChange={(next) => onChange(next ? next.toString().slice(0, 19) : "")}
         >
           <DateField.Group fullWidth variant="outlined">
             <DateField.Input className="min-w-0 px-2">
