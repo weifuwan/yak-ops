@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.yak.ops.dao.mapper.QualityMetadataMapper">
+
+    <select id="queryPublishedTables" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
+        SELECT t.id AS dimension_table_id,
+               t.table_name AS dimension_table_name,
+               t.cn_name AS table_cn_name,
+               t.remark AS table_remark,
+               p.id AS publish_id,
+               p.version_number AS publish_version_number,
+               p.datasource_id AS datasource_id,
+               p.datasource_name AS datasource_name,
+               p.target_database AS database_name,
+               p.target_table AS target_table,
+               p.create_time AS publish_time,
+               (SELECT COUNT(*) FROM t_yak_ops_dimension_table_fields f
+                 WHERE f.table_id = t.id AND f.project_code = t.project_code) AS field_count
+        FROM t_yak_ops_dimension_table t
+        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+            WHERE p2.table_id = t.id
+              AND p2.project_code = t.project_code
+              AND p2.status = 'SUCCESS'
+            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+        )
+        WHERE t.project_code = #{projectCode}
+          AND t.submit = TRUE
+        <if test="keywordLike != null and keywordLike != ''">
+            AND (LOWER(t.table_name) LIKE #{keywordLike}
+                 OR LOWER(COALESCE(t.cn_name, '')) LIKE #{keywordLike})
+        </if>
+        ORDER BY t.update_time DESC, t.id DESC
+    </select>
+
+    <select id="queryPublishedTable" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
+        SELECT t.id AS dimension_table_id,
+               t.table_name AS dimension_table_name,
+               t.cn_name AS table_cn_name,
+               t.remark AS table_remark,
+               p.id AS publish_id,
+               p.version_number AS publish_version_number,
+               p.datasource_id AS datasource_id,
+               p.datasource_name AS datasource_name,
+               p.target_database AS database_name,
+               p.target_table AS target_table,
+               p.create_time AS publish_time,
+               (SELECT COUNT(*) FROM t_yak_ops_dimension_table_fields f
+                 WHERE f.table_id = t.id AND f.project_code = t.project_code) AS field_count
+        FROM t_yak_ops_dimension_table t
+        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+            WHERE p2.table_id = t.id
+              AND p2.project_code = t.project_code
+              AND p2.status = 'SUCCESS'
+            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+        )
+        WHERE t.project_code = #{projectCode}
+          AND t.id = #{dimensionTableId}
+          AND t.submit = TRUE
+        LIMIT 1
+    </select>
+
+    <select id="queryFields" resultType="io.yak.ops.dao.entity.DimensionTableFieldPO">
+        SELECT * FROM t_yak_ops_dimension_table_fields
+        WHERE project_code = #{projectCode}
+          AND table_id = #{dimensionTableId}
+        ORDER BY ordinal ASC, id ASC
+    </select>
+
+    <select id="queryLatestPublishes" resultType="io.yak.ops.dao.model.QualityLatestPublishRow">
+        SELECT t.id AS dimension_table_id, p.id AS publish_id
+        FROM t_yak_ops_dimension_table t
+        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+            WHERE p2.table_id = t.id
+              AND p2.project_code = t.project_code
+              AND p2.status = 'SUCCESS'
+            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+        )
+        WHERE t.project_code = #{projectCode}
+          AND t.submit = TRUE
+          AND t.id IN
+          <foreach collection="dimensionTableIds" item="id" open="(" separator="," close=")">
+              #{id}
+          </foreach>
+    </select>
+</mapper>

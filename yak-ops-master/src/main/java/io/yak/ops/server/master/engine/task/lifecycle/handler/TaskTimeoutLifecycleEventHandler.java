@@ -12,6 +12,7 @@ import io.yak.ops.server.master.engine.task.lifecycle.event.TaskTimeoutLifecycle
 import io.yak.ops.server.master.engine.task.statemachine.ITaskStateAction;
 import io.yak.ops.server.master.engine.workflow.execution.IWorkflowExecution;
 import io.yak.ops.service.alert.WorkflowAlertManager;
+import io.yak.ops.service.dataquality.DataQualityExecutionReportService;
 
 import org.springframework.stereotype.Component;
 
@@ -22,9 +23,12 @@ import lombok.extern.slf4j.Slf4j;
 public class TaskTimeoutLifecycleEventHandler extends AbstractTaskLifecycleEventHandler<TaskTimeoutLifecycleEvent> {
 
     private final WorkflowAlertManager workflowAlertManager;
+    private final DataQualityExecutionReportService dataQualityExecutionReportService;
 
-    public TaskTimeoutLifecycleEventHandler(final WorkflowAlertManager workflowAlertManager) {
+    public TaskTimeoutLifecycleEventHandler(final WorkflowAlertManager workflowAlertManager,
+                                            final DataQualityExecutionReportService dataQualityExecutionReportService) {
         this.workflowAlertManager = workflowAlertManager;
+        this.dataQualityExecutionReportService = dataQualityExecutionReportService;
     }
 
     @Override
@@ -58,21 +62,31 @@ public class TaskTimeoutLifecycleEventHandler extends AbstractTaskLifecycleEvent
                 break;
             case FAILED:
                 log.info("The task {} TimeoutStrategy is FAILED, try to publish a kill event.", taskName);
+                reconcileDataQualityTimeout(taskExecution);
                 doTaskTimeoutKill(taskExecution);
                 break;
             case WARNFAILED:
                 log.info(
                         "The task {} TimeoutStrategy is WARNFAILED, try to publish a kill event and send a timeout alert.",
                         taskName);
+                reconcileDataQualityTimeout(taskExecution);
                 doTaskTimeoutKill(taskExecution);
                 if (shouldSendAlert) {
                     doTaskTimeoutAlert(taskExecution);
                 } else {
                     log.info("Skipped sending timeout alert for task {} because warningGroupId is null.", taskName);
                 }
+                break;
             default:
                 log.warn("The task {} TimeoutStrategy is invalided.", taskName);
                 break;
+        }
+    }
+
+    private void reconcileDataQualityTimeout(final ITaskExecution taskExecution) {
+        if ("DATA_QUALITY".equals(taskExecution.getTaskInstance().getTaskType())) {
+            dataQualityExecutionReportService.finalizeUnreported(
+                    taskExecution.getId(), "DATA_QUALITY task timed out before reporting final results");
         }
     }
 

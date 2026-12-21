@@ -44,6 +44,11 @@ const GrpcTaskEditor = lazy(async () => {
   return { default: module.GrpcTaskEditor };
 });
 
+const DataQualityTaskEditor = lazy(async () => {
+  const module = await import("./data-quality");
+  return { default: module.DataQualityTaskEditor };
+});
+
 type TaskEditorProps = {
   workflowCode: number;
   task: WorkflowTaskRecord;
@@ -85,7 +90,8 @@ export function TaskEditor(props: TaskEditorProps) {
 }
 
 function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorProps) {
-  const { activateTab, getWorkflowStore, setTabDirty, updateTaskTab } = useDataDevelopmentWorkbench();
+  const { activateTab, getWorkflowStore, setTabDirty, updateTaskTab } =
+    useDataDevelopmentWorkbench();
   const tabId = "task:" + workflowCode + ":" + task.code;
   const handleDirtyChange = useCallback(
     (dirty: boolean) => setTabDirty(tabId, dirty),
@@ -100,6 +106,7 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
   const isShellTask = taskType.toUpperCase() === "SHELL";
   const isPythonTask = taskType.toUpperCase() === "PYTHON";
   const isSqlTask = taskType.toUpperCase() === "SQL";
+  const isDataQualityTask = taskType.toUpperCase() === "DATA_QUALITY";
   const isProcedureTask = taskType.toUpperCase() === "PROCEDURE";
   const isConditionsTask = taskType.toUpperCase() === "CONDITIONS";
   const isSwitchTask = taskType.toUpperCase() === "SWITCH";
@@ -116,8 +123,7 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
     }
     const currentState = store.getState();
     const switchPreviewEdges =
-      taskType.toUpperCase() === "SWITCH" &&
-      currentState.previewNodeId === nodeId
+      taskType.toUpperCase() === "SWITCH" && currentState.previewNodeId === nodeId
         ? currentState.previewEdges
         : null;
     if (!currentState.updateTaskDefinition(nodeId, nextTask)) {
@@ -125,12 +131,14 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
       return false;
     }
     if (taskType.toUpperCase() === "SWITCH") {
-      const remappedEdges = switchPreviewEdges ?? remapSwitchCaseHandles(
-        nodeId,
-        task.taskParams,
-        nextTask.taskParams,
-        store.getState().edges,
-      );
+      const remappedEdges =
+        switchPreviewEdges ??
+        remapSwitchCaseHandles(
+          nodeId,
+          task.taskParams,
+          nextTask.taskParams,
+          store.getState().edges,
+        );
       store.setState({
         edges: remappedEdges,
         previewEdges: null,
@@ -335,6 +343,31 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
           onDirtyChange={handleDirtyChange}
           onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}
         />
+      ) : isDataQualityTask ? (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-label="正在加载数据质量编辑器"
+              className="flex min-h-0 flex-1 items-center justify-center"
+            >
+              <LoadingIndicator />
+              <span className="sr-only">正在加载数据质量编辑器</span>
+            </div>
+          }
+        >
+          <DataQualityTaskEditor
+            workflowCode={workflowCode}
+            task={task}
+            taskName={taskName}
+            isDraft={isDraft}
+            readOnly={readOnly}
+            canRun={readOnly && !isDraft}
+            onApplyTask={applyTask}
+            onDirtyChange={handleDirtyChange}
+            onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}
+          />
+        </Suspense>
       ) : isProcedureTask ? (
         <Suspense
           fallback={

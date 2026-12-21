@@ -1,0 +1,164 @@
+package io.yak.ops.dao.repository.impl.quality;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import io.yak.ops.common.context.ProjectCodeContext;
+import io.yak.ops.dao.BaseDaoTest;
+import io.yak.ops.dao.entity.DimensionTableFieldPO;
+import io.yak.ops.dao.model.PublishedQualityTableRow;
+import io.yak.ops.dao.repository.quality.QualityMetadataDao;
+
+import java.sql.Timestamp;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+
+class QualityMetadataDaoImplTest extends BaseDaoTest {
+
+    @Autowired
+    private QualityMetadataDao qualityMetadataDao;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void prepareTables() {
+        ProjectCodeContext.clear();
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table ("
+                + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, "
+                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), submit boolean, "
+                + "update_time timestamp)");
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_fields ("
+                + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32), "
+                + "ordinal integer, field_name varchar(50), cn_name varchar(255), data_type varchar(50), "
+                + "length integer, field_precision integer, field_scale integer, datetime_precision integer, "
+                + "default_value varchar(255), remark varchar(2048), primary_flag boolean, can_null boolean, "
+                + "source_tb varchar(100), source_field varchar(100), field_type varchar(50), unit_id varchar(32), "
+                + "field_std_id varchar(32), code_std_id varchar(32), indicator_id varchar(32), "
+                + "indicator_type varchar(32), indicator_version integer, create_by varchar(100), "
+                + "create_time timestamp, update_by varchar(100), update_time timestamp)");
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_publish ("
+                + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32) NOT NULL, "
+                + "version_id varchar(32), version_number integer, datasource_id integer NOT NULL, "
+                + "datasource_name varchar(255), target_database varchar(255) NOT NULL, "
+                + "target_table varchar(255) NOT NULL, status varchar(32) NOT NULL, create_time timestamp)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table_fields WHERE project_code IN (1001, 1002)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table_publish WHERE project_code IN (1001, 1002)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table WHERE project_code IN (1001, 1002)");
+        insertMetadata();
+    }
+
+    @AfterEach
+    void clearContext() {
+        ProjectCodeContext.clear();
+    }
+
+    @Test
+    void queriesLatestSuccessfulPublishedTableWithinActiveProject() {
+        ProjectCodeContext.setProjectCode(1001L);
+
+        IPage<PublishedQualityTableRow> page = qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null);
+
+        assertEquals(1, page.getTotal());
+        PublishedQualityTableRow row = page.getRecords().get(0);
+        assertEquals("table-1", row.getDimensionTableId());
+        assertEquals("dim_order", row.getDimensionTableName());
+        assertEquals("订单维度", row.getTableCnName());
+        assertEquals("publish-latest", row.getPublishId());
+        assertEquals(Integer.valueOf(100), row.getDatasourceId());
+        assertEquals("warehouse", row.getDatabaseName());
+        assertEquals("dim_order_physical", row.getTargetTable());
+        assertEquals(Integer.valueOf(2), row.getFieldCount());
+    }
+
+    @Test
+    void filtersKeywordAndFetchesDetailAndFieldsFromActiveProject() {
+        ProjectCodeContext.setProjectCode(1001L);
+
+        assertEquals(1, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%订单%").getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%missing%").getTotal());
+
+        PublishedQualityTableRow detail = qualityMetadataDao.queryPublishedTable(1001L, "table-1");
+        assertNotNull(detail);
+        assertEquals("publish-latest", detail.getPublishId());
+        assertNull(qualityMetadataDao.queryPublishedTable(1002L, "table-1"));
+
+        List<DimensionTableFieldPO> fields = qualityMetadataDao.queryFields(1001L, "table-1");
+        assertEquals(2, fields.size());
+        assertEquals("order_id", fields.get(0).getFieldName());
+        assertEquals(1001L, fields.get(1).getProjectCode().longValue());
+    }
+
+    @Test
+    void resolvesLatestPublishIdsInBatchWithoutCrossProjectLeak() {
+        ProjectCodeContext.setProjectCode(1001L);
+
+        Map<String, String> latest = qualityMetadataDao.queryLatestPublishIds(
+                1001L, Arrays.asList("table-1", "table-2"));
+
+        assertEquals(1, latest.size());
+        assertEquals("publish-latest", latest.get("table-1"));
+    }
+
+    private void insertMetadata() {
+        Timestamp oldTime = Timestamp.valueOf("2026-01-01 10:00:00");
+        Timestamp latestTime = Timestamp.valueOf("2026-01-02 10:00:00");
+        insertTable("table-1", 1001L, "dim_order", "订单维度", true);
+        insertTable("table-2", 1001L, "dim_hidden", "未提交", false);
+        insertTable("table-other", 1002L, "dim_order", "其他项目", true);
+
+        insertPublish("publish-old", 1001L, "table-1", 1, 100, "warehouse",
+                "dim_order_old", "SUCCESS", oldTime);
+        insertPublish("publish-latest", 1001L, "table-1", 2, 100, "warehouse",
+                "dim_order_physical", "SUCCESS", latestTime);
+        insertPublish("publish-failed", 1001L, "table-1", 3, 100, "warehouse",
+                "dim_order_failed", "FAILED", Timestamp.valueOf("2026-01-03 10:00:00"));
+        insertPublish("publish-hidden", 1001L, "table-2", 1, 100, "warehouse",
+                "dim_hidden", "SUCCESS", latestTime);
+        insertPublish("publish-other", 1002L, "table-other", 1, 200, "other_db",
+                "dim_order_other", "SUCCESS", Timestamp.valueOf("2026-01-04 10:00:00"));
+
+        insertField("field-1", 1001L, "table-1", 1, "order_id", "订单ID");
+        insertField("field-2", 1001L, "table-1", 2, "order_amount", "订单金额");
+        insertField("field-other", 1002L, "table-1", 1, "other_id", "其他字段");
+    }
+
+    private void insertTable(String id, long projectCode, String tableName, String cnName, boolean submit) {
+        jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table "
+                + "(id, project_code, table_name, cn_name, remark, submit, update_time) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, projectCode, tableName, cnName, "remark", submit, new Timestamp(System.currentTimeMillis()));
+    }
+
+    private void insertPublish(String id, long projectCode, String tableId, int version, int datasourceId,
+                               String database, String targetTable, String status, Timestamp createTime) {
+        jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table_publish "
+                + "(id, project_code, table_id, version_number, datasource_id, datasource_name, "
+                + "target_database, target_table, status, create_time) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, projectCode, tableId, version, datasourceId, "Doris", database,
+                targetTable, status, createTime);
+    }
+
+    private void insertField(String id, long projectCode, String tableId, int ordinal,
+                             String fieldName, String cnName) {
+        jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table_fields "
+                + "(id, project_code, table_id, ordinal, field_name, cn_name, data_type, "
+                + "primary_flag, can_null) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, projectCode, tableId, ordinal, fieldName, cnName, "VARCHAR", ordinal == 1, false);
+    }
+}

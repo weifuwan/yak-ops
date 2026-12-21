@@ -35,6 +35,14 @@ import { DataSyncTaskEditorPage } from "@/app/data-sync/editor/page";
 import { scopePaths } from "@/app/data-sync/routes";
 import { DataSyncTaskDetailPage } from "@/app/data-sync/detail";
 import { DataSyncInstanceRedirect } from "./data-sync-instance-redirect";
+import { DataQualityOverviewPage } from "@/app/data-quality/overview/page";
+import { DataQualityTablesPage } from "@/app/data-quality/tables/page";
+import { DataQualityMonitorListPage } from "@/app/data-quality/monitors/list/page";
+import { DataQualityMonitorEditorPage } from "@/app/data-quality/monitors/editor/page";
+import { DataQualityMonitorDetailPage } from "@/app/data-quality/monitors/detail/page";
+import { DataQualityExecutionListPage } from "@/app/data-quality/executions/list/page";
+import { DataQualityExecutionDetailPage } from "@/app/data-quality/executions/detail/page";
+import { DataQualityTemplatesPage } from "@/app/data-quality/templates/page";
 import { OperationsOverviewPage } from "@/app/operations/overview/page";
 import { SystemMonitorPage } from "@/app/operations/system-monitor/page";
 import { OperationsAlertsPage } from "@/app/operations/alerts/page";
@@ -58,6 +66,8 @@ import {
   DATA_INTEGRATION_PRODUCT_LABEL,
   DATA_MODELING_MODULE_NAVIGATION,
   DATA_MODELING_PRODUCT_LABEL,
+  DATA_QUALITY_NAVIGATION,
+  DATA_QUALITY_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   MANAGEMENT_PRODUCT_LABEL,
   OPERATIONS_NAVIGATION,
@@ -84,6 +94,7 @@ const AUTHENTICATED_PATHS = new Set([
   "/data-source",
   "/data-sync",
   "/data-sync/new",
+  "/data-quality",
   "/operations",
   "/operations/offline-tasks",
   "/operations/realtime-tasks",
@@ -99,6 +110,7 @@ const isAuthenticatedPath = (pathname: string) =>
   pathname.startsWith("/data-agent/") ||
   pathname.startsWith("/kimball/") ||
   pathname.startsWith("/data-sync/") ||
+  pathname.startsWith("/data-quality/") ||
   pathname.startsWith("/operations/") ||
   pathname.startsWith("/resources/");
 
@@ -186,6 +198,32 @@ export default function AppRouter() {
               <Route key={path} path={path} element={<DataSyncTaskEditorPage />} />
             ))}
             <Route path="/data-sync/:id/detail" element={<DataSyncTaskDetailPage />} />
+          </Route>
+
+          <Route
+            element={
+              <AppLayout
+                productLabel={DATA_QUALITY_PRODUCT_LABEL}
+                productPath="/data-quality"
+                navigation={DATA_QUALITY_NAVIGATION}
+              />
+            }
+          >
+            <Route path="/data-quality" element={<DataQualityOverviewPage />} />
+            <Route path="/data-quality/tables" element={<DataQualityTablesPage />} />
+            <Route path="/data-quality/monitors" element={<DataQualityMonitorListPage />} />
+            <Route path="/data-quality/monitors/new" element={<DataQualityMonitorEditorPage />} />
+            <Route
+              path="/data-quality/monitors/:id/edit"
+              element={<DataQualityMonitorEditorPage />}
+            />
+            <Route path="/data-quality/monitors/:id" element={<DataQualityMonitorDetailPage />} />
+            <Route path="/data-quality/executions" element={<DataQualityExecutionListPage />} />
+            <Route
+              path="/data-quality/executions/:executionNo"
+              element={<DataQualityExecutionDetailPage />}
+            />
+            <Route path="/data-quality/templates" element={<DataQualityTemplatesPage />} />
           </Route>
 
           <Route path="/data-development" element={<DataDevelopmentPage />} />

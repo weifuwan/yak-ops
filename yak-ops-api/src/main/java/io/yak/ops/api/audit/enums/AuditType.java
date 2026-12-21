@@ -25,6 +25,7 @@ import static io.yak.ops.common.enums.AuditModelType.ALARM_GROUP;
 import static io.yak.ops.common.enums.AuditModelType.ALARM_INSTANCE;
 import static io.yak.ops.common.enums.AuditModelType.CLUSTER;
 import static io.yak.ops.common.enums.AuditModelType.DATASOURCE;
+import static io.yak.ops.common.enums.AuditModelType.DATA_QUALITY;
 import static io.yak.ops.common.enums.AuditModelType.ENVIRONMENT;
 import static io.yak.ops.common.enums.AuditModelType.FILE;
 import static io.yak.ops.common.enums.AuditModelType.FOLDER;
@@ -57,6 +58,7 @@ import static io.yak.ops.common.enums.AuditOperationType.MODIFY;
 import static io.yak.ops.common.enums.AuditOperationType.OFFLINE;
 import static io.yak.ops.common.enums.AuditOperationType.ONLINE;
 import static io.yak.ops.common.enums.AuditOperationType.RELEASE;
+import static io.yak.ops.common.enums.AuditOperationType.RUN;
 import static io.yak.ops.common.enums.AuditOperationType.START;
 import static io.yak.ops.common.enums.AuditOperationType.SWITCH_VERSION;
 import static io.yak.ops.common.enums.AuditOperationType.UPDATE;
@@ -66,6 +68,9 @@ import io.yak.ops.api.audit.operator.AuditOperator;
 import io.yak.ops.api.audit.operator.impl.AlertGroupAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.AlertInstanceAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.ClusterAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityMonitorAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityRuleTemplateAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityTemplateFolderAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.DatasourceAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.EnvironmentAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.ProjectAuditOperatorImpl;
@@ -144,6 +149,31 @@ public enum AuditType {
     DATA_SYNC_BATCH_DELETE(TASK, BATCH_DELETE, TaskAuditOperatorImpl.class, new String[]{TASK_CODES}, new String[]{}),
     DATA_SYNC_PUBLISH(TASK, ONLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
     DATA_SYNC_UNPUBLISH(TASK, OFFLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
+
+    DATA_QUALITY_MONITOR_CREATE(DATA_QUALITY, CREATE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_MONITOR_UPDATE(DATA_QUALITY, UPDATE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_ENABLE(DATA_QUALITY, ONLINE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_DISABLE(DATA_QUALITY, OFFLINE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_RUN(DATA_QUALITY, RUN, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_DELETE(DATA_QUALITY, DELETE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_TEMPLATE_CREATE(DATA_QUALITY, CREATE, DataQualityRuleTemplateAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_TEMPLATE_UPDATE(DATA_QUALITY, UPDATE, DataQualityRuleTemplateAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_TEMPLATE_DELETE(DATA_QUALITY, DELETE, DataQualityRuleTemplateAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_TEMPLATE_FOLDER_CREATE(DATA_QUALITY, CREATE, DataQualityTemplateFolderAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_TEMPLATE_FOLDER_UPDATE(DATA_QUALITY, UPDATE, DataQualityTemplateFolderAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_TEMPLATE_FOLDER_DELETE(DATA_QUALITY, DELETE, DataQualityTemplateFolderAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
 
     SCHEDULE_CREATE(SCHEDULE, CREATE, ScheduleAuditOperatorImpl.class,
             new String[]{AuditLogConstants.WORKFLOW_DEFINITION_CODE},

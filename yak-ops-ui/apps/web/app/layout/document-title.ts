@@ -49,13 +49,19 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-sync\/[^/]+\/edit$/.test(path)) return "编辑数据同步任务";
   if (/^\/data-sync\/[^/]+\/detail$/.test(path)) return "数据同步任务详情";
 
+  if (path === "/data-quality/templates") return "规则模板";
+  if (path === "/data-quality/monitors/new") return "新建质量监控";
+  if (/^\/data-quality\/monitors\/[^/]+\/edit$/.test(path)) return "编辑质量监控";
+  if (/^\/data-quality\/monitors\/[^/]+$/.test(path)) return "质量监控详情";
+  if (/^\/data-quality\/executions\/[^/]+$/.test(path)) return "质量执行详情";
+
   if (path === "/operations") return "运维概览";
   if (path === "/operations/offline-tasks") return "离线任务";
   if (path === "/operations/realtime-tasks") return "实时任务";
-  if (/^\/operations\/offline-tasks\/instances\//.test(path)) {
+  if (path.startsWith("/operations/offline-tasks/instances/")) {
     return "离线实例详情";
   }
-  if (/^\/operations\/realtime-tasks\/instances\//.test(path)) {
+  if (path.startsWith("/operations/realtime-tasks/instances/")) {
     return "实时实例详情";
   }
   if (path === "/management") return "用户管理";

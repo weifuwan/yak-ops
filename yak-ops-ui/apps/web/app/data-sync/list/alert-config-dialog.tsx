@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import type { DataSyncTaskRecord } from "@/service/data-sync";
 import type { WorkflowAlertOptions } from "@/service/workflow/execution";
-import { WorkflowAlertSettings } from "@/app/workflow/alert-settings";
+import { WorkflowAlertSettings } from "@/app/components/alert-settings";
 
 export function DataSyncAlertConfigDialog({
   task,

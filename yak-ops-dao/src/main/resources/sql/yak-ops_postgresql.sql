@@ -1515,3 +1515,180 @@ CREATE TABLE t_yak_ops_data_sync_offset_point (
 );
 CREATE INDEX idx_data_sync_offset_execution_collected
     ON t_yak_ops_data_sync_offset_point(execution_id, collected_at);
+
+-- Data quality management
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_rule_template (
+    id BIGSERIAL PRIMARY KEY,
+    project_code BIGINT NOT NULL,
+    template_code VARCHAR(64) NOT NULL,
+    template_name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    rule_type VARCHAR(40) NOT NULL,
+    rule_scope VARCHAR(20) NOT NULL,
+    quality_dimension VARCHAR(40) NOT NULL,
+    parameter_schema_json TEXT NOT NULL,
+    builtin BOOLEAN NOT NULL DEFAULT FALSE,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    folder_id BIGINT,
+    template_sql TEXT,
+    set_flag VARCHAR(1000),
+    check_type VARCHAR(32),
+    check_method VARCHAR(64),
+    created_by VARCHAR(128),
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_quality_template_project_code UNIQUE (project_code, template_code)
+);
+CREATE INDEX IF NOT EXISTS idx_quality_template_project_folder
+    ON t_yak_ops_quality_rule_template(project_code, folder_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_template_folder (
+    id BIGSERIAL PRIMARY KEY,
+    project_code BIGINT NOT NULL,
+    parent_id BIGINT NOT NULL DEFAULT 0,
+    folder_name VARCHAR(100) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_by VARCHAR(128),
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_quality_folder_parent_name UNIQUE (project_code, parent_id, folder_name)
+);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_monitor (
+    id BIGSERIAL PRIMARY KEY,
+    project_code BIGINT NOT NULL,
+    monitor_name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    dimension_table_id VARCHAR(32) NOT NULL,
+    publish_id VARCHAR(32) NOT NULL,
+    datasource_id INT NOT NULL,
+    datasource_name VARCHAR(128),
+    database_name VARCHAR(128),
+    table_name VARCHAR(256) NOT NULL,
+    table_cn_name VARCHAR(255),
+    where_clause TEXT,
+    owner VARCHAR(100) NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    task_code BIGINT NOT NULL,
+    workflow_definition_code BIGINT NOT NULL,
+    revision INT NOT NULL DEFAULT 1,
+    last_result VARCHAR(20) NOT NULL DEFAULT 'NOT_RUN',
+    last_execution_no VARCHAR(64),
+    last_run_time TIMESTAMP(3),
+    created_by VARCHAR(128),
+    updated_by VARCHAR(128),
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_quality_monitor_project_name UNIQUE (project_code, monitor_name),
+    CONSTRAINT uk_quality_monitor_project_task UNIQUE (project_code, task_code)
+);
+CREATE INDEX IF NOT EXISTS idx_quality_monitor_project_table
+    ON t_yak_ops_quality_monitor(project_code, dimension_table_id);
+CREATE INDEX IF NOT EXISTS idx_quality_monitor_project_state
+    ON t_yak_ops_quality_monitor(project_code, enabled, last_result);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_monitor_rule (
+    id BIGSERIAL PRIMARY KEY,
+    monitor_id BIGINT NOT NULL,
+    template_id BIGINT,
+    template_code VARCHAR(64) NOT NULL,
+    rule_name VARCHAR(100) NOT NULL,
+    rule_type VARCHAR(40) NOT NULL,
+    rule_scope VARCHAR(20) NOT NULL,
+    quality_dimension VARCHAR(40) NOT NULL,
+    column_name VARCHAR(256),
+    comparison_operator VARCHAR(20) NOT NULL,
+    threshold_value DECIMAL(30,10),
+    threshold_end DECIMAL(30,10),
+    enum_values_json TEXT,
+    custom_sql TEXT,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INT NOT NULL DEFAULT 0,
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_quality_monitor_rule_order
+    ON t_yak_ops_quality_monitor_rule(monitor_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_quality_monitor_rule_enabled
+    ON t_yak_ops_quality_monitor_rule(monitor_id, enabled);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_monitor_setting (
+    monitor_id BIGINT PRIMARY KEY,
+    run_mode VARCHAR(20) NOT NULL DEFAULT 'MANUAL',
+    cron_expression VARCHAR(128),
+    schedule_start_time TIMESTAMP(3),
+    schedule_end_time TIMESTAMP(3),
+    schedule_timezone VARCHAR(64),
+    rule_failure_action VARCHAR(20) NOT NULL DEFAULT 'CONTINUE',
+    warning_type int NOT NULL DEFAULT 0,
+    warning_group_id INT,
+    worker_group VARCHAR(255) NOT NULL DEFAULT 'default',
+    tenant_code VARCHAR(255) NOT NULL DEFAULT 'default',
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_execution (
+    id BIGSERIAL PRIMARY KEY,
+    project_code BIGINT NOT NULL,
+    execution_no VARCHAR(64) NOT NULL,
+    monitor_id BIGINT NOT NULL,
+    monitor_name VARCHAR(100) NOT NULL,
+    dimension_table_id VARCHAR(32),
+    publish_id VARCHAR(32),
+    datasource_id INT NOT NULL,
+    datasource_name VARCHAR(128),
+    database_name VARCHAR(128),
+    table_name VARCHAR(256) NOT NULL,
+    trigger_type VARCHAR(20) NOT NULL,
+    task_instance_id INT,
+    workflow_instance_id INT,
+    execution_status VARCHAR(20) NOT NULL DEFAULT 'WAITING',
+    check_result VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+    total_rules INT NOT NULL DEFAULT 0,
+    passed_rules INT NOT NULL DEFAULT 0,
+    failed_rules INT NOT NULL DEFAULT 0,
+    error_rules INT NOT NULL DEFAULT 0,
+    not_run_rules INT NOT NULL DEFAULT 0,
+    operator_name VARCHAR(128) NOT NULL,
+    queued_at TIMESTAMP(3) NOT NULL,
+    started_at TIMESTAMP(3),
+    finished_at TIMESTAMP(3),
+    duration_ms BIGINT,
+    error_message VARCHAR(1000),
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_quality_execution_project_no UNIQUE (project_code, execution_no)
+);
+CREATE INDEX IF NOT EXISTS idx_quality_execution_monitor_time
+    ON t_yak_ops_quality_execution(project_code, monitor_id, queued_at);
+CREATE INDEX IF NOT EXISTS idx_quality_execution_status_time
+    ON t_yak_ops_quality_execution(project_code, execution_status, queued_at);
+CREATE INDEX IF NOT EXISTS idx_quality_execution_result_time
+    ON t_yak_ops_quality_execution(project_code, check_result, queued_at);
+CREATE INDEX IF NOT EXISTS idx_quality_execution_task_instance
+    ON t_yak_ops_quality_execution(project_code, task_instance_id);
+CREATE INDEX IF NOT EXISTS idx_quality_execution_workflow_instance
+    ON t_yak_ops_quality_execution(project_code, workflow_instance_id);
+
+CREATE TABLE IF NOT EXISTS t_yak_ops_quality_rule_execution (
+    id BIGSERIAL PRIMARY KEY,
+    execution_id BIGINT NOT NULL,
+    rule_id BIGINT,
+    rule_name VARCHAR(100) NOT NULL,
+    template_code VARCHAR(64),
+    rule_type VARCHAR(40),
+    column_name VARCHAR(256),
+    check_result VARCHAR(20) NOT NULL,
+    metric_value VARCHAR(256),
+    expected_value VARCHAR(500),
+    executed_sql TEXT,
+    error_message VARCHAR(1000),
+    duration_ms BIGINT,
+    create_time TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_quality_rule_execution_order
+    ON t_yak_ops_quality_rule_execution(execution_id, id);
+CREATE INDEX IF NOT EXISTS idx_quality_rule_execution_rule
+    ON t_yak_ops_quality_rule_execution(rule_id, create_time);

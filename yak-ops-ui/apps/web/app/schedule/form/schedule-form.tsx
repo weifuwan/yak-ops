@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@yak-ops/yak-ui";
 import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
-import { WorkflowAlertSettings } from "@/app/workflow/alert-settings";
+import { WorkflowAlertSettings } from "@/app/components/alert-settings";
 import type { WorkflowAlertOptions } from "@/service/workflow/execution";
 
 const FIELD_CLASS = "grid grid-cols-[104px_minmax(0,1fr)] items-center !gap-3";
