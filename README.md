@@ -161,8 +161,6 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 <img width="1920" height="945" alt="java节点" src="https://github.com/user-attachments/assets/7b9a9f18-857e-48bd-875b-cc4994d2480f" />
 
 
-
-
 ---
-<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/7b610eb5-5e1b-4942-a8e2-54490b5d650e" />
+<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/33e6463a-c622-494b-a1b3-99dc138909b5" />
 
