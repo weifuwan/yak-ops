@@ -489,8 +489,8 @@ public class DataSourceServiceImpl extends BaseServiceImpl implements DataSource
                                                       String database, String keyword, Integer pageNo,
                                                       Integer pageSize) {
         DataSource dataSource = checkProjectDataSource(loginUser, projectCode, datasourceId, false);
-        DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(dataSource.getType());
-        DataSourceCatalog catalog = processor == null ? null : processor.getCatalog();
+        DataSourceCatalogContext context = new DataSourceCatalogContext(dataSource);
+        DataSourceCatalog catalog = context.catalog;
         if (catalog == null || !catalog.supportsTablePaging()) {
             List<ParamsOptions> all = getTables(loginUser, datasourceId, database);
             List<DataSourceCatalogTable> filtered =
@@ -512,8 +512,7 @@ public class DataSourceServiceImpl extends BaseServiceImpl implements DataSource
             return page;
         }
 
-        ConnectionParam connectionParam = processor.createConnectionParams(dataSource.getConnectionParams());
-        try (Connection connection = processor.getConnection(connectionParam)) {
+        try (Connection connection = context.openConnection()) {
             int total = catalog.countTables(connection, database, keyword);
             int offset = (pageNo - 1) * pageSize;
             List<DataSourceCatalogTable> tables =
@@ -535,14 +534,13 @@ public class DataSourceServiceImpl extends BaseServiceImpl implements DataSource
         if (CollectionUtils.isEmpty(tableNames)) {
             return Collections.emptyList();
         }
-        DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(dataSource.getType());
-        DataSourceCatalog catalog = processor == null ? null : processor.getCatalog();
+        DataSourceCatalogContext context = new DataSourceCatalogContext(dataSource);
+        DataSourceCatalog catalog = context.catalog;
         if (catalog == null) {
             return Collections.emptyList();
         }
 
-        ConnectionParam connectionParam = processor.createConnectionParams(dataSource.getConnectionParams());
-        try (Connection connection = processor.getConnection(connectionParam)) {
+        try (Connection connection = context.openConnection()) {
             return catalog.getTables(connection, database, tableNames);
         } catch (UnsupportedOperationException e) {
             return Collections.emptyList();
@@ -622,12 +620,10 @@ public class DataSourceServiceImpl extends BaseServiceImpl implements DataSource
     public List<DataSourceCatalogColumn> getTableColumns(User loginUser, long projectCode, Integer datasourceId,
                                                          String database, String table) {
         DataSource dataSource = checkProjectDataSource(loginUser, projectCode, datasourceId, false);
-        DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(dataSource.getType());
-        DataSourceCatalog catalog = processor == null ? null : processor.getCatalog();
+        DataSourceCatalogContext context = new DataSourceCatalogContext(dataSource);
+        DataSourceCatalog catalog = context.catalog;
         if (catalog != null) {
-            ConnectionParam connectionParam =
-                    processor.createConnectionParams(dataSource.getConnectionParams());
-            try (Connection connection = processor.getConnection(connectionParam)) {
+            try (Connection connection = context.openConnection()) {
                 return catalog.listColumns(connection, database, table);
             } catch (UnsupportedOperationException ignored) {
                 // Fall back to legacy column names for datasource plugins without rich metadata.

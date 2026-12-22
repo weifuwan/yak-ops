@@ -121,4 +121,9 @@ public interface DataSourceProcessor {
     default DataSourceCatalog getCatalog() {
         return null;
     }
+
+    /** Resolve metadata support for a concrete datasource, including its compatibility mode. */
+    default DataSourceCatalog getCatalog(ConnectionParam connectionParam) {
+        return getCatalog();
+    }
 }

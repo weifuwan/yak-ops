@@ -2,12 +2,14 @@ package io.yak.ops.plugin.datasource.oceanbase.param;
 
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.plugin.datasource.api.catalog.DataSourceCatalog;
 import io.yak.ops.plugin.datasource.api.constants.DataSourceConstants;
 import io.yak.ops.plugin.datasource.api.datasource.AbstractDataSourceProcessor;
 import io.yak.ops.plugin.datasource.api.datasource.BaseDataSourceParamDTO;
 import io.yak.ops.plugin.datasource.api.datasource.DataSourceProcessor;
 import io.yak.ops.plugin.datasource.api.datasource.JdbcDriverConnectionProvider;
 import io.yak.ops.plugin.datasource.api.utils.PasswordUtils;
+import io.yak.ops.plugin.datasource.oceanbase.catalog.OceanBaseDataSourceCatalog;
 import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 
@@ -51,6 +53,7 @@ public class OceanBaseDataSourceProcessor extends AbstractDataSourceProcessor {
         OceanBaseDataSourceParamDTO dataSourceParamDTO = new OceanBaseDataSourceParamDTO();
         dataSourceParamDTO.setUserName(connectionParams.getUser());
         dataSourceParamDTO.setDatabase(connectionParams.getDatabase());
+        dataSourceParamDTO.setCompatibleMode(connectionParams.getCompatibleMode());
         dataSourceParamDTO.setOther(connectionParams.getOther());
 
         String address = connectionParams.getAddress();
@@ -165,6 +168,19 @@ public class OceanBaseDataSourceProcessor extends AbstractDataSourceProcessor {
                 .password(PasswordUtils.decodePassword(password))
                 .build()
                 .getConnection();
+    }
+
+    @Override
+    public DataSourceCatalog getCatalog(ConnectionParam connectionParam) {
+        if (!(connectionParam instanceof OceanBaseConnectionParam)) {
+            return null;
+        }
+        OceanBaseConnectionParam params = (OceanBaseConnectionParam) connectionParam;
+        String mode = params.getCompatibleMode();
+        if (mode == null || !"mysql".equalsIgnoreCase(mode.trim())) {
+            return null;
+        }
+        return new OceanBaseDataSourceCatalog(params.getDatabase());
     }
 
     @Override
