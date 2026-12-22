@@ -145,6 +145,8 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 - [GitHub Repository](https://github.com/weifuwan/yak-ops)
 - [GitHub Issues](https://github.com/weifuwan/yak-ops/issues)
 
+<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/33e6463a-c622-494b-a1b3-99dc138909b5" />
+
 <img width="1920" height="945" alt="数据同步-多表同步" src="https://github.com/user-attachments/assets/6738e184-0c47-4f59-b1c4-e5b3fffcc048" />
 <img width="1920" height="945" alt="数据同步-高级属性" src="https://github.com/user-attachments/assets/1e596ccc-2720-4c02-872e-055899f6e396" />
 <img width="1920" height="945" alt="数据源选择" src="https://github.com/user-attachments/assets/5df5e2d7-653c-42b0-8a27-85fb58860cbb" />
@@ -162,5 +164,4 @@ Yak Ops is an independent project and is not an official Apache Software Foundat
 
 
 ---
-<img width="200" height="320" alt="4a9239454a647110489a2e578816796e" src="https://github.com/user-attachments/assets/33e6463a-c622-494b-a1b3-99dc138909b5" />
 
