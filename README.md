@@ -32,8 +32,8 @@
 </p>
 
 ---
-- 官网地址：http://yak-ops.com/
-- 线上demo: http://demo.yak-ops.com/
+- 官网地址：https://yak-ops.com/
+- 线上demo: https://demo.yak-ops.com/
 - 账号密码: admin/yak-ops123
 
 Yak Ops is an open-source DataOps platform designed to simplify the entire data engineering lifecycle.
