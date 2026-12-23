@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.yak.ops.common.context.ProjectCodeContext;
 import io.yak.ops.dao.BaseDaoTest;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
@@ -13,9 +12,7 @@ import io.yak.ops.dao.repository.quality.QualityMetadataDao;
 import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +31,10 @@ class QualityMetadataDaoImplTest extends BaseDaoTest {
 
     @BeforeEach
     void prepareTables() {
-        ProjectCodeContext.clear();
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, "
-                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), submit boolean, "
-                + "update_time timestamp)");
+                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), director varchar(32), "
+                + "submit boolean, create_time timestamp, update_time timestamp)");
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_fields ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32), "
                 + "ordinal integer, field_name varchar(50), cn_name varchar(255), data_type varchar(50), "
@@ -51,51 +47,80 @@ class QualityMetadataDaoImplTest extends BaseDaoTest {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_publish ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32) NOT NULL, "
                 + "version_id varchar(32), version_number integer, datasource_id integer NOT NULL, "
-                + "datasource_name varchar(255), target_database varchar(255) NOT NULL, "
-                + "target_table varchar(255) NOT NULL, status varchar(32) NOT NULL, create_time timestamp)");
+                + "datasource_name varchar(255), table_model varchar(32), publish_mode varchar(32), "
+                + "publish_remark text, key_fields text, target_database varchar(255) NOT NULL, "
+                + "target_table varchar(255) NOT NULL, ddl_content text, ddl_hash varchar(64), "
+                + "physical_config text, physical_schema text, status varchar(32) NOT NULL, "
+                + "error_message text, execution_duration_ms bigint, started_at timestamp, finished_at timestamp, "
+                + "create_by varchar(100), create_time timestamp, update_by varchar(100), update_time timestamp)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_quality_monitor_rule WHERE project_code IN (1001, 1002)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_quality_monitor WHERE project_code IN (1001, 1002)");
+        jdbcTemplate.update("DELETE FROM t_yak_ops_quality_rule WHERE project_code IN (1001, 1002)");
         jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table_fields WHERE project_code IN (1001, 1002)");
         jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table_publish WHERE project_code IN (1001, 1002)");
         jdbcTemplate.update("DELETE FROM t_yak_ops_dimension_table WHERE project_code IN (1001, 1002)");
         insertMetadata();
     }
 
-    @AfterEach
-    void clearContext() {
-        ProjectCodeContext.clear();
-    }
-
     @Test
-    void queriesLatestSuccessfulPublishedTableWithinActiveProject() {
-        ProjectCodeContext.setProjectCode(1001L);
-
+    void queriesLatestSuccessfulPublishedTableWithCoverageCounts() {
         IPage<PublishedQualityTableRow> page = qualityMetadataDao.queryPublishedTables(
-                new Page<PublishedQualityTableRow>(1, 20), 1001L, null);
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                null, null, null, null);
 
         assertEquals(1, page.getTotal());
         PublishedQualityTableRow row = page.getRecords().get(0);
         assertEquals("table-1", row.getDimensionTableId());
         assertEquals("dim_order", row.getDimensionTableName());
         assertEquals("订单维度", row.getTableCnName());
+        assertEquals("owner-1001", row.getTableOwner());
         assertEquals("publish-latest", row.getPublishId());
         assertEquals(Integer.valueOf(100), row.getDatasourceId());
         assertEquals("warehouse", row.getDatabaseName());
         assertEquals("dim_order_physical", row.getTargetTable());
         assertEquals(Integer.valueOf(2), row.getFieldCount());
+        assertEquals(Integer.valueOf(1), row.getRuleCount());
+        assertEquals(Integer.valueOf(1), row.getEnabledRuleCount());
+        assertEquals(Integer.valueOf(1), row.getLinkedRuleCount());
+        assertEquals(Integer.valueOf(1), row.getMonitorCount());
     }
 
     @Test
-    void filtersKeywordAndFetchesDetailAndFieldsFromActiveProject() {
-        ProjectCodeContext.setProjectCode(1001L);
-
+    void filtersByKeywordDatasourceAndActiveProject() {
         assertEquals(1, qualityMetadataDao.queryPublishedTables(
-                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%订单%").getTotal());
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%订单%", 100,
+                null, null, null, null).getTotal());
         assertEquals(0, qualityMetadataDao.queryPublishedTables(
-                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%missing%").getTotal());
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, 999,
+                null, null, null, null).getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, "%missing%", null,
+                null, null, null, null).getTotal());
+        assertEquals(1, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                "owner-1001", null, null, null).getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                "other-owner", null, null, null).getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                null, true, null, null).getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                null, null, true, null).getTotal());
+        assertEquals(0, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                null, null, null, true).getTotal());
 
         PublishedQualityTableRow detail = qualityMetadataDao.queryPublishedTable(1001L, "table-1");
         assertNotNull(detail);
         assertEquals("publish-latest", detail.getPublishId());
         assertNull(qualityMetadataDao.queryPublishedTable(1002L, "table-1"));
+
+        List<PublishedQualityTableRow> batch = qualityMetadataDao.queryPublishedTablesByIds(
+                1001L, Arrays.asList("table-1", "table-2"));
+        assertEquals(1, batch.size());
+        assertEquals("table-1", batch.get(0).getDimensionTableId());
 
         List<DimensionTableFieldPO> fields = qualityMetadataDao.queryFields(1001L, "table-1");
         assertEquals(2, fields.size());
@@ -104,25 +129,21 @@ class QualityMetadataDaoImplTest extends BaseDaoTest {
     }
 
     @Test
-    void resolvesLatestPublishIdsInBatchWithoutCrossProjectLeak() {
-        ProjectCodeContext.setProjectCode(1001L);
-
-        Map<String, String> latest = qualityMetadataDao.queryLatestPublishIds(
-                1001L, Arrays.asList("table-1", "table-2"));
-
-        assertEquals(1, latest.size());
-        assertEquals("publish-latest", latest.get("table-1"));
+    void filtersTablesWhoseEnabledRulesHaveNoMonitor() {
+        jdbcTemplate.update("DELETE FROM t_yak_ops_quality_monitor_rule WHERE project_code = 1001");
+        assertEquals(1, qualityMetadataDao.queryPublishedTables(
+                new Page<PublishedQualityTableRow>(1, 20), 1001L, null, null,
+                null, null, null, true).getTotal());
     }
 
     private void insertMetadata() {
-        Timestamp oldTime = Timestamp.valueOf("2026-01-01 10:00:00");
         Timestamp latestTime = Timestamp.valueOf("2026-01-02 10:00:00");
         insertTable("table-1", 1001L, "dim_order", "订单维度", true);
         insertTable("table-2", 1001L, "dim_hidden", "未提交", false);
         insertTable("table-other", 1002L, "dim_order", "其他项目", true);
 
         insertPublish("publish-old", 1001L, "table-1", 1, 100, "warehouse",
-                "dim_order_old", "SUCCESS", oldTime);
+                "dim_order_old", "SUCCESS", Timestamp.valueOf("2026-01-01 10:00:00"));
         insertPublish("publish-latest", 1001L, "table-1", 2, 100, "warehouse",
                 "dim_order_physical", "SUCCESS", latestTime);
         insertPublish("publish-failed", 1001L, "table-1", 3, 100, "warehouse",
@@ -134,14 +155,34 @@ class QualityMetadataDaoImplTest extends BaseDaoTest {
 
         insertField("field-1", 1001L, "table-1", 1, "order_id", "订单ID");
         insertField("field-2", 1001L, "table-1", 2, "order_amount", "订单金额");
-        insertField("field-other", 1002L, "table-1", 1, "other_id", "其他字段");
+
+        jdbcTemplate.update("INSERT INTO t_yak_ops_quality_rule "
+                + "(project_code, dimension_table_id, rule_name, template_code, template_name, rule_scope, "
+                + "quality_dimension, severity, thresholds_json, threshold_summary, enabled) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                1001L, "table-1", "行数规则", "TABLE_ROW_COUNT_FIXED", "表行数-固定值", "TABLE",
+                "TIMELINESS", "WEAK", "[]", "表行数-固定值 >0", true);
+        Long ruleId = jdbcTemplate.queryForObject(
+                "SELECT id FROM t_yak_ops_quality_rule WHERE project_code = 1001 AND rule_name = '行数规则'",
+                Long.class);
+        jdbcTemplate.update("INSERT INTO t_yak_ops_quality_monitor "
+                + "(project_code, monitor_name, dimension_table_id, owner_name, "
+                + "block_policy_json, alert_policy_json, task_code, workflow_definition_code) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                1001L, "监控", "table-1", "owner-1", "[]", "[]", 20001L, 30001L);
+        Long monitorId = jdbcTemplate.queryForObject(
+                "SELECT id FROM t_yak_ops_quality_monitor WHERE project_code = 1001 AND monitor_name = '监控'",
+                Long.class);
+        jdbcTemplate.update("INSERT INTO t_yak_ops_quality_monitor_rule (project_code, monitor_id, rule_id) "
+                + "VALUES (?, ?, ?)", 1001L, monitorId, ruleId);
     }
 
     private void insertTable(String id, long projectCode, String tableName, String cnName, boolean submit) {
         jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table "
-                + "(id, project_code, table_name, cn_name, remark, submit, update_time) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, projectCode, tableName, cnName, "remark", submit, new Timestamp(System.currentTimeMillis()));
+                + "(id, project_code, table_name, cn_name, remark, director, submit, create_time, update_time) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, projectCode, tableName, cnName, "remark", "owner-" + projectCode, submit,
+                new Timestamp(System.currentTimeMillis()), new Timestamp(System.currentTimeMillis()));
     }
 
     private void insertPublish(String id, long projectCode, String tableId, int version, int datasourceId,

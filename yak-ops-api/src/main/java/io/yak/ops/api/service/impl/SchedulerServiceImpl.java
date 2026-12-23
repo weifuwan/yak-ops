@@ -490,7 +490,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         }
         QualityMonitorPO monitor = qualityMonitorDao.queryByWorkflowDefinitionCode(
                 projectCode, schedule.getWorkflowDefinitionCode());
-        if (monitor != null && Boolean.TRUE.equals(monitor.getEnabled())) {
+        if (monitor != null) {
             throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dataQualityMonitor");
         }
     }

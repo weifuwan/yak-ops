@@ -73,6 +73,7 @@ import io.yak.ops.dao.repository.UserDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionLogDao;
 import io.yak.ops.dao.repository.WorkflowTaskRelationDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.plugin.task.api.model.ConditionDependentItem;
 import io.yak.ops.plugin.task.api.model.ConditionDependentTaskModel;
 import io.yak.ops.plugin.task.api.model.DependentItem;
@@ -198,6 +199,9 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
 
     @Autowired
     private TaskSubWorkflowPermissionChecker taskSubWorkflowPermissionChecker;
+
+    @Autowired
+    private QualityMonitorDao qualityMonitorDao;
 
     /**
      * create workflow definition
@@ -941,8 +945,12 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
         Project project = projectDao.queryByCode(workflowDefinition.getProjectCode());
         projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
 
-        // Determine if the login user is the owner of the workflow definition
-        if (loginUser.getId() != workflowDefinition.getUserId() && loginUser.getUserType() != UserType.ADMIN_USER) {
+        // Determine if the login user is the owner of the workflow definition. Hidden quality monitor
+        // workflows are managed through project-scoped monitor permissions instead of their creator.
+        boolean qualityMonitorWorkflow = qualityMonitorDao.queryByWorkflowDefinitionCode(
+                workflowDefinition.getProjectCode(), workflowDefinition.getCode()) != null;
+        if (!qualityMonitorWorkflow && loginUser.getId() != workflowDefinition.getUserId()
+                && loginUser.getUserType() != UserType.ADMIN_USER) {
             throw new ServiceException(Status.USER_NO_OPERATION_PERM);
         }
 

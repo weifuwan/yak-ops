@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.yak.ops.dao.mapper.QualityMonitorMapper">
+
+    <select id="queryMonitorPage" resultType="io.yak.ops.dao.entity.QualityMonitorPO">
+        SELECT m.*
+        FROM t_yak_ops_quality_monitor m
+        WHERE m.project_code = #{projectCode}
+        <if test="keywordLike != null and keywordLike != ''">
+            AND (LOWER(m.monitor_name) LIKE #{keywordLike}
+                 OR LOWER(COALESCE(m.description, '')) LIKE #{keywordLike})
+        </if>
+        <if test="tableKeywordLike != null and tableKeywordLike != ''">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_dimension_table t
+                WHERE t.id = m.dimension_table_id AND t.project_code = m.project_code
+                  AND (LOWER(COALESCE(t.table_name, '')) LIKE #{tableKeywordLike}
+                       OR LOWER(COALESCE(t.cn_name, '')) LIKE #{tableKeywordLike})
+            )
+        </if>
+        <if test="datasourceId != null">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_dimension_table_publish p
+                WHERE p.table_id = m.dimension_table_id
+                  AND p.project_code = m.project_code
+                  AND p.status = 'SUCCESS'
+                  AND p.id = (
+                      SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+                      WHERE p2.table_id = m.dimension_table_id
+                        AND p2.project_code = m.project_code
+                        AND p2.status = 'SUCCESS'
+                      ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+                  )
+                  AND p.datasource_id = #{datasourceId}
+            )
+        </if>
+        <if test="ownerName != null and ownerName != ''">
+            AND m.owner_name = #{ownerName}
+        </if>
+        <if test="dimensionTableId != null and dimensionTableId != ''">
+            AND m.dimension_table_id = #{dimensionTableId}
+        </if>
+        <if test="tagId != null">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_monitor_tag mt
+                JOIN t_yak_ops_quality_tag t
+                  ON t.id = mt.tag_id AND t.project_code = mt.project_code
+                WHERE mt.project_code = m.project_code
+                  AND mt.monitor_id = m.id
+                  AND t.id = #{tagId}
+            )
+        </if>
+        ORDER BY m.update_time DESC, m.id DESC
+    </select>
+</mapper>

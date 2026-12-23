@@ -106,12 +106,12 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
   const isShellTask = taskType.toUpperCase() === "SHELL";
   const isPythonTask = taskType.toUpperCase() === "PYTHON";
   const isSqlTask = taskType.toUpperCase() === "SQL";
-  const isDataQualityTask = taskType.toUpperCase() === "DATA_QUALITY";
   const isProcedureTask = taskType.toUpperCase() === "PROCEDURE";
   const isConditionsTask = taskType.toUpperCase() === "CONDITIONS";
   const isSwitchTask = taskType.toUpperCase() === "SWITCH";
   const isDependentTask = taskType.toUpperCase() === "DEPENDENT";
   const isSubWorkflowTask = taskType.toUpperCase() === "SUB_WORKFLOW";
+  const isDataQualityTask = taskType.toUpperCase() === "DATA_QUALITY";
   const isDraft = task.version <= 0 || task.id <= 0;
   const conditionGraph = useWorkflowConditionGraph(workflowCode, nodeId, isConditionsTask);
 
@@ -360,9 +360,7 @@ function TaskEditorContent({ workflowCode, task, nodeId, readOnly }: TaskEditorP
             workflowCode={workflowCode}
             task={task}
             taskName={taskName}
-            isDraft={isDraft}
             readOnly={readOnly}
-            canRun={readOnly && !isDraft}
             onApplyTask={applyTask}
             onDirtyChange={handleDirtyChange}
             onBackToWorkflow={() => activateTab("workflow:" + workflowCode)}

@@ -5,9 +5,10 @@ import io.yak.ops.common.enums.DataQualityExecutionStatus;
 import io.yak.ops.common.enums.DataQualityTriggerType;
 import io.yak.ops.dao.entity.QualityExecutionPO;
 import io.yak.ops.dao.mapper.QualityExecutionMapper;
-import io.yak.ops.dao.model.QualityExecutionDailyRow;
 import io.yak.ops.dao.repository.BaseDao;
 import io.yak.ops.dao.repository.quality.QualityExecutionDao;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Date;
 import java.util.List;
@@ -30,24 +31,51 @@ public class QualityExecutionDaoImpl extends BaseDao<QualityExecutionPO, Quality
     }
 
     @Override
-    public IPage<QualityExecutionPO> queryPage(Page<QualityExecutionPO> page, long projectCode, Long monitorId,
-                                               DataQualityExecutionStatus status,
-                                               DataQualityCheckResult result,
-                                               DataQualityTriggerType triggerType,
+    public IPage<QualityExecutionPO> queryPage(Page<QualityExecutionPO> page, long projectCode,
+                                               Long monitorId, String dimensionTableId, Integer datasourceId,
+                                               String keywordLike, DataQualityTriggerType triggerType,
+                                               DataQualityCheckResult checkResult,
+                                               DataQualityExecutionStatus executionStatus,
+                                               Boolean hasUnhandledIssue, Long tagId,
                                                Date startTime, Date endTime) {
         QueryWrapper<QualityExecutionPO> wrapper = new QueryWrapper<>();
         wrapper.eq("project_code", projectCode);
         if (monitorId != null) {
             wrapper.eq("monitor_id", monitorId);
         }
-        if (status != null) {
-            wrapper.eq("execution_status", status.getCode());
+        if (StringUtils.isNotBlank(dimensionTableId)) {
+            wrapper.eq("dimension_table_id", dimensionTableId);
         }
-        if (result != null) {
-            wrapper.eq("check_result", result.getCode());
+        if (datasourceId != null) {
+            wrapper.eq("datasource_id", datasourceId);
+        }
+        if (StringUtils.isNotBlank(keywordLike)) {
+            wrapper.and(query -> query
+                    .apply("LOWER(monitor_name) LIKE {0}", keywordLike)
+                    .or()
+                    .apply("LOWER(table_name) LIKE {0}", keywordLike)
+                    .or()
+                    .apply("LOWER(execution_no) LIKE {0}", keywordLike));
         }
         if (triggerType != null) {
             wrapper.eq("trigger_type", triggerType.getCode());
+        }
+        if (checkResult != null) {
+            wrapper.eq("check_result", checkResult.getCode());
+        }
+        if (executionStatus != null) {
+            wrapper.eq("execution_status", executionStatus.getCode());
+        }
+        if (Boolean.TRUE.equals(hasUnhandledIssue)) {
+            wrapper.apply("EXISTS (SELECT 1 FROM t_yak_ops_quality_rule_execution qre "
+                    + "WHERE qre.execution_id = t_yak_ops_quality_execution.id "
+                    + "AND qre.project_code = {0} AND qre.handle_status = 'UNHANDLED')", projectCode);
+        }
+        if (tagId != null) {
+            wrapper.apply("EXISTS (SELECT 1 FROM t_yak_ops_quality_monitor_tag mt "
+                    + "JOIN t_yak_ops_quality_tag t ON t.id = mt.tag_id AND t.project_code = mt.project_code "
+                    + "WHERE mt.monitor_id = t_yak_ops_quality_execution.monitor_id "
+                    + "AND mt.project_code = t_yak_ops_quality_execution.project_code AND t.id = {0})", tagId);
         }
         if (startTime != null) {
             wrapper.ge("queued_at", startTime);
@@ -82,34 +110,37 @@ public class QualityExecutionDaoImpl extends BaseDao<QualityExecutionPO, Quality
 
     @Override
     public QualityExecutionPO queryActiveByWorkflowInstanceIdAndProjectCode(int workflowInstanceId,
-                                                                            long projectCode,
-                                                                            int taskInstanceId) {
-        return mybatisMapper.queryActiveByWorkflowInstanceIdAndProjectCode(
-                workflowInstanceId, projectCode, taskInstanceId);
+                                                                            long projectCode) {
+        return mybatisMapper.queryActiveByWorkflowInstanceIdAndProjectCode(workflowInstanceId, projectCode);
     }
 
     @Override
-    public QualityExecutionPO queryLatestUnlinkedActiveByMonitorIdAndProjectCode(long monitorId,
-                                                                                 long projectCode) {
-        return mybatisMapper.queryLatestUnlinkedActiveByMonitorIdAndProjectCode(monitorId, projectCode);
+    public QualityExecutionPO queryActiveByMonitorIdAndProjectCode(long monitorId, long projectCode) {
+        return mybatisMapper.queryActiveByMonitorIdAndProjectCode(monitorId, projectCode);
     }
 
     @Override
-    public boolean markFailedIfUnlinked(long id, long projectCode, Date finishedAt,
-                                        long durationMs, String errorMessage, Date updateTime) {
-        return mybatisMapper.markFailedIfUnlinked(
-                id, projectCode, finishedAt, durationMs, errorMessage, updateTime) > 0;
+    public QualityExecutionPO queryBySourceTaskInstanceId(long monitorId, int sourceTaskInstanceId,
+                                                          long projectCode) {
+        return mybatisMapper.queryBySourceTaskInstanceId(monitorId, sourceTaskInstanceId, projectCode);
     }
 
     @Override
-    public boolean updateWorkflowInstanceId(long id, long projectCode,
-                                            int workflowInstanceId, Date updateTime) {
-        return mybatisMapper.update(null,
-                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<QualityExecutionPO>()
-                        .eq("id", id)
-                        .eq("project_code", projectCode)
-                        .set("workflow_instance_id", workflowInstanceId)
-                        .set("update_time", updateTime)) > 0;
+    public String queryTaskParamsSnapshotByExecutionNo(String executionNo, long projectCode) {
+        return mybatisMapper.queryTaskParamsSnapshotByExecutionNo(executionNo, projectCode);
+    }
+
+    @Override
+    public boolean markFailedIfUnlinked(long id, long projectCode, Date finishedAt, long durationMs,
+                                        String errorMessage, Date updateTime) {
+        return mybatisMapper.markFailedIfUnlinked(id, projectCode, finishedAt, durationMs,
+                errorMessage, updateTime) > 0;
+    }
+
+    @Override
+    public boolean updateWorkflowInstanceId(long id, long projectCode, int workflowInstanceId,
+                                            Date updateTime) {
+        return mybatisMapper.updateWorkflowInstanceId(id, projectCode, workflowInstanceId, updateTime) > 0;
     }
 
     @Override
@@ -124,20 +155,34 @@ public class QualityExecutionDaoImpl extends BaseDao<QualityExecutionPO, Quality
 
     @Override
     public List<QualityExecutionPO> queryRecentByProjectCode(long projectCode, int limit) {
+        int safeLimit = limit <= 0 ? 10 : Math.min(limit, 100);
         return mybatisMapper.selectList(new QueryWrapper<QualityExecutionPO>()
                 .eq("project_code", projectCode)
                 .orderByDesc("queued_at", "id")
-                .last("LIMIT " + limit));
+                .last("LIMIT " + safeLimit));
     }
 
     @Override
-    public List<QualityExecutionDailyRow> queryDailySummary(long projectCode, Date startTime) {
-        return mybatisMapper.queryDailySummary(projectCode, startTime);
-    }
-
-    @Override
-    public List<Long> queryActiveMonitorIds(long projectCode) {
-        return mybatisMapper.queryActiveMonitorIds(projectCode);
+    public List<QualityExecutionPO> queryRecentByProjectCode(long projectCode, int limit, Integer datasourceId,
+                                                             String dimensionTableId, java.time.LocalDate startDate,
+                                                             java.time.LocalDate endDate) {
+        int safeLimit = limit <= 0 ? 10 : Math.min(limit, 100);
+        QueryWrapper<QualityExecutionPO> wrapper = new QueryWrapper<QualityExecutionPO>()
+                .eq("project_code", projectCode);
+        if (datasourceId != null) {
+            wrapper.eq("datasource_id", datasourceId);
+        }
+        if (StringUtils.isNotBlank(dimensionTableId)) {
+            wrapper.eq("dimension_table_id", dimensionTableId);
+        }
+        if (startDate != null) {
+            wrapper.ge("business_date", java.sql.Date.valueOf(startDate));
+        }
+        if (endDate != null) {
+            wrapper.le("business_date", java.sql.Date.valueOf(endDate));
+        }
+        return mybatisMapper.selectList(wrapper.orderByDesc("queued_at", "id")
+                .last("LIMIT " + safeLimit));
     }
 
     @Override
@@ -149,12 +194,14 @@ public class QualityExecutionDaoImpl extends BaseDao<QualityExecutionPO, Quality
     @Override
     public long countByProjectCodeAndCheckResult(long projectCode, DataQualityCheckResult result) {
         return mybatisMapper.selectCount(new QueryWrapper<QualityExecutionPO>()
-                .eq("project_code", projectCode).eq("check_result", result.getCode()));
+                .eq("project_code", projectCode)
+                .eq("check_result", result == null ? null : result.getCode()));
     }
 
     @Override
     public long countByProjectCodeAndExecutionStatus(long projectCode, DataQualityExecutionStatus status) {
         return mybatisMapper.selectCount(new QueryWrapper<QualityExecutionPO>()
-                .eq("project_code", projectCode).eq("execution_status", status.getCode()));
+                .eq("project_code", projectCode)
+                .eq("execution_status", status == null ? null : status.getCode()));
     }
 }

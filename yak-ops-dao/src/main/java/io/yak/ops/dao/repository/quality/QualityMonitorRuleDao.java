@@ -9,7 +9,9 @@ public interface QualityMonitorRuleDao extends IDao<QualityMonitorRulePO> {
 
     List<QualityMonitorRulePO> queryByMonitorId(long monitorId);
 
-    long countEnabledByMonitorId(long monitorId);
+    List<QualityMonitorRulePO> queryByMonitorIds(List<Long> monitorIds);
 
     int deleteByMonitorId(long monitorId);
+
+    int deleteByRuleId(long projectCode, long ruleId);
 }

@@ -1,15 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Input, Modal, Table, type TableColumns } from "@yak-ops/yak-ui";
+import { Button, Input, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import {
-  getQualityTable,
-  listQualityTables,
-  type DataQualityTable,
-  type DataQualityTableField,
-} from "@/service/data-quality";
+import { useAuth } from "@/hooks/use-auth";
+import { listQualityTables, type DataQualityTable } from "@/service/data-quality";
 import { QualityPageShell } from "../components/quality-page-shell";
 import { QualityLoadError } from "../components/quality-page-state";
 import { formatDateTime } from "../presentation";
@@ -22,99 +18,51 @@ function parsePage(search: URLSearchParams) {
   return Number.isSafeInteger(raw) && raw > 0 ? raw : 1;
 }
 
-function FieldsModal({
-  dimensionTableId,
-  onClose,
-}: {
-  dimensionTableId: string;
-  onClose: () => void;
-}) {
-  const scope = useQualityScope();
-  const query = useQuery({
-    queryKey: qualityKeys.table(scope, dimensionTableId),
-    queryFn: ({ signal }) => getQualityTable(dimensionTableId, signal),
-    enabled: Boolean(scope),
-  });
-  const fields = query.data?.fields ?? [];
-  const columns: TableColumns<DataQualityTableField> = [
-    { key: "ordinal", title: "#", dataIndex: "ordinal", width: 56 },
-    { key: "fieldName", title: "字段", dataIndex: "fieldName", width: 180, ellipsis: true },
-    { key: "cnName", title: "中文名", dataIndex: "cnName", minWidth: 180, ellipsis: true },
-    { key: "dataType", title: "类型", dataIndex: "dataType", width: 120 },
-    {
-      key: "nullable",
-      title: "可空",
-      width: 72,
-      render: (_value, record) => {
-        if (record.canNull === null || record.canNull === undefined) return "—";
-        return (
-          <Badge tone={record.canNull ? "neutral" : "info"}>
-            {record.canNull ? "可空" : "非空"}
-          </Badge>
-        );
-      },
-    },
-    {
-      key: "primaryFlag",
-      title: "主键",
-      width: 72,
-      render: (_value, record) => (record.primaryFlag ? <Badge tone="success">主键</Badge> : "—"),
-    },
-    { key: "remark", title: "备注", dataIndex: "remark", minWidth: 160, ellipsis: true },
-  ];
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={`${query.data?.dimensionTableName ?? "模型表"} 字段`}
-      width={960}
-      footer={
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          关闭
-        </Button>
-      }
-    >
-      {query.isError ? (
-        <QualityLoadError
-          message={query.error instanceof Error ? query.error.message : "字段加载失败"}
-          onRetry={() => void query.refetch()}
-        />
-      ) : (
-        <Table<DataQualityTableField>
-          columns={columns}
-          dataSource={fields}
-          rowKey="fieldId"
-          size="small"
-          loading={query.isPending}
-          pagination={false}
-          emptyText="暂无字段元数据"
-        />
-      )}
-    </Modal>
-  );
-}
-
 export function DataQualityTablesPage() {
   const scope = useQualityScope();
+  const { currentUser } = useAuth();
   const [search, setSearch] = useSearchParams();
   const [keywordInput, setKeywordInput] = useState(search.get("keyword") ?? "");
-  const [selectedTableId, setSelectedTableId] = useState<string>();
   const pageNo = parsePage(search);
   const keyword = search.get("keyword")?.trim() ?? "";
+  const unconfiguredOnly = search.get("unconfiguredOnly") === "true";
+  const unenabledRuleOnly = search.get("unenabledRuleOnly") === "true";
+  const monitorMissingOnly = search.get("monitorMissingOnly") === "true";
+  const mine = search.get("mine") === "true";
+  const owner = mine ? currentUser?.userName : undefined;
 
   useEffect(() => {
     setKeywordInput(keyword);
   }, [keyword]);
 
   const updateSearch = useCallback(
-    (patch: { page?: number; keyword?: string }) => {
+    (
+      patch: Partial<{
+        page: number;
+        keyword: string;
+        unconfiguredOnly: boolean;
+        unenabledRuleOnly: boolean;
+        monitorMissingOnly: boolean;
+        mine: boolean;
+      }>,
+    ) => {
       setSearch(
         (current) => {
-          const nextPage = patch.page ?? parsePage(current);
-          const nextKeyword = patch.keyword ?? current.get("keyword") ?? "";
-          const next = new URLSearchParams();
-          if (nextPage > 1) next.set("page", String(nextPage));
-          if (nextKeyword.trim()) next.set("keyword", nextKeyword.trim());
+          const next = new URLSearchParams(current);
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined || value === null || value === "" || value === false) {
+              next.delete(key);
+            } else if (key !== "page") {
+              next.set(key, String(value));
+            }
+          }
+          if ("page" in patch) {
+            const page = patch.page ?? 1;
+            if (page > 1) next.set("page", String(page));
+            else next.delete("page");
+          } else {
+            next.delete("page");
+          }
           return next;
         },
         { replace: true },
@@ -124,8 +72,28 @@ export function DataQualityTablesPage() {
   );
 
   const query = useQuery({
-    queryKey: [...qualityKeys.tables(scope), pageNo, keyword],
-    queryFn: ({ signal }) => listQualityTables({ pageNo, pageSize: PAGE_SIZE, keyword }, signal),
+    queryKey: [
+      ...qualityKeys.tables(scope),
+      pageNo,
+      keyword,
+      unconfiguredOnly,
+      unenabledRuleOnly,
+      monitorMissingOnly,
+      mine ? (owner ?? "self") : "",
+    ],
+    queryFn: ({ signal }) =>
+      listQualityTables(
+        {
+          pageNo,
+          pageSize: PAGE_SIZE,
+          keyword: keyword || undefined,
+          owner,
+          unconfiguredOnly: unconfiguredOnly || undefined,
+          unenabledRuleOnly: unenabledRuleOnly || undefined,
+          monitorMissingOnly: monitorMissingOnly || undefined,
+        },
+        signal,
+      ),
     enabled: Boolean(scope),
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === scope ? previous : undefined,
@@ -142,71 +110,68 @@ export function DataQualityTablesPage() {
 
   const columns: TableColumns<DataQualityTable> = [
     {
-      key: "dimensionTableName",
-      title: "模型表",
-      minWidth: 220,
+      key: "table",
+      title: "模型 / 描述 / 路径",
+      minWidth: 260,
       render: (_value, record) => (
         <div className="min-w-0">
-          <div className="truncate text-[13px] font-medium text-[var(--yak-components-panel-text)]">
+          <Link
+            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}`}
+            className="block truncate text-[13px] font-medium text-[var(--yak-color-primary)] hover:underline"
+          >
             {record.dimensionTableName ?? record.dimensionTableId}
-          </div>
+          </Link>
           <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
             {record.tableCnName || "—"}
           </div>
-        </div>
-      ),
-    },
-    {
-      key: "target",
-      title: "发布物理表",
-      minWidth: 240,
-      render: (_value, record) => (
-        <div className="min-w-0">
-          <div className="truncate text-[13px]">
-            {[record.databaseName, record.targetTable].filter(Boolean).join(".")}
-          </div>
           <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
-            {record.datasourceName ?? `数据源 #${record.datasourceId}`}
+            {record.datasourceName ?? `数据源 #${record.datasourceId}`} / {record.databaseName}.
+            {record.targetTable}
           </div>
         </div>
       ),
     },
     {
-      key: "publishVersionNumber",
-      title: "发布版本",
-      dataIndex: "publishVersionNumber",
-      width: 96,
-      render: (value) => (value ? `V${value}` : "—"),
+      key: "rules",
+      title: "启用规则数 / 总规则数",
+      width: 160,
+      render: (_value, record) => `${record.enabledRuleCount ?? 0} / ${record.ruleCount ?? 0}`,
+    },
+    {
+      key: "monitorCount",
+      title: "质量监控数",
+      dataIndex: "monitorCount",
+      width: 100,
+      align: "right",
+      render: (value) => String(value ?? 0),
+    },
+    {
+      key: "owner",
+      title: "表责任人",
+      dataIndex: "tableOwner",
+      width: 140,
+      ellipsis: true,
+      render: (value) => (value ? String(value) : "—"),
     },
     {
       key: "publishTime",
-      title: "发布时间",
+      title: "最近发布时间",
       dataIndex: "publishTime",
-      width: 168,
+      width: 170,
       render: (value) => formatDateTime(value as string | number | null),
-    },
-    {
-      key: "fieldCount",
-      title: "字段数",
-      dataIndex: "fieldCount",
-      width: 80,
-      align: "right",
-      render: (value) => (value === null || value === undefined ? "—" : String(value)),
     },
     {
       key: "actions",
       title: "操作",
-      width: 180,
-      align: "right",
+      width: 190,
       render: (_value, record) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setSelectedTableId(record.dimensionTableId)}
+        <div className="flex items-center gap-1">
+          <Link
+            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules`}
+            className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
           >
-            查看字段
-          </Button>
+            规则管理
+          </Link>
           <Link
             to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(record.dimensionTableId)}`}
             className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
@@ -220,7 +185,7 @@ export function DataQualityTablesPage() {
 
   return (
     <QualityPageShell
-      title="已发布模型"
+      title="按表配置"
       extra={
         <Button
           size="sm"
@@ -234,56 +199,105 @@ export function DataQualityTablesPage() {
       }
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="w-[300px]">
+        <div className="w-[220px]">
           <Input
             size="small"
             variant="outlined"
             value={keywordInput}
-            aria-label="搜索已发布模型"
             placeholder="搜索模型名或中文名"
             onChange={(event) => setKeywordInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") updateSearch({ keyword: keywordInput, page: 1 });
+              if (event.key === "Enter")
+                updateSearch({ keyword: keywordInput.trim() || undefined });
             }}
             onBlur={() => {
-              if (keywordInput.trim() !== keyword) updateSearch({ keyword: keywordInput, page: 1 });
+              if (keywordInput.trim() !== keyword) {
+                updateSearch({ keyword: keywordInput.trim() || undefined });
+              }
             }}
           />
         </div>
+        <Button
+          size="sm"
+          variant={unconfiguredOnly ? "primary" : "secondary"}
+          onClick={() => updateSearch({ unconfiguredOnly: !unconfiguredOnly })}
+        >
+          未配置规则
+        </Button>
+        <Button
+          size="sm"
+          variant={unenabledRuleOnly ? "primary" : "secondary"}
+          onClick={() => updateSearch({ unenabledRuleOnly: !unenabledRuleOnly })}
+        >
+          未启用规则
+        </Button>
+        <Button
+          size="sm"
+          variant={monitorMissingOnly ? "primary" : "secondary"}
+          onClick={() => updateSearch({ monitorMissingOnly: !monitorMissingOnly })}
+        >
+          未配置监控
+        </Button>
+        <Button
+          size="sm"
+          variant={mine ? "primary" : "secondary"}
+          onClick={() => updateSearch({ mine: !mine })}
+        >
+          我负责的
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setSearch({}, { replace: true });
+            setKeywordInput("");
+          }}
+        >
+          重置
+        </Button>
       </div>
-      {query.isError ? (
-        <div className="mt-3">
+      <div className="mt-3 min-h-0 flex-1 overflow-auto">
+        {query.isError ? (
           <QualityLoadError
-            message={query.error instanceof Error ? query.error.message : "已发布模型加载失败"}
+            message={query.error instanceof Error ? query.error.message : "模型列表加载失败"}
             onRetry={() => void query.refetch()}
           />
-        </div>
-      ) : null}
-      <div className="mt-4 min-h-0 flex-1">
-        <Table<DataQualityTable>
-          columns={columns}
-          dataSource={records}
-          rowKey="dimensionTableId"
-          loading={query.isPending || query.isFetching}
-          size="small"
-          bordered
-          emptyText="暂无可用的已发布模型"
-          pagination={{
-            current: pageNo,
-            pageSize: PAGE_SIZE,
-            total,
-            showSizeChanger: false,
-            onChange: (page) => updateSearch({ page }),
-          }}
-        />
+        ) : (
+          <Table<DataQualityTable>
+            columns={columns}
+            dataSource={records}
+            rowKey="dimensionTableId"
+            size="small"
+            loading={query.isPending || query.isFetching}
+            pagination={false}
+            emptyText="暂无已发布的模型"
+          />
+        )}
       </div>
-      {selectedTableId ? (
-        <FieldsModal
-          key={selectedTableId}
-          dimensionTableId={selectedTableId}
-          onClose={() => setSelectedTableId(undefined)}
-        />
-      ) : null}
+      <div className="flex shrink-0 items-center justify-between pt-3 text-xs text-[var(--yak-components-muted-text)]">
+        <span>共 {total} 个已发布模型</span>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled={pageNo <= 1}
+            onClick={() => updateSearch({ page: pageNo - 1 > 1 ? pageNo - 1 : undefined })}
+          >
+            上一页
+          </Button>
+          <span>
+            {pageNo} / {Math.max(1, Math.ceil(total / PAGE_SIZE))}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled={pageNo >= Math.max(1, Math.ceil(total / PAGE_SIZE))}
+            onClick={() => updateSearch({ page: pageNo + 1 })}
+          >
+            下一页
+          </Button>
+        </div>
+      </div>
     </QualityPageShell>
   );
 }

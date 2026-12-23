@@ -286,7 +286,7 @@ export function WorkflowInstancesOperationsPage() {
       : (BUSINESS_ITEMS[businessTypeOf(record)] ?? "工作流");
   const taskTarget = (record: WorkflowInstanceSummary) => {
     const qualityMonitor = qualityMonitorsByWorkflow.get(String(record.workflowDefinitionCode));
-    if (qualityMonitor) return `/data-quality/monitors/${qualityMonitor.id}`;
+    if (qualityMonitor) return `/data-quality/monitors/${qualityMonitor.id}/edit`;
     if (isHiddenQualityInstance(record)) return null;
     const type = businessTypeOf(record);
     if (type === "DATA_SYNC_REALTIME" || type === "DATA_SYNC_OFFLINE") {
@@ -623,7 +623,7 @@ export function WorkflowSchedulesOperationsPage() {
             <div className="font-medium">
               {monitor ? (
                 <Link
-                  to={`/data-quality/monitors/${monitor.id}`}
+                  to={`/data-quality/monitors/${monitor.id}/edit`}
                   className="text-[var(--yak-color-primary)] hover:underline"
                 >
                   {monitor.monitorName}

@@ -9,8 +9,7 @@ public enum DataQualityComparisonOperator {
     GTE(">="),
     EQ("="),
     LTE("<="),
-    LT("<"),
-    BETWEEN("BETWEEN");
+    LT("<");
 
     @EnumValue
     private final String code = name();

@@ -1,11 +1,11 @@
 package io.yak.ops.api.vo;
 
 import io.yak.ops.common.enums.DataQualityComparisonOperator;
+import io.yak.ops.common.enums.DataQualityQualityDimension;
 import io.yak.ops.common.enums.DataQualityRuleScope;
-import io.yak.ops.common.enums.DataQualityRuleType;
+import io.yak.ops.common.enums.DataQualityThresholdLevel;
 
-import java.math.BigDecimal;
-import java.util.Date;
+import java.util.ArrayList;
 import java.util.List;
 
 import lombok.Data;
@@ -13,24 +13,35 @@ import lombok.Data;
 @Data
 public class DataQualityRuleTemplateVO {
 
-    private Long id;
-    private String templateCode;
-    private String templateName;
-    private String description;
-    private DataQualityRuleType ruleType;
+    private String code;
+    private String name;
+    private String category;
+    private DataQualityQualityDimension qualityDimension;
+    private String qualityDimensionLabel;
     private DataQualityRuleScope ruleScope;
-    private String qualityDimension;
-    private Boolean builtin;
-    private Boolean enabled;
-    private Integer sortOrder;
-    private Long folderId;
-    private String folderName;
-    private DataQualityComparisonOperator comparisonOperator;
-    private BigDecimal threshold;
-    private BigDecimal thresholdEnd;
-    private List<String> enumValues;
-    private String customSql;
-    private String createdBy;
-    private Date createTime;
-    private Date updateTime;
+    private String description;
+    private String unit;
+    private Boolean supportsHistoricalBaseline;
+    private List<ParamVO> params = new ArrayList<>();
+    private List<ThresholdVO> defaultThresholds = new ArrayList<>();
+
+    @Data
+    public static class ParamVO {
+
+        private String key;
+        private String label;
+        private String type;
+        private Boolean required;
+        private String placeholder;
+        private String defaultValue;
+    }
+
+    @Data
+    public static class ThresholdVO {
+
+        private DataQualityThresholdLevel level;
+        private DataQualityComparisonOperator operator;
+        private String operatorSymbol;
+        private String value;
+    }
 }

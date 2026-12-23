@@ -1,19 +1,25 @@
 package io.yak.ops.service.dataquality.impl;
 
+import io.yak.ops.common.enums.AlertType;
 import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityExecutionStatus;
+import io.yak.ops.common.enums.DataQualityHandleStatus;
+import io.yak.ops.common.enums.DataQualityIssueDisposition;
+import io.yak.ops.common.enums.DataQualityQualityDimension;
 import io.yak.ops.common.enums.DataQualityReportType;
+import io.yak.ops.common.enums.DataQualityRuleScope;
+import io.yak.ops.common.enums.DataQualitySeverity;
 import io.yak.ops.common.enums.DataQualityTriggerType;
 import io.yak.ops.common.enums.Flag;
+import io.yak.ops.common.enums.WarningType;
 import io.yak.ops.common.service.BaseServiceImpl;
 import io.yak.ops.common.utils.JSONUtils;
+import io.yak.ops.dao.AlertDao;
+import io.yak.ops.dao.entity.Alert;
 import io.yak.ops.dao.entity.QualityExecutionPO;
-import io.yak.ops.dao.entity.QualityMonitorPO;
 import io.yak.ops.dao.entity.QualityRuleExecutionPO;
 import io.yak.ops.dao.entity.TaskInstance;
-import io.yak.ops.dao.entity.WorkflowInstance;
 import io.yak.ops.dao.repository.TaskInstanceDao;
-import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.dao.repository.quality.QualityExecutionDao;
 import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.dao.repository.quality.QualityRuleExecutionDao;
@@ -27,13 +33,18 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +64,7 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
     private final QualityRuleExecutionDao qualityRuleExecutionDao;
     private final QualityMonitorDao qualityMonitorDao;
     private final TaskInstanceDao taskInstanceDao;
-    private final WorkflowInstanceDao workflowInstanceDao;
+    private final AlertDao alertDao;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -68,100 +79,145 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
                 || taskInstance.getProjectCode().longValue() != request.getProjectCode().longValue()) {
             return rejected(request, "Task instance is not a DATA_QUALITY task in the reported project");
         }
-        if (request.getWorkflowInstanceId() != null && taskInstance.getWorkflowInstanceId() > 0
-                && taskInstance.getWorkflowInstanceId() != request.getWorkflowInstanceId()) {
-            return rejected(request, "Reported workflow instance does not match the task instance");
+        QualityExecutionPO execution = qualityExecutionDao.queryByExecutionNoAndProjectCode(
+                request.getExecutionNo().trim(), request.getProjectCode());
+        if (execution == null) {
+            return rejected(request, "Unknown quality execution");
         }
-        JsonNode params = parseTaskParams(taskInstance.getTaskParams());
-        Long paramsMonitorId = jsonLong(params, "monitorId");
-        if (paramsMonitorId != null && request.getMonitorId() != null
-                && !paramsMonitorId.equals(request.getMonitorId())) {
-            return rejected(request, "Reported monitor does not match the task snapshot");
+        if (request.getMonitorId() != null && execution.getMonitorId() != null
+                && !execution.getMonitorId().equals(request.getMonitorId())) {
+            return rejected(request, "Reported monitor does not match the execution");
         }
-        Long monitorId = request.getMonitorId() != null ? request.getMonitorId() : paramsMonitorId;
-        if (monitorId == null || monitorId <= 0) {
-            return rejected(request, "Monitor identity is required");
+        if (execution.getWorkflowInstanceId() != null && taskInstance.getWorkflowInstanceId() > 0
+                && execution.getWorkflowInstanceId() != taskInstance.getWorkflowInstanceId()) {
+            return rejected(request, "Reported workflow instance does not match the execution");
         }
-        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCode(
-                monitorId, request.getProjectCode());
-
-        Date now = new Date();
-        QualityExecutionPO execution = findExecution(request);
         boolean supersededAttempt = false;
-        if (execution != null) {
-            supersededAttempt = isSupersededAttempt(execution, request, taskInstance);
-            String identityError = validateExecutionIdentity(
-                    execution, request, taskInstance, monitorId, supersededAttempt);
-            if (identityError != null) {
-                return rejected(request, identityError);
+        if (execution.getTaskInstanceId() != null
+                && !execution.getTaskInstanceId().equals(request.getTaskInstanceId())) {
+            if (!isSupersededAttempt(execution, taskInstance)) {
+                return rejected(request, "Execution task instance identity cannot be changed");
             }
-            boolean triggerFailedPrecreated =
-                    execution.getExecutionStatus() == DataQualityExecutionStatus.FAILED
-                            && execution.getTaskInstanceId() == null;
-            boolean supersededRevive = supersededAttempt
-                    && execution.getExecutionStatus() != DataQualityExecutionStatus.SUCCESS;
-            if (isTerminal(execution.getExecutionStatus()) && !triggerFailedPrecreated && !supersededRevive) {
-                return DataQualityReportAck.accepted(DataQualityReportType.FINAL.matches(request.getReportType())
-                        ? "FINAL_ALREADY_ACCEPTED"
-                        : "DUPLICATE");
-            }
-            if (supersededAttempt) {
-                execution.setTaskInstanceId(request.getTaskInstanceId());
-            }
-        } else {
-            execution = newExecution(request, taskInstance, monitor, params, monitorId, now);
+            supersededAttempt = true;
         }
-
-        boolean finalReport = DataQualityReportType.FINAL.matches(request.getReportType());
-        if (!finalReport) {
-            return acceptStart(execution, request, taskInstance, now, monitor, supersededAttempt);
+        boolean triggerFailedPrecreated = execution.getExecutionStatus() == DataQualityExecutionStatus.FAILED
+                && execution.getTaskInstanceId() == null;
+        boolean supersededRevive = supersededAttempt
+                && execution.getExecutionStatus() != DataQualityExecutionStatus.SUCCESS;
+        if (isTerminal(execution.getExecutionStatus()) && !triggerFailedPrecreated && !supersededRevive) {
+            return DataQualityReportAck.accepted(DataQualityReportType.FINAL.matches(request.getReportType())
+                    ? "FINAL_ALREADY_ACCEPTED"
+                    : "DUPLICATE");
         }
-        return acceptFinal(execution, request, taskInstance, monitor, now);
+        Date now = new Date();
+        if (!DataQualityReportType.FINAL.matches(request.getReportType())) {
+            return acceptStart(execution, request, taskInstance, now, supersededAttempt);
+        }
+        return acceptFinal(execution, request, taskInstance, now);
     }
 
     private DataQualityReportAck acceptStart(QualityExecutionPO execution, DataQualityReportRequest request,
-                                             TaskInstance taskInstance, Date now, QualityMonitorPO monitor,
-                                             boolean supersededAttempt) {
-        if (execution.getId() != null && execution.getTaskInstanceId() != null && !supersededAttempt
-                && !Objects.equals(execution.getTaskInstanceId(), request.getTaskInstanceId())) {
-            return rejected(request, "Execution identity cannot be changed");
-        }
-        if (execution.getId() != null && DataQualityExecutionStatus.RUNNING == execution.getExecutionStatus()
+                                             TaskInstance taskInstance, Date now, boolean supersededAttempt) {
+        if (DataQualityExecutionStatus.RUNNING == execution.getExecutionStatus()
                 && Objects.equals(execution.getTaskInstanceId(), request.getTaskInstanceId())
                 && !supersededAttempt) {
             return DataQualityReportAck.accepted("DUPLICATE");
         }
         Date startedAt = request.getStartedAt() == null ? now : new Date(request.getStartedAt());
-        attachExecutionIdentity(execution, request, taskInstance);
+        execution.setTaskInstanceId(request.getTaskInstanceId());
+        if (execution.getWorkflowInstanceId() == null && taskInstance.getWorkflowInstanceId() > 0) {
+            execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId());
+        }
         execution.setExecutionStatus(DataQualityExecutionStatus.RUNNING);
         execution.setCheckResult(DataQualityCheckResult.RUNNING);
         execution.setStartedAt(startedAt);
         execution.setErrorMessage(null);
         execution.setUpdateTime(now);
         saveExecution(execution);
+        if (qualityRuleExecutionDao.queryByExecutionId(execution.getId()).isEmpty()) {
+            Snapshot snapshot = parseSnapshot(execution.getTaskParamsSnapshot());
+            if (snapshot != null && !snapshot.rules.isEmpty()) {
+                List<QualityRuleExecutionPO> rows = new ArrayList<>(snapshot.rules.size());
+                for (SnapshotRule rule : snapshot.rules) {
+                    rows.add(placeholderRow(execution, rule, now));
+                }
+                qualityRuleExecutionDao.insertBatch(rows);
+            }
+        }
         return DataQualityReportAck.accepted("ACCEPTED");
     }
 
     private DataQualityReportAck acceptFinal(QualityExecutionPO execution, DataQualityReportRequest request,
-                                             TaskInstance taskInstance, QualityMonitorPO monitor, Date now) {
-        List<QualityRuleExecutionPO> ruleRows = buildRuleRows(request, execution, now);
-        if (ruleRows == null) {
-            return rejected(request, "Rule results contain invalid values");
+                                             TaskInstance taskInstance, Date now) {
+        Snapshot snapshot = parseSnapshot(execution.getTaskParamsSnapshot());
+        if (snapshot == null) {
+            return rejected(request, "Execution snapshot is invalid");
         }
+        Map<Long, DataQualityRuleResultReport> reportedById = new LinkedHashMap<>();
+        if (request.getRules() != null) {
+            for (DataQualityRuleResultReport report : request.getRules()) {
+                if (report == null || report.getRuleId() == null) {
+                    return rejected(request, "Rule results contain invalid values");
+                }
+                if (reportedById.put(report.getRuleId(), report) != null) {
+                    return rejected(request, "Rule results contain duplicate rule ids");
+                }
+            }
+        }
+        Set<Long> snapshotRuleIds = new HashSet<>();
+        for (SnapshotRule rule : snapshot.rules) {
+            snapshotRuleIds.add(rule.ruleId);
+        }
+        for (Long ruleId : reportedById.keySet()) {
+            if (!snapshotRuleIds.contains(ruleId)) {
+                return rejected(request, "Rule result does not belong to the execution snapshot");
+            }
+        }
+        boolean canceled = Boolean.TRUE.equals(request.getCanceled());
+        String workerError = trimToNull(request.getWorkerErrorMessage());
+        List<QualityRuleExecutionPO> existingRows = qualityRuleExecutionDao.queryByExecutionId(execution.getId());
+        Map<Long, QualityRuleExecutionPO> existingByRuleId = new LinkedHashMap<>();
+        for (QualityRuleExecutionPO existing : existingRows) {
+            if (existing.getRuleId() != null) {
+                existingByRuleId.put(existing.getRuleId(), existing);
+            }
+        }
+        List<QualityRuleExecutionPO> rows = new ArrayList<>(snapshot.rules.size());
         int passed = 0;
-        int failed = 0;
-        int errors = 0;
+        int orange = 0;
+        int red = 0;
+        int checkFailed = 0;
         int notRun = 0;
-        for (QualityRuleExecutionPO row : ruleRows) {
-            switch (row.getCheckResult()) {
+        boolean anyBlock = false;
+        boolean anyAlert = false;
+        for (SnapshotRule rule : snapshot.rules) {
+            DataQualityRuleResultReport report = reportedById.get(rule.ruleId);
+            DataQualityCheckResult checkResult;
+            if (report == null) {
+                checkResult = workerError != null || canceled
+                        ? DataQualityCheckResult.CHECK_FAILED
+                        : DataQualityCheckResult.NOT_RUN;
+            } else {
+                checkResult = DataQualityCheckResult.fromCode(report.getCheckResult());
+                if (checkResult == null || checkResult == DataQualityCheckResult.RUNNING) {
+                    return rejected(request, "Rule results contain invalid values");
+                }
+            }
+            DataQualityIssueDisposition disposition = disposition(snapshot, rule, checkResult);
+            anyBlock = anyBlock || disposition.hasBlock();
+            anyAlert = anyAlert || disposition.hasAlert();
+            switch (checkResult) {
                 case PASSED:
                     passed++;
                     break;
-                case NOT_PASSED:
-                    failed++;
+                case ORANGE:
+                    orange++;
                     break;
-                case ERROR:
-                    errors++;
+                case RED:
+                    red++;
+                    break;
+                case CHECK_FAILED:
+                    checkFailed++;
                     break;
                 case NOT_RUN:
                     notRun++;
@@ -169,35 +225,54 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
                 default:
                     break;
             }
+            QualityRuleExecutionPO row = buildFinalRow(execution, rule, report, checkResult, disposition, now);
+            QualityRuleExecutionPO existing = existingByRuleId.get(rule.ruleId);
+            if (existing != null) {
+                row.setId(existing.getId());
+                row.setCreateTime(existing.getCreateTime());
+                row.setHandleStatus(mergeHandleStatus(existing.getHandleStatus(), checkResult));
+            } else {
+                row.setHandleStatus(DataQualityHandleStatus.fromCheckResult(checkResult));
+            }
+            if (workerError != null && report == null) {
+                row.setErrorMessage(truncate(workerError, 1000));
+            } else if (canceled && report == null) {
+                row.setErrorMessage("任务已取消");
+            } else if (report == null) {
+                row.setErrorMessage("Worker 未上报该规则结果");
+            }
+            rows.add(row);
         }
-        boolean canceled = Boolean.TRUE.equals(request.getCanceled());
-        String workerError = trimToNull(request.getWorkerErrorMessage());
-        DataQualityCheckResult result;
+        DataQualityCheckResult overallResult;
         DataQualityExecutionStatus status;
         String executionError = null;
         if (canceled) {
-            result = DataQualityCheckResult.ERROR;
+            overallResult = DataQualityCheckResult.CHECK_FAILED;
             status = DataQualityExecutionStatus.CANCELED;
             executionError = workerError != null ? workerError : "Quality execution canceled";
         } else if (workerError != null) {
-            result = DataQualityCheckResult.ERROR;
+            overallResult = DataQualityCheckResult.CHECK_FAILED;
             status = DataQualityExecutionStatus.FAILED;
             executionError = workerError;
-        } else if (errors > 0) {
-            result = DataQualityCheckResult.ERROR;
-            status = DataQualityExecutionStatus.SUCCESS;
-        } else if (failed > 0) {
-            result = DataQualityCheckResult.NOT_PASSED;
-            status = DataQualityExecutionStatus.SUCCESS;
-        } else if (passed > 0) {
-            result = DataQualityCheckResult.PASSED;
-            status = DataQualityExecutionStatus.SUCCESS;
         } else {
-            result = DataQualityCheckResult.ERROR;
-            status = DataQualityExecutionStatus.FAILED;
-            executionError = "No quality rule results were reported";
+            status = DataQualityExecutionStatus.SUCCESS;
+            if (checkFailed > 0) {
+                overallResult = DataQualityCheckResult.CHECK_FAILED;
+            } else if (red > 0) {
+                overallResult = DataQualityCheckResult.RED;
+            } else if (orange > 0) {
+                overallResult = DataQualityCheckResult.ORANGE;
+            } else if (passed > 0) {
+                overallResult = DataQualityCheckResult.PASSED;
+            } else if (notRun > 0) {
+                overallResult = DataQualityCheckResult.NOT_RUN;
+            } else {
+                overallResult = DataQualityCheckResult.CHECK_FAILED;
+                executionError = "No quality rule results were reported";
+            }
         }
-
+        DataQualityIssueDisposition overallDisposition = DataQualityIssueDisposition.NONE
+                .combine(anyBlock, anyAlert);
         Date startedAt = execution.getStartedAt() != null ? execution.getStartedAt()
                 : (request.getStartedAt() == null ? now : new Date(request.getStartedAt()));
         Date finishedAt = request.getFinishedAt() == null ? now : new Date(request.getFinishedAt());
@@ -205,76 +280,57 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
                 ? Math.max(0L, request.getDurationMs())
                 : Math.max(0L, finishedAt.getTime() - startedAt.getTime());
 
-        attachExecutionIdentity(execution, request, taskInstance);
+        execution.setTaskInstanceId(request.getTaskInstanceId());
+        if (execution.getWorkflowInstanceId() == null && taskInstance.getWorkflowInstanceId() > 0) {
+            execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId());
+        }
         execution.setExecutionStatus(status);
-        execution.setCheckResult(result);
-        execution.setTotalRules(ruleRows.size());
+        execution.setCheckResult(overallResult);
+        execution.setTotalRules(rows.size());
         execution.setPassedRules(passed);
-        execution.setFailedRules(failed);
-        execution.setErrorRules(errors);
+        execution.setOrangeRules(orange);
+        execution.setRedRules(red);
+        execution.setCheckFailedRules(checkFailed);
         execution.setNotRunRules(notRun);
+        execution.setIssueDisposition(overallDisposition);
         execution.setStartedAt(startedAt);
         execution.setFinishedAt(finishedAt);
         execution.setDurationMs(durationMs);
         execution.setErrorMessage(truncate(executionError, 1000));
         execution.setUpdateTime(now);
         saveExecution(execution);
-        for (QualityRuleExecutionPO row : ruleRows) {
+        List<QualityRuleExecutionPO> newRows = new ArrayList<>();
+        for (QualityRuleExecutionPO row : rows) {
+            row.setProjectCode(execution.getProjectCode());
             row.setExecutionId(execution.getId());
+            if (row.getId() != null) {
+                if (!qualityRuleExecutionDao.updateById(row)) {
+                    throw new IllegalStateException("Quality rule execution was not persisted: " + row.getId());
+                }
+            } else {
+                newRows.add(row);
+            }
         }
-
-        qualityRuleExecutionDao.deleteByExecutionId(execution.getId());
-        if (!ruleRows.isEmpty()) {
-            qualityRuleExecutionDao.insertBatch(ruleRows);
+        if (!newRows.isEmpty()) {
+            qualityRuleExecutionDao.insertBatch(newRows);
         }
-        if (monitor != null) {
-            qualityMonitorDao.updateLastResult(
-                    monitor.getId(), execution.getProjectCode(), execution.getExecutionNo(),
-                    result, finishedAt, now);
+        for (QualityRuleExecutionPO existing : existingRows) {
+            if (existing.getRuleId() == null || !snapshotRuleIds.contains(existing.getRuleId())) {
+                qualityRuleExecutionDao.deleteById(existing.getId());
+            }
+        }
+        if (execution.getMonitorId() != null) {
+            qualityMonitorDao.updateLastResult(execution.getMonitorId(), execution.getProjectCode(),
+                    execution.getExecutionNo(), overallResult, finishedAt, now);
+        }
+        if (overallDisposition.hasAlert()) {
+            sendQualityAlert(execution, rows, finishedAt);
         }
         log.info("Accepted DATA_QUALITY final report, executionNo={}, projectCode={}, result={}, status={}, "
-                + "passed={}, failed={}, error={}, notRun={}",
-                execution.getExecutionNo(), execution.getProjectCode(), result, status,
-                passed, failed, errors, notRun);
+                + "passed={}, orange={}, red={}, checkFailed={}, notRun={}, disposition={}",
+                execution.getExecutionNo(), execution.getProjectCode(), overallResult, status,
+                passed, orange, red, checkFailed, notRun, overallDisposition);
         return DataQualityReportAck.accepted("ACCEPTED");
-    }
-
-    private List<QualityRuleExecutionPO> buildRuleRows(DataQualityReportRequest request,
-                                                       QualityExecutionPO execution, Date now) {
-        List<DataQualityRuleResultReport> reports = request.getRules();
-        if (reports == null) {
-            return new ArrayList<>();
-        }
-        if (reports.size() > MAX_RULE_RESULTS) {
-            return null;
-        }
-        List<QualityRuleExecutionPO> rows = new ArrayList<>(reports.size());
-        for (DataQualityRuleResultReport report : reports) {
-            if (report == null) {
-                return null;
-            }
-            DataQualityCheckResult checkResult = DataQualityCheckResult.fromCode(report.getCheckResult());
-            if (checkResult == null || checkResult == DataQualityCheckResult.RUNNING) {
-                return null;
-            }
-            QualityRuleExecutionPO row = new QualityRuleExecutionPO();
-            row.setExecutionId(execution.getId());
-            row.setRuleId(report.getRuleId());
-            row.setRuleName(truncate(defaultString(report.getRuleName(), "rule"), 100));
-            row.setTemplateCode(truncate(report.getTemplateCode(), 64));
-            row.setRuleType(report.getRuleType() == null ? null
-                    : io.yak.ops.common.enums.DataQualityRuleType.fromCode(report.getRuleType()));
-            row.setColumnName(truncate(report.getColumnName(), 256));
-            row.setCheckResult(checkResult);
-            row.setMetricValue(truncate(report.getMetricValue(), 256));
-            row.setExpectedValue(truncate(report.getExpectedValue(), 500));
-            row.setExecutedSql(truncate(report.getExecutedSql(), 65535));
-            row.setErrorMessage(truncate(report.getErrorMessage(), 1000));
-            row.setDurationMs(report.getDurationMs() == null ? 0L : Math.max(0L, report.getDurationMs()));
-            row.setCreateTime(now);
-            rows.add(row);
-        }
-        return rows;
     }
 
     @Override
@@ -290,209 +346,278 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
             return;
         }
         long projectCode = taskInstance.getProjectCode();
-        JsonNode params = parseTaskParams(taskInstance.getTaskParams());
-        Long monitorId = jsonLong(params, "monitorId");
         QualityExecutionPO execution = qualityExecutionDao.queryByTaskInstanceIdAndProjectCode(
                 taskInstanceId, projectCode);
-        QualityMonitorPO monitor = monitorId == null ? null
-                : qualityMonitorDao.queryByIdAndProjectCode(monitorId, projectCode);
-        if (execution == null && monitor != null && monitor.getTaskCode() == taskInstance.getTaskCode()) {
-            if (taskInstance.getWorkflowInstanceId() > 0) {
-                execution = qualityExecutionDao.queryActiveByWorkflowInstanceIdAndProjectCode(
-                        taskInstance.getWorkflowInstanceId(), projectCode, taskInstanceId);
-            }
-            if (execution == null) {
-                execution = qualityExecutionDao.queryLatestUnlinkedActiveByMonitorIdAndProjectCode(
-                        monitor.getId(), projectCode);
-            }
+        if (execution == null && taskInstance.getWorkflowInstanceId() > 0) {
+            execution = qualityExecutionDao.queryActiveByWorkflowInstanceIdAndProjectCode(
+                    taskInstance.getWorkflowInstanceId(), projectCode);
         }
-        String message = truncate(defaultString(reason, "Task ended before reporting quality results"), 1000);
+        if (execution == null || isTerminal(execution.getExecutionStatus())) {
+            return;
+        }
+        String message = truncate(StringUtils.isBlank(reason) ? "Task ended before reporting quality results"
+                : reason.trim(), 1000);
         Date now = new Date();
-        if (execution == null) {
-            execution = createUnreportedExecution(taskInstance, monitor, params, monitorId, projectCode, now, message);
-            if (execution == null) {
-                log.warn("Could not create unreported quality execution for taskInstanceId={}", taskInstanceId);
-                return;
-            }
-        } else {
-            boolean triggerFailedPrecreated =
-                    execution.getExecutionStatus() == DataQualityExecutionStatus.FAILED
-                            && execution.getTaskInstanceId() == null;
-            if ((isTerminal(execution.getExecutionStatus()) && !triggerFailedPrecreated)
-                    || execution.getExecutionStatus() == DataQualityExecutionStatus.CANCELED) {
-                return;
-            }
-            Date startedAt = execution.getStartedAt() != null ? execution.getStartedAt()
-                    : (taskInstance.getStartTime() != null ? taskInstance.getStartTime() : now);
-            execution.setTaskInstanceId(taskInstance.getId());
-            if (execution.getWorkflowInstanceId() == null && taskInstance.getWorkflowInstanceId() > 0) {
-                execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId());
-            }
-            execution.setExecutionStatus(DataQualityExecutionStatus.FAILED);
-            execution.setCheckResult(DataQualityCheckResult.ERROR);
-            execution.setStartedAt(startedAt);
-            execution.setFinishedAt(now);
-            execution.setDurationMs(Math.max(0L, now.getTime() - startedAt.getTime()));
-            execution.setErrorMessage(message);
-            execution.setUpdateTime(now);
-            saveExecution(execution);
+        Date startedAt = execution.getStartedAt() != null ? execution.getStartedAt()
+                : (taskInstance.getStartTime() != null ? taskInstance.getStartTime() : now);
+        execution.setTaskInstanceId(taskInstanceId);
+        if (execution.getWorkflowInstanceId() == null && taskInstance.getWorkflowInstanceId() > 0) {
+            execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId());
         }
-        QualityMonitorPO projectionMonitor = monitor != null ? monitor
-                : (execution.getMonitorId() == null ? null
-                        : qualityMonitorDao.queryByIdAndProjectCode(execution.getMonitorId(), projectCode));
-        if (projectionMonitor != null) {
-            qualityMonitorDao.updateLastResult(
-                    projectionMonitor.getId(), projectCode, execution.getExecutionNo(),
-                    DataQualityCheckResult.ERROR, now, now);
+        execution.setExecutionStatus(DataQualityExecutionStatus.FAILED);
+        execution.setCheckResult(DataQualityCheckResult.CHECK_FAILED);
+        execution.setStartedAt(startedAt);
+        execution.setFinishedAt(now);
+        execution.setDurationMs(Math.max(0L, now.getTime() - startedAt.getTime()));
+        execution.setErrorMessage(message);
+        execution.setIssueDisposition(DataQualityIssueDisposition.NONE);
+        List<QualityRuleExecutionPO> rows = qualityRuleExecutionDao.queryByExecutionId(execution.getId());
+        int checkFailed = 0;
+        for (QualityRuleExecutionPO row : rows) {
+            if (row.getCheckResult() == DataQualityCheckResult.RUNNING
+                    || row.getCheckResult() == DataQualityCheckResult.NOT_RUN) {
+                row.setCheckResult(DataQualityCheckResult.CHECK_FAILED);
+                row.setIssueDisposition(DataQualityIssueDisposition.NONE);
+                if (row.getHandleStatus() == null || row.getHandleStatus() == DataQualityHandleStatus.NONE) {
+                    row.setHandleStatus(DataQualityHandleStatus.UNHANDLED);
+                }
+                row.setErrorMessage(message);
+                row.setFinishedAt(now);
+                row.setDurationMs(0L);
+                row.setUpdateTime(now);
+                qualityRuleExecutionDao.updateById(row);
+            }
+            if (row.getCheckResult() == DataQualityCheckResult.CHECK_FAILED) {
+                checkFailed++;
+            }
+        }
+        if (rows.isEmpty()) {
+            int total = execution.getTotalRules() == null ? 0 : execution.getTotalRules();
+            checkFailed = total;
+            execution.setTotalRules(total);
+        } else {
+            execution.setTotalRules(rows.size());
+        }
+        execution.setPassedRules(0);
+        execution.setOrangeRules(0);
+        execution.setRedRules(0);
+        execution.setCheckFailedRules(checkFailed);
+        execution.setNotRunRules(0);
+        execution.setUpdateTime(now);
+        saveExecution(execution);
+        if (execution.getMonitorId() != null) {
+            qualityMonitorDao.updateLastResult(execution.getMonitorId(), projectCode,
+                    execution.getExecutionNo(), DataQualityCheckResult.CHECK_FAILED, now, now);
         }
         log.warn("Finalized unreported DATA_QUALITY execution, taskInstanceId={}, executionNo={}, reason={}",
                 taskInstanceId, execution.getExecutionNo(), message);
     }
 
-    private QualityExecutionPO createUnreportedExecution(TaskInstance taskInstance, QualityMonitorPO monitor,
-                                                         JsonNode params, Long monitorId, long projectCode,
-                                                         Date now, String message) {
-        String tableName = firstNonBlank(monitor == null ? null : monitor.getTableName(), jsonText(params, "table"));
-        Integer datasourceId = monitor == null ? jsonInteger(params, "datasource")
-                : monitor.getDatasourceId();
-        if (monitorId == null || datasourceId == null || datasourceId <= 0 || tableName == null) {
-            return null;
+    private QualityRuleExecutionPO buildFinalRow(QualityExecutionPO execution, SnapshotRule rule,
+                                                 DataQualityRuleResultReport report,
+                                                 DataQualityCheckResult checkResult,
+                                                 DataQualityIssueDisposition disposition, Date now) {
+        QualityRuleExecutionPO row = baseRuleRow(execution, rule, now);
+        row.setCheckResult(checkResult);
+        row.setIssueDisposition(disposition);
+        if (report != null) {
+            row.setMetricValue(truncate(report.getMetricValue(), 256));
+            row.setRawMetricValue(truncate(report.getRawMetricValue(), 256));
+            if (report.getBaselineValue() != null) {
+                row.setBaselineValue(truncate(report.getBaselineValue(), 256));
+            }
+            if (report.getBaselineDate() != null) {
+                row.setBaselineDate(parseBaselineDate(report.getBaselineDate()));
+            }
+            if (report.getBaselineMissing() != null) {
+                row.setBaselineMissing(report.getBaselineMissing());
+            }
+            row.setCompareMetricValue(truncate(report.getCompareMetricValue(), 256));
+            row.setCompareSql(truncate(report.getCompareSql(), 65535));
+            row.setResultMessage(truncate(trimToNull(report.getResultMessage()), 1000));
+            row.setExecutedSql(truncate(report.getExecutedSql(), 65535));
+            row.setErrorMessage(truncate(trimToNull(report.getErrorMessage()), 1000));
+            row.setDurationMs(report.getDurationMs() == null ? 0L : Math.max(0L, report.getDurationMs()));
+            row.setStartedAt(report.getStartedAt() == null ? null : new Date(report.getStartedAt()));
+            row.setFinishedAt(report.getFinishedAt() == null ? null : new Date(report.getFinishedAt()));
+        } else {
+            row.setDurationMs(0L);
         }
-        String executionNo = truncate("dq-task-" + taskInstance.getId(), 64);
-        QualityExecutionPO existing = qualityExecutionDao.queryByExecutionNoAndProjectCode(executionNo, projectCode);
-        if (existing != null) {
+        row.setUpdateTime(now);
+        return row;
+    }
+
+    private QualityRuleExecutionPO placeholderRow(QualityExecutionPO execution, SnapshotRule rule, Date now) {
+        QualityRuleExecutionPO row = baseRuleRow(execution, rule, now);
+        row.setExecutionId(execution.getId());
+        row.setProjectCode(execution.getProjectCode());
+        row.setCheckResult(DataQualityCheckResult.RUNNING);
+        row.setIssueDisposition(DataQualityIssueDisposition.NONE);
+        row.setHandleStatus(DataQualityHandleStatus.NONE);
+        row.setCreateTime(now);
+        row.setUpdateTime(now);
+        return row;
+    }
+
+    private static DataQualityHandleStatus mergeHandleStatus(DataQualityHandleStatus existing,
+                                                             DataQualityCheckResult checkResult) {
+        if (existing == DataQualityHandleStatus.HANDLED || existing == DataQualityHandleStatus.UNHANDLED) {
             return existing;
         }
-        Date startedAt = taskInstance.getStartTime() != null ? taskInstance.getStartTime() : now;
-        Date queuedAt = taskInstance.getFirstSubmitTime() != null ? taskInstance.getFirstSubmitTime() : startedAt;
-        QualityExecutionPO execution = new QualityExecutionPO();
-        execution.setProjectCode(projectCode);
-        execution.setExecutionNo(executionNo);
-        execution.setMonitorId(monitorId);
-        execution.setMonitorName(truncate(firstNonBlank(monitor == null ? null : monitor.getMonitorName(),
-                jsonText(params, "monitorName"), taskInstance.getName()), 100));
-        execution.setDimensionTableId(firstNonBlank(monitor == null ? null : monitor.getDimensionTableId(),
-                jsonText(params, "dimensionTableId")));
-        execution.setPublishId(firstNonBlank(monitor == null ? null : monitor.getPublishId(),
-                jsonText(params, "publishId")));
-        execution.setDatasourceId(datasourceId);
-        execution.setDatasourceName(firstNonBlank(monitor == null ? null : monitor.getDatasourceName(),
-                jsonText(params, "datasourceName")));
-        execution.setDatabaseName(firstNonBlank(monitor == null ? null : monitor.getDatabaseName(),
-                jsonText(params, "database")));
-        execution.setTableName(truncate(tableName, 256));
-        execution.setTriggerType(resolveTriggerType(taskInstance));
-        execution.setTaskInstanceId(taskInstance.getId());
-        execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId() > 0
-                ? taskInstance.getWorkflowInstanceId()
-                : null);
-        execution.setExecutionStatus(DataQualityExecutionStatus.FAILED);
-        execution.setCheckResult(DataQualityCheckResult.ERROR);
-        execution.setTotalRules(0);
-        execution.setPassedRules(0);
-        execution.setFailedRules(0);
-        execution.setErrorRules(0);
-        execution.setNotRunRules(0);
-        execution.setOperatorName(truncate(firstNonBlank(monitor == null ? null : monitor.getOwner(),
-                jsonText(params, "owner"), "workflow"), 128));
-        execution.setQueuedAt(queuedAt);
-        execution.setStartedAt(startedAt);
-        execution.setFinishedAt(now);
-        execution.setDurationMs(Math.max(0L, now.getTime() - startedAt.getTime()));
-        execution.setErrorMessage(message);
-        execution.setCreateTime(now);
-        execution.setUpdateTime(now);
-        qualityExecutionDao.insert(execution);
-        return execution;
+        return DataQualityHandleStatus.fromCheckResult(checkResult);
     }
 
-    private DataQualityTriggerType resolveTriggerType(TaskInstance taskInstance) {
-        if (taskInstance.getWorkflowInstanceId() > 0) {
-            WorkflowInstance workflow = workflowInstanceDao.queryById(taskInstance.getWorkflowInstanceId());
-            if (workflow != null && workflow.getScheduleTime() != null) {
-                return DataQualityTriggerType.SCHEDULE;
+    private QualityRuleExecutionPO baseRuleRow(QualityExecutionPO execution, SnapshotRule rule, Date now) {
+        QualityRuleExecutionPO row = new QualityRuleExecutionPO();
+        row.setProjectCode(execution.getProjectCode());
+        row.setExecutionId(execution.getId());
+        row.setRuleId(rule.ruleId);
+        row.setRuleName(truncate(rule.ruleName, 200));
+        row.setTemplateCode(truncate(rule.templateCode, 64));
+        row.setTemplateName(truncate(rule.templateName, 100));
+        row.setRuleScope(rule.ruleScope);
+        row.setQualityDimension(rule.qualityDimension);
+        row.setSeverity(rule.severity);
+        row.setFieldName(truncate(rule.fieldName, 256));
+        row.setOwnerName(truncate(rule.owner, 128));
+        row.setThresholdsJson(rule.thresholdsJson);
+        row.setThresholdSummary(truncate(rule.thresholdSummary, 500));
+        row.setHandleStatus(DataQualityHandleStatus.NONE);
+        row.setBaselineValue(truncate(rule.baselineValue, 256));
+        row.setBaselineDate(parseBaselineDate(rule.baselineDate));
+        row.setBaselineMissing(Boolean.TRUE.equals(rule.baselineMissing));
+        row.setCreateTime(now);
+        return row;
+    }
+
+    private static Date parseBaselineDate(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return java.sql.Date.valueOf(value.trim());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private DataQualityIssueDisposition disposition(Snapshot snapshot, SnapshotRule rule,
+                                                    DataQualityCheckResult result) {
+        if (rule.severity == null || !result.isProblem()) {
+            return DataQualityIssueDisposition.NONE;
+        }
+        String combo = rule.severity.name() + ":" + result.name();
+        boolean block = snapshot.blockPolicy.contains(combo);
+        boolean alert = snapshot.alertPolicy.contains(combo);
+        return DataQualityIssueDisposition.NONE.combine(block, alert);
+    }
+
+    private void sendQualityAlert(QualityExecutionPO execution, List<QualityRuleExecutionPO> rows,
+                                  Date finishedAt) {
+        Integer alertGroupId = execution.getAlertGroupId();
+        if (alertGroupId == null || alertGroupId <= 0) {
+            return;
+        }
+        List<Map<String, Object>> contentRows = new ArrayList<>();
+        for (QualityRuleExecutionPO row : rows) {
+            if (row.getIssueDisposition() == null || !row.getIssueDisposition().hasAlert()) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("监控名称", execution.getMonitorName());
+            item.put("表名", execution.getTableName());
+            item.put("规则名称", row.getRuleName());
+            item.put("重要程度", severityLabel(row.getSeverity()));
+            item.put("校验结果", checkResultLabel(row.getCheckResult()));
+            item.put("指标值", row.getMetricValue());
+            item.put("结果说明", StringUtils.defaultIfBlank(row.getResultMessage(),
+                    StringUtils.defaultIfBlank(row.getErrorMessage(), "-")));
+            item.put("触发方式", triggerLabel(execution.getTriggerType()));
+            item.put("结束时间", finishedAt);
+            contentRows.add(item);
+        }
+        if (contentRows.isEmpty()) {
+            return;
+        }
+        Alert alert = new Alert();
+        alert.setTitle("数据质量告警 - " + execution.getMonitorName());
+        alert.setContent(JSONUtils.toJsonString(contentRows));
+        alert.setWarningType(WarningType.FAILURE);
+        alert.setAlertGroupId(alertGroupId);
+        alert.setAlertType(AlertType.DATA_QUALITY_ALERT);
+        alert.setProjectCode(execution.getProjectCode());
+        alert.setWorkflowInstanceId(execution.getWorkflowInstanceId());
+        alert.setCreateTime(finishedAt);
+        alert.setUpdateTime(finishedAt);
+        try {
+            alertDao.addAlert(alert);
+        } catch (RuntimeException exception) {
+            log.warn("Could not enqueue quality alert, executionNo={}", execution.getExecutionNo(), exception);
+        }
+    }
+
+    private Snapshot parseSnapshot(String json) {
+        if (StringUtils.isBlank(json)) {
+            return null;
+        }
+        try {
+            ObjectNode root = JSONUtils.parseObject(json);
+            if (root == null) {
+                return null;
+            }
+            Snapshot snapshot = new Snapshot();
+            JsonNode rulesNode = root.get("rules");
+            if (rulesNode != null && rulesNode.isArray()) {
+                for (JsonNode node : rulesNode) {
+                    if (node == null || !node.isObject() || Boolean.FALSE.equals(booleanValue(node, "enabled"))) {
+                        continue;
+                    }
+                    SnapshotRule rule = new SnapshotRule();
+                    rule.ruleId = longValue(node, "ruleId");
+                    if (rule.ruleId == null || rule.ruleId <= 0) {
+                        continue;
+                    }
+                    rule.ruleName = textValue(node, "ruleName");
+                    rule.templateCode = textValue(node, "templateCode");
+                    rule.templateName = textValue(node, "templateName");
+                    rule.ruleScope = DataQualityRuleScope.fromCode(textValue(node, "ruleScope"));
+                    rule.qualityDimension = DataQualityQualityDimension.fromCode(
+                            textValue(node, "qualityDimension"));
+                    rule.severity = DataQualitySeverity.fromCode(textValue(node, "severity"));
+                    rule.fieldName = textValue(node, "fieldName");
+                    rule.owner = textValue(node, "owner");
+                    JsonNode thresholds = node.get("thresholds");
+                    rule.thresholdsJson = thresholds == null ? null : JSONUtils.toJsonString(thresholds);
+                    rule.thresholdSummary = textValue(node, "thresholdSummary");
+                    rule.baselineValue = textValue(node, "baselineValue");
+                    rule.baselineDate = textValue(node, "baselineDate");
+                    rule.baselineMissing = booleanValue(node, "baselineMissing");
+                    snapshot.rules.add(rule);
+                }
+            }
+            snapshot.blockPolicy.addAll(stringList(root.get("blockPolicy")));
+            snapshot.alertPolicy.addAll(stringList(root.get("alertPolicy")));
+            return snapshot;
+        } catch (RuntimeException exception) {
+            log.warn("Could not parse quality execution snapshot", exception);
+            return null;
+        }
+    }
+
+    private List<String> stringList(JsonNode node) {
+        List<String> result = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            for (JsonNode item : node) {
+                if (item != null && item.isTextual()) {
+                    result.add(item.asText());
+                }
             }
         }
-        return DataQualityTriggerType.WORKFLOW;
+        return result;
     }
 
-    private QualityExecutionPO newExecution(DataQualityReportRequest request, TaskInstance taskInstance,
-                                            QualityMonitorPO monitor, JsonNode params, Long monitorId, Date now) {
-        String executionNo = trimToNull(request.getExecutionNo());
-        if (executionNo == null) {
-            executionNo = "dq-task-" + request.getTaskInstanceId();
-        }
-        String tableName = firstNonBlank(request.getTableName(),
-                monitor == null ? null : monitor.getTableName(), jsonText(params, "table"));
-        Integer datasourceId = request.getDatasourceId() != null ? request.getDatasourceId()
-                : (monitor == null ? jsonInteger(params, "datasource") : monitor.getDatasourceId());
-        Date queuedAt = request.getStartedAt() == null ? now : new Date(request.getStartedAt());
-        if (taskInstance.getFirstSubmitTime() != null) {
-            queuedAt = taskInstance.getFirstSubmitTime();
-        }
-        QualityExecutionPO execution = new QualityExecutionPO();
-        execution.setProjectCode(request.getProjectCode());
-        execution.setExecutionNo(executionNo);
-        execution.setMonitorId(monitorId);
-        execution.setMonitorName(truncate(firstNonBlank(request.getMonitorName(),
-                monitor == null ? null : monitor.getMonitorName(),
-                jsonText(params, "monitorName"), taskInstance.getName()), 100));
-        execution.setDimensionTableId(firstNonBlank(request.getDimensionTableId(),
-                monitor == null ? null : monitor.getDimensionTableId(),
-                jsonText(params, "dimensionTableId")));
-        execution.setPublishId(firstNonBlank(request.getPublishId(),
-                monitor == null ? null : monitor.getPublishId(),
-                jsonText(params, "publishId")));
-        execution.setDatasourceId(datasourceId);
-        execution.setDatasourceName(firstNonBlank(request.getDatasourceName(),
-                monitor == null ? null : monitor.getDatasourceName(),
-                jsonText(params, "datasourceName")));
-        execution.setDatabaseName(firstNonBlank(request.getDatabaseName(),
-                monitor == null ? null : monitor.getDatabaseName(),
-                jsonText(params, "database")));
-        execution.setTableName(truncate(tableName, 256));
-        boolean scheduled = request.getScheduleTime() != null && request.getScheduleTime() > 0L;
-        execution.setTriggerType(scheduled ? DataQualityTriggerType.SCHEDULE : DataQualityTriggerType.WORKFLOW);
-        execution.setTaskInstanceId(request.getTaskInstanceId());
-        execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId() > 0
-                ? taskInstance.getWorkflowInstanceId()
-                : request.getWorkflowInstanceId());
-        execution.setExecutionStatus(DataQualityExecutionStatus.WAITING);
-        execution.setCheckResult(DataQualityCheckResult.RUNNING);
-        execution.setTotalRules(0);
-        execution.setPassedRules(0);
-        execution.setFailedRules(0);
-        execution.setErrorRules(0);
-        execution.setNotRunRules(0);
-        execution.setOperatorName(truncate(firstNonBlank(request.getOperatorName(),
-                monitor == null ? null : monitor.getOwner(), jsonText(params, "owner"), "workflow"), 128));
-        execution.setQueuedAt(queuedAt);
-        execution.setCreateTime(now);
-        execution.setUpdateTime(now);
-        return execution;
-    }
-
-    private QualityExecutionPO findExecution(DataQualityReportRequest request) {
-        QualityExecutionPO execution = null;
-        if (StringUtils.isNotBlank(request.getExecutionNo())) {
-            execution = qualityExecutionDao.queryByExecutionNoAndProjectCode(
-                    request.getExecutionNo().trim(), request.getProjectCode());
-        }
-        if (execution == null) {
-            execution = qualityExecutionDao.queryByTaskInstanceIdAndProjectCode(
-                    request.getTaskInstanceId(), request.getProjectCode());
-        }
-        if (execution == null && StringUtils.isBlank(request.getExecutionNo())) {
-            execution = qualityExecutionDao.queryByExecutionNoAndProjectCode(
-                    "dq-task-" + request.getTaskInstanceId(), request.getProjectCode());
-        }
-        return execution;
-    }
-
-    private boolean isSupersededAttempt(QualityExecutionPO execution, DataQualityReportRequest request,
-                                        TaskInstance currentTask) {
-        if (execution == null || execution.getTaskInstanceId() == null
-                || execution.getTaskInstanceId().equals(request.getTaskInstanceId())) {
+    private boolean isSupersededAttempt(QualityExecutionPO execution, TaskInstance currentTask) {
+        if (execution.getTaskInstanceId() == null) {
             return false;
         }
         TaskInstance previous = taskInstanceDao.queryById(execution.getTaskInstanceId());
@@ -504,37 +629,6 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
             return false;
         }
         return true;
-    }
-
-    private String validateExecutionIdentity(QualityExecutionPO execution, DataQualityReportRequest request,
-                                             TaskInstance taskInstance, long resolvedMonitorId,
-                                             boolean allowTaskInstanceChange) {
-        if (execution.getMonitorId() == null || !execution.getMonitorId().equals(resolvedMonitorId)) {
-            return "Execution monitor identity cannot be changed";
-        }
-        if (!allowTaskInstanceChange && execution.getTaskInstanceId() != null
-                && !execution.getTaskInstanceId().equals(request.getTaskInstanceId())) {
-            return "Execution task instance identity cannot be changed";
-        }
-        if (execution.getWorkflowInstanceId() != null && taskInstance.getWorkflowInstanceId() > 0
-                && execution.getWorkflowInstanceId() != taskInstance.getWorkflowInstanceId()) {
-            return "Execution workflow instance identity cannot be changed";
-        }
-        if (StringUtils.isNotBlank(request.getExecutionNo())
-                && !request.getExecutionNo().trim().equals(execution.getExecutionNo())) {
-            return "Execution number cannot be changed";
-        }
-        return null;
-    }
-
-    private void attachExecutionIdentity(QualityExecutionPO execution, DataQualityReportRequest request,
-                                         TaskInstance taskInstance) {
-        execution.setTaskInstanceId(request.getTaskInstanceId());
-        if (execution.getWorkflowInstanceId() == null) {
-            execution.setWorkflowInstanceId(taskInstance.getWorkflowInstanceId() > 0
-                    ? taskInstance.getWorkflowInstanceId()
-                    : request.getWorkflowInstanceId());
-        }
     }
 
     private void saveExecution(QualityExecutionPO execution) {
@@ -566,8 +660,8 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
                 && !DataQualityReportType.FINAL.matches(request.getReportType())) {
             return "Unsupported report type";
         }
-        if (request.getExecutionNo() != null && request.getExecutionNo().trim().length() > 64) {
-            return "Execution number is too long";
+        if (StringUtils.isBlank(request.getExecutionNo()) || request.getExecutionNo().trim().length() > 64) {
+            return "Execution number is required and must not exceed 64 characters";
         }
         if (request.getRules() != null && request.getRules().size() > MAX_RULE_RESULTS) {
             return "Too many rule results";
@@ -582,22 +676,11 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
         return DataQualityReportAck.rejected(message);
     }
 
-    private static JsonNode parseTaskParams(String taskParams) {
-        try {
-            return JSONUtils.parseObject(taskParams);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private static Long jsonLong(JsonNode node, String field) {
-        if (node == null || !node.has(field)) {
+    private static Long longValue(JsonNode node, String field) {
+        if (node == null || !node.hasNonNull(field)) {
             return null;
         }
         JsonNode value = node.get(field);
-        if (value == null || value.isNull()) {
-            return null;
-        }
         if (value.isNumber()) {
             return value.asLong();
         }
@@ -608,32 +691,56 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
         }
     }
 
-    private static Integer jsonInteger(JsonNode node, String field) {
-        Long value = jsonLong(node, field);
-        if (value == null || value > Integer.MAX_VALUE || value < Integer.MIN_VALUE) {
+    private static Boolean booleanValue(JsonNode node, String field) {
+        if (node == null || !node.hasNonNull(field)) {
             return null;
         }
-        return value.intValue();
+        JsonNode value = node.get(field);
+        return value.isBoolean() ? value.asBoolean() : Boolean.valueOf(value.asText());
     }
 
-    private static String jsonText(JsonNode node, String field) {
+    private static String textValue(JsonNode node, String field) {
         if (node == null || !node.hasNonNull(field)) {
             return null;
         }
         return trimToNull(node.get(field).asText());
     }
 
-    private static String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (StringUtils.isNotBlank(value)) {
-                return value.trim();
-            }
+    private static String severityLabel(DataQualitySeverity severity) {
+        if (severity == DataQualitySeverity.STRONG) {
+            return "强规则";
         }
-        return null;
+        if (severity == DataQualitySeverity.WEAK) {
+            return "弱规则";
+        }
+        return "-";
     }
 
-    private static String defaultString(String value, String fallback) {
-        return StringUtils.isBlank(value) ? fallback : value.trim();
+    private static String checkResultLabel(DataQualityCheckResult result) {
+        if (result == null) {
+            return "-";
+        }
+        switch (result) {
+            case PASSED:
+                return "通过";
+            case ORANGE:
+                return "橙色异常";
+            case RED:
+                return "红色异常";
+            case CHECK_FAILED:
+                return "校验失败";
+            case NOT_RUN:
+                return "未运行";
+            default:
+                return "校验中";
+        }
+    }
+
+    private static String triggerLabel(DataQualityTriggerType triggerType) {
+        if (triggerType == DataQualityTriggerType.WORKFLOW_TASK) {
+            return "工作流节点";
+        }
+        return "手动触发";
     }
 
     private static String trimToNull(String value) {
@@ -651,4 +758,28 @@ public class DataQualityExecutionReportServiceImpl extends BaseServiceImpl
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
+    private static final class Snapshot {
+
+        private final List<SnapshotRule> rules = new ArrayList<>();
+        private final Set<String> blockPolicy = new HashSet<>();
+        private final Set<String> alertPolicy = new HashSet<>();
+    }
+
+    private static final class SnapshotRule {
+
+        private Long ruleId;
+        private String ruleName;
+        private String templateCode;
+        private String templateName;
+        private DataQualityRuleScope ruleScope;
+        private DataQualityQualityDimension qualityDimension;
+        private DataQualitySeverity severity;
+        private String fieldName;
+        private String owner;
+        private String thresholdsJson;
+        private String thresholdSummary;
+        private String baselineValue;
+        private String baselineDate;
+        private Boolean baselineMissing;
+    }
 }

@@ -14,7 +14,6 @@ task:
     - 'FLINK_STREAM'
     - 'HIVECLI'
     - 'REMOTESHELL'
-    - 'DATA_QUALITY'
   cloud:
     - 'EMR'
     - 'EMR_SERVERLESS'
@@ -40,6 +39,7 @@ task:
     - 'SAGEMAKER'
     - 'KUBEFLOW'
   other:
+    - 'DATA_QUALITY'
     - 'ZEPPELIN'
     - 'CHUNJUN'
     - 'LINKIS'

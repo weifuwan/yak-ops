@@ -1,32 +1,22 @@
 package io.yak.ops.api.service.impl;
 
-import io.yak.ops.api.dto.ScheduleParam;
 import io.yak.ops.api.dto.dataquality.DataQualityMonitorRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityRuleRequest;
 import io.yak.ops.api.dto.workflow.WorkflowTriggerRequest;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
 import io.yak.ops.api.service.DataQualityMonitorService;
 import io.yak.ops.api.service.ExecutorService;
 import io.yak.ops.api.service.ProjectService;
-import io.yak.ops.api.service.SchedulerService;
 import io.yak.ops.api.service.WorkflowDefinitionService;
 import io.yak.ops.api.utils.PageInfo;
-import io.yak.ops.api.validator.TenantExistValidator;
 import io.yak.ops.api.vo.DataQualityExecutionVO;
-import io.yak.ops.api.vo.DataQualityMonitorRuleVO;
-import io.yak.ops.api.vo.DataQualityMonitorSettingVO;
 import io.yak.ops.api.vo.DataQualityMonitorVO;
-import io.yak.ops.api.vo.DataQualityTaskParamsVO;
+import io.yak.ops.api.vo.DataQualityRuleVO;
+import io.yak.ops.api.vo.DataQualityTagVO;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.enums.CommandType;
 import io.yak.ops.common.enums.DataQualityCheckResult;
-import io.yak.ops.common.enums.DataQualityComparisonOperator;
-import io.yak.ops.common.enums.DataQualityExecutionStatus;
-import io.yak.ops.common.enums.DataQualityRuleFailureAction;
-import io.yak.ops.common.enums.DataQualityRuleScope;
-import io.yak.ops.common.enums.DataQualityRuleType;
-import io.yak.ops.common.enums.DataQualityRunMode;
-import io.yak.ops.common.enums.DataQualityTriggerType;
 import io.yak.ops.common.enums.FailureStrategy;
 import io.yak.ops.common.enums.Flag;
 import io.yak.ops.common.enums.Priority;
@@ -35,7 +25,6 @@ import io.yak.ops.common.enums.TaskDependType;
 import io.yak.ops.common.enums.TaskExecuteType;
 import io.yak.ops.common.enums.TimeoutFlag;
 import io.yak.ops.common.enums.WarningType;
-import io.yak.ops.common.enums.WorkflowExecutionStatus;
 import io.yak.ops.common.enums.WorkflowExecutionTypeEnum;
 import io.yak.ops.common.utils.CodeGenerateUtils;
 import io.yak.ops.common.utils.JSONUtils;
@@ -44,12 +33,12 @@ import io.yak.ops.dao.entity.AlertGroup;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.QualityExecutionPO;
+import io.yak.ops.dao.entity.QualityMonitorCompareDatasetPO;
 import io.yak.ops.dao.entity.QualityMonitorPO;
 import io.yak.ops.dao.entity.QualityMonitorRulePO;
-import io.yak.ops.dao.entity.QualityMonitorSettingPO;
-import io.yak.ops.dao.entity.QualityRuleTemplatePO;
-import io.yak.ops.dao.entity.Schedule;
-import io.yak.ops.dao.entity.TaskDefinition;
+import io.yak.ops.dao.entity.QualityMonitorTagPO;
+import io.yak.ops.dao.entity.QualityRulePO;
+import io.yak.ops.dao.entity.QualityTagPO;
 import io.yak.ops.dao.entity.TaskDefinitionLog;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
@@ -57,26 +46,22 @@ import io.yak.ops.dao.entity.WorkflowTaskRelationLog;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
 import io.yak.ops.dao.repository.AlertGroupDao;
 import io.yak.ops.dao.repository.DataSourceDao;
-import io.yak.ops.dao.repository.ScheduleDao;
-import io.yak.ops.dao.repository.TaskDefinitionDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
-import io.yak.ops.dao.repository.WorkflowInstanceDao;
 import io.yak.ops.dao.repository.quality.QualityExecutionDao;
 import io.yak.ops.dao.repository.quality.QualityMetadataDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorCompareDatasetDao;
 import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.dao.repository.quality.QualityMonitorRuleDao;
-import io.yak.ops.dao.repository.quality.QualityMonitorSettingDao;
-import io.yak.ops.dao.repository.quality.QualityRuleTemplateDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorTagDao;
+import io.yak.ops.dao.repository.quality.QualityRuleDao;
+import io.yak.ops.dao.repository.quality.QualityTagDao;
 import io.yak.ops.plugin.task.dataquality.DataQualityParameters;
-import io.yak.ops.plugin.task.dataquality.DataQualitySqlCompiler;
-import io.yak.ops.service.cron.CronUtils;
+import io.yak.ops.service.dataquality.DataQualityMonitorExecutionService;
 
 import org.apache.commons.lang3.StringUtils;
 
-import java.time.DateTimeException;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Calendar;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -88,7 +73,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -110,50 +94,51 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
     private static final String QUALITY_EXECUTION_NO = "qualityExecutionNo";
     private static final String DEFAULT_WORKER_GROUP = "default";
     private static final String DEFAULT_TENANT_CODE = "default";
-    private static final int DEFAULT_QUERY_TIMEOUT_SECONDS = 300;
+    private static final List<String> ALL_POLICY_COMBOS = Arrays.asList(
+            "STRONG:RED", "STRONG:ORANGE", "STRONG:CHECK_FAILED",
+            "WEAK:RED", "WEAK:ORANGE", "WEAK:CHECK_FAILED");
 
     private final ProjectService projectService;
     private final QualityMetadataDao qualityMetadataDao;
+    private final DataSourceDao dataSourceDao;
+    private final QualityRuleDao qualityRuleDao;
     private final QualityMonitorDao qualityMonitorDao;
     private final QualityMonitorRuleDao qualityMonitorRuleDao;
-    private final QualityMonitorSettingDao qualityMonitorSettingDao;
-    private final QualityRuleTemplateDao qualityRuleTemplateDao;
+    private final QualityMonitorCompareDatasetDao qualityMonitorCompareDatasetDao;
+    private final QualityMonitorTagDao qualityMonitorTagDao;
+    private final QualityTagDao qualityTagDao;
     private final QualityExecutionDao qualityExecutionDao;
-    private final DataSourceDao dataSourceDao;
-    private final WorkflowDefinitionDao workflowDefinitionDao;
-    private final WorkflowInstanceDao workflowInstanceDao;
-    private final TaskDefinitionDao taskDefinitionDao;
-    private final ScheduleDao scheduleDao;
     private final AlertDao alertDao;
     private final AlertGroupDao alertGroupDao;
+    private final WorkflowDefinitionDao workflowDefinitionDao;
     private final WorkflowDefinitionService workflowDefinitionService;
-    private final SchedulerService schedulerService;
     private final ExecutorService executorService;
+    private final DataQualityRuleSupport ruleSupport;
+    private final DataQualityMonitorExecutionService monitorExecutionService;
     private final PlatformTransactionManager transactionManager;
-    private final TenantExistValidator tenantExistValidator;
 
     @Override
     public PageInfo<DataQualityMonitorVO> listMonitors(User user, long projectCode, int pageNo, int pageSize,
-                                                       String keyword, Boolean enabled,
-                                                       DataQualityCheckResult lastResult,
-                                                       String dimensionTableId) {
+                                                       String keyword, String tableKeyword, Integer datasourceId,
+                                                       String owner, String dimensionTableId, Long tagId) {
         authorizeRead(user, projectCode);
-        IPage<QualityMonitorPO> page = qualityMonitorDao.queryPage(
+        IPage<QualityMonitorPO> page = qualityMonitorDao.queryMonitorPage(
                 new Page<QualityMonitorPO>(pageNo, pageSize), projectCode,
-                StringUtils.trimToNull(keyword), enabled, lastResult, StringUtils.trimToNull(dimensionTableId));
-        List<String> tableIds = new ArrayList<>();
+                like(keyword), like(tableKeyword), datasourceId,
+                StringUtils.trimToNull(owner), StringUtils.trimToNull(dimensionTableId), tagId);
+        Map<String, PublishedQualityTableRow> tables = loadTables(projectCode, page.getRecords());
+        List<Long> monitorIds = new ArrayList<>();
         for (QualityMonitorPO monitor : page.getRecords()) {
-            if (StringUtils.isNotBlank(monitor.getDimensionTableId())
-                    && !tableIds.contains(monitor.getDimensionTableId())) {
-                tableIds.add(monitor.getDimensionTableId());
-            }
+            monitorIds.add(monitor.getId());
         }
-        Map<String, String> latestPublishes = qualityMetadataDao.queryLatestPublishIds(projectCode, tableIds);
-        Set<Long> activeMonitorIds = new HashSet<>(qualityExecutionDao.queryActiveMonitorIds(projectCode));
+        Map<Long, List<QualityMonitorRulePO>> relations = loadRelations(monitorIds);
+        Map<Long, QualityRulePO> ruleMap = loadRulesByIds(projectCode, relations);
+        Map<Long, List<DataQualityTagVO>> tagMap = loadTagMap(projectCode, monitorIds);
         List<DataQualityMonitorVO> rows = new ArrayList<>(page.getRecords().size());
         for (QualityMonitorPO monitor : page.getRecords()) {
-            rows.add(toMonitorVO(monitor, null, null, latestPublishes.get(monitor.getDimensionTableId()), null,
-                    activeMonitorIds.contains(monitor.getId())));
+            rows.add(toMonitorVO(monitor, tables.get(monitor.getDimensionTableId()),
+                    relations.getOrDefault(monitor.getId(), Collections.emptyList()), ruleMap,
+                    tagMap.getOrDefault(monitor.getId(), new ArrayList<>()), Collections.emptyList(), false));
         }
         PageInfo<DataQualityMonitorVO> result = PageInfo.of(pageNo, pageSize);
         result.setTotalList(rows);
@@ -162,242 +147,212 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
     }
 
     @Override
-    public DataQualityMonitorVO getMonitor(User user, long projectCode, long monitorId) {
+    public DataQualityMonitorVO getMonitor(User user, long projectCode, long id) {
         authorizeRead(user, projectCode);
-        QualityMonitorPO monitor = requireMonitor(projectCode, monitorId);
-        return detailVO(projectCode, monitor);
+        QualityMonitorPO monitor = requireMonitor(projectCode, id);
+        PublishedQualityTableRow published = qualityMetadataDao.queryPublishedTable(
+                projectCode, monitor.getDimensionTableId());
+        List<QualityMonitorRulePO> relations = qualityMonitorRuleDao.queryByMonitorId(id);
+        Map<Long, QualityRulePO> ruleMap = loadRulesByIds(projectCode, Collections.singletonMap(id, relations));
+        List<DataQualityTagVO> tags = loadTagMap(projectCode, Collections.singletonList(id))
+                .getOrDefault(id, new ArrayList<>());
+        List<QualityMonitorCompareDatasetPO> compareDatasets =
+                qualityMonitorCompareDatasetDao.queryByMonitorId(projectCode, id);
+        return toMonitorVO(monitor, published, relations, ruleMap, tags, compareDatasets, true);
     }
 
     @Override
     public DataQualityMonitorVO createMonitor(User user, long projectCode, DataQualityMonitorRequest request) {
         authorizeWrite(user, projectCode);
-        validateRequestBasics(request);
-        requireUniqueName(projectCode, request.getMonitorName().trim(), null);
-        PublishedQualityTableRow published = requirePublishedTable(projectCode, request.getDimensionTableId());
-        DataSource dataSource = requireDatasource(projectCode, published.getDatasourceId());
-        List<DimensionTableFieldPO> fields = qualityMetadataDao.queryFields(
-                projectCode, request.getDimensionTableId());
-        String whereClause = validateWhereClause(projectCode, published, dataSource, request.getWhereClause());
-        List<QualityMonitorRulePO> rules = validateAndBuildRules(projectCode, request.getRules(), fields,
-                published, dataSource, whereClause);
-        QualityMonitorSettingPO setting = validateAndBuildSettings(request.getSettings());
+        ValidatedMonitor validated = validateMonitorRequest(projectCode, request, null, user);
         Date now = new Date();
         String actor = actor(user);
-
         QualityMonitorPO monitor = new QualityMonitorPO();
         monitor.setProjectCode(projectCode);
-        monitor.setMonitorName(request.getMonitorName().trim());
-        monitor.setDescription(trimToNull(request.getDescription()));
-        applyPublishedTarget(monitor, published, dataSource);
-        monitor.setWhereClause(whereClause);
-        monitor.setOwner(resolveOwner(request.getOwner(), user));
-        monitor.setEnabled(false);
+        monitor.setMonitorName(validated.monitorName);
+        monitor.setDescription(validated.description);
+        monitor.setDimensionTableId(validated.published.getDimensionTableId());
+        monitor.setWhereClause(validated.whereClause);
+        monitor.setOwnerName(validated.ownerName);
+        monitor.setBlockEnforcementEnabled(validated.blockEnforcementEnabled);
+        monitor.setBlockPolicyJson(JSONUtils.toJsonString(validated.blockPolicy));
+        monitor.setAlertPolicyJson(JSONUtils.toJsonString(validated.alertPolicy));
+        monitor.setAlertGroupId(validated.alertGroupId);
+        monitor.setWorkerGroup(validated.workerGroup);
+        monitor.setTenantCode(validated.tenantCode);
         monitor.setTaskCode(CodeGenerateUtils.genCode());
         monitor.setWorkflowDefinitionCode(0L);
         monitor.setRevision(1);
-        monitor.setLastResult(DataQualityCheckResult.NOT_RUN);
+        monitor.setLastCheckResult(DataQualityCheckResult.NOT_RUN);
         monitor.setCreatedBy(actor);
         monitor.setUpdatedBy(actor);
         monitor.setCreateTime(now);
         monitor.setUpdateTime(now);
 
-        new TransactionTemplate(transactionManager).execute(status -> {
+        List<Long> createdRuleIds = new ArrayList<>();
+        QualityMonitorPO created = new TransactionTemplate(transactionManager).execute(status -> {
             qualityMonitorDao.insert(monitor);
-            saveRules(monitor.getId(), rules, actor, now);
-            setting.setMonitorId(monitor.getId());
-            setting.setCreateTime(now);
-            setting.setUpdateTime(now);
-            qualityMonitorSettingDao.insert(setting);
-
-            DataQualityTaskParamsVO snapshot = buildTaskParams(monitor, rules, setting, dataSource);
-            WorkflowDefinition workflow = createHiddenWorkflow(user, projectCode, monitor, snapshot, setting);
+            List<Long> ruleIds = new ArrayList<>(validated.existingRuleIds);
+            for (QualityRulePO newRule : validated.newRules) {
+                newRule.setProjectCode(projectCode);
+                newRule.setCreatedBy(actor);
+                newRule.setUpdatedBy(actor);
+                newRule.setCreateTime(now);
+                newRule.setUpdateTime(now);
+                qualityRuleDao.insert(newRule);
+                createdRuleIds.add(newRule.getId());
+                ruleIds.add(newRule.getId());
+            }
+            for (Long ruleId : ruleIds) {
+                QualityMonitorRulePO relation = new QualityMonitorRulePO();
+                relation.setProjectCode(projectCode);
+                relation.setMonitorId(monitor.getId());
+                relation.setRuleId(ruleId);
+                relation.setCreateTime(now);
+                qualityMonitorRuleDao.insert(relation);
+            }
+            for (DataQualityParameters.CompareDataset compareDataset : validated.compareDatasets) {
+                qualityMonitorCompareDatasetDao.insert(compareDatasetPO(monitor.getId(), projectCode,
+                        compareDataset, actor, now));
+            }
+            List<QualityRulePO> allRules = new ArrayList<>(validated.existingRules);
+            allRules.addAll(validated.newRules);
+            String snapshot = ruleSupport.buildSkeletonSnapshot(
+                    monitor, validated.published, validated.dataSource, allRules,
+                    validated.compareDatasets);
+            WorkflowDefinition workflow = createHiddenWorkflow(user, projectCode, monitor, snapshot);
             monitor.setWorkflowDefinitionCode(workflow.getCode());
-            monitor.setUpdateTime(new Date());
             monitor.setUpdatedBy(actor);
+            monitor.setUpdateTime(new Date());
             if (!qualityMonitorDao.updateById(monitor)) {
                 throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
             }
-            return null;
+            return monitor;
         });
-        if (Boolean.TRUE.equals(request.getEnabled())) {
-            try {
-                enableMonitor(user, projectCode, monitor.getId());
-            } catch (RuntimeException exception) {
-                cleanupCreatedMonitor(user, projectCode, monitor, exception);
-                throw exception;
-            }
+        if (created == null) {
+            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
         }
-        return detailVO(projectCode, requireMonitor(projectCode, monitor.getId()));
+        try {
+            workflowDefinitionService.onlineWorkflowDefinition(
+                    user, projectCode, created.getWorkflowDefinitionCode());
+        } catch (RuntimeException exception) {
+            cleanupCreatedMonitor(user, projectCode, created, createdRuleIds, exception);
+            throw exception;
+        }
+        return getMonitor(user, projectCode, created.getId());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public DataQualityMonitorVO updateMonitor(User user, long projectCode, long monitorId,
+    public DataQualityMonitorVO updateMonitor(User user, long projectCode, long id,
                                               DataQualityMonitorRequest request) {
         authorizeWrite(user, projectCode);
-        validateRequestBasics(request);
-        QualityMonitorPO monitor = requireMonitorForUpdate(projectCode, monitorId);
-        ensureMonitorEditable(monitor);
-        if (request.getExpectedRevision() == null
-                || !Objects.equals(request.getExpectedRevision(), monitor.getRevision())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedRevision");
+        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCodeForUpdate(id, projectCode);
+        if (monitor == null) {
+            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
-        requireUniqueName(projectCode, request.getMonitorName().trim(), monitorId);
-        ensureStopped(monitor);
-        PublishedQualityTableRow published = requirePublishedTable(projectCode, request.getDimensionTableId());
-        DataSource dataSource = requireDatasource(projectCode, published.getDatasourceId());
-        List<DimensionTableFieldPO> fields = qualityMetadataDao.queryFields(
-                projectCode, request.getDimensionTableId());
-        String whereClause = validateWhereClause(projectCode, published, dataSource, request.getWhereClause());
-        List<QualityMonitorRulePO> rules = validateAndBuildRules(projectCode, request.getRules(), fields,
-                published, dataSource, whereClause);
-        QualityMonitorSettingPO setting = validateAndBuildSettings(request.getSettings());
+        if (request == null || request.getExpectedRevision() == null
+                || !Objects.equals(request.getExpectedRevision(), monitor.getRevision())) {
+            throw badRequest("监控配置已被修改，请刷新后重试");
+        }
+        if (StringUtils.isNotBlank(request.getDimensionTableId())
+                && !monitor.getDimensionTableId().equals(request.getDimensionTableId().trim())) {
+            throw badRequest("监控目标模型创建后不可修改");
+        }
+        request.setDimensionTableId(monitor.getDimensionTableId());
+        ValidatedMonitor validated = validateMonitorRequest(projectCode, request, id, user);
         Date now = new Date();
         String actor = actor(user);
-
-        monitor.setMonitorName(request.getMonitorName().trim());
-        monitor.setDescription(trimToNull(request.getDescription()));
-        applyPublishedTarget(monitor, published, dataSource);
-        monitor.setWhereClause(whereClause);
-        monitor.setOwner(resolveOwner(request.getOwner(), user));
+        List<Long> ruleIds = new ArrayList<>(validated.existingRuleIds);
+        for (QualityRulePO newRule : validated.newRules) {
+            newRule.setProjectCode(projectCode);
+            newRule.setCreatedBy(actor);
+            newRule.setUpdatedBy(actor);
+            newRule.setCreateTime(now);
+            newRule.setUpdateTime(now);
+            qualityRuleDao.insert(newRule);
+            ruleIds.add(newRule.getId());
+        }
+        monitor.setMonitorName(validated.monitorName);
+        monitor.setDescription(validated.description);
+        monitor.setWhereClause(validated.whereClause);
+        monitor.setOwnerName(validated.ownerName);
+        monitor.setBlockEnforcementEnabled(validated.blockEnforcementEnabled);
+        monitor.setBlockPolicyJson(JSONUtils.toJsonString(validated.blockPolicy));
+        monitor.setAlertPolicyJson(JSONUtils.toJsonString(validated.alertPolicy));
+        monitor.setAlertGroupId(validated.alertGroupId);
+        monitor.setWorkerGroup(validated.workerGroup);
+        monitor.setTenantCode(validated.tenantCode);
+        monitor.setRevision(monitor.getRevision() + 1);
         monitor.setUpdatedBy(actor);
         monitor.setUpdateTime(now);
-        monitor.setRevision((monitor.getRevision() == null ? 0 : monitor.getRevision()) + 1);
         if (!qualityMonitorDao.updateById(monitor)) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "expectedRevision");
+            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
         }
-        qualityMonitorRuleDao.deleteByMonitorId(monitorId);
-        saveRules(monitorId, rules, actor, now);
-        qualityMonitorSettingDao.deleteByMonitorId(monitorId);
-        setting.setMonitorId(monitorId);
-        setting.setCreateTime(now);
-        setting.setUpdateTime(now);
-        qualityMonitorSettingDao.insert(setting);
-
-        DataQualityTaskParamsVO snapshot = buildTaskParams(monitor, rules, setting, dataSource);
-        updateHiddenWorkflow(user, projectCode, monitor, snapshot, setting);
-        return detailVO(projectCode, requireMonitor(projectCode, monitorId));
+        qualityMonitorRuleDao.deleteByMonitorId(id);
+        for (Long ruleId : ruleIds) {
+            QualityMonitorRulePO relation = new QualityMonitorRulePO();
+            relation.setProjectCode(projectCode);
+            relation.setMonitorId(id);
+            relation.setRuleId(ruleId);
+            relation.setCreateTime(now);
+            qualityMonitorRuleDao.insert(relation);
+        }
+        qualityMonitorCompareDatasetDao.deleteByMonitorId(projectCode, id);
+        for (DataQualityParameters.CompareDataset compareDataset : validated.compareDatasets) {
+            qualityMonitorCompareDatasetDao.insert(compareDatasetPO(id, projectCode,
+                    compareDataset, actor, now));
+        }
+        return getMonitor(user, projectCode, id);
     }
 
     @Override
-    public DataQualityMonitorVO enableMonitor(User user, long projectCode, long monitorId) {
+    public void deleteMonitor(User user, long projectCode, long id) {
         authorizeWrite(user, projectCode);
-        QualityMonitorPO monitor = new TransactionTemplate(transactionManager).execute(status -> {
-            QualityMonitorPO locked = requireMonitorForUpdate(projectCode, monitorId);
-            if (Boolean.TRUE.equals(locked.getEnabled())) {
-                return locked;
-            }
-            ensureStopped(locked);
-            return locked;
-        });
+        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCode(id, projectCode);
         if (monitor == null) {
-            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
         }
-        if (Boolean.TRUE.equals(monitor.getEnabled())) {
-            return detailVO(projectCode, monitor);
+        if (qualityExecutionDao.existsActiveByMonitorId(projectCode, id)) {
+            throw badRequest("该监控存在运行中的执行记录，无法删除");
         }
-        List<QualityMonitorRulePO> rules = qualityMonitorRuleDao.queryByMonitorId(monitorId);
-        QualityMonitorSettingPO setting = requireSetting(monitorId);
-        DataSource dataSource = requireDatasource(projectCode, monitor.getDatasourceId());
-        enableInternal(user, projectCode, monitor, rules, setting, dataSource);
-        return detailVO(projectCode, requireMonitor(projectCode, monitorId));
+        WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(monitor.getWorkflowDefinitionCode())
+                .orElse(null);
+        if (workflow != null) {
+            if (workflow.getProjectCode() != projectCode) {
+                throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
+            }
+            if (workflow.getReleaseState() == ReleaseState.ONLINE) {
+                workflowDefinitionService.offlineWorkflowDefinition(
+                        user, projectCode, monitor.getWorkflowDefinitionCode());
+            }
+        }
+        new TransactionTemplate(transactionManager).execute(status -> {
+            if (workflow != null) {
+                workflowDefinitionService.deleteWorkflowDefinitionByCode(
+                        user, monitor.getWorkflowDefinitionCode());
+            }
+            qualityMonitorRuleDao.deleteByMonitorId(id);
+            qualityMonitorCompareDatasetDao.deleteByMonitorId(projectCode, id);
+            qualityMonitorTagDao.deleteByMonitorId(projectCode, id);
+            if (!qualityMonitorDao.deleteById(id)) {
+                throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+            }
+            return null;
+        });
     }
 
     @Override
-    public DataQualityMonitorVO disableMonitor(User user, long projectCode, long monitorId) {
+    public DataQualityExecutionVO runMonitor(User user, long projectCode, long id, java.time.LocalDate businessDate) {
         authorizeWrite(user, projectCode);
-        QualityMonitorPO monitor = new TransactionTemplate(transactionManager).execute(status -> {
-            QualityMonitorPO locked = requireMonitorForUpdate(projectCode, monitorId);
-            if (!Boolean.TRUE.equals(locked.getEnabled())
-                    && isWorkflowOffline(locked.getWorkflowDefinitionCode())) {
-                return locked;
-            }
-            ensureStopped(locked);
-            if (Boolean.TRUE.equals(locked.getEnabled())) {
-                locked.setEnabled(false);
-                locked.setUpdatedBy(actor(user));
-                locked.setUpdateTime(new Date());
-                if (!qualityMonitorDao.updateById(locked)) {
-                    throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
-                }
-            }
-            return locked;
-        });
-        if (monitor == null) {
-            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+        QualityMonitorPO monitor = requireMonitor(projectCode, id);
+        QualityExecutionPO execution;
+        try {
+            execution = monitorExecutionService.prepareManualExecution(
+                    projectCode, id, actor(user), businessDate);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            throw badRequest(exception.getMessage());
         }
-        if (!isWorkflowOffline(monitor.getWorkflowDefinitionCode())) {
-            schedulerService.offlineSchedulerByWorkflowCode(monitor.getWorkflowDefinitionCode());
-            workflowDefinitionService.offlineWorkflowDefinition(
-                    user, projectCode, monitor.getWorkflowDefinitionCode());
-        }
-        return detailVO(projectCode, requireMonitor(projectCode, monitorId));
-    }
-
-    @Override
-    public DataQualityExecutionVO runMonitor(User user, long projectCode, long monitorId) {
-        authorizeWrite(user, projectCode);
-        ManualRunAdmission admission = new TransactionTemplate(transactionManager).execute(status -> {
-            QualityMonitorPO monitor = requireMonitorForUpdate(projectCode, monitorId);
-            if (!Boolean.TRUE.equals(monitor.getEnabled())) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "enabled");
-            }
-            WorkflowDefinition workflow = requireWorkflow(projectCode, monitor.getWorkflowDefinitionCode());
-            if (workflow.getReleaseState() != ReleaseState.ONLINE) {
-                throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_RELEASE,
-                        workflow.getName(), workflow.getVersion());
-            }
-            long enabledRules = qualityMonitorRuleDao.countEnabledByMonitorId(monitorId);
-            if (enabledRules <= 0) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "rules");
-            }
-            if (qualityExecutionDao.existsActiveByMonitorId(projectCode, monitorId)
-                    || !workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
-                            monitor.getWorkflowDefinitionCode(),
-                            WorkflowExecutionStatus.NOT_TERMINAL_STATES).isEmpty()) {
-                throw new ServiceException(Status.WORKFLOW_INSTANCE_EXIST, monitor.getWorkflowDefinitionCode());
-            }
-            QualityMonitorSettingPO setting = requireSetting(monitorId);
-            WarningType warningType = setting.getWarningType() == null
-                    ? WarningType.NONE
-                    : setting.getWarningType();
-            Integer warningGroupId = warningType == WarningType.NONE ? null : setting.getWarningGroupId();
-            String workerGroup = defaultIfBlank(setting.getWorkerGroup(), DEFAULT_WORKER_GROUP);
-            String tenantCode = defaultIfBlank(setting.getTenantCode(), DEFAULT_TENANT_CODE);
-            validateTenantCode(tenantCode);
-            Date now = new Date();
-            QualityExecutionPO created = new QualityExecutionPO();
-            created.setProjectCode(projectCode);
-            created.setExecutionNo(generateExecutionNo());
-            created.setMonitorId(monitor.getId());
-            created.setMonitorName(monitor.getMonitorName());
-            created.setDimensionTableId(monitor.getDimensionTableId());
-            created.setPublishId(monitor.getPublishId());
-            created.setDatasourceId(monitor.getDatasourceId());
-            created.setDatasourceName(monitor.getDatasourceName());
-            created.setDatabaseName(monitor.getDatabaseName());
-            created.setTableName(monitor.getTableName());
-            created.setTriggerType(DataQualityTriggerType.MANUAL);
-            created.setExecutionStatus(DataQualityExecutionStatus.WAITING);
-            created.setCheckResult(DataQualityCheckResult.RUNNING);
-            created.setTotalRules((int) enabledRules);
-            created.setPassedRules(0);
-            created.setFailedRules(0);
-            created.setErrorRules(0);
-            created.setNotRunRules(0);
-            created.setOperatorName(actor(user));
-            created.setQueuedAt(now);
-            created.setCreateTime(now);
-            created.setUpdateTime(now);
-            qualityExecutionDao.insert(created);
-            return new ManualRunAdmission(
-                    created, monitor.getWorkflowDefinitionCode(), warningType, warningGroupId,
-                    workerGroup, tenantCode);
-        });
-        if (admission == null) {
-            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
-        }
-        QualityExecutionPO execution = admission.execution;
         Map<String, String> startParams = new HashMap<>();
         startParams.put(QUALITY_EXECUTION_NO, execution.getExecutionNo());
         Integer workflowInstanceId;
@@ -405,15 +360,15 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
             WorkflowTriggerRequest triggerRequest = WorkflowTriggerRequest.builder()
                     .loginUser(user)
                     .projectCode(projectCode)
-                    .workflowDefinitionCode(admission.workflowDefinitionCode)
+                    .workflowDefinitionCode(monitor.getWorkflowDefinitionCode())
                     .failureStrategy(FailureStrategy.END)
                     .taskDependType(TaskDependType.TASK_POST)
                     .execType(CommandType.START_PROCESS)
-                    .warningType(admission.warningType)
-                    .warningGroupId(admission.warningGroupId)
+                    .warningType(WarningType.NONE)
+                    .warningGroupId(0)
                     .workflowInstancePriority(Priority.MEDIUM)
-                    .workerGroup(admission.workerGroup)
-                    .tenantCode(admission.tenantCode)
+                    .workerGroup(StringUtils.defaultIfBlank(monitor.getWorkerGroup(), DEFAULT_WORKER_GROUP))
+                    .tenantCode(StringUtils.defaultIfBlank(monitor.getTenantCode(), DEFAULT_TENANT_CODE))
                     .environmentCode(-1L)
                     .startParamList(JSONUtils.toJsonString(startParams))
                     .dryRun(Flag.NO)
@@ -423,927 +378,476 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
                 throw new IllegalStateException("Quality workflow trigger returned no instance id");
             }
         } catch (RuntimeException exception) {
-            Date finishedAt = new Date();
-            String errorMessage = truncate(message(exception), 1000);
-            boolean markedFailed = qualityExecutionDao.markFailedIfUnlinked(
-                    execution.getId(), projectCode, finishedAt,
-                    Math.max(0L, finishedAt.getTime() - execution.getQueuedAt().getTime()),
-                    errorMessage, finishedAt);
-            log.warn(
-                    "Manual DATA_QUALITY run failed to trigger workflow, executionNo={}, monitorId={}, markedFailed={}",
-                    execution.getExecutionNo(), monitorId, markedFailed, exception);
+            String message = message(exception);
+            monitorExecutionService.markTriggerFailed(execution.getId(), projectCode, message);
+            log.warn("Manual DATA_QUALITY run failed to trigger workflow, executionNo={}, monitorId={}",
+                    execution.getExecutionNo(), id, exception);
             if (exception instanceof ServiceException) {
                 throw exception;
             }
             throw new ServiceException("Failed to trigger quality workflow", exception);
         }
-        try {
-            qualityExecutionDao.updateWorkflowInstanceId(
-                    execution.getId(), projectCode, workflowInstanceId, new Date());
-        } catch (RuntimeException exception) {
-            log.warn("Could not link workflow instance to quality execution, executionNo={}, workflowInstanceId={}",
-                    execution.getExecutionNo(), workflowInstanceId, exception);
-        }
-        execution.setWorkflowInstanceId(workflowInstanceId);
-        QualityExecutionPO refreshed = qualityExecutionDao.queryByIdAndProjectCode(
-                execution.getId(), projectCode);
-        if (refreshed != null) {
-            execution = refreshed;
-        }
-        return DataQualityExecutionServiceImpl.toExecutionVO(execution);
+        monitorExecutionService.markWorkflowInstance(execution.getId(), projectCode, workflowInstanceId);
+        QualityExecutionPO refreshed = qualityExecutionDao.queryByIdAndProjectCode(execution.getId(), projectCode);
+        return DataQualityExecutionServiceImpl.toExecutionVO(refreshed == null ? execution : refreshed);
     }
 
-    @Override
-    public void deleteMonitor(User user, long projectCode, long monitorId) {
-        authorizeWrite(user, projectCode);
-        QualityMonitorPO monitor = new TransactionTemplate(transactionManager).execute(status -> {
-            QualityMonitorPO locked = requireMonitorForUpdate(projectCode, monitorId);
-            if (Boolean.TRUE.equals(locked.getEnabled())) {
-                throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT,
-                        locked.getMonitorName());
-            }
-            ensureStopped(locked);
-            return locked;
-        });
-        if (monitor == null) {
-            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+    private ValidatedMonitor validateMonitorRequest(long projectCode, DataQualityMonitorRequest request,
+                                                    Long excludeId, User user) {
+        if (request == null) {
+            throw badRequest("监控参数不能为空");
         }
-        WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(monitor.getWorkflowDefinitionCode())
-                .orElse(null);
-        if (workflow != null) {
-            if (workflow.getProjectCode() != projectCode) {
-                throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-            }
-            if (workflow.getReleaseState() == ReleaseState.ONLINE) {
-                throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getName());
-            }
-            schedulerService.offlineSchedulerByWorkflowCode(monitor.getWorkflowDefinitionCode());
+        String monitorName = StringUtils.trimToNull(request.getMonitorName());
+        if (monitorName == null || monitorName.length() > 100) {
+            throw badRequest("监控名称不能为空且不能超过 100 个字符");
         }
-        new TransactionTemplate(transactionManager).execute(status -> {
-            if (workflow != null) {
-                workflowDefinitionService.deleteWorkflowDefinitionByCode(
-                        user, monitor.getWorkflowDefinitionCode());
-            }
-            qualityMonitorRuleDao.deleteByMonitorId(monitorId);
-            qualityMonitorSettingDao.deleteByMonitorId(monitorId);
-            if (!qualityMonitorDao.deleteById(monitorId)) {
-                throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
-            }
-            return null;
-        });
-    }
-
-    @Override
-    public DataQualityTaskParamsVO getTaskParams(User user, long projectCode, long monitorId) {
-        authorizeRead(user, projectCode);
-        QualityMonitorPO monitor = requireMonitor(projectCode, monitorId);
-        List<QualityMonitorRulePO> rules = qualityMonitorRuleDao.queryByMonitorId(monitorId);
-        QualityMonitorSettingPO setting = qualityMonitorSettingDao.queryByMonitorId(monitorId);
-        DataSource dataSource = requireDatasource(projectCode, monitor.getDatasourceId());
-        return buildTaskParams(monitor, rules, setting, dataSource);
-    }
-
-    private void enableInternal(User user, long projectCode, QualityMonitorPO monitor,
-                                List<QualityMonitorRulePO> rules, QualityMonitorSettingPO setting,
-                                DataSource dataSource) {
-        if (rules == null || rules.stream().filter(rule -> !Boolean.FALSE.equals(rule.getEnabled())).count() == 0) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "rules");
+        if (qualityMonitorDao.queryByName(projectCode, monitorName, excludeId) != null) {
+            throw badRequest("当前项目已存在同名监控");
         }
-        PublishedQualityTableRow published = qualityMetadataDao.queryPublishedTable(
-                projectCode, monitor.getDimensionTableId());
-        if (published == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dimensionTableId");
+        String description = StringUtils.trimToNull(request.getDescription());
+        if (description != null && description.length() > 500) {
+            throw badRequest("监控描述不能超过 500 个字符");
         }
-        validateMonitorSnapshot(monitor, rules, dataSource);
-        validateTenantCode(defaultIfBlank(setting.getTenantCode(), DEFAULT_TENANT_CODE));
-        if (setting.getRunMode() == DataQualityRunMode.SCHEDULE) {
-            validateScheduleSetting(setting);
+        if (StringUtils.isBlank(request.getDimensionTableId())) {
+            throw badRequest("请选择已发布的模型");
         }
-        ensureStopped(monitor);
-        workflowDefinitionService.onlineWorkflowDefinition(
-                user, projectCode, monitor.getWorkflowDefinitionCode());
-        try {
-            if (setting.getRunMode() == DataQualityRunMode.SCHEDULE) {
-                syncSchedule(user, projectCode, monitor, setting);
+        PublishedQualityTableRow published = requirePublishedTable(projectCode, request.getDimensionTableId().trim());
+        DataSource dataSource = requireDataSource(projectCode, published.getDatasourceId());
+        String whereClause = StringUtils.trimToNull(request.getWhereClause());
+        ruleSupport.validateWhereClause(published, dataSource, whereClause);
+        List<DataQualityParameters.CompareDataset> compareDatasets =
+                validateCompareDatasets(projectCode, published, dataSource, request.getCompareDatasets());
+        String ownerName = StringUtils.trimToNull(request.getOwner());
+        ownerName = ownerName == null ? actor(user) : ownerName;
+        if (ownerName.length() > 128) {
+            throw badRequest("监控责任人不能超过 128 个字符");
+        }
+        Boolean blockEnforcementEnabled = Boolean.TRUE.equals(request.getBlockEnforcementEnabled());
+        List<String> blockPolicy = normalizePolicy(request.getBlockPolicy(), Collections.singletonList("STRONG:RED"));
+        List<String> alertPolicy = normalizePolicy(request.getAlertPolicy(), ALL_POLICY_COMBOS);
+        Integer alertGroupId = request.getAlertGroupId();
+        if (alertGroupId != null) {
+            if (alertGroupId <= 0) {
+                throw badRequest("通知组无效");
             }
-            monitor.setEnabled(true);
-            monitor.setUpdatedBy(actor(user));
-            monitor.setUpdateTime(new Date());
-            if (!qualityMonitorDao.updateById(monitor)) {
-                throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+            AlertGroup alertGroup = alertGroupDao.queryById(alertGroupId);
+            if (alertGroup == null || alertDao.listInstanceByAlertGroupId(alertGroupId).isEmpty()) {
+                throw badRequest("通知组不存在或未配置通知渠道");
             }
-        } catch (RuntimeException exception) {
-            compensateEnableFailure(user, projectCode, monitor.getWorkflowDefinitionCode(), exception);
-            throw exception;
         }
-    }
-
-    private void cleanupCreatedMonitor(User user, long projectCode, QualityMonitorPO monitor,
-                                       RuntimeException original) {
-        try {
-            if (monitor.getWorkflowDefinitionCode() > 0) {
-                schedulerService.offlineSchedulerByWorkflowCode(monitor.getWorkflowDefinitionCode());
-                WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(
-                        monitor.getWorkflowDefinitionCode()).orElse(null);
-                if (workflow != null && workflow.getReleaseState() == ReleaseState.ONLINE) {
-                    workflowDefinitionService.offlineWorkflowDefinition(
-                            user, projectCode, monitor.getWorkflowDefinitionCode());
+        String workerGroup = StringUtils.defaultIfBlank(StringUtils.trimToNull(request.getWorkerGroup()),
+                DEFAULT_WORKER_GROUP);
+        if (workerGroup.length() > 255) {
+            throw badRequest("Worker 分组不能超过 255 个字符");
+        }
+        String tenantCode = StringUtils.defaultIfBlank(StringUtils.trimToNull(request.getTenantCode()),
+                DEFAULT_TENANT_CODE);
+        if (tenantCode.length() > 255) {
+            throw badRequest("租户编码不能超过 255 个字符");
+        }
+        Map<String, DimensionTableFieldPO> fields = loadFields(projectCode, published.getDimensionTableId());
+        List<QualityRulePO> existingRules = new ArrayList<>();
+        List<Long> existingRuleIds = new ArrayList<>();
+        if (request.getRuleIds() != null) {
+            Set<Long> ids = new LinkedHashSet<>();
+            for (Long ruleId : request.getRuleIds()) {
+                if (ruleId == null || ruleId <= 0) {
+                    throw badRequest("规则 ID 无效");
+                }
+                if (!ids.add(ruleId)) {
+                    throw badRequest("规则不能重复关联到同一监控");
                 }
             }
-            new TransactionTemplate(transactionManager).execute(status -> {
-                if (monitor.getWorkflowDefinitionCode() > 0) {
-                    WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(
-                            monitor.getWorkflowDefinitionCode()).orElse(null);
-                    if (workflow != null) {
-                        workflowDefinitionService.deleteWorkflowDefinitionByCode(
-                                user, monitor.getWorkflowDefinitionCode());
-                    }
-                }
-                qualityMonitorRuleDao.deleteByMonitorId(monitor.getId());
-                qualityMonitorSettingDao.deleteByMonitorId(monitor.getId());
-                qualityMonitorDao.deleteById(monitor.getId());
-                return null;
-            });
-        } catch (RuntimeException cleanupError) {
-            original.addSuppressed(cleanupError);
-            log.warn("Could not clean up quality monitor after enable failure, monitorId={}",
-                    monitor.getId(), cleanupError);
-        }
-    }
-
-    private void compensateEnableFailure(User user, long projectCode, long workflowDefinitionCode,
-                                         RuntimeException original) {
-        try {
-            schedulerService.offlineSchedulerByWorkflowCode(workflowDefinitionCode);
-        } catch (RuntimeException exception) {
-            original.addSuppressed(exception);
-            log.warn("Could not offline quality schedule after enable failure, workflowCode={}",
-                    workflowDefinitionCode, exception);
-        }
-        try {
-            workflowDefinitionService.offlineWorkflowDefinition(user, projectCode, workflowDefinitionCode);
-        } catch (RuntimeException exception) {
-            original.addSuppressed(exception);
-            log.warn("Could not offline quality workflow after enable failure, workflowCode={}",
-                    workflowDefinitionCode, exception);
-        }
-    }
-
-    private void validateTenantCode(String tenantCode) {
-        try {
-            tenantExistValidator.validate(tenantCode);
-        } catch (IllegalArgumentException exception) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "tenantCode");
-        }
-    }
-
-    private void syncSchedule(User user, long projectCode, QualityMonitorPO monitor,
-                              QualityMonitorSettingPO setting) {
-        validateScheduleSetting(setting);
-        Date startTime = setting.getScheduleStartTime() == null
-                ? new Date()
-                : setting.getScheduleStartTime();
-        Date endTime = setting.getScheduleEndTime() == null
-                ? farFuture(startTime)
-                : setting.getScheduleEndTime();
-        if (!endTime.after(startTime)) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "scheduleEndTime");
-        }
-        String timezone = defaultIfBlank(setting.getScheduleTimezone(), ZoneId.systemDefault().getId());
-        ScheduleParam scheduleParam = new ScheduleParam(
-                startTime, endTime, timezone, setting.getCronExpression().trim());
-        String scheduleJson = JSONUtils.toJsonString(scheduleParam);
-        WarningType warningType = setting.getWarningType() == null
-                ? WarningType.NONE
-                : setting.getWarningType();
-        int warningGroupId = setting.getWarningGroupId() == null ? 0 : setting.getWarningGroupId();
-        String workerGroup = defaultIfBlank(setting.getWorkerGroup(), DEFAULT_WORKER_GROUP);
-        String tenantCode = defaultIfBlank(setting.getTenantCode(), DEFAULT_TENANT_CODE);
-        Schedule existing = scheduleDao.queryByWorkflowDefinitionCode(monitor.getWorkflowDefinitionCode());
-        if (existing != null) {
-            if (existing.getReleaseState() == ReleaseState.ONLINE) {
-                schedulerService.offlineSchedulerByWorkflowCode(monitor.getWorkflowDefinitionCode());
+            List<QualityRulePO> loaded = qualityRuleDao.queryByIdsAndProjectCode(ids, projectCode);
+            if (loaded.size() != ids.size()) {
+                throw badRequest("部分规则不存在或不属于当前项目");
             }
-            schedulerService.updateSchedule(user, projectCode, existing.getId(), scheduleJson,
-                    warningType, warningGroupId, FailureStrategy.END, Priority.MEDIUM,
-                    workerGroup, tenantCode, -1L);
-            schedulerService.onlineScheduler(user, projectCode, existing.getId());
-        } else {
-            Schedule created = schedulerService.insertSchedule(user, projectCode,
-                    monitor.getWorkflowDefinitionCode(), scheduleJson, warningType, warningGroupId,
-                    FailureStrategy.END, Priority.MEDIUM, workerGroup, tenantCode, -1L);
-            schedulerService.onlineScheduler(user, projectCode, created.getId());
+            Map<Long, QualityRulePO> loadedMap = new HashMap<>();
+            for (QualityRulePO rule : loaded) {
+                loadedMap.put(rule.getId(), rule);
+            }
+            for (Long ruleId : ids) {
+                QualityRulePO rule = loadedMap.get(ruleId);
+                if (!published.getDimensionTableId().equals(rule.getDimensionTableId())) {
+                    throw badRequest("只能关联当前模型下的规则");
+                }
+                existingRules.add(rule);
+                existingRuleIds.add(ruleId);
+            }
         }
+        List<QualityRulePO> newRules = new ArrayList<>();
+        Set<String> existingNames = new HashSet<>();
+        for (QualityRulePO rule : qualityRuleDao.queryByDimensionTableId(
+                projectCode, published.getDimensionTableId())) {
+            existingNames.add(rule.getRuleName());
+        }
+        if (request.getNewRules() != null) {
+            for (DataQualityRuleRequest newRuleRequest : request.getNewRules()) {
+                QualityRulePO newRule = ruleSupport.validateAndBuildRule(newRuleRequest, published, fields,
+                        dataSource, null, published.getTableOwner(), actor(user));
+                if (!existingNames.add(newRule.getRuleName())) {
+                    throw badRequest("当前模型下已存在同名规则：" + newRule.getRuleName());
+                }
+                newRules.add(newRule);
+            }
+        }
+        if (existingRules.isEmpty() && newRules.isEmpty()) {
+            throw badRequest("质量监控至少需要关联一条规则");
+        }
+        List<QualityRulePO> allRules = new ArrayList<>(existingRules);
+        allRules.addAll(newRules);
+        validateCompareReferences(allRules, compareDatasets);
+        ruleSupport.validateMonitorRules(allRules, published, dataSource, whereClause, compareDatasets);
+        ValidatedMonitor validated = new ValidatedMonitor();
+        validated.monitorName = monitorName;
+        validated.description = description;
+        validated.published = published;
+        validated.dataSource = dataSource;
+        validated.whereClause = whereClause;
+        validated.ownerName = ownerName;
+        validated.blockEnforcementEnabled = blockEnforcementEnabled;
+        validated.blockPolicy = blockPolicy;
+        validated.alertPolicy = alertPolicy;
+        validated.alertGroupId = alertGroupId;
+        validated.workerGroup = workerGroup;
+        validated.tenantCode = tenantCode;
+        validated.existingRules = existingRules;
+        validated.existingRuleIds = existingRuleIds;
+        validated.newRules = newRules;
+        validated.compareDatasets = compareDatasets;
+        return validated;
+    }
+
+    private List<DataQualityParameters.CompareDataset> validateCompareDatasets(
+            long projectCode, PublishedQualityTableRow published, DataSource dataSource,
+            List<DataQualityMonitorRequest.CompareDataset> requested) {
+        List<DataQualityParameters.CompareDataset> result = new ArrayList<>();
+        if (requested == null || requested.isEmpty()) {
+            return result;
+        }
+        Set<String> names = new HashSet<>();
+        for (DataQualityMonitorRequest.CompareDataset item : requested) {
+            if (item == null) {
+                throw badRequest("对比数据集参数不能为空");
+            }
+            String compareName = StringUtils.trimToNull(item.getCompareName());
+            if (compareName == null || compareName.length() > 100) {
+                throw badRequest("对比数据集名称不能为空且不能超过 100 个字符");
+            }
+            if (!names.add(compareName.toLowerCase(Locale.ROOT))) {
+                throw badRequest("对比数据集名称不能重复：" + compareName);
+            }
+            String dimensionTableId = StringUtils.trimToNull(item.getDimensionTableId());
+            if (dimensionTableId == null) {
+                throw badRequest("请选择对比数据集模型");
+            }
+            PublishedQualityTableRow comparePublished = qualityMetadataDao.queryPublishedTable(
+                    projectCode, dimensionTableId);
+            if (comparePublished == null) {
+                throw badRequest("对比数据集模型不存在或尚未成功发布：" + dimensionTableId);
+            }
+            if (!Objects.equals(comparePublished.getDatasourceId(), published.getDatasourceId())) {
+                throw badRequest("对比数据集模型必须与目标模型位于同一数据源：" + compareName);
+            }
+            String filterCondition = StringUtils.trimToNull(item.getFilterCondition());
+            ruleSupport.validateWhereClause(comparePublished, dataSource, filterCondition);
+            DataQualityParameters.CompareDataset dataset = new DataQualityParameters.CompareDataset();
+            dataset.setCompareName(compareName);
+            dataset.setDimensionTableId(comparePublished.getDimensionTableId());
+            dataset.setPublishId(comparePublished.getPublishId());
+            dataset.setDatabase(comparePublished.getDatabaseName());
+            dataset.setTable(comparePublished.getTargetTable());
+            dataset.setFilterCondition(filterCondition);
+            result.add(dataset);
+        }
+        return result;
+    }
+
+    private void validateCompareReferences(List<QualityRulePO> rules,
+                                           List<DataQualityParameters.CompareDataset> compareDatasets) {
+        Set<String> names = new HashSet<>();
+        for (DataQualityParameters.CompareDataset dataset : compareDatasets) {
+            names.add(dataset.getCompareName().toLowerCase(Locale.ROOT));
+        }
+        for (QualityRulePO rule : rules) {
+            if (!"TABLE_ROW_COUNT_COMPARE_DIFF".equals(rule.getTemplateCode())
+                    && !"TABLE_ROW_COUNT_COMPARE_RATIO".equals(rule.getTemplateCode())) {
+                continue;
+            }
+            Object compareName = ruleSupport.parseParams(rule.getParamsJson()).get("compareDatasetName");
+            String normalized = compareName == null ? null : StringUtils.trimToNull(compareName.toString());
+            if (normalized == null || !names.contains(normalized.toLowerCase(Locale.ROOT))) {
+                throw badRequest("规则「" + rule.getRuleName() + "」引用的对比数据集不存在或未配置："
+                        + (normalized == null ? "" : normalized));
+            }
+        }
+    }
+
+    private static QualityMonitorCompareDatasetPO compareDatasetPO(long monitorId, long projectCode,
+                                                                   DataQualityParameters.CompareDataset dataset,
+                                                                   String actor, Date now) {
+        QualityMonitorCompareDatasetPO po = new QualityMonitorCompareDatasetPO();
+        po.setProjectCode(projectCode);
+        po.setMonitorId(monitorId);
+        po.setCompareName(dataset.getCompareName());
+        po.setDimensionTableId(dataset.getDimensionTableId());
+        po.setFilterCondition(dataset.getFilterCondition());
+        po.setCreatedBy(actor);
+        po.setUpdatedBy(actor);
+        po.setCreateTime(now);
+        po.setUpdateTime(now);
+        return po;
+    }
+
+    private List<String> normalizePolicy(List<String> requested, List<String> defaults) {
+        if (requested == null) {
+            return new ArrayList<>(defaults);
+        }
+        Set<String> allowed = new HashSet<>(ALL_POLICY_COMBOS);
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String item : requested) {
+            String combo = StringUtils.trimToNull(item);
+            if (combo == null) {
+                continue;
+            }
+            combo = combo.toUpperCase(Locale.ROOT);
+            if (!allowed.contains(combo)) {
+                throw badRequest("不支持的问题处置策略：" + item);
+            }
+            normalized.add(combo);
+        }
+        return new ArrayList<>(normalized);
     }
 
     private WorkflowDefinition createHiddenWorkflow(User user, long projectCode, QualityMonitorPO monitor,
-                                                    DataQualityTaskParamsVO snapshot,
-                                                    QualityMonitorSettingPO setting) {
-        TaskDefinitionLog task = newTaskDefinition(monitor, snapshot, setting, user, projectCode, null);
-        WorkflowTaskRelationLog relation = newRelation(
-                monitor.getTaskCode(), Constants.VERSION_FIRST, task.getName());
+                                                    String snapshot) {
+        TaskDefinitionLog task = new TaskDefinitionLog();
+        task.setCode(monitor.getTaskCode());
+        task.setName(monitor.getMonitorName());
+        task.setDescription(truncate(StringUtils.defaultString(monitor.getDescription(), ""), 255));
+        task.setTaskType(TASK_TYPE);
+        task.setTaskExecuteType(TaskExecuteType.BATCH);
+        task.setTaskParams(snapshot);
+        task.setProjectCode(projectCode);
+        task.setUserId(user.getId());
+        task.setWorkerGroup(StringUtils.defaultIfBlank(monitor.getWorkerGroup(), DEFAULT_WORKER_GROUP));
+        task.setEnvironmentCode(-1L);
+        task.setTaskPriority(Priority.MEDIUM);
+        task.setTimeoutFlag(TimeoutFlag.CLOSE);
+        task.setFlag(Flag.YES);
+        task.setFailRetryTimes(0);
+        WorkflowTaskRelationLog relation = new WorkflowTaskRelationLog();
+        relation.setPreTaskCode(0);
+        relation.setPostTaskCode(monitor.getTaskCode());
+        relation.setPostTaskVersion(Constants.VERSION_FIRST);
+        relation.setName(task.getName());
         return workflowDefinitionService.createWorkflowDefinition(
                 user, projectCode, "data_quality_" + monitor.getTaskCode(),
-                truncate(defaultString(monitor.getDescription(), ""), 255),
+                truncate(StringUtils.defaultString(monitor.getDescription(), ""), 255),
                 "[]", "[]", 0,
                 JSONUtils.toJsonString(Collections.singletonList(relation)),
                 JSONUtils.toJsonString(Collections.singletonList(task)),
                 "{}", WorkflowExecutionTypeEnum.SERIAL_DISCARD);
     }
 
-    private void updateHiddenWorkflow(User user, long projectCode, QualityMonitorPO monitor,
-                                      DataQualityTaskParamsVO snapshot, QualityMonitorSettingPO setting) {
-        WorkflowDefinition workflow = requireWorkflow(projectCode, monitor.getWorkflowDefinitionCode());
-        TaskDefinition original = taskDefinitionDao.queryByCode(monitor.getTaskCode());
-        if (original == null || original.getProjectCode() != projectCode
-                || !TASK_TYPE.equals(original.getTaskType()) || original.getFlag() == Flag.NO) {
-            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, monitor.getTaskCode());
-        }
-        TaskDefinitionLog task = newTaskDefinition(
-                monitor, snapshot, setting, user, projectCode, original.getVersion());
-        WorkflowTaskRelationLog relation = newRelation(
-                monitor.getTaskCode(), original.getVersion(), task.getName());
-        workflowDefinitionService.updateWorkflowDefinition(user, projectCode,
-                workflow.getName(), workflow.getCode(),
-                truncate(defaultString(monitor.getDescription(), ""), 255),
-                "[]", "[]", 0,
-                JSONUtils.toJsonString(Collections.singletonList(relation)),
-                JSONUtils.toJsonString(Collections.singletonList(task)),
-                WorkflowExecutionTypeEnum.SERIAL_DISCARD);
-    }
-
-    private TaskDefinitionLog newTaskDefinition(QualityMonitorPO monitor, DataQualityTaskParamsVO snapshot,
-                                                QualityMonitorSettingPO setting, User user, long projectCode,
-                                                Integer version) {
-        TaskDefinitionLog task = new TaskDefinitionLog();
-        task.setCode(monitor.getTaskCode());
-        task.setName(monitor.getMonitorName());
-        task.setDescription(truncate(defaultString(monitor.getDescription(), ""), 255));
-        task.setTaskType(TASK_TYPE);
-        task.setTaskExecuteType(TaskExecuteType.BATCH);
-        task.setTaskParams(JSONUtils.toJsonString(snapshot));
-        task.setProjectCode(projectCode);
-        task.setUserId(user.getId());
-        task.setWorkerGroup(defaultIfBlank(setting.getWorkerGroup(), DEFAULT_WORKER_GROUP));
-        task.setEnvironmentCode(-1L);
-        task.setTaskPriority(Priority.MEDIUM);
-        task.setTimeoutFlag(TimeoutFlag.CLOSE);
-        task.setFlag(Flag.YES);
-        task.setFailRetryTimes(0);
-        if (version != null) {
-            task.setVersion(version);
-        }
-        return task;
-    }
-
-    private WorkflowTaskRelationLog newRelation(long taskCode, int version, String name) {
-        WorkflowTaskRelationLog relation = new WorkflowTaskRelationLog();
-        relation.setPreTaskCode(0);
-        relation.setPostTaskCode(taskCode);
-        relation.setPostTaskVersion(version);
-        relation.setName(name);
-        return relation;
-    }
-
-    private void validateRequestBasics(DataQualityMonitorRequest request) {
-        if (request == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "request");
-        }
-        String name = trimToNull(request.getMonitorName());
-        if (name == null || name.length() > 100) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "monitorName");
-        }
-        if (request.getDescription() != null && request.getDescription().length() > 500) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "description");
-        }
-        if (StringUtils.isBlank(request.getDimensionTableId())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dimensionTableId");
-        }
-    }
-
-    private void requireUniqueName(long projectCode, String monitorName, Long excludeId) {
-        if (qualityMonitorDao.queryByName(projectCode, monitorName, excludeId) != null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "monitorName");
-        }
-    }
-
-    private PublishedQualityTableRow requirePublishedTable(long projectCode, String dimensionTableId) {
-        PublishedQualityTableRow published = qualityMetadataDao.queryPublishedTable(
-                projectCode, dimensionTableId);
-        if (published == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dimensionTableId");
-        }
-        return published;
-    }
-
-    private DataSource requireDatasource(long projectCode, Integer datasourceId) {
-        if (datasourceId == null || datasourceId <= 0) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        DataSource dataSource = dataSourceDao.queryByIdAndProjectCode(datasourceId, projectCode);
-        if (dataSource == null || dataSource.getType() == null) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        return dataSource;
-    }
-
-    private QualityMonitorPO requireMonitor(long projectCode, long monitorId) {
-        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCode(monitorId, projectCode);
-        if (monitor == null) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        return monitor;
-    }
-
-    private QualityMonitorPO requireMonitorForUpdate(long projectCode, long monitorId) {
-        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCodeForUpdate(monitorId, projectCode);
-        if (monitor == null) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        return monitor;
-    }
-
-    private QualityMonitorSettingPO requireSetting(long monitorId) {
-        QualityMonitorSettingPO setting = qualityMonitorSettingDao.queryByMonitorId(monitorId);
-        return setting == null ? defaultSetting() : setting;
-    }
-
-    private WorkflowDefinition requireWorkflow(long projectCode, long workflowDefinitionCode) {
-        WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(workflowDefinitionCode)
-                .orElseThrow(() -> new ServiceException(Status.WORKFLOW_DEFINITION_NOT_EXIST,
-                        String.valueOf(workflowDefinitionCode)));
-        if (workflow.getProjectCode() != projectCode) {
-            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
-        }
-        return workflow;
-    }
-
-    private void ensureMonitorEditable(QualityMonitorPO monitor) {
-        if (Boolean.TRUE.equals(monitor.getEnabled())) {
-            throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, monitor.getMonitorName());
-        }
-        WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(monitor.getWorkflowDefinitionCode())
-                .orElse(null);
-        if (workflow != null && workflow.getReleaseState() == ReleaseState.ONLINE) {
-            throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_ALLOWED_EDIT, workflow.getName());
-        }
-    }
-
-    private void ensureStopped(QualityMonitorPO monitor) {
-        if (qualityExecutionDao.existsActiveByMonitorId(monitor.getProjectCode(), monitor.getId())
-                || !workflowInstanceDao.queryByWorkflowDefinitionCodeAndStatus(
-                        monitor.getWorkflowDefinitionCode(),
-                        WorkflowExecutionStatus.NOT_TERMINAL_STATES).isEmpty()) {
-            throw new ServiceException(Status.WORKFLOW_INSTANCE_EXIST, monitor.getWorkflowDefinitionCode());
-        }
-    }
-
-    private boolean isWorkflowOffline(long workflowDefinitionCode) {
-        WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(workflowDefinitionCode).orElse(null);
-        return workflow == null || workflow.getReleaseState() == ReleaseState.OFFLINE;
-    }
-
-    private String validateWhereClause(long projectCode, PublishedQualityTableRow published,
-                                       DataSource dataSource, String whereClause) {
-        String normalized = trimToNull(whereClause);
-        if (normalized == null) {
-            return null;
-        }
-        validateWhereSyntax(dataSource, published, normalized);
-        return normalized;
-    }
-
-    private void validateWhereSyntax(DataSource dataSource, PublishedQualityTableRow published,
-                                     String whereClause) {
-        DataQualityParameters parameters = new DataQualityParameters();
-        parameters.setType(dataSource.getType().name());
-        parameters.setDatabase(published.getDatabaseName());
-        parameters.setTable(published.getTargetTable());
-        parameters.setWhereClause(whereClause);
-        DataQualityParameters.Rule probe = new DataQualityParameters.Rule();
-        probe.setRuleName("where validation");
-        probe.setRuleType(DataQualityRuleType.TABLE_ROW_COUNT.name());
-        probe.setComparisonOperator(DataQualityComparisonOperator.EQ.name());
-        probe.setThreshold(java.math.BigDecimal.ZERO);
-        probe.setEnabled(true);
-        parameters.setRules(Collections.singletonList(probe));
+    private void cleanupCreatedMonitor(User user, long projectCode, QualityMonitorPO monitor,
+                                       List<Long> createdRuleIds, RuntimeException original) {
         try {
-            new DataQualitySqlCompiler().compile(parameters, probe);
-        } catch (IllegalArgumentException exception) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, exception.getMessage());
-        }
-    }
-
-    private List<QualityMonitorRulePO> validateAndBuildRules(long projectCode,
-                                                             List<DataQualityMonitorRequest.Rule> requestRules,
-                                                             List<DimensionTableFieldPO> fields,
-                                                             PublishedQualityTableRow published, DataSource dataSource,
-                                                             String whereClause) {
-        if (requestRules == null || requestRules.isEmpty()) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "rules");
-        }
-        Map<String, DimensionTableFieldPO> fieldByName = new LinkedHashMap<>();
-        for (DimensionTableFieldPO field : fields) {
-            if (field.getFieldName() != null) {
-                fieldByName.put(field.getFieldName().toLowerCase(Locale.ROOT), field);
-            }
-        }
-        List<QualityMonitorRulePO> rules = new ArrayList<>();
-        int enabledCount = 0;
-        int index = 0;
-        for (DataQualityMonitorRequest.Rule requestRule : requestRules) {
-            if (requestRule == null) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "rules");
-            }
-            QualityMonitorRulePO rule = buildRule(requestRule, fieldByName, index++);
-            applyTemplateReference(projectCode, requestRule, rule);
-            if (!Boolean.FALSE.equals(rule.getEnabled())) {
-                enabledCount++;
-            }
-            rules.add(rule);
-        }
-        if (enabledCount == 0) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "rules");
-        }
-        validateRulesWithCompiler(rules, published, dataSource, whereClause);
-        return rules;
-    }
-
-    private QualityMonitorRulePO buildRule(DataQualityMonitorRequest.Rule request,
-                                           Map<String, DimensionTableFieldPO> fieldByName, int index) {
-        DataQualityRuleType ruleType = request.getRuleType();
-        if (ruleType == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "ruleType");
-        }
-        String ruleName = trimToNull(request.getRuleName());
-        if (ruleName == null || ruleName.length() > 100) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "ruleName");
-        }
-        DataQualityRuleScope scope = request.getRuleScope() == null
-                ? ruleType.getScope()
-                : request.getRuleScope();
-        if (scope != ruleType.getScope()) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "ruleScope");
-        }
-        String columnName = null;
-        if (ruleType == DataQualityRuleType.COLUMN_NOT_NULL
-                || ruleType == DataQualityRuleType.COLUMN_UNIQUE
-                || ruleType == DataQualityRuleType.COLUMN_RANGE
-                || ruleType == DataQualityRuleType.COLUMN_ENUM) {
-            columnName = resolveField(request.getColumnName(), fieldByName);
-        } else if (ruleType == DataQualityRuleType.CUSTOM_SQL && StringUtils.isNotBlank(request.getColumnName())) {
-            columnName = resolveField(request.getColumnName(), fieldByName);
-        }
-        DataQualityComparisonOperator operator = request.getComparisonOperator();
-        java.math.BigDecimal threshold = request.getThreshold();
-        java.math.BigDecimal thresholdEnd = request.getThresholdEnd();
-        List<String> enumValues = normalizeEnumValues(request.getEnumValues());
-        String customSql = trimToNull(request.getCustomSql());
-        if (ruleType == DataQualityRuleType.COLUMN_RANGE) {
-            if (threshold == null || thresholdEnd == null || threshold.compareTo(thresholdEnd) > 0) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "threshold");
-            }
-            operator = DataQualityComparisonOperator.EQ;
-        } else if (ruleType == DataQualityRuleType.COLUMN_ENUM) {
-            if (enumValues.isEmpty()) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "enumValues");
-            }
-            operator = DataQualityComparisonOperator.EQ;
-        } else {
-            if (threshold == null) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "threshold");
-            }
-            if (operator == null) {
-                operator = DataQualityComparisonOperator.EQ;
-            }
-            if (operator == DataQualityComparisonOperator.BETWEEN) {
-                if (thresholdEnd == null || threshold.compareTo(thresholdEnd) > 0) {
-                    throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "thresholdEnd");
+            WorkflowDefinition workflow = workflowDefinitionDao.queryByCode(
+                    monitor.getWorkflowDefinitionCode()).orElse(null);
+            if (workflow != null) {
+                if (workflow.getReleaseState() == ReleaseState.ONLINE) {
+                    workflowDefinitionService.offlineWorkflowDefinition(
+                            user, projectCode, monitor.getWorkflowDefinitionCode());
                 }
-            } else {
-                thresholdEnd = null;
+                workflowDefinitionService.deleteWorkflowDefinitionByCode(
+                        user, monitor.getWorkflowDefinitionCode());
             }
-            if (ruleType == DataQualityRuleType.CUSTOM_SQL && customSql == null) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "customSql");
-            }
+        } catch (RuntimeException exception) {
+            original.addSuppressed(exception);
+            log.warn("Could not clean up hidden quality workflow, monitorId={}", monitor.getId(), exception);
         }
-        QualityMonitorRulePO rule = new QualityMonitorRulePO();
-        rule.setTemplateId(request.getTemplateId());
-        rule.setTemplateCode(truncate(defaultIfBlank(request.getTemplateCode(), ruleType.name()), 64));
-        rule.setRuleName(ruleName);
-        rule.setRuleType(ruleType);
-        rule.setRuleScope(scope);
-        rule.setQualityDimension(truncate(defaultIfBlank(request.getQualityDimension(), ruleType.getDimension()), 40));
-        rule.setColumnName(columnName);
-        rule.setComparisonOperator(operator);
-        rule.setThresholdValue(threshold);
-        rule.setThresholdEnd(thresholdEnd);
-        rule.setEnumValuesJson(enumValues.isEmpty() ? null : JSONUtils.toJsonString(enumValues));
-        rule.setCustomSql(ruleType == DataQualityRuleType.CUSTOM_SQL ? customSql : null);
-        rule.setEnabled(request.getEnabled() == null ? Boolean.TRUE : request.getEnabled());
-        rule.setSortOrder(request.getSortOrder() == null ? index : request.getSortOrder());
-        return rule;
-    }
-
-    private void applyTemplateReference(long projectCode, DataQualityMonitorRequest.Rule request,
-                                        QualityMonitorRulePO rule) {
-        if (request.getTemplateId() == null) {
-            return;
-        }
-        if (request.getTemplateId() <= 0) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "templateId");
-        }
-        QualityRuleTemplatePO template = qualityRuleTemplateDao.queryByIdAndProjectCode(
-                request.getTemplateId(), projectCode);
-        if (template == null || !Boolean.TRUE.equals(template.getEnabled())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "templateId");
-        }
-        if (template.getRuleType() != rule.getRuleType()) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "templateId");
-        }
-        if (StringUtils.isNotBlank(request.getTemplateCode())
-                && !template.getTemplateCode().equalsIgnoreCase(request.getTemplateCode().trim())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "templateCode");
-        }
-        rule.setTemplateId(template.getId());
-        rule.setTemplateCode(template.getTemplateCode());
-        if (StringUtils.isBlank(request.getQualityDimension())
-                && StringUtils.isNotBlank(template.getQualityDimension())) {
-            rule.setQualityDimension(truncate(template.getQualityDimension(), 40));
+        try {
+            new TransactionTemplate(transactionManager).execute(status -> {
+                qualityMonitorRuleDao.deleteByMonitorId(monitor.getId());
+                qualityMonitorCompareDatasetDao.deleteByMonitorId(projectCode, monitor.getId());
+                qualityMonitorTagDao.deleteByMonitorId(projectCode, monitor.getId());
+                qualityMonitorDao.deleteById(monitor.getId());
+                for (Long ruleId : createdRuleIds) {
+                    qualityRuleDao.deleteById(ruleId);
+                }
+                return null;
+            });
+        } catch (RuntimeException exception) {
+            original.addSuppressed(exception);
+            log.warn("Could not clean up quality monitor after online failure, monitorId={}",
+                    monitor.getId(), exception);
         }
     }
 
-    private String resolveField(String columnName, Map<String, DimensionTableFieldPO> fieldByName) {
-        String normalized = trimToNull(columnName);
-        if (normalized == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "columnName");
-        }
-        DimensionTableFieldPO field = fieldByName.get(normalized.toLowerCase(Locale.ROOT));
-        if (field == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "columnName");
-        }
-        return field.getFieldName();
-    }
-
-    private List<String> normalizeEnumValues(List<String> values) {
-        if (values == null) {
-            return Collections.emptyList();
-        }
-        Set<String> result = new LinkedHashSet<>();
-        for (String value : values) {
-            if (value != null && !value.trim().isEmpty()) {
-                result.add(value.trim());
-            }
-        }
-        return new ArrayList<>(result);
-    }
-
-    private void validateRulesWithCompiler(List<QualityMonitorRulePO> rules,
-                                           PublishedQualityTableRow published, DataSource dataSource,
-                                           String whereClause) {
-        DataQualityParameters parameters = new DataQualityParameters();
-        parameters.setType(dataSource.getType().name());
-        parameters.setDatabase(published.getDatabaseName());
-        parameters.setTable(published.getTargetTable());
-        parameters.setWhereClause(whereClause);
-        List<DataQualityParameters.Rule> pluginRules = new ArrayList<>();
-        for (QualityMonitorRulePO rule : rules) {
-            pluginRules.add(toPluginRule(rule));
-        }
-        parameters.setRules(pluginRules);
-        DataQualitySqlCompiler compiler = new DataQualitySqlCompiler();
-        for (DataQualityParameters.Rule pluginRule : pluginRules) {
-            try {
-                compiler.compile(parameters, pluginRule);
-            } catch (IllegalArgumentException exception) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, exception.getMessage());
-            }
-        }
-    }
-
-    private QualityMonitorSettingPO validateAndBuildSettings(DataQualityMonitorRequest.Settings source) {
-        DataQualityMonitorRequest.Settings settings = source == null
-                ? new DataQualityMonitorRequest.Settings()
-                : source;
-        QualityMonitorSettingPO result = defaultSetting();
-        DataQualityRunMode runMode = settings.getRunMode() == null
-                ? DataQualityRunMode.MANUAL
-                : settings.getRunMode();
-        result.setRunMode(runMode);
-        result.setCronExpression(trimToNull(settings.getCronExpression()));
-        result.setScheduleStartTime(settings.getScheduleStartTime());
-        result.setScheduleEndTime(settings.getScheduleEndTime());
-        result.setScheduleTimezone(trimToNull(settings.getScheduleTimezone()));
-        if (runMode == DataQualityRunMode.SCHEDULE) {
-            validateScheduleSetting(result);
-        } else {
-            result.setCronExpression(null);
-            result.setScheduleStartTime(null);
-            result.setScheduleEndTime(null);
-            result.setScheduleTimezone(null);
-        }
-        result.setRuleFailureAction(settings.getRuleFailureAction() == null
-                ? DataQualityRuleFailureAction.CONTINUE
-                : settings.getRuleFailureAction());
-        WarningType warningType = settings.getWarningType() == null
-                ? WarningType.NONE
-                : settings.getWarningType();
-        Integer warningGroupId = settings.getWarningGroupId();
-        if (warningType == WarningType.NONE) {
-            if (warningGroupId != null) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
-            }
-        } else {
-            if (warningGroupId == null || warningGroupId <= 0) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
-            }
-            validateAlertGroup(warningGroupId);
-        }
-        result.setWarningType(warningType);
-        result.setWarningGroupId(warningType == WarningType.NONE ? null : warningGroupId);
-        String workerGroup = defaultIfBlank(settings.getWorkerGroup(), DEFAULT_WORKER_GROUP);
-        if (workerGroup.length() > 255) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "workerGroup");
-        }
-        String tenantCode = defaultIfBlank(settings.getTenantCode(), DEFAULT_TENANT_CODE);
-        if (tenantCode.length() > 255) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "tenantCode");
-        }
-        validateTenantCode(tenantCode);
-        result.setWorkerGroup(workerGroup);
-        result.setTenantCode(tenantCode);
-        return result;
-    }
-
-    private void validateScheduleSetting(QualityMonitorSettingPO setting) {
-        if (setting.getRunMode() != DataQualityRunMode.SCHEDULE) {
-            return;
-        }
-        String cron = trimToNull(setting.getCronExpression());
-        if (cron == null || !CronUtils.isValidExpression(cron)) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "cronExpression");
-        }
-        if (StringUtils.isNotBlank(setting.getScheduleTimezone())) {
-            try {
-                ZoneId.of(setting.getScheduleTimezone().trim());
-            } catch (DateTimeException exception) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "scheduleTimezone");
-            }
-            setting.setScheduleTimezone(setting.getScheduleTimezone().trim());
-        } else {
-            setting.setScheduleTimezone(ZoneId.systemDefault().getId());
-        }
-        if (setting.getScheduleStartTime() != null && setting.getScheduleEndTime() != null
-                && !setting.getScheduleEndTime().after(setting.getScheduleStartTime())) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "scheduleEndTime");
-        }
-    }
-
-    private void validateAlertGroup(Integer warningGroupId) {
-        AlertGroup alertGroup = alertGroupDao.queryById(warningGroupId);
-        if (alertGroup == null) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
-        }
-        List<io.yak.ops.dao.entity.AlertPluginInstance> channels =
-                alertDao.listInstanceByAlertGroupId(warningGroupId);
-        if (channels == null || channels.isEmpty()) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "warningGroupId");
-        }
-    }
-
-    private QualityMonitorSettingPO defaultSetting() {
-        QualityMonitorSettingPO setting = new QualityMonitorSettingPO();
-        setting.setRunMode(DataQualityRunMode.MANUAL);
-        setting.setRuleFailureAction(DataQualityRuleFailureAction.CONTINUE);
-        setting.setWarningType(WarningType.NONE);
-        setting.setWorkerGroup(DEFAULT_WORKER_GROUP);
-        setting.setTenantCode(DEFAULT_TENANT_CODE);
-        return setting;
-    }
-
-    private void saveRules(long monitorId, List<QualityMonitorRulePO> rules, String actor, Date now) {
-        for (QualityMonitorRulePO rule : rules) {
-            rule.setMonitorId(monitorId);
-            rule.setCreateTime(now);
-            rule.setUpdateTime(now);
-            qualityMonitorRuleDao.insert(rule);
-        }
-    }
-
-    private void applyPublishedTarget(QualityMonitorPO monitor, PublishedQualityTableRow published,
-                                      DataSource dataSource) {
-        monitor.setDimensionTableId(published.getDimensionTableId());
-        monitor.setPublishId(published.getPublishId());
-        monitor.setDatasourceId(published.getDatasourceId());
-        monitor.setDatasourceName(defaultIfBlank(dataSource.getName(), published.getDatasourceName()));
-        monitor.setDatabaseName(published.getDatabaseName());
-        monitor.setTableName(published.getTargetTable());
-        monitor.setTableCnName(defaultIfBlank(published.getTableCnName(), published.getDimensionTableName()));
-    }
-
-    private DataQualityTaskParamsVO buildTaskParams(QualityMonitorPO monitor, List<QualityMonitorRulePO> rules,
-                                                    QualityMonitorSettingPO setting, DataSource dataSource) {
-        DataQualityTaskParamsVO params = new DataQualityTaskParamsVO();
-        params.setMonitorId(monitor.getId());
-        params.setMonitorName(monitor.getMonitorName());
-        params.setDimensionTableId(monitor.getDimensionTableId());
-        params.setPublishId(monitor.getPublishId());
-        params.setDatasource(monitor.getDatasourceId());
-        params.setDatasourceName(monitor.getDatasourceName());
-        params.setType(dataSource.getType().name());
-        params.setDatabase(monitor.getDatabaseName());
-        params.setTable(monitor.getTableName());
-        params.setTableCnName(monitor.getTableCnName());
-        params.setWhereClause(monitor.getWhereClause());
-        params.setOwner(monitor.getOwner());
-        params.setRuleFailureAction(setting == null || setting.getRuleFailureAction() == null
-                ? DataQualityRuleFailureAction.CONTINUE.name()
-                : setting.getRuleFailureAction().name());
-        params.setQueryTimeoutSeconds(DEFAULT_QUERY_TIMEOUT_SECONDS);
-        params.setRules(toRuleVOs(rules));
-        return params;
-    }
-
-    private void validateMonitorSnapshot(QualityMonitorPO monitor, List<QualityMonitorRulePO> rules,
-                                         DataSource dataSource) {
-        DataQualityParameters parameters = new DataQualityParameters();
-        parameters.setType(dataSource.getType().name());
-        parameters.setDatabase(monitor.getDatabaseName());
-        parameters.setTable(monitor.getTableName());
-        parameters.setWhereClause(monitor.getWhereClause());
-        List<DataQualityParameters.Rule> pluginRules = new ArrayList<>();
-        for (QualityMonitorRulePO rule : rules) {
-            pluginRules.add(toPluginRule(rule));
-        }
-        parameters.setRules(pluginRules);
-        DataQualitySqlCompiler compiler = new DataQualitySqlCompiler();
-        for (DataQualityParameters.Rule pluginRule : pluginRules) {
-            try {
-                compiler.compile(parameters, pluginRule);
-            } catch (IllegalArgumentException exception) {
-                throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, exception.getMessage());
-            }
-        }
-    }
-
-    private DataQualityMonitorVO detailVO(long projectCode, QualityMonitorPO monitor) {
-        List<QualityMonitorRulePO> rules = qualityMonitorRuleDao.queryByMonitorId(monitor.getId());
-        QualityMonitorSettingPO setting = qualityMonitorSettingDao.queryByMonitorId(monitor.getId());
-        Map<String, String> latest = qualityMetadataDao.queryLatestPublishIds(
-                projectCode, Collections.singletonList(monitor.getDimensionTableId()));
-        PublishedQualityTableRow published = qualityMetadataDao.queryPublishedTable(
-                projectCode, monitor.getDimensionTableId());
-        return toMonitorVO(monitor, setting, rules, latest.get(monitor.getDimensionTableId()),
-                published == null ? null : published.getDimensionTableName(),
-                qualityExecutionDao.existsActiveByMonitorId(projectCode, monitor.getId()));
-    }
-
-    private DataQualityMonitorVO toMonitorVO(QualityMonitorPO monitor, QualityMonitorSettingPO setting,
-                                             List<QualityMonitorRulePO> rules, String latestPublishId,
-                                             String dimensionTableName, boolean activeExecution) {
+    private DataQualityMonitorVO toMonitorVO(QualityMonitorPO monitor, PublishedQualityTableRow published,
+                                             List<QualityMonitorRulePO> relations,
+                                             Map<Long, QualityRulePO> ruleMap,
+                                             List<DataQualityTagVO> tags,
+                                             List<QualityMonitorCompareDatasetPO> compareDatasets,
+                                             boolean includeRules) {
         DataQualityMonitorVO vo = new DataQualityMonitorVO();
         vo.setId(monitor.getId());
         vo.setMonitorName(monitor.getMonitorName());
         vo.setDescription(monitor.getDescription());
         vo.setDimensionTableId(monitor.getDimensionTableId());
-        vo.setDimensionTableName(dimensionTableName);
-        vo.setPublishId(monitor.getPublishId());
-        vo.setLatestPublishId(latestPublishId);
-        vo.setStale(!Objects.equals(monitor.getPublishId(), latestPublishId));
-        vo.setDatasourceId(monitor.getDatasourceId());
-        vo.setDatasourceName(monitor.getDatasourceName());
-        vo.setDatabaseName(monitor.getDatabaseName());
-        vo.setTableName(monitor.getTableName());
-        vo.setTableCnName(monitor.getTableCnName());
+        if (published != null) {
+            vo.setDimensionTableName(published.getDimensionTableName());
+            vo.setTableCnName(published.getTableCnName());
+            vo.setDatasourceId(published.getDatasourceId());
+            vo.setDatasourceName(published.getDatasourceName());
+            vo.setDatabaseName(published.getDatabaseName());
+            vo.setTableName(published.getTargetTable());
+            vo.setTableOwner(published.getTableOwner());
+        }
         vo.setWhereClause(monitor.getWhereClause());
-        vo.setOwner(monitor.getOwner());
-        vo.setEnabled(monitor.getEnabled());
-        vo.setActiveExecution(activeExecution);
+        vo.setOwnerName(monitor.getOwnerName());
+        vo.setBlockEnforcementEnabled(Boolean.TRUE.equals(monitor.getBlockEnforcementEnabled()));
+        vo.setBlockPolicy(ruleSupport.parseStringList(monitor.getBlockPolicyJson()));
+        vo.setAlertPolicy(ruleSupport.parseStringList(monitor.getAlertPolicyJson()));
+        vo.setAlertGroupId(monitor.getAlertGroupId());
+        vo.setWorkerGroup(monitor.getWorkerGroup());
+        vo.setTenantCode(monitor.getTenantCode());
         vo.setTaskCode(monitor.getTaskCode());
         vo.setWorkflowDefinitionCode(monitor.getWorkflowDefinitionCode());
         vo.setRevision(monitor.getRevision());
-        vo.setLastResult(monitor.getLastResult());
+        vo.setLastCheckResult(monitor.getLastCheckResult());
         vo.setLastExecutionNo(monitor.getLastExecutionNo());
         vo.setLastRunTime(monitor.getLastRunTime());
-        vo.setCreatedBy(monitor.getCreatedBy());
-        vo.setUpdatedBy(monitor.getUpdatedBy());
         vo.setCreateTime(monitor.getCreateTime());
         vo.setUpdateTime(monitor.getUpdateTime());
-        if (setting != null) {
-            vo.setSettings(toSettingVO(setting));
+        vo.setTags(tags == null ? new ArrayList<>() : tags);
+        List<DataQualityMonitorVO.CompareDatasetVO> compareDatasetVOs = new ArrayList<>();
+        for (QualityMonitorCompareDatasetPO compareDataset : compareDatasets == null
+                ? Collections.<QualityMonitorCompareDatasetPO>emptyList() : compareDatasets) {
+            DataQualityMonitorVO.CompareDatasetVO compareDatasetVO = new DataQualityMonitorVO.CompareDatasetVO();
+            compareDatasetVO.setCompareName(compareDataset.getCompareName());
+            compareDatasetVO.setDimensionTableId(compareDataset.getDimensionTableId());
+            compareDatasetVO.setFilterCondition(compareDataset.getFilterCondition());
+            compareDatasetVOs.add(compareDatasetVO);
         }
-        if (rules != null) {
-            vo.setRules(toRuleVOs(rules));
+        vo.setCompareDatasets(compareDatasetVOs);
+        int total = 0;
+        int enabled = 0;
+        List<DataQualityRuleVO> rules = new ArrayList<>();
+        for (QualityMonitorRulePO relation : relations) {
+            QualityRulePO rule = ruleMap.get(relation.getRuleId());
+            if (rule == null) {
+                continue;
+            }
+            total++;
+            if (!Boolean.FALSE.equals(rule.getEnabled())) {
+                enabled++;
+            }
+            if (includeRules) {
+                rules.add(ruleSupport.toRuleVO(rule, published));
+            }
+        }
+        vo.setRuleCount(total);
+        vo.setEnabledRuleCount(enabled);
+        if (includeRules) {
+            vo.setRules(rules);
         }
         return vo;
     }
 
-    private DataQualityMonitorSettingVO toSettingVO(QualityMonitorSettingPO setting) {
-        DataQualityMonitorSettingVO vo = new DataQualityMonitorSettingVO();
-        vo.setRunMode(setting.getRunMode());
-        vo.setCronExpression(setting.getCronExpression());
-        vo.setScheduleStartTime(setting.getScheduleStartTime());
-        vo.setScheduleEndTime(setting.getScheduleEndTime());
-        vo.setScheduleTimezone(setting.getScheduleTimezone());
-        vo.setRuleFailureAction(setting.getRuleFailureAction());
-        vo.setWarningType(setting.getWarningType());
-        vo.setWarningGroupId(setting.getWarningGroupId());
-        vo.setWorkerGroup(setting.getWorkerGroup());
-        vo.setTenantCode(setting.getTenantCode());
-        return vo;
-    }
-
-    private List<DataQualityMonitorRuleVO> toRuleVOs(List<QualityMonitorRulePO> rules) {
-        List<DataQualityMonitorRuleVO> result = new ArrayList<>();
-        if (rules == null) {
+    private Map<Long, List<DataQualityTagVO>> loadTagMap(long projectCode, List<Long> monitorIds) {
+        Map<Long, List<DataQualityTagVO>> result = new LinkedHashMap<>();
+        if (monitorIds == null || monitorIds.isEmpty()) {
             return result;
         }
-        for (QualityMonitorRulePO rule : rules) {
-            result.add(toRuleVO(rule));
+        Map<Long, QualityTagPO> tagsById = new LinkedHashMap<>();
+        for (QualityTagPO tag : qualityTagDao.queryByProjectCode(projectCode)) {
+            tagsById.put(tag.getId(), tag);
+        }
+        for (QualityMonitorTagPO relation : qualityMonitorTagDao.queryByMonitorIds(projectCode, monitorIds)) {
+            QualityTagPO tag = tagsById.get(relation.getTagId());
+            if (tag != null) {
+                result.computeIfAbsent(relation.getMonitorId(), key -> new ArrayList<>())
+                        .add(ruleSupport.toTagVO(tag));
+            }
         }
         return result;
     }
 
-    private DataQualityMonitorRuleVO toRuleVO(QualityMonitorRulePO rule) {
-        DataQualityMonitorRuleVO vo = new DataQualityMonitorRuleVO();
-        vo.setId(rule.getId());
-        vo.setTemplateId(rule.getTemplateId());
-        vo.setTemplateCode(rule.getTemplateCode());
-        vo.setRuleName(rule.getRuleName());
-        vo.setRuleType(rule.getRuleType());
-        vo.setRuleScope(rule.getRuleScope());
-        vo.setQualityDimension(rule.getQualityDimension());
-        vo.setColumnName(rule.getColumnName());
-        vo.setComparisonOperator(rule.getComparisonOperator());
-        vo.setThreshold(rule.getThresholdValue());
-        vo.setThresholdEnd(rule.getThresholdEnd());
-        vo.setEnumValues(parseEnumValues(rule.getEnumValuesJson()));
-        vo.setCustomSql(rule.getCustomSql());
-        vo.setEnabled(rule.getEnabled());
-        vo.setSortOrder(rule.getSortOrder());
-        return vo;
-    }
-
-    private DataQualityParameters.Rule toPluginRule(QualityMonitorRulePO rule) {
-        DataQualityParameters.Rule plugin = new DataQualityParameters.Rule();
-        plugin.setRuleId(rule.getId());
-        plugin.setRuleName(rule.getRuleName());
-        plugin.setTemplateCode(rule.getTemplateCode());
-        plugin.setRuleType(rule.getRuleType() == null ? null : rule.getRuleType().name());
-        plugin.setRuleScope(rule.getRuleScope() == null ? null : rule.getRuleScope().name());
-        plugin.setQualityDimension(rule.getQualityDimension());
-        plugin.setColumnName(rule.getColumnName());
-        plugin.setComparisonOperator(rule.getComparisonOperator() == null
-                ? null
-                : rule.getComparisonOperator().name());
-        plugin.setThreshold(rule.getThresholdValue());
-        plugin.setThresholdEnd(rule.getThresholdEnd());
-        plugin.setEnumValues(parseEnumValues(rule.getEnumValuesJson()));
-        plugin.setCustomSql(rule.getCustomSql());
-        plugin.setEnabled(rule.getEnabled());
-        plugin.setSortOrder(rule.getSortOrder());
-        return plugin;
-    }
-
-    private List<String> parseEnumValues(String json) {
-        if (StringUtils.isBlank(json)) {
-            return Collections.emptyList();
+    private Map<Long, List<QualityMonitorRulePO>> loadRelations(List<Long> monitorIds) {
+        Map<Long, List<QualityMonitorRulePO>> result = new HashMap<>();
+        for (QualityMonitorRulePO relation : qualityMonitorRuleDao.queryByMonitorIds(monitorIds)) {
+            result.computeIfAbsent(relation.getMonitorId(), key -> new ArrayList<>()).add(relation);
         }
-        try {
-            List<String> values = JSONUtils.toList(json, String.class);
-            return values == null ? Collections.emptyList() : values;
-        } catch (RuntimeException ignored) {
-            return Collections.emptyList();
+        return result;
+    }
+
+    private Map<Long, QualityRulePO> loadRulesByIds(long projectCode,
+                                                    Map<Long, List<QualityMonitorRulePO>> relations) {
+        Set<Long> ruleIds = new LinkedHashSet<>();
+        for (List<QualityMonitorRulePO> list : relations.values()) {
+            for (QualityMonitorRulePO relation : list) {
+                ruleIds.add(relation.getRuleId());
+            }
         }
-    }
-
-    private String resolveOwner(String owner, User user) {
-        String resolved = trimToNull(owner);
-        if (resolved == null) {
-            resolved = user.getUserName();
+        Map<Long, QualityRulePO> result = new HashMap<>();
+        if (ruleIds.isEmpty()) {
+            return result;
         }
-        if (resolved == null || resolved.length() > 100) {
-            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "owner");
+        for (QualityRulePO rule : qualityRuleDao.queryByIdsAndProjectCode(ruleIds, projectCode)) {
+            result.put(rule.getId(), rule);
         }
-        return resolved;
+        return result;
     }
 
-    private static String actor(User user) {
-        String name = user == null ? null : user.getUserName();
-        return truncate(defaultIfBlank(name, "system"), 128);
+    private Map<String, PublishedQualityTableRow> loadTables(long projectCode, List<QualityMonitorPO> monitors) {
+        Set<String> tableIds = new LinkedHashSet<>();
+        for (QualityMonitorPO monitor : monitors) {
+            if (monitor.getDimensionTableId() != null) {
+                tableIds.add(monitor.getDimensionTableId());
+            }
+        }
+        Map<String, PublishedQualityTableRow> result = new LinkedHashMap<>();
+        for (PublishedQualityTableRow row : qualityMetadataDao.queryPublishedTablesByIds(
+                projectCode, new ArrayList<>(tableIds))) {
+            result.put(row.getDimensionTableId(), row);
+        }
+        return result;
     }
 
-    private static String generateExecutionNo() {
-        String random = UUID.randomUUID().toString().replace("-", "")
-                .substring(0, 8).toUpperCase(Locale.ROOT);
-        return "DQ" + System.currentTimeMillis() + random;
+    private Map<String, DimensionTableFieldPO> loadFields(long projectCode, String dimensionTableId) {
+        Map<String, DimensionTableFieldPO> result = new HashMap<>();
+        for (DimensionTableFieldPO field : qualityMetadataDao.queryFields(projectCode, dimensionTableId)) {
+            if (field.getFieldName() != null) {
+                result.put(field.getFieldName().toLowerCase(Locale.ROOT), field);
+            }
+        }
+        return result;
     }
 
-    private static Date farFuture(Date start) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(start);
-        calendar.add(Calendar.YEAR, 100);
-        return calendar.getTime();
+    private PublishedQualityTableRow requirePublishedTable(long projectCode, String dimensionTableId) {
+        PublishedQualityTableRow published = qualityMetadataDao.queryPublishedTable(projectCode, dimensionTableId);
+        if (published == null) {
+            throw badRequest("目标模型不存在或尚未成功发布");
+        }
+        return published;
+    }
+
+    private DataSource requireDataSource(long projectCode, Integer datasourceId) {
+        DataSource dataSource = datasourceId == null ? null : dataSourceDao.queryById(datasourceId);
+        if (dataSource == null || dataSource.getProjectCode() != projectCode || dataSource.getType() == null) {
+            throw badRequest("目标模型的数据源不存在或不属于当前项目");
+        }
+        return dataSource;
+    }
+
+    private QualityMonitorPO requireMonitor(long projectCode, long id) {
+        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCode(id, projectCode);
+        if (monitor == null) {
+            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
+        }
+        return monitor;
     }
 
     private void authorizeRead(User user, long projectCode) {
@@ -1354,20 +858,23 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
         projectService.checkHasProjectWritePermissionThrowException(user, projectCode);
     }
 
-    private static String trimToNull(String value) {
-        if (value == null) {
-            return null;
+    private static String like(String value) {
+        return StringUtils.isBlank(value) ? null : "%" + value.trim().toLowerCase(Locale.ROOT) + "%";
+    }
+
+    private static String actor(User user) {
+        if (user == null) {
+            return "system";
         }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        return StringUtils.defaultIfBlank(user.getUserName(), String.valueOf(user.getId()));
     }
 
-    private static String defaultIfBlank(String value, String fallback) {
-        return StringUtils.isBlank(value) ? fallback : value.trim();
-    }
-
-    private static String defaultString(String value, String fallback) {
-        return StringUtils.isBlank(value) ? fallback : value.trim();
+    private static String message(Throwable throwable) {
+        String message = throwable == null ? null : throwable.getMessage();
+        if (StringUtils.isBlank(message)) {
+            return throwable == null ? "unknown error" : throwable.getClass().getSimpleName();
+        }
+        return message.trim().length() <= 1000 ? message.trim() : message.trim().substring(0, 1000);
     }
 
     private static String truncate(String value, int maxLength) {
@@ -1377,31 +884,27 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    private static String message(Throwable throwable) {
-        String message = throwable == null ? null : throwable.getMessage();
-        return StringUtils.isBlank(message)
-                ? (throwable == null ? "unknown error" : throwable.getClass().getSimpleName())
-                : message.trim();
+    private static ServiceException badRequest(String message) {
+        return new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, message);
     }
 
-    private static final class ManualRunAdmission {
+    private static final class ValidatedMonitor {
 
-        private final QualityExecutionPO execution;
-        private final long workflowDefinitionCode;
-        private final WarningType warningType;
-        private final Integer warningGroupId;
-        private final String workerGroup;
-        private final String tenantCode;
-
-        private ManualRunAdmission(QualityExecutionPO execution, long workflowDefinitionCode,
-                                   WarningType warningType, Integer warningGroupId,
-                                   String workerGroup, String tenantCode) {
-            this.execution = execution;
-            this.workflowDefinitionCode = workflowDefinitionCode;
-            this.warningType = warningType;
-            this.warningGroupId = warningGroupId;
-            this.workerGroup = workerGroup;
-            this.tenantCode = tenantCode;
-        }
+        private String monitorName;
+        private String description;
+        private PublishedQualityTableRow published;
+        private DataSource dataSource;
+        private String whereClause;
+        private String ownerName;
+        private Boolean blockEnforcementEnabled;
+        private List<String> blockPolicy;
+        private List<String> alertPolicy;
+        private Integer alertGroupId;
+        private String workerGroup;
+        private String tenantCode;
+        private List<QualityRulePO> existingRules;
+        private List<Long> existingRuleIds;
+        private List<QualityRulePO> newRules;
+        private List<DataQualityParameters.CompareDataset> compareDatasets;
     }
 }

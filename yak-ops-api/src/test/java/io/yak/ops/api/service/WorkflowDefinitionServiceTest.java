@@ -58,6 +58,7 @@ import io.yak.ops.dao.repository.UserDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionLogDao;
 import io.yak.ops.dao.repository.WorkflowTaskRelationDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.dao.utils.WorkerGroupUtils;
 import io.yak.ops.plugin.task.api.model.ConditionDependentItem;
 import io.yak.ops.plugin.task.api.model.ConditionDependentTaskModel;
@@ -172,6 +173,9 @@ public class WorkflowDefinitionServiceTest extends BaseServiceTestTool {
 
     @Mock
     private TaskSubWorkflowPermissionChecker taskSubWorkflowPermissionChecker;
+
+    @Mock
+    private QualityMonitorDao qualityMonitorDao;
 
     @Mock
     private TaskDefinitionService taskDefinitionService;

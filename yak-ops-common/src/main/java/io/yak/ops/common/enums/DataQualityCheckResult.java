@@ -2,12 +2,13 @@ package io.yak.ops.common.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
 
-/** Result of one quality rule or of a complete execution. */
+/** Graded result of one quality rule or a complete quality execution. */
 public enum DataQualityCheckResult {
 
     PASSED,
-    NOT_PASSED,
-    ERROR,
+    ORANGE,
+    RED,
+    CHECK_FAILED,
     RUNNING,
     NOT_RUN;
 
@@ -18,8 +19,8 @@ public enum DataQualityCheckResult {
         return code;
     }
 
-    public boolean isFailure() {
-        return this == NOT_PASSED || this == ERROR;
+    public boolean isProblem() {
+        return this == ORANGE || this == RED || this == CHECK_FAILED;
     }
 
     public static DataQualityCheckResult fromCode(String value) {

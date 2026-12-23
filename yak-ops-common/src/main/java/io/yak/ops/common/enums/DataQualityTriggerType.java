@@ -2,12 +2,11 @@ package io.yak.ops.common.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
 
-/** How a quality execution was triggered. */
+/** How a quality execution is triggered. */
 public enum DataQualityTriggerType {
 
     MANUAL,
-    SCHEDULE,
-    WORKFLOW;
+    WORKFLOW_TASK;
 
     @EnumValue
     private final String code = name();

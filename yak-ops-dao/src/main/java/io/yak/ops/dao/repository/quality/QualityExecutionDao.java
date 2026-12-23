@@ -4,7 +4,6 @@ import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityExecutionStatus;
 import io.yak.ops.common.enums.DataQualityTriggerType;
 import io.yak.ops.dao.entity.QualityExecutionPO;
-import io.yak.ops.dao.model.QualityExecutionDailyRow;
 import io.yak.ops.dao.repository.IDao;
 
 import java.util.Date;
@@ -16,8 +15,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 public interface QualityExecutionDao extends IDao<QualityExecutionPO> {
 
     IPage<QualityExecutionPO> queryPage(Page<QualityExecutionPO> page, long projectCode, Long monitorId,
-                                        DataQualityExecutionStatus status, DataQualityCheckResult result,
-                                        DataQualityTriggerType triggerType, Date startTime, Date endTime);
+                                        String dimensionTableId, Integer datasourceId, String keywordLike,
+                                        DataQualityTriggerType triggerType, DataQualityCheckResult checkResult,
+                                        DataQualityExecutionStatus executionStatus, Boolean hasUnhandledIssue,
+                                        Long tagId, Date startTime, Date endTime);
 
     QualityExecutionPO queryByIdAndProjectCode(long id, long projectCode);
 
@@ -27,13 +28,16 @@ public interface QualityExecutionDao extends IDao<QualityExecutionPO> {
 
     QualityExecutionPO queryByTaskInstanceIdAndProjectCode(int taskInstanceId, long projectCode);
 
-    QualityExecutionPO queryActiveByWorkflowInstanceIdAndProjectCode(int workflowInstanceId, long projectCode,
-                                                                     int taskInstanceId);
+    QualityExecutionPO queryActiveByWorkflowInstanceIdAndProjectCode(int workflowInstanceId, long projectCode);
 
-    QualityExecutionPO queryLatestUnlinkedActiveByMonitorIdAndProjectCode(long monitorId, long projectCode);
+    QualityExecutionPO queryActiveByMonitorIdAndProjectCode(long monitorId, long projectCode);
 
-    boolean markFailedIfUnlinked(long id, long projectCode, Date finishedAt,
-                                 long durationMs, String errorMessage, Date updateTime);
+    QualityExecutionPO queryBySourceTaskInstanceId(long monitorId, int sourceTaskInstanceId, long projectCode);
+
+    String queryTaskParamsSnapshotByExecutionNo(String executionNo, long projectCode);
+
+    boolean markFailedIfUnlinked(long id, long projectCode, Date finishedAt, long durationMs,
+                                 String errorMessage, Date updateTime);
 
     boolean updateWorkflowInstanceId(long id, long projectCode, int workflowInstanceId, Date updateTime);
 
@@ -41,9 +45,9 @@ public interface QualityExecutionDao extends IDao<QualityExecutionPO> {
 
     List<QualityExecutionPO> queryRecentByProjectCode(long projectCode, int limit);
 
-    List<QualityExecutionDailyRow> queryDailySummary(long projectCode, Date startTime);
-
-    List<Long> queryActiveMonitorIds(long projectCode);
+    List<QualityExecutionPO> queryRecentByProjectCode(long projectCode, int limit, Integer datasourceId,
+                                                      String dimensionTableId, java.time.LocalDate startDate,
+                                                      java.time.LocalDate endDate);
 
     long countByProjectCode(long projectCode);
 

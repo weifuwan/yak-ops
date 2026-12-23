@@ -5,6 +5,7 @@ import io.yak.ops.dao.mapper.QualityMonitorRuleMapper;
 import io.yak.ops.dao.repository.BaseDao;
 import io.yak.ops.dao.repository.quality.QualityMonitorRuleDao;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.springframework.stereotype.Repository;
@@ -26,18 +27,27 @@ public class QualityMonitorRuleDaoImpl extends BaseDao<QualityMonitorRulePO, Qua
     public List<QualityMonitorRulePO> queryByMonitorId(long monitorId) {
         return mybatisMapper.selectList(new QueryWrapper<QualityMonitorRulePO>()
                 .eq("monitor_id", monitorId)
-                .orderByAsc("sort_order", "id"));
+                .orderByAsc("id"));
     }
 
     @Override
-    public long countEnabledByMonitorId(long monitorId) {
-        return mybatisMapper.selectCount(new QueryWrapper<QualityMonitorRulePO>()
-                .eq("monitor_id", monitorId).eq("enabled", true));
+    public List<QualityMonitorRulePO> queryByMonitorIds(List<Long> monitorIds) {
+        if (monitorIds == null || monitorIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return mybatisMapper.selectList(new QueryWrapper<QualityMonitorRulePO>()
+                .in("monitor_id", monitorIds));
     }
 
     @Override
     public int deleteByMonitorId(long monitorId) {
         return mybatisMapper.delete(new QueryWrapper<QualityMonitorRulePO>()
                 .eq("monitor_id", monitorId));
+    }
+
+    @Override
+    public int deleteByRuleId(long projectCode, long ruleId) {
+        return mybatisMapper.delete(new QueryWrapper<QualityMonitorRulePO>()
+                .eq("project_code", projectCode).eq("rule_id", ruleId));
     }
 }

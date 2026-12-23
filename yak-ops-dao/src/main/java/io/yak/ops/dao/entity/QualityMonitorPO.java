@@ -13,7 +13,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 
 import lombok.Data;
 
-/** Quality monitor definition and its latest execution projection. */
+/** Quality monitor configuration and latest execution projection. */
 @Data
 @TableName("t_yak_ops_quality_monitor")
 public class QualityMonitorPO implements Serializable {
@@ -27,20 +27,20 @@ public class QualityMonitorPO implements Serializable {
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String description;
     private String dimensionTableId;
-    private String publishId;
-    private Integer datasourceId;
-    private String datasourceName;
-    private String databaseName;
-    private String tableName;
-    private String tableCnName;
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String whereClause;
-    private String owner;
-    private Boolean enabled;
+    private String ownerName;
+    private Boolean blockEnforcementEnabled;
+    private String blockPolicyJson;
+    private String alertPolicyJson;
+    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    private Integer alertGroupId;
+    private String workerGroup;
+    private String tenantCode;
     private Long taskCode;
     private Long workflowDefinitionCode;
     private Integer revision;
-    private DataQualityCheckResult lastResult;
+    private DataQualityCheckResult lastCheckResult;
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String lastExecutionNo;
     @TableField(updateStrategy = FieldStrategy.IGNORED)

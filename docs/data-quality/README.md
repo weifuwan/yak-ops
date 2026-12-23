@@ -1,6 +1,6 @@
 # Data Quality Management and Validation Workflows
 
-Status: Implemented (Phases 1–3; see [implementation-review.md](./implementation-review.md))
+Status: Superseded by [v1-redesign.md](./v1-redesign.md), with follow-up iterations in [v2-plan.md](./v2-plan.md). The content below is retained as the earlier design history.
 
 This document describes the design and implementation plan for the Data Quality roadmap item:
 

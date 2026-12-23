@@ -4,31 +4,23 @@ import io.yak.ops.api.dto.dataquality.DataQualityMonitorRequest;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataQualityExecutionVO;
 import io.yak.ops.api.vo.DataQualityMonitorVO;
-import io.yak.ops.api.vo.DataQualityTaskParamsVO;
-import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.dao.entity.User;
+
+import java.time.LocalDate;
 
 public interface DataQualityMonitorService {
 
     PageInfo<DataQualityMonitorVO> listMonitors(User user, long projectCode, int pageNo, int pageSize,
-                                                String keyword, Boolean enabled,
-                                                DataQualityCheckResult lastResult,
-                                                String dimensionTableId);
+                                                String keyword, String tableKeyword, Integer datasourceId,
+                                                String owner, String dimensionTableId, Long tagId);
 
-    DataQualityMonitorVO getMonitor(User user, long projectCode, long monitorId);
+    DataQualityMonitorVO getMonitor(User user, long projectCode, long id);
 
     DataQualityMonitorVO createMonitor(User user, long projectCode, DataQualityMonitorRequest request);
 
-    DataQualityMonitorVO updateMonitor(User user, long projectCode, long monitorId,
-                                       DataQualityMonitorRequest request);
+    DataQualityMonitorVO updateMonitor(User user, long projectCode, long id, DataQualityMonitorRequest request);
 
-    DataQualityMonitorVO enableMonitor(User user, long projectCode, long monitorId);
+    void deleteMonitor(User user, long projectCode, long id);
 
-    DataQualityMonitorVO disableMonitor(User user, long projectCode, long monitorId);
-
-    DataQualityExecutionVO runMonitor(User user, long projectCode, long monitorId);
-
-    void deleteMonitor(User user, long projectCode, long monitorId);
-
-    DataQualityTaskParamsVO getTaskParams(User user, long projectCode, long monitorId);
+    DataQualityExecutionVO runMonitor(User user, long projectCode, long id, LocalDate businessDate);
 }

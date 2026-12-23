@@ -2,6 +2,7 @@ package io.yak.ops.api.vo;
 
 import io.yak.ops.common.enums.DataQualityCheckResult;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -15,28 +16,39 @@ public class DataQualityMonitorVO {
     private String description;
     private String dimensionTableId;
     private String dimensionTableName;
-    private String publishId;
-    private String latestPublishId;
-    private Boolean stale;
+    private String tableCnName;
     private Integer datasourceId;
     private String datasourceName;
     private String databaseName;
     private String tableName;
-    private String tableCnName;
+    private String tableOwner;
     private String whereClause;
-    private String owner;
-    private Boolean enabled;
-    private Boolean activeExecution;
+    private String ownerName;
+    private Boolean blockEnforcementEnabled;
+    private List<String> blockPolicy = new ArrayList<>();
+    private List<String> alertPolicy = new ArrayList<>();
+    private Integer alertGroupId;
+    private String workerGroup;
+    private String tenantCode;
+    private Integer ruleCount;
+    private Integer enabledRuleCount;
     private Long taskCode;
     private Long workflowDefinitionCode;
     private Integer revision;
-    private DataQualityCheckResult lastResult;
+    private DataQualityCheckResult lastCheckResult;
     private String lastExecutionNo;
     private Date lastRunTime;
-    private String createdBy;
-    private String updatedBy;
     private Date createTime;
     private Date updateTime;
-    private DataQualityMonitorSettingVO settings;
-    private List<DataQualityMonitorRuleVO> rules;
+    private List<DataQualityTagVO> tags = new ArrayList<>();
+    private List<CompareDatasetVO> compareDatasets = new ArrayList<>();
+    private List<DataQualityRuleVO> rules = new ArrayList<>();
+
+    @Data
+    public static class CompareDatasetVO {
+
+        private String compareName;
+        private String dimensionTableId;
+        private String filterCondition;
+    }
 }

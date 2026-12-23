@@ -98,6 +98,24 @@ export const DATA_QUALITY_NAVIGATION: ProductNavigationItem[] = [
     end: true,
   },
   {
+    id: "quality-rules",
+    label: "规则列表",
+    path: "/data-quality/rules",
+    icon: ListOrdered,
+  },
+  {
+    id: "quality-templates",
+    label: "规则模板库",
+    path: "/data-quality/templates",
+    icon: FileText,
+  },
+  {
+    id: "quality-tables",
+    label: "按表配置",
+    path: "/data-quality/tables",
+    icon: Table2,
+  },
+  {
     id: "quality-monitors",
     label: "质量监控",
     path: "/data-quality/monitors",
@@ -105,21 +123,9 @@ export const DATA_QUALITY_NAVIGATION: ProductNavigationItem[] = [
   },
   {
     id: "quality-executions",
-    label: "执行记录",
+    label: "运行记录",
     path: "/data-quality/executions",
-    icon: ListOrdered,
-  },
-  {
-    id: "quality-tables",
-    label: "已发布模型",
-    path: "/data-quality/tables",
-    icon: Table2,
-  },
-  {
-    id: "quality-templates",
-    label: "规则模板",
-    path: "/data-quality/templates",
-    icon: FileText,
+    icon: Activity,
   },
 ];
 
@@ -533,6 +539,20 @@ const DATA_QUALITY_OVERVIEW_SHORTCUT: GlobalProductMenuItem = {
   path: "/data-quality",
 };
 
+const DATA_QUALITY_RULES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-rules",
+  label: "规则列表",
+  icon: ListOrdered,
+  path: "/data-quality/rules",
+};
+
+const DATA_QUALITY_TABLES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-tables",
+  label: "按表配置",
+  icon: Table2,
+  path: "/data-quality/tables",
+};
+
 const DATA_QUALITY_MONITORS_SHORTCUT: GlobalProductMenuItem = {
   id: "data-quality-monitors",
   label: "质量监控",
@@ -542,14 +562,14 @@ const DATA_QUALITY_MONITORS_SHORTCUT: GlobalProductMenuItem = {
 
 const DATA_QUALITY_EXECUTIONS_SHORTCUT: GlobalProductMenuItem = {
   id: "data-quality-executions",
-  label: "质量执行记录",
-  icon: ListOrdered,
+  label: "运行记录",
+  icon: Activity,
   path: "/data-quality/executions",
 };
 
 const DATA_QUALITY_TEMPLATES_SHORTCUT: GlobalProductMenuItem = {
   id: "data-quality-templates",
-  label: "规则模板",
+  label: "规则模板库",
   icon: FileText,
   path: "/data-quality/templates",
 };
@@ -629,8 +649,11 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_INDICATORS_SHORTCUT,
   DIMENSION_MODELING_SHORTCUT,
   DATA_QUALITY_OVERVIEW_SHORTCUT,
+  DATA_QUALITY_RULES_SHORTCUT,
+  DATA_QUALITY_TABLES_SHORTCUT,
   DATA_QUALITY_MONITORS_SHORTCUT,
   DATA_QUALITY_EXECUTIONS_SHORTCUT,
+  DATA_QUALITY_TEMPLATES_SHORTCUT,
   RESOURCE_FILES_SHORTCUT,
   OPERATIONS_OVERVIEW_SHORTCUT,
   WORKFLOW_INSTANCES_SHORTCUT,
@@ -677,6 +700,8 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     path: DATA_QUALITY_PRODUCT.path,
     products: [
       DATA_QUALITY_OVERVIEW_SHORTCUT,
+      DATA_QUALITY_RULES_SHORTCUT,
+      DATA_QUALITY_TABLES_SHORTCUT,
       DATA_QUALITY_MONITORS_SHORTCUT,
       DATA_QUALITY_EXECUTIONS_SHORTCUT,
       DATA_QUALITY_TEMPLATES_SHORTCUT,

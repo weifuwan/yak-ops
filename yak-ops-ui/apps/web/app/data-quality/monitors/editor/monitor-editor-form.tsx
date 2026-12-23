@@ -1,193 +1,258 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, toast } from "@yak-ops/yak-ui";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
   createQualityMonitor,
-  listQualityTemplates,
+  listAllQualityTables,
   updateQualityMonitor,
+  type DataQualityMonitor,
+  type DataQualityMonitorCompareDataset,
+  type DataQualityMonitorPayload,
+  type DataQualityRule,
   type DataQualityTable,
-  type DataQualityTableField,
 } from "@/service/data-quality";
-import { QualityPageShell } from "../../components/quality-page-shell";
+import { listAlertChannels, listAlertGroups, parseAlertInstanceIds } from "@/service/alert";
 import { qualityKeys, useQualityScope } from "../../query-keys";
-import {
-  buildMonitorPayload,
-  isColumnRule,
-  validateMonitorDraft,
-  type MonitorDraft,
-} from "./model";
-import { MonitorBasicSection } from "./components/basic-section";
-import { MonitorRulesSection } from "./components/rules-section";
-import { MonitorSettingsSection } from "./components/settings-section";
+import { DEFAULT_ALERT_POLICY, DEFAULT_BLOCK_POLICY } from "../../presentation";
+import { AddRulesModal } from "./add-rules-modal";
+import { RuleEditorModal } from "../../rules/rule-editor-body";
+import { BasicSection, CompareDatasetsSection, PolicySection, RulesSection } from "./form-sections";
 
 export function MonitorEditorForm({
-  initialDraft,
-  monitorId,
-  expectedRevision,
-  tables,
-  fields,
-  selectedTable,
-  tableLoading,
-  tableError,
-  onRetryTable,
-  onTableSelected,
+  monitor,
+  table,
 }: {
-  initialDraft: MonitorDraft;
-  monitorId?: number;
-  expectedRevision?: number;
-  tables: DataQualityTable[];
-  fields: DataQualityTableField[];
-  selectedTable?: DataQualityTable;
-  tableLoading: boolean;
-  tableError: boolean;
-  onRetryTable: () => void;
-  onTableSelected: (dimensionTableId: string) => void;
+  monitor?: DataQualityMonitor;
+  table: DataQualityTable;
 }) {
-  const navigate = useNavigate();
   const scope = useQualityScope();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(initialDraft);
-  const [formError, setFormError] = useState<string>();
-  const templatesQuery = useQuery({
-    queryKey: [...qualityKeys.templates(scope), "enabled-options"],
-    queryFn: ({ signal }) => listQualityTemplates({ enabled: true }, signal),
+  const navigate = useNavigate();
+  const [monitorName, setMonitorName] = useState(
+    monitor?.monitorName ?? `${table.dimensionTableName ?? table.dimensionTableId}_质量监控`,
+  );
+  const [description, setDescription] = useState(monitor?.description ?? "");
+  const [ownerName, setOwnerName] = useState(monitor?.ownerName ?? "");
+  const [whereClause, setWhereClause] = useState(monitor?.whereClause ?? "");
+  const [workerGroup, setWorkerGroup] = useState(monitor?.workerGroup ?? "default");
+  const [selectedRules, setSelectedRules] = useState<DataQualityRule[]>(monitor?.rules ?? []);
+  const [compareDatasets, setCompareDatasets] = useState<DataQualityMonitorCompareDataset[]>(
+    monitor?.compareDatasets ?? [],
+  );
+  const [blockEnforcementEnabled, setBlockEnforcementEnabled] = useState(
+    Boolean(monitor?.blockEnforcementEnabled),
+  );
+  const [blockPolicy, setBlockPolicy] = useState<string[]>(
+    monitor?.blockPolicy ?? DEFAULT_BLOCK_POLICY,
+  );
+  const [alertPolicy, setAlertPolicy] = useState<string[]>(
+    monitor?.alertPolicy ?? DEFAULT_ALERT_POLICY,
+  );
+  const [alertGroupId, setAlertGroupId] = useState<number | null>(monitor?.alertGroupId ?? null);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [newRuleOpen, setNewRuleOpen] = useState(false);
+  const [addExistingOpen, setAddExistingOpen] = useState(false);
+
+  const publishedTablesQuery = useQuery({
+    queryKey: ["data-quality", scope, "tables", "all", table.datasourceId],
+    queryFn: ({ signal }) => listAllQualityTables({ datasourceId: table.datasourceId }, signal),
     enabled: Boolean(scope),
-    staleTime: 30_000,
   });
-  const templates = templatesQuery.data ?? [];
-
-  const mutation = useMutation({
-    mutationFn: () => {
-      const payload = buildMonitorPayload(draft, expectedRevision);
-      return monitorId ? updateQualityMonitor(monitorId, payload) : createQualityMonitor(payload);
+  const compareTableOptions = useMemo(
+    () =>
+      (publishedTablesQuery.data ?? []).filter((item) => item.datasourceId === table.datasourceId),
+    [publishedTablesQuery.data, table.datasourceId],
+  );
+  const alertResourcesQuery = useQuery({
+    queryKey: ["data-quality", scope, "alert-resources"],
+    queryFn: async () => {
+      const [groups, channels] = await Promise.all([listAlertGroups(), listAlertChannels()]);
+      return { groups, channels };
     },
-    onSuccess: async (monitor) => {
-      toast.success(monitorId ? "监控配置已保存" : "监控已创建");
-      await queryClient.invalidateQueries({ queryKey: qualityKeys.all(scope) });
-      navigate(`/data-quality/monitors/${monitor.id}`, { replace: true });
-    },
-    onError: (error) => {
-      setFormError(error.message || "保存监控失败");
-      toast.error(error.message || "保存监控失败");
-    },
+    enabled: Boolean(scope),
   });
-
-  const update = (patch: Partial<MonitorDraft>) => {
-    setDraft((current) => ({ ...current, ...patch }));
-    setFormError(undefined);
-  };
-
-  const handleTableChange = (dimensionTableId: string) => {
-    onTableSelected(dimensionTableId);
-    setDraft((current) => ({
-      ...current,
-      dimensionTableId,
-      rules: current.rules.map((rule) =>
-        isColumnRule(rule.ruleType) || rule.ruleType === "CUSTOM_SQL"
-          ? { ...rule, columnName: "" }
-          : rule,
-      ),
-    }));
-    setFormError(undefined);
-  };
-
-  const submit = () => {
-    if (draft.dimensionTableId && tableLoading) {
-      setFormError("正在加载模型表元数据，请稍候");
-      return;
-    }
-    if (draft.dimensionTableId && tableError) {
-      setFormError("模型表元数据加载失败，请重试");
-      return;
-    }
-    if (draft.rules.some((rule) => rule.templateId) && templatesQuery.isPending) {
-      setFormError("规则模板列表正在加载，请稍候");
-      return;
-    }
-    if (draft.rules.some((rule) => rule.templateId) && templatesQuery.isError) {
-      setFormError("规则模板列表加载失败，请重试后再保存");
-      return;
-    }
-    if (
-      templatesQuery.isSuccess &&
-      draft.rules.some(
-        (rule) => rule.templateId && !templates.some((template) => template.id === rule.templateId),
+  const alertGroups = useMemo(() => {
+    const channels = new Set(
+      (alertResourcesQuery.data?.channels ?? []).map((channel) => channel.id),
+    );
+    return (alertResourcesQuery.data?.groups ?? [])
+      .filter((group) =>
+        parseAlertInstanceIds(group.alertInstanceIds).some((channelId) => channels.has(channelId)),
       )
-    ) {
-      setFormError("部分规则引用的模板已停用或删除，请重新选择规则模板");
+      .map((group) => ({ id: group.id, name: group.groupName }));
+  }, [alertResourcesQuery.data]);
+
+  const backPath = monitor
+    ? "/data-quality/monitors"
+    : `/data-quality/tables/${encodeURIComponent(table.dimensionTableId)}?tab=monitors`;
+
+  const save = async () => {
+    if (!monitorName.trim()) {
+      setError("请填写质量监控名称");
       return;
     }
-    const fieldNames = new Set(fields.map((field) => field.fieldName));
-    const validationError = validateMonitorDraft(draft, fieldNames);
-    if (validationError) {
-      setFormError(validationError);
+    if (selectedRules.length === 0) {
+      setError("质量监控至少需要关联一条规则");
       return;
     }
-    setFormError(undefined);
-    mutation.mutate();
+    const normalizedCompareDatasets = compareDatasets.map((dataset) => ({
+      compareName: dataset.compareName.trim(),
+      dimensionTableId: dataset.dimensionTableId,
+      filterCondition: dataset.filterCondition?.trim() || null,
+    }));
+    const compareNames = new Set<string>();
+    for (const dataset of normalizedCompareDatasets) {
+      if (!dataset.compareName || dataset.compareName.length > 100) {
+        setError("对比数据集名称不能为空且不能超过 100 个字符");
+        return;
+      }
+      const key = dataset.compareName.toLowerCase();
+      if (compareNames.has(key)) {
+        setError(`对比数据集名称不能重复：${dataset.compareName}`);
+        return;
+      }
+      compareNames.add(key);
+      if (!dataset.dimensionTableId) {
+        setError(`请选择对比数据集「${dataset.compareName}」对应的已发布模型`);
+        return;
+      }
+    }
+    const payload: DataQualityMonitorPayload = {
+      monitorName: monitorName.trim(),
+      description: description.trim() || null,
+      dimensionTableId: table.dimensionTableId,
+      whereClause: whereClause.trim() || null,
+      owner: ownerName.trim() || null,
+      expectedRevision: monitor?.revision,
+      ruleIds: selectedRules.map((rule) => rule.id),
+      compareDatasets: normalizedCompareDatasets,
+      blockEnforcementEnabled,
+      blockPolicy,
+      alertPolicy,
+      alertGroupId,
+      workerGroup: workerGroup.trim() || "default",
+    };
+    setSaving(true);
+    setError(undefined);
+    try {
+      if (monitor) {
+        await updateQualityMonitor(monitor.id, payload);
+        toast.success("质量监控已保存");
+      } else {
+        await createQualityMonitor(payload);
+        toast.success("质量监控已创建");
+      }
+      await queryClient.invalidateQueries({ queryKey: qualityKeys.all(scope) });
+      navigate("/data-quality/monitors", { replace: true });
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "保存质量监控失败");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <QualityPageShell
-      title={monitorId ? "编辑质量监控" : "新建质量监控"}
-      extra={
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={mutation.isPending}
-            onClick={() =>
-              navigate(monitorId ? `/data-quality/monitors/${monitorId}` : "/data-quality/monitors")
-            }
-          >
-            取消
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isPending={mutation.isPending}
-            isDisabled={mutation.isPending}
-            onClick={submit}
-          >
-            保存
-          </Button>
-        </div>
-      }
-    >
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
-        {formError ? <Alert>{formError}</Alert> : null}
-        {templatesQuery.isError ? (
-          <Alert className="flex flex-wrap items-center justify-between gap-3">
-            <span>规则模板加载失败，自定义模板暂不可选。</span>
-            <Button size="sm" variant="secondary" onClick={() => void templatesQuery.refetch()}>
-              重试
-            </Button>
-          </Alert>
-        ) : null}
-        <MonitorBasicSection
-          draft={draft}
-          tables={tables}
-          selectedTable={selectedTable}
-          tableLoading={tableLoading}
-          tableError={tableError}
-          onRetryTable={onRetryTable}
-          disabled={mutation.isPending}
-          onChange={update}
-          onTableChange={handleTableChange}
-        />
-        <MonitorRulesSection
-          rules={draft.rules}
-          fields={fields}
-          templates={templates}
-          templatesLoading={templatesQuery.isPending}
-          templatesError={templatesQuery.isError}
-          disabled={mutation.isPending}
-          onChange={(rules) => update({ rules })}
-        />
-        <MonitorSettingsSection draft={draft} disabled={mutation.isPending} onChange={update} />
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+      {error ? <Alert>{error}</Alert> : null}
+      <BasicSection
+        monitorName={monitorName}
+        description={description}
+        owner={ownerName}
+        whereClause={whereClause}
+        workerGroup={workerGroup}
+        table={table}
+        onChange={(patch) => {
+          if (patch.monitorName !== undefined) setMonitorName(patch.monitorName);
+          if (patch.description !== undefined) setDescription(patch.description);
+          if (patch.owner !== undefined) setOwnerName(patch.owner);
+          if (patch.whereClause !== undefined) setWhereClause(patch.whereClause);
+          if (patch.workerGroup !== undefined) setWorkerGroup(patch.workerGroup);
+          setError(undefined);
+        }}
+      />
+      <RulesSection
+        rules={selectedRules}
+        onRemove={(ruleId) =>
+          setSelectedRules((current) => current.filter((rule) => rule.id !== ruleId))
+        }
+        onNewRule={() => setNewRuleOpen(true)}
+        onAddExisting={() => setAddExistingOpen(true)}
+      />
+      <CompareDatasetsSection
+        datasets={compareDatasets}
+        tables={compareTableOptions}
+        loading={publishedTablesQuery.isPending}
+        onChange={(next) => {
+          setCompareDatasets(next);
+          setError(undefined);
+        }}
+      />
+      <PolicySection
+        blockEnforcementEnabled={blockEnforcementEnabled}
+        blockPolicy={blockPolicy}
+        alertPolicy={alertPolicy}
+        alertGroupId={alertGroupId}
+        alertGroups={alertGroups}
+        onChange={(patch) => {
+          if (patch.blockEnforcementEnabled !== undefined) {
+            setBlockEnforcementEnabled(patch.blockEnforcementEnabled);
+          }
+          if (patch.blockPolicy !== undefined) setBlockPolicy(patch.blockPolicy);
+          if (patch.alertPolicy !== undefined) setAlertPolicy(patch.alertPolicy);
+          if (patch.alertGroupId !== undefined) setAlertGroupId(patch.alertGroupId);
+        }}
+      />
+      <div className="sticky bottom-0 flex items-center gap-2 border-t border-[var(--yak-components-panel-border)] bg-[var(--yak-components-panel-bg)] py-3">
+        <Button
+          size="sm"
+          variant="primary"
+          isPending={saving}
+          isDisabled={saving}
+          onClick={() => void save()}
+        >
+          保存
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={saving}
+          onClick={() => navigate(backPath)}
+        >
+          取消
+        </Button>
       </div>
-    </QualityPageShell>
+      {newRuleOpen ? (
+        <RuleEditorModal
+          open
+          mode="create"
+          dimensionTableId={table.dimensionTableId}
+          onClose={() => setNewRuleOpen(false)}
+          onSaved={(savedRule) => {
+            setSelectedRules((current) =>
+              current.some((rule) => rule.id === savedRule.id) ? current : [...current, savedRule],
+            );
+            setNewRuleOpen(false);
+          }}
+        />
+      ) : null}
+      {addExistingOpen ? (
+        <AddRulesModal
+          open
+          dimensionTableId={table.dimensionTableId}
+          selectedIds={selectedRules.map((rule) => rule.id)}
+          onClose={() => setAddExistingOpen(false)}
+          onConfirm={(rules) => {
+            setSelectedRules((current) => {
+              const existing = new Set(current.map((rule) => rule.id));
+              return [...current, ...rules.filter((rule) => !existing.has(rule.id))];
+            });
+            setAddExistingOpen(false);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }

@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityComparisonOperator;
+import io.yak.ops.common.enums.DataQualityThresholdLevel;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,28 +19,79 @@ class DataQualityMetricEvaluatorTest {
     private final DataQualityMetricEvaluator evaluator = new DataQualityMetricEvaluator();
 
     @Test
-    void evaluatesAllOperators() {
+    void evaluatesOperators() {
         BigDecimal ten = new BigDecimal("10");
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.GT, ten, null, new BigDecimal("10.1")));
-        assertFalse(evaluator.passes(DataQualityComparisonOperator.GT, ten, null, ten));
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.GTE, ten, null, ten));
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.EQ, ten, null, new BigDecimal("10.000")));
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.LTE, ten, null, ten));
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.LT, ten, null, new BigDecimal("9.9")));
-        assertTrue(evaluator.passes(DataQualityComparisonOperator.BETWEEN, ten,
-                new BigDecimal("20"), new BigDecimal("20")));
-        assertFalse(evaluator.passes(DataQualityComparisonOperator.BETWEEN, ten,
-                new BigDecimal("20"), new BigDecimal("9")));
+        assertTrue(evaluator.matches(DataQualityComparisonOperator.GT, new BigDecimal("10.1"), ten));
+        assertFalse(evaluator.matches(DataQualityComparisonOperator.GT, ten, ten));
+        assertTrue(evaluator.matches(DataQualityComparisonOperator.GTE, ten, ten));
+        assertTrue(evaluator.matches(DataQualityComparisonOperator.EQ, new BigDecimal("10.000"), ten));
+        assertTrue(evaluator.matches(DataQualityComparisonOperator.LTE, ten, ten));
+        assertTrue(evaluator.matches(DataQualityComparisonOperator.LT, new BigDecimal("9.9"), ten));
     }
 
     @Test
-    void formatsExpectedValuesAndParsesMetrics() {
-        assertEquals("> 5%", evaluator.expectedValue(
-                DataQualityComparisonOperator.GT, new BigDecimal("5.0"), null, "%"));
-        assertEquals("1 ~ 10条", evaluator.expectedValue(
-                DataQualityComparisonOperator.BETWEEN, new BigDecimal("1"), new BigDecimal("10"), "条"));
-        assertEquals("12.5", DataQualityMetricEvaluator.toDecimal(" 12.50 ").toPlainString());
+    void prefersMostSevereMatchingThreshold() {
+        DataQualityParameters.Threshold normal = threshold(DataQualityThresholdLevel.NORMAL,
+                DataQualityComparisonOperator.GT, "0");
+        DataQualityParameters.Threshold orange = threshold(DataQualityThresholdLevel.ORANGE,
+                DataQualityComparisonOperator.GT, "5");
+        DataQualityParameters.Threshold red = threshold(DataQualityThresholdLevel.RED,
+                DataQualityComparisonOperator.GT, "10");
+        DataQualityMetricEvaluator.Evaluation high = evaluator.evaluate(
+                Arrays.asList(normal, orange, red), new BigDecimal("12"));
+        assertEquals(DataQualityCheckResult.RED, high.getCheckResult());
+        assertEquals(red, high.getMatchedThreshold());
+
+        DataQualityMetricEvaluator.Evaluation middle = evaluator.evaluate(
+                Arrays.asList(normal, orange, red), new BigDecimal("6"));
+        assertEquals(DataQualityCheckResult.ORANGE, middle.getCheckResult());
+        assertEquals(orange, middle.getMatchedThreshold());
+
+        DataQualityMetricEvaluator.Evaluation low = evaluator.evaluate(
+                Arrays.asList(normal, orange, red), new BigDecimal("2"));
+        assertEquals(DataQualityCheckResult.PASSED, low.getCheckResult());
+        assertEquals(normal, low.getMatchedThreshold());
+    }
+
+    @Test
+    void returnsCheckFailedWhenNoThresholdMatches() {
+        DataQualityParameters.Threshold normal = threshold(DataQualityThresholdLevel.NORMAL,
+                DataQualityComparisonOperator.LTE, "5");
+        DataQualityParameters.Threshold red = threshold(DataQualityThresholdLevel.RED,
+                DataQualityComparisonOperator.GT, "10");
+        DataQualityMetricEvaluator.Evaluation result = evaluator.evaluate(
+                Arrays.asList(normal, red), new BigDecimal("7"));
+        assertEquals(DataQualityCheckResult.CHECK_FAILED, result.getCheckResult());
+        assertEquals("指标值未匹配任何阈值条件", result.getMessage());
+    }
+
+    @Test
+    void formatsAndParsesMetrics() {
+        assertEquals("12.5", DataQualityMetricEvaluator.format(new BigDecimal("12.50")));
+        assertEquals("0", DataQualityMetricEvaluator.format(new BigDecimal("0.0")));
+        assertEquals(new BigDecimal("12.50"), DataQualityMetricEvaluator.toDecimal(" 12.50 "));
         assertThrows(IllegalArgumentException.class, () -> DataQualityMetricEvaluator.toDecimal(null));
         assertThrows(IllegalArgumentException.class, () -> DataQualityMetricEvaluator.toDecimal("abc"));
+        assertThrows(IllegalArgumentException.class,
+                () -> DataQualityMetricEvaluator.parseDecimal("bad", "invalid threshold"));
+    }
+
+    @Test
+    void summarizesThresholdsInSeverityOrder() {
+        DataQualityParameters.Threshold normal = threshold(DataQualityThresholdLevel.NORMAL,
+                DataQualityComparisonOperator.GT, "0");
+        DataQualityParameters.Threshold red = threshold(DataQualityThresholdLevel.RED,
+                DataQualityComparisonOperator.LTE, "0");
+        assertEquals("表行数-固定值 <=0 >0",
+                DataQualityMetricEvaluator.summarizeThresholds("表行数-固定值", Arrays.asList(normal, red)));
+    }
+
+    private static DataQualityParameters.Threshold threshold(DataQualityThresholdLevel level,
+                                                             DataQualityComparisonOperator operator, String value) {
+        DataQualityParameters.Threshold threshold = new DataQualityParameters.Threshold();
+        threshold.setLevel(level);
+        threshold.setOperator(operator);
+        threshold.setValue(value);
+        return threshold;
     }
 }

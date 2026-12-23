@@ -8,16 +8,20 @@ export const qualityKeys = {
   tables: (scope: string) => [...qualityKeys.all(scope), "tables"] as const,
   table: (scope: string, dimensionTableId: string) =>
     [...qualityKeys.tables(scope), dimensionTableId] as const,
+  ruleTemplates: (scope: string) => [...qualityKeys.all(scope), "rule-templates"] as const,
+  tags: (scope: string) => [...qualityKeys.all(scope), "tags"] as const,
+  rules: (scope: string) => [...qualityKeys.all(scope), "rules"] as const,
+  rule: (scope: string, ruleId: number | string) =>
+    [...qualityKeys.rules(scope), String(ruleId)] as const,
+  ruleHistory: (scope: string, ruleId: number | string) =>
+    [...qualityKeys.rule(scope, ruleId), "history"] as const,
   monitors: (scope: string) => [...qualityKeys.all(scope), "monitors"] as const,
   monitor: (scope: string, monitorId: number | string) =>
     [...qualityKeys.monitors(scope), String(monitorId)] as const,
-  monitorTaskParams: (scope: string, monitorId: number | string) =>
-    [...qualityKeys.monitor(scope, monitorId), "task-params"] as const,
   executions: (scope: string) => [...qualityKeys.all(scope), "executions"] as const,
   execution: (scope: string, executionNo: string) =>
     [...qualityKeys.executions(scope), executionNo] as const,
-  templates: (scope: string) => [...qualityKeys.all(scope), "templates"] as const,
-  templateFolders: (scope: string) => [...qualityKeys.all(scope), "template-folders"] as const,
+  ruleExecutions: (scope: string) => [...qualityKeys.all(scope), "rule-executions"] as const,
 };
 
 export function useQualityScope(): string {

@@ -2,7 +2,6 @@ package io.yak.ops.plugin.task.dataquality;
 
 import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityReportType;
-import io.yak.ops.common.enums.DataQualityRuleFailureAction;
 import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.extract.master.transportor.DataQualityReportAck;
@@ -63,7 +62,7 @@ public class DataQualityTask extends AbstractTask {
     public void init() {
         try {
             parameters = JSONUtils.parseObject(taskRequest.getTaskParams(), DataQualityParameters.class);
-            if (parameters == null || !parameters.checkParameters()) {
+            if (parameters == null || !parameters.checkParameters() || parameters.isReferenceOnly()) {
                 throw new TaskException("Invalid DATA_QUALITY task configuration");
             }
         } catch (TaskException exception) {
@@ -83,7 +82,6 @@ public class DataQualityTask extends AbstractTask {
         String executionNo = resolveExecutionNo();
         List<DataQualityParameters.Rule> rules = enabledRules();
         List<DataQualityRuleResultReport> results = new ArrayList<>();
-        boolean workerFailure = false;
         String workerErrorMessage = null;
 
         publishStart(executionNo, startedAt);
@@ -93,12 +91,13 @@ public class DataQualityTask extends AbstractTask {
             connection = connectionProvider.open(parameters, taskRequest);
             activeConnection = connection;
         } catch (Exception exception) {
-            workerFailure = true;
             workerErrorMessage = message(exception);
-            log.error("DATA_QUALITY could not open datasource, monitorId={}, reason={}",
-                    parameters.getMonitorId(), workerErrorMessage);
+            log.error("DATA_QUALITY could not open datasource, executionNo={}, monitorId={}, reason={}",
+                    executionNo, parameters.getMonitorId(), workerErrorMessage);
+            long now = System.currentTimeMillis();
             for (DataQualityParameters.Rule rule : rules) {
-                results.add(errorResult(rule, null, null, workerErrorMessage, 0L));
+                results.add(ruleResult(rule, DataQualityCheckResult.CHECK_FAILED, null, null, null,
+                        workerErrorMessage, now, now, 0L));
             }
         }
 
@@ -118,11 +117,6 @@ public class DataQualityTask extends AbstractTask {
                         markRemainingRules(rules, index + 1, results, "任务已取消");
                         break;
                     }
-                    if (!DataQualityCheckResult.PASSED.name().equals(result.getCheckResult())
-                            && parameters.failureAction() == DataQualityRuleFailureAction.STOP) {
-                        markRemainingRules(rules, index + 1, results, "前序规则失败，已按监控策略停止执行");
-                        break;
-                    }
                 }
             } finally {
                 closeConnectionQuietly();
@@ -130,30 +124,60 @@ public class DataQualityTask extends AbstractTask {
         }
 
         long finishedAt = System.currentTimeMillis();
-        boolean allPassed = !workerFailure && !canceled && allRulesPassed(results, rules);
+        boolean blockTriggered = !canceled && isBlockingTriggered(rules, results);
         if (canceled) {
             setExitStatusCode(TaskConstants.EXIT_CODE_KILL);
-        } else if (allPassed) {
-            setExitStatusCode(TaskConstants.EXIT_CODE_SUCCESS);
-        } else {
+        } else if (blockTriggered) {
             setExitStatusCode(TaskConstants.EXIT_CODE_FAILURE);
+        } else {
+            setExitStatusCode(TaskConstants.EXIT_CODE_SUCCESS);
         }
 
         try {
-            publishFinal(executionNo, startedAt, finishedAt, results, workerFailure,
-                    workerErrorMessage, canceled);
+            publishFinal(executionNo, startedAt, finishedAt, results, workerErrorMessage, canceled);
         } catch (Exception exception) {
             setExitStatusCode(TaskConstants.EXIT_CODE_FAILURE);
             throw new TaskException("Failed to deliver DATA_QUALITY final report", exception);
         }
 
-        if (allPassed) {
-            log.info("DATA_QUALITY passed, taskInstanceId={}, monitorId={}, rules={}",
-                    taskRequest.getTaskInstanceId(), parameters.getMonitorId(), results.size());
-        } else if (!canceled) {
-            log.error("DATA_QUALITY did not pass, taskInstanceId={}, monitorId={}, workerFailure={}",
-                    taskRequest.getTaskInstanceId(), parameters.getMonitorId(), workerFailure);
+        if (blockTriggered) {
+            log.warn("DATA_QUALITY blocked downstream workflow, taskInstanceId={}, executionNo={}, monitorId={}",
+                    taskRequest.getTaskInstanceId(), executionNo, parameters.getMonitorId());
         }
+        log.info("DATA_QUALITY finished, taskInstanceId={}, executionNo={}, monitorId={}, rules={}, "
+                + "canceled={}, blockTriggered={}", taskRequest.getTaskInstanceId(), executionNo,
+                parameters.getMonitorId(), results.size(), canceled, blockTriggered);
+    }
+
+    private boolean isBlockingTriggered(List<DataQualityParameters.Rule> rules,
+                                        List<DataQualityRuleResultReport> results) {
+        if (!Boolean.TRUE.equals(parameters.getEnforceBlocking())
+                || parameters.getBlockPolicy() == null || parameters.getBlockPolicy().isEmpty()) {
+            return false;
+        }
+        Map<Long, DataQualityParameters.Rule> rulesById = new HashMap<>();
+        for (DataQualityParameters.Rule rule : rules) {
+            if (rule != null && rule.getRuleId() != null) {
+                rulesById.put(rule.getRuleId(), rule);
+            }
+        }
+        for (DataQualityRuleResultReport result : results) {
+            DataQualityParameters.Rule rule = result.getRuleId() == null
+                    ? null
+                    : rulesById.get(result.getRuleId());
+            if (rule == null || rule.getSeverity() == null || result.getCheckResult() == null) {
+                continue;
+            }
+            String combo = rule.getSeverity().trim().toUpperCase(java.util.Locale.ROOT)
+                    + ":" + result.getCheckResult().trim().toUpperCase(java.util.Locale.ROOT);
+            for (String configured : parameters.getBlockPolicy()) {
+                if (configured != null
+                        && combo.equals(configured.trim().toUpperCase(java.util.Locale.ROOT))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override
@@ -176,50 +200,148 @@ public class DataQualityTask extends AbstractTask {
         return parameters;
     }
 
-    private DataQualityRuleResultReport executeRule(
-                                                    Connection connection, DataQualityParameters.Rule rule,
+    private DataQualityRuleResultReport executeRule(Connection connection, DataQualityParameters.Rule rule,
                                                     String executionNo, int timeoutSeconds) {
         long ruleStartedAt = System.currentTimeMillis();
         String sql = null;
-        String expected = null;
+        String compareSql = null;
         try {
             DataQualitySqlCompiler.CompiledRule compiled = compiler.compile(parameters, rule);
-            expected = compiled.getExpectedValue();
             PreparedSql prepared = prepareSql(compiled.getSql());
             sql = prepared.sql;
-            try (PreparedStatement statement = connection.prepareStatement(prepared.sql)) {
-                activeStatement = statement;
-                statement.setQueryTimeout(timeoutSeconds);
-                statement.setMaxRows(1);
-                bindParameters(statement, prepared.params);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    if (!resultSet.next()) {
-                        throw new IllegalArgumentException("质量检查 SQL 没有返回指标数据");
+            BigDecimal rawMetric = executeMetricQuery(connection, prepared, timeoutSeconds);
+            String rawMetricValue = DataQualityMetricEvaluator.format(rawMetric);
+            String compareMetricValue = null;
+            BigDecimal metric = rawMetric;
+            String unit = compiled.getUnit();
+            String baselineNote = null;
+            String compareMode = rule.getCompareMode() == null ? "FIXED" : rule.getCompareMode().trim();
+            if (compiled.getCompareSql() != null) {
+                PreparedSql comparePrepared = prepareSql(compiled.getCompareSql());
+                compareSql = comparePrepared.sql;
+                BigDecimal compareMetric = executeMetricQuery(connection, comparePrepared, timeoutSeconds);
+                compareMetricValue = DataQualityMetricEvaluator.format(compareMetric);
+                if ("TABLE_ROW_COUNT_COMPARE_RATIO".equals(rule.getTemplateCode())) {
+                    if (compareMetric.signum() == 0) {
+                        long ruleFinishedAt = System.currentTimeMillis();
+                        return ruleResult(rule, DataQualityCheckResult.CHECK_FAILED,
+                                metricValue(rawMetric, unit), rawMetricValue, null, null, null,
+                                compareMetricValue, compareSql, null, sql,
+                                "对比数据集行数为 0，无法计算对比比率", ruleStartedAt, ruleFinishedAt,
+                                Math.max(0L, ruleFinishedAt - ruleStartedAt));
                     }
-                    BigDecimal metric = DataQualityMetricEvaluator.toDecimal(resultSet.getObject(1));
-                    boolean passed = evaluator.passes(
-                            compiled.getOperator(), compiled.getThreshold(), compiled.getThresholdEnd(), metric);
-                    String metricValue = DataQualityMetricEvaluator.format(metric)
-                            + (compiled.getUnit() == null ? "" : compiled.getUnit());
-                    return ruleResult(rule, passed ? DataQualityCheckResult.PASSED
-                            : DataQualityCheckResult.NOT_PASSED,
-                            metricValue, expected, sql, null,
-                            elapsed(ruleStartedAt));
+                    metric = rawMetric.subtract(compareMetric)
+                            .divide(compareMetric, 6, java.math.RoundingMode.HALF_UP);
+                } else {
+                    metric = rawMetric.subtract(compareMetric);
                 }
-            } finally {
-                activeStatement = null;
+            } else if ("PERIOD_DIFF".equalsIgnoreCase(compareMode)
+                    || "PERIOD_RATIO".equalsIgnoreCase(compareMode)) {
+                if (Boolean.TRUE.equals(rule.getBaselineMissing()) || isBlank(rule.getBaselineValue())) {
+                    long ruleFinishedAt = System.currentTimeMillis();
+                    String reason = isBlank(rule.getBaselineDate()) ? "缺少基准数据"
+                            : "缺少基准数据（基准日期：" + rule.getBaselineDate() + "）";
+                    return ruleResult(rule, DataQualityCheckResult.CHECK_FAILED,
+                            metricValue(rawMetric, unit), rawMetricValue, rule.getBaselineValue(),
+                            rule.getBaselineDate(), true, null, compareSql, null, sql, reason,
+                            ruleStartedAt, ruleFinishedAt, Math.max(0L, ruleFinishedAt - ruleStartedAt));
+                }
+                BigDecimal baseline = parseMetricValue(rule.getBaselineValue());
+                if (baseline == null) {
+                    long ruleFinishedAt = System.currentTimeMillis();
+                    return ruleResult(rule, DataQualityCheckResult.CHECK_FAILED,
+                            metricValue(rawMetric, unit), rawMetricValue, rule.getBaselineValue(),
+                            rule.getBaselineDate(), false, null, compareSql, null, sql,
+                            "基准值格式不正确", ruleStartedAt, ruleFinishedAt,
+                            Math.max(0L, ruleFinishedAt - ruleStartedAt));
+                }
+                if ("PERIOD_RATIO".equalsIgnoreCase(compareMode)) {
+                    if (baseline.signum() == 0) {
+                        long ruleFinishedAt = System.currentTimeMillis();
+                        return ruleResult(rule, DataQualityCheckResult.CHECK_FAILED,
+                                metricValue(rawMetric, unit), rawMetricValue,
+                                DataQualityMetricEvaluator.format(baseline), rule.getBaselineDate(),
+                                false, null, compareSql, null, sql, "基准值为 0，无法计算周期比率",
+                                ruleStartedAt, ruleFinishedAt,
+                                Math.max(0L, ruleFinishedAt - ruleStartedAt));
+                    }
+                    metric = rawMetric.subtract(baseline)
+                            .divide(baseline, 6, java.math.RoundingMode.HALF_UP);
+                    unit = null;
+                } else {
+                    metric = rawMetric.subtract(baseline);
+                }
+                baselineNote = "（基准日期：" + rule.getBaselineDate() + "，基准值："
+                        + DataQualityMetricEvaluator.format(baseline) + "）";
             }
+            DataQualityMetricEvaluator.Evaluation evaluation = evaluator.evaluate(rule.getThresholds(), metric);
+            DataQualityCheckResult checkResult = evaluation.getCheckResult();
+            String resultMessage = evaluation.getMatchedThreshold() == null ? null
+                    : DataQualityMetricEvaluator.describeCondition(
+                            rule.getTemplateName(), evaluation.getMatchedThreshold());
+            if (resultMessage != null && baselineNote != null) {
+                resultMessage = resultMessage + baselineNote;
+            }
+            String errorMessage = checkResult == DataQualityCheckResult.CHECK_FAILED
+                    ? evaluation.getMessage()
+                    : null;
+            long ruleFinishedAt = System.currentTimeMillis();
+            return ruleResult(rule, checkResult, metricValue(metric, unit), rawMetricValue,
+                    rule.getBaselineValue(), rule.getBaselineDate(), rule.getBaselineMissing(),
+                    compareMetricValue, compareSql, resultMessage, sql, errorMessage,
+                    ruleStartedAt, ruleFinishedAt, Math.max(0L, ruleFinishedAt - ruleStartedAt));
         } catch (Exception exception) {
+            long ruleFinishedAt = System.currentTimeMillis();
             if (canceled) {
-                return ruleResult(rule, DataQualityCheckResult.NOT_RUN, null, expected, sql,
-                        "任务已取消", elapsed(ruleStartedAt));
+                return ruleResult(rule, DataQualityCheckResult.NOT_RUN, null, null, null, null, null,
+                        null, compareSql, null, sql, "任务已取消", ruleStartedAt, ruleFinishedAt,
+                        Math.max(0L, ruleFinishedAt - ruleStartedAt));
             }
             String errorMessage = message(exception);
             log.warn("DATA_QUALITY rule failed, executionNo={}, rule={}, reason={}",
                     executionNo, rule.getRuleName(), errorMessage);
-            return ruleResult(rule, DataQualityCheckResult.ERROR, null, expected, sql,
-                    errorMessage, elapsed(ruleStartedAt));
+            return ruleResult(rule, DataQualityCheckResult.CHECK_FAILED, null, null,
+                    rule.getBaselineValue(), rule.getBaselineDate(), rule.getBaselineMissing(),
+                    null, compareSql, null, sql, errorMessage, ruleStartedAt, ruleFinishedAt,
+                    Math.max(0L, ruleFinishedAt - ruleStartedAt));
         }
+    }
+
+    private BigDecimal executeMetricQuery(Connection connection, PreparedSql prepared, int timeoutSeconds)
+            throws Exception {
+        try (PreparedStatement statement = connection.prepareStatement(prepared.sql)) {
+            activeStatement = statement;
+            statement.setQueryTimeout(timeoutSeconds);
+            statement.setMaxRows(1);
+            bindParameters(statement, prepared.params);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new IllegalArgumentException("质量检查 SQL 没有返回指标数据");
+                }
+                return DataQualityMetricEvaluator.toDecimal(resultSet.getObject(1));
+            }
+        } finally {
+            activeStatement = null;
+        }
+    }
+
+    private static String metricValue(BigDecimal metric, String unit) {
+        return DataQualityMetricEvaluator.format(metric) + (unit == null ? "" : unit);
+    }
+
+    private static BigDecimal parseMetricValue(String value) {
+        if (isBlank(value)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private PreparedSql prepareSql(String sql) {
@@ -246,7 +368,7 @@ public class DataQualityTask extends AbstractTask {
 
     private void publishStart(String executionNo, long startedAt) {
         DataQualityReportRequest request = baseReport(executionNo, DataQualityReportType.START, startedAt, null)
-                .rules(new ArrayList<DataQualityRuleResultReport>())
+                .rules(new ArrayList<>())
                 .build();
         try {
             DataQualityReportAck ack = reportSink.publish(request);
@@ -258,8 +380,8 @@ public class DataQualityTask extends AbstractTask {
     }
 
     private void publishFinal(String executionNo, long startedAt, long finishedAt,
-                              List<DataQualityRuleResultReport> results, boolean workerFailure,
-                              String workerErrorMessage, boolean wasCanceled) throws Exception {
+                              List<DataQualityRuleResultReport> results, String workerErrorMessage,
+                              boolean wasCanceled) throws Exception {
         DataQualityReportRequest request = baseReport(executionNo, DataQualityReportType.FINAL, startedAt, finishedAt)
                 .durationMs(Math.max(0L, finishedAt - startedAt))
                 .workerErrorMessage(workerErrorMessage)
@@ -271,8 +393,7 @@ public class DataQualityTask extends AbstractTask {
                 executionNo, ack.getResult());
     }
 
-    private DataQualityReportRequest.DataQualityReportRequestBuilder baseReport(
-                                                                                String executionNo,
+    private DataQualityReportRequest.DataQualityReportRequestBuilder baseReport(String executionNo,
                                                                                 DataQualityReportType type,
                                                                                 long startedAt, Long finishedAt) {
         return DataQualityReportRequest.builder()
@@ -282,21 +403,16 @@ public class DataQualityTask extends AbstractTask {
                 .taskInstanceId(taskRequest.getTaskInstanceId())
                 .projectCode(taskRequest.getProjectCode())
                 .monitorId(parameters.getMonitorId())
-                .monitorName(parameters.getMonitorName())
-                .dimensionTableId(parameters.getDimensionTableId())
-                .publishId(parameters.getPublishId())
-                .datasourceId(parameters.getDatasource())
-                .datasourceName(parameters.getDatasourceName())
-                .databaseName(parameters.getDatabase())
-                .tableName(parameters.getTable())
                 .workflowInstanceId(taskRequest.getWorkflowInstanceId())
                 .scheduleTime(taskRequest.getScheduleTime() > 0L ? taskRequest.getScheduleTime() : null)
                 .startedAt(startedAt)
-                .finishedAt(finishedAt)
-                .operatorName(parameters.getOwner());
+                .finishedAt(finishedAt);
     }
 
     private String resolveExecutionNo() {
+        if (parameters.getExecutionNo() != null && !parameters.getExecutionNo().trim().isEmpty()) {
+            return parameters.getExecutionNo().trim();
+        }
         Map<String, Property> params = taskRequest.getPrepareParamsMap();
         if (params == null) {
             return null;
@@ -322,55 +438,53 @@ public class DataQualityTask extends AbstractTask {
 
     private void markRemainingRules(List<DataQualityParameters.Rule> rules, int startIndex,
                                     List<DataQualityRuleResultReport> results, String reason) {
+        long now = System.currentTimeMillis();
         for (int index = startIndex; index < rules.size(); index++) {
             results.add(ruleResult(rules.get(index), DataQualityCheckResult.NOT_RUN, null, null, null,
-                    reason, 0L));
+                    reason, now, now, 0L));
         }
-    }
-
-    private DataQualityRuleResultReport errorResult(DataQualityParameters.Rule rule, String expected,
-                                                    String sql, String message, long durationMs) {
-        return ruleResult(rule, DataQualityCheckResult.ERROR, null, expected, sql, message, durationMs);
     }
 
     private DataQualityRuleResultReport ruleResult(DataQualityParameters.Rule rule,
                                                    DataQualityCheckResult result, String metricValue,
-                                                   String expectedValue, String sql, String errorMessage,
-                                                   long durationMs) {
+                                                   String resultMessage, String sql, String errorMessage,
+                                                   long startedAt, long finishedAt, long durationMs) {
+        return ruleResult(rule, result, metricValue, null, null, null, null, null, null,
+                resultMessage, sql, errorMessage, startedAt, finishedAt, durationMs);
+    }
+
+    private DataQualityRuleResultReport ruleResult(DataQualityParameters.Rule rule,
+                                                   DataQualityCheckResult result, String metricValue,
+                                                   String rawMetricValue, String baselineValue,
+                                                   String baselineDate, Boolean baselineMissing,
+                                                   String compareMetricValue, String compareSql,
+                                                   String resultMessage, String executedSql, String errorMessage,
+                                                   long startedAt, long finishedAt, long durationMs) {
         return DataQualityRuleResultReport.builder()
                 .ruleId(rule.getRuleId())
-                .ruleName(rule.getRuleName())
-                .templateCode(rule.getTemplateCode())
-                .ruleType(rule.getRuleType())
-                .columnName(rule.getColumnName())
                 .checkResult(result.name())
                 .metricValue(metricValue)
-                .expectedValue(expectedValue)
-                .executedSql(sql)
+                .rawMetricValue(rawMetricValue)
+                .baselineValue(baselineValue)
+                .baselineDate(baselineDate)
+                .baselineMissing(baselineMissing)
+                .compareMetricValue(compareMetricValue)
+                .compareSql(compareSql)
+                .resultMessage(resultMessage)
+                .executedSql(executedSql)
                 .errorMessage(errorMessage)
                 .durationMs(durationMs)
+                .startedAt(startedAt)
+                .finishedAt(finishedAt)
                 .build();
     }
 
-    private boolean allRulesPassed(List<DataQualityRuleResultReport> results,
-                                   List<DataQualityParameters.Rule> rules) {
-        if (rules.isEmpty() || results.size() < rules.size()) {
-            return false;
-        }
-        for (DataQualityRuleResultReport result : results) {
-            if (!DataQualityCheckResult.PASSED.name().equals(result.getCheckResult())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private void logRuleResult(DataQualityRuleResultReport result) {
-        log.info("DATA_QUALITY rule result, rule={}, type={}, result={}, metric={}, expected={}, durationMs={}",
-                result.getRuleName(), result.getRuleType(), result.getCheckResult(),
-                result.getMetricValue(), result.getExpectedValue(), result.getDurationMs());
+        log.info("DATA_QUALITY rule result, ruleId={}, result={}, metric={}, durationMs={}",
+                result.getRuleId(), result.getCheckResult(), result.getMetricValue(), result.getDurationMs());
         if (result.getErrorMessage() != null) {
-            log.warn("DATA_QUALITY rule error, rule={}, message={}", result.getRuleName(), result.getErrorMessage());
+            log.warn("DATA_QUALITY rule error, ruleId={}, message={}",
+                    result.getRuleId(), result.getErrorMessage());
         }
     }
 
@@ -384,10 +498,6 @@ public class DataQualityTask extends AbstractTask {
                 log.debug("Could not close DATA_QUALITY datasource connection", exception);
             }
         }
-    }
-
-    private static long elapsed(long startedAt) {
-        return Math.max(0L, System.currentTimeMillis() - startedAt);
     }
 
     private static String message(Throwable throwable) {

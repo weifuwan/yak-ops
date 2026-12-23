@@ -6,8 +6,11 @@ import io.yak.ops.dao.mapper.QualityMonitorMapper;
 import io.yak.ops.dao.repository.BaseDao;
 import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -30,35 +33,27 @@ public class QualityMonitorDaoImpl extends BaseDao<QualityMonitorPO, QualityMoni
     }
 
     @Override
-    public IPage<QualityMonitorPO> queryPage(Page<QualityMonitorPO> page, long projectCode, String keyword,
-                                             Boolean enabled, DataQualityCheckResult lastResult,
-                                             String dimensionTableId) {
-        QueryWrapper<QualityMonitorPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("project_code", projectCode);
-        if (StringUtils.isNotBlank(keyword)) {
-            String escaped = keyword.trim().toLowerCase();
-            wrapper.and(query -> query
-                    .apply("LOWER(monitor_name) LIKE {0}", "%" + escaped + "%")
-                    .or()
-                    .apply("LOWER(COALESCE(table_name, '')) LIKE {0}", "%" + escaped + "%"));
-        }
-        if (enabled != null) {
-            wrapper.eq("enabled", enabled);
-        }
-        if (lastResult != null) {
-            wrapper.eq("last_result", lastResult.getCode());
-        }
-        if (StringUtils.isNotBlank(dimensionTableId)) {
-            wrapper.eq("dimension_table_id", dimensionTableId);
-        }
-        wrapper.orderByDesc("update_time", "id");
-        return mybatisMapper.selectPage(page, wrapper);
+    public IPage<QualityMonitorPO> queryMonitorPage(Page<QualityMonitorPO> page, long projectCode,
+                                                    String keywordLike, String tableKeywordLike,
+                                                    Integer datasourceId, String ownerName,
+                                                    String dimensionTableId, Long tagId) {
+        return mybatisMapper.queryMonitorPage(page, projectCode, keywordLike, tableKeywordLike,
+                datasourceId, ownerName, dimensionTableId, tagId);
     }
 
     @Override
     public QualityMonitorPO queryByIdAndProjectCode(long id, long projectCode) {
         return mybatisMapper.selectOne(new QueryWrapper<QualityMonitorPO>()
                 .eq("id", id).eq("project_code", projectCode));
+    }
+
+    @Override
+    public List<QualityMonitorPO> queryByIdsAndProjectCode(Collection<Long> ids, long projectCode) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return mybatisMapper.selectList(new QueryWrapper<QualityMonitorPO>()
+                .eq("project_code", projectCode).in("id", ids));
     }
 
     @Override
@@ -103,15 +98,10 @@ public class QualityMonitorDaoImpl extends BaseDao<QualityMonitorPO, QualityMoni
     }
 
     @Override
-    public long countByProjectCodeAndEnabled(long projectCode, boolean enabled) {
-        return mybatisMapper.selectCount(new QueryWrapper<QualityMonitorPO>()
-                .eq("project_code", projectCode).eq("enabled", enabled));
-    }
-
-    @Override
     public long countByProjectCodeAndLastResult(long projectCode, DataQualityCheckResult lastResult) {
         return mybatisMapper.selectCount(new QueryWrapper<QualityMonitorPO>()
-                .eq("project_code", projectCode).eq("last_result", lastResult.getCode()));
+                .eq("project_code", projectCode)
+                .eq("last_check_result", lastResult == null ? null : lastResult.getCode()));
     }
 
     @Override
@@ -120,8 +110,9 @@ public class QualityMonitorDaoImpl extends BaseDao<QualityMonitorPO, QualityMoni
         UpdateWrapper<QualityMonitorPO> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", id).eq("project_code", projectCode)
                 .and(query -> query.isNull("last_run_time").or().le("last_run_time", runTime))
-                .set("last_result", lastResult.getCode())
-                .set("last_execution_no", executionNo)
+                .set("last_check_result", lastResult == null ? DataQualityCheckResult.NOT_RUN.getCode()
+                        : lastResult.getCode())
+                .set("last_execution_no", StringUtils.trimToNull(executionNo))
                 .set("last_run_time", runTime)
                 .set("update_time", updateTime);
         return mybatisMapper.update(null, wrapper) > 0;

@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.yak.ops.dao.mapper.QualityAnalyticsMapper">
+
+    <sql id="latestRuleResults">
+        SELECT * FROM (
+            SELECT re.id AS id,
+                   re.execution_id AS execution_id,
+                   re.rule_id AS rule_id,
+                   re.rule_name AS rule_name,
+                   re.template_code AS template_code,
+                   re.template_name AS template_name,
+                   re.rule_scope AS rule_scope,
+                   re.quality_dimension AS quality_dimension,
+                   re.severity AS severity,
+                   re.field_name AS field_name,
+                   COALESCE(NULLIF(re.owner_name, ''), r.owner_name) AS owner_name,
+                   re.check_result AS check_result,
+                   re.issue_disposition AS issue_disposition,
+                   re.metric_value AS metric_value,
+                   re.result_message AS result_message,
+                   e.business_date AS business_date,
+                   e.dimension_table_id AS dimension_table_id,
+                   e.datasource_id AS datasource_id,
+                   e.datasource_name AS datasource_name,
+                   e.database_name AS database_name,
+                   e.table_name AS table_name,
+                   e.table_cn_name AS table_cn_name,
+                   e.monitor_id AS monitor_id,
+                   e.monitor_name AS monitor_name,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY re.rule_id
+                       ORDER BY COALESCE(re.finished_at, re.create_time) DESC, re.id DESC
+                   ) AS rn
+            FROM t_yak_ops_quality_rule_execution re
+            JOIN t_yak_ops_quality_execution e
+              ON e.id = re.execution_id AND e.project_code = re.project_code
+            LEFT JOIN t_yak_ops_quality_rule r
+              ON r.id = re.rule_id AND r.project_code = re.project_code
+            WHERE re.project_code = #{projectCode}
+              AND e.business_date &gt;= #{startDate}
+              AND e.business_date &lt;= #{endDate}
+              AND e.execution_status IN ('SUCCESS', 'FAILED', 'CANCELED')
+              AND re.check_result IN ('PASSED', 'ORANGE', 'RED', 'CHECK_FAILED')
+              <if test="datasourceId != null">
+                  AND e.datasource_id = #{datasourceId}
+              </if>
+              <if test="dimensionTableId != null and dimensionTableId != ''">
+                  AND e.dimension_table_id = #{dimensionTableId}
+              </if>
+        ) lr_ranked
+        WHERE lr_ranked.rn = 1
+    </sql>
+
+    <select id="queryOverviewSummary" resultType="io.yak.ops.dao.model.QualityOverviewSummaryRow">
+        SELECT COUNT(DISTINCT lr.dimension_table_id) AS checked_table_count,
+               COUNT(DISTINCT CASE
+                       WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED') THEN lr.dimension_table_id
+                   END) AS problem_table_count,
+               COUNT(*) AS detected_rule_count,
+               COALESCE(SUM(CASE WHEN lr.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_rule_count,
+               COALESCE(SUM(CASE WHEN lr.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0) AS orange_rule_count,
+               COALESCE(SUM(CASE WHEN lr.check_result = 'RED' THEN 1 ELSE 0 END), 0) AS red_rule_count,
+               COALESCE(SUM(CASE WHEN lr.check_result = 'CHECK_FAILED' THEN 1 ELSE 0 END), 0)
+                   AS check_failed_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'STRONG' AND lr.check_result = 'RED' THEN 1 ELSE 0 END), 0)
+                   AS strong_red_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'STRONG' AND lr.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0)
+                   AS strong_orange_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'STRONG' AND lr.check_result = 'CHECK_FAILED'
+                   THEN 1 ELSE 0 END), 0) AS strong_check_failed_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'WEAK' AND lr.check_result = 'RED' THEN 1 ELSE 0 END), 0)
+                   AS weak_red_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'WEAK' AND lr.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0)
+                   AS weak_orange_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'WEAK' AND lr.check_result = 'CHECK_FAILED'
+                   THEN 1 ELSE 0 END), 0) AS weak_check_failed_rule_count
+        FROM (
+            <include refid="latestRuleResults"/>
+        ) lr
+    </select>
+
+    <select id="queryDimensionStats" resultType="io.yak.ops.dao.model.QualityDimensionStatRow">
+        SELECT lr.quality_dimension AS quality_dimension,
+               COUNT(*) AS detected_count,
+               COALESCE(SUM(CASE WHEN lr.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_count,
+               COALESCE(SUM(CASE WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+                   THEN 1 ELSE 0 END), 0) AS problem_count
+        FROM (
+            <include refid="latestRuleResults"/>
+        ) lr
+        WHERE lr.quality_dimension IS NOT NULL AND lr.quality_dimension &lt;&gt; ''
+        GROUP BY lr.quality_dimension
+        ORDER BY lr.quality_dimension
+    </select>
+
+    <select id="queryTrendStats" resultType="io.yak.ops.dao.model.QualityTrendRow">
+        SELECT e.business_date AS business_date,
+               COUNT(*) AS total_count,
+               COALESCE(SUM(CASE WHEN re.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_count,
+               COALESCE(SUM(CASE WHEN re.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0) AS orange_count,
+               COALESCE(SUM(CASE WHEN re.check_result = 'RED' THEN 1 ELSE 0 END), 0) AS red_count,
+               COALESCE(SUM(CASE WHEN re.check_result = 'CHECK_FAILED' THEN 1 ELSE 0 END), 0)
+                   AS check_failed_count
+        FROM t_yak_ops_quality_rule_execution re
+        JOIN t_yak_ops_quality_execution e
+          ON e.id = re.execution_id AND e.project_code = re.project_code
+        WHERE re.project_code = #{projectCode}
+          AND e.business_date &gt;= #{startDate}
+          AND e.business_date &lt;= #{endDate}
+          AND e.execution_status IN ('SUCCESS', 'FAILED', 'CANCELED')
+          AND re.check_result IN ('PASSED', 'ORANGE', 'RED', 'CHECK_FAILED')
+          <if test="datasourceId != null">
+              AND e.datasource_id = #{datasourceId}
+          </if>
+          <if test="dimensionTableId != null and dimensionTableId != ''">
+              AND e.dimension_table_id = #{dimensionTableId}
+          </if>
+        GROUP BY e.business_date
+        ORDER BY e.business_date
+    </select>
+
+    <select id="queryTopProblemTables" resultType="io.yak.ops.dao.model.QualityProblemTableRow">
+        SELECT lr.dimension_table_id AS dimension_table_id,
+               lr.table_name AS table_name,
+               lr.table_cn_name AS table_cn_name,
+               lr.datasource_name AS datasource_name,
+               lr.database_name AS database_name,
+               COUNT(*) AS problem_rule_count,
+               COALESCE(SUM(CASE WHEN lr.severity = 'STRONG' THEN 1 ELSE 0 END), 0)
+                   AS strong_problem_rule_count
+        FROM (
+            <include refid="latestRuleResults"/>
+        ) lr
+        WHERE lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+        GROUP BY lr.dimension_table_id, lr.table_name, lr.table_cn_name,
+                 lr.datasource_name, lr.database_name
+        ORDER BY problem_rule_count DESC, lr.dimension_table_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="queryTopProblemOwners" resultType="io.yak.ops.dao.model.QualityProblemOwnerRow">
+        SELECT COALESCE(NULLIF(lr.owner_name, ''), '未指定') AS owner_name,
+               COUNT(*) AS checked_rule_count,
+               COALESCE(SUM(CASE WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+                   THEN 1 ELSE 0 END), 0) AS problem_rule_count,
+               COALESCE(SUM(CASE WHEN lr.issue_disposition IN ('BLOCK', 'BLOCK_AND_ALERT')
+                   THEN 1 ELSE 0 END), 0) AS block_rule_count,
+               COUNT(DISTINCT CASE WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+                   THEN lr.dimension_table_id END) AS problem_table_count
+        FROM (
+            <include refid="latestRuleResults"/>
+        ) lr
+        GROUP BY COALESCE(NULLIF(lr.owner_name, ''), '未指定')
+        HAVING COALESCE(SUM(CASE WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+            THEN 1 ELSE 0 END), 0) &gt; 0
+        ORDER BY problem_rule_count DESC, checked_rule_count DESC, owner_name ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="queryProblemRules" resultType="io.yak.ops.dao.model.QualityProblemRuleRow">
+        SELECT lr.rule_id AS rule_id,
+               lr.rule_name AS rule_name,
+               lr.template_name AS template_name,
+               lr.rule_scope AS rule_scope,
+               lr.quality_dimension AS quality_dimension,
+               lr.severity AS severity,
+               lr.field_name AS field_name,
+               lr.owner_name AS owner_name,
+               lr.check_result AS check_result,
+               lr.metric_value AS metric_value,
+               lr.result_message AS result_message,
+               lr.business_date AS business_date
+        FROM (
+            <include refid="latestRuleResults"/>
+        ) lr
+        WHERE lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+        ORDER BY CASE lr.check_result
+                     WHEN 'RED' THEN 0
+                     WHEN 'ORANGE' THEN 1
+                     ELSE 2
+                 END,
+                 lr.business_date DESC,
+                 lr.rule_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <sql id="configBase">
+        SELECT t.id AS dimension_table_id,
+               t.project_code AS project_code,
+               t.table_name AS table_name,
+               t.cn_name AS table_cn_name,
+               t.director AS table_owner,
+               p.datasource_id AS datasource_id,
+               p.datasource_name AS datasource_name,
+               p.target_database AS database_name,
+               (SELECT COUNT(*)
+                  FROM t_yak_ops_quality_rule r
+                 WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id) AS rule_count,
+               (SELECT COUNT(*)
+                  FROM t_yak_ops_quality_rule r
+                 WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+                   AND r.enabled = TRUE) AS enabled_rule_count
+        FROM t_yak_ops_dimension_table t
+        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+            WHERE p2.table_id = t.id
+              AND p2.project_code = t.project_code
+              AND p2.status = 'SUCCESS'
+            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+        )
+        WHERE t.project_code = #{projectCode}
+          AND t.submit = TRUE
+          <if test="datasourceId != null">
+              AND p.datasource_id = #{datasourceId}
+          </if>
+    </sql>
+
+    <select id="queryConfigSummary" resultType="io.yak.ops.dao.model.QualityConfigSummaryRow">
+        SELECT COUNT(*) AS published_table_count,
+               COALESCE(SUM(CASE WHEN cfg.rule_count &gt; 0 THEN 1 ELSE 0 END), 0)
+                   AS configured_table_count,
+               COALESCE(SUM(CASE WHEN cfg.enabled_rule_count &gt; 0 THEN 1 ELSE 0 END), 0)
+                   AS enabled_rule_table_count,
+               COALESCE(SUM(CASE WHEN cfg.rule_count &gt; 0 AND cfg.enabled_rule_count = 0
+                   THEN 1 ELSE 0 END), 0) AS unenabled_rule_table_count,
+               COALESCE(SUM(CASE WHEN cfg.enabled_rule_count &gt; 0 AND cfg.monitor_missing = 1
+                   THEN 1 ELSE 0 END), 0) AS monitor_missing_table_count
+        FROM (
+            SELECT base.*,
+                   CASE WHEN base.enabled_rule_count &gt; 0 AND NOT EXISTS (
+                       SELECT 1
+                       FROM t_yak_ops_quality_monitor_rule mr
+                       JOIN t_yak_ops_quality_rule r2
+                         ON r2.id = mr.rule_id AND r2.project_code = mr.project_code
+                       JOIN t_yak_ops_quality_monitor m
+                         ON m.id = mr.monitor_id AND m.project_code = mr.project_code
+                       WHERE mr.project_code = base.project_code
+                         AND r2.dimension_table_id = base.dimension_table_id
+                         AND r2.enabled = TRUE
+                   ) THEN 1 ELSE 0 END AS monitor_missing
+            FROM (
+                <include refid="configBase"/>
+            ) base
+        ) cfg
+    </select>
+
+    <select id="countAlertMissingMonitors" resultType="long">
+        SELECT COUNT(*)
+        FROM t_yak_ops_quality_monitor m
+        JOIN t_yak_ops_dimension_table t
+          ON t.id = m.dimension_table_id AND t.project_code = m.project_code AND t.submit = TRUE
+        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+            WHERE p2.table_id = t.id
+              AND p2.project_code = t.project_code
+              AND p2.status = 'SUCCESS'
+            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+        )
+        WHERE m.project_code = #{projectCode}
+          AND m.alert_policy_json IS NOT NULL
+          AND TRIM(m.alert_policy_json) NOT IN ('', '[]')
+          AND (m.alert_group_id IS NULL OR m.alert_group_id &lt;= 0 OR NOT EXISTS (
+              SELECT 1 FROM t_yak_ops_alertgroup g
+              WHERE g.id = m.alert_group_id
+                AND g.alert_instance_ids IS NOT NULL
+                AND TRIM(g.alert_instance_ids) NOT IN ('', '[]')
+          ))
+          <if test="datasourceId != null">
+              AND p.datasource_id = #{datasourceId}
+          </if>
+    </select>
+
+    <select id="queryConfigGapTables" resultType="io.yak.ops.dao.model.QualityConfigGapRow">
+        SELECT cfg.dimension_table_id AS dimension_table_id,
+               cfg.table_name AS table_name,
+               cfg.table_cn_name AS table_cn_name,
+               cfg.table_owner AS table_owner,
+               cfg.datasource_id AS datasource_id,
+               cfg.datasource_name AS datasource_name,
+               cfg.database_name AS database_name,
+               cfg.rule_count AS rule_count,
+               cfg.enabled_rule_count AS enabled_rule_count,
+               cfg.monitor_missing AS monitor_missing,
+               cfg.alert_missing_monitor_count AS alert_missing_monitor_count
+        FROM (
+            SELECT base.*,
+                   CASE WHEN base.enabled_rule_count &gt; 0 AND NOT EXISTS (
+                       SELECT 1
+                       FROM t_yak_ops_quality_monitor_rule mr
+                       JOIN t_yak_ops_quality_rule r2
+                         ON r2.id = mr.rule_id AND r2.project_code = mr.project_code
+                       JOIN t_yak_ops_quality_monitor m
+                         ON m.id = mr.monitor_id AND m.project_code = mr.project_code
+                       WHERE mr.project_code = base.project_code
+                         AND r2.dimension_table_id = base.dimension_table_id
+                         AND r2.enabled = TRUE
+                   ) THEN 1 ELSE 0 END AS monitor_missing,
+                   (SELECT COUNT(*)
+                      FROM t_yak_ops_quality_monitor m
+                     WHERE m.project_code = base.project_code
+                       AND m.dimension_table_id = base.dimension_table_id
+                       AND m.alert_policy_json IS NOT NULL
+                       AND TRIM(m.alert_policy_json) NOT IN ('', '[]')
+                       AND (m.alert_group_id IS NULL OR m.alert_group_id &lt;= 0 OR NOT EXISTS (
+                           SELECT 1 FROM t_yak_ops_alertgroup g
+                           WHERE g.id = m.alert_group_id
+                             AND g.alert_instance_ids IS NOT NULL
+                             AND TRIM(g.alert_instance_ids) NOT IN ('', '[]')
+                       ))
+                   ) AS alert_missing_monitor_count
+            FROM (
+                <include refid="configBase"/>
+            ) base
+        ) cfg
+        WHERE cfg.rule_count = 0
+           OR cfg.enabled_rule_count = 0
+           OR cfg.monitor_missing = 1
+           OR cfg.alert_missing_monitor_count &gt; 0
+        ORDER BY CASE WHEN cfg.rule_count = 0 THEN 0
+                      WHEN cfg.enabled_rule_count = 0 THEN 1
+                      WHEN cfg.monitor_missing = 1 THEN 2
+                      ELSE 3 END,
+                 cfg.rule_count ASC, cfg.dimension_table_id ASC
+        LIMIT #{limit}
+    </select>
+</mapper>

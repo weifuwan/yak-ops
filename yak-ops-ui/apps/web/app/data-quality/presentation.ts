@@ -1,29 +1,39 @@
 import type {
   DataQualityCheckResult,
   DataQualityExecutionStatus,
-  DataQualityRuleFailureAction,
-  DataQualityRunMode,
+  DataQualityHandleStatus,
+  DataQualityIssueDisposition,
+  DataQualitySeverity,
   DataQualityTriggerType,
 } from "@/service/data-quality";
-import {
-  COMPARISON_OPERATOR_LABELS,
-  COMPARISON_OPERATOR_OPTIONS,
-  RULE_TYPE_LABELS,
-  RULE_TYPE_OPTIONS,
-} from "@/service/data-quality/presentation";
 
 export {
-  COMPARISON_OPERATOR_LABELS,
-  COMPARISON_OPERATOR_OPTIONS,
-  RULE_TYPE_LABELS,
-  RULE_TYPE_OPTIONS,
-};
+  COMPARE_MODE_LABELS,
+  COMPARE_MODE_OPTIONS,
+  DEFAULT_ALERT_POLICY,
+  DEFAULT_BLOCK_POLICY,
+  HANDLE_STATUS_LABELS,
+  HANDLE_STATUS_OPTIONS,
+  OPERATOR_LABELS,
+  OPERATOR_OPTIONS,
+  POLICY_COMBO_LABELS,
+  POLICY_COMBO_OPTIONS,
+  QUALITY_DIMENSION_LABELS,
+  QUALITY_DIMENSION_OPTIONS,
+  RULE_SCOPE_LABELS,
+  RULE_SCOPE_OPTIONS,
+  SEVERITY_LABELS,
+  SEVERITY_OPTIONS,
+  THRESHOLD_LEVEL_LABELS,
+  TRIGGER_TYPE_LABELS,
+} from "@/service/data-quality/presentation";
 
 export const CHECK_RESULT_LABELS: Record<DataQualityCheckResult, string> = {
   PASSED: "通过",
-  NOT_PASSED: "未通过",
-  ERROR: "异常",
-  RUNNING: "运行中",
+  ORANGE: "橙色异常",
+  RED: "红色异常",
+  CHECK_FAILED: "校验失败",
+  RUNNING: "校验中",
   NOT_RUN: "未运行",
 };
 
@@ -35,20 +45,25 @@ export const EXECUTION_STATUS_LABELS: Record<DataQualityExecutionStatus, string>
   CANCELED: "已取消",
 };
 
-export const TRIGGER_TYPE_LABELS: Record<DataQualityTriggerType, string> = {
-  MANUAL: "手动执行",
-  SCHEDULE: "周期调度",
-  WORKFLOW: "工作流节点",
+export const TRIGGER_TYPE_LABELS_APP: Record<DataQualityTriggerType, string> = {
+  MANUAL: "手动触发",
+  WORKFLOW_TASK: "工作流节点",
 };
 
-export const RUN_MODE_LABELS: Record<DataQualityRunMode, string> = {
-  MANUAL: "仅手动执行",
-  SCHEDULE: "周期调度",
+export const TRIGGER_TYPE_FILTER_OPTIONS: Array<[DataQualityTriggerType, string]> = Object.entries(
+  TRIGGER_TYPE_LABELS_APP,
+) as Array<[DataQualityTriggerType, string]>;
+
+export const SEVERITY_LABELS_APP: Record<DataQualitySeverity, string> = {
+  STRONG: "强规则",
+  WEAK: "弱规则",
 };
 
-export const FAILURE_ACTION_LABELS: Record<DataQualityRuleFailureAction, string> = {
-  CONTINUE: "继续执行后续规则",
-  STOP: "停止执行后续规则",
+export const DISPOSITION_LABELS: Record<DataQualityIssueDisposition, string> = {
+  NONE: "—",
+  ALERT: "告警",
+  BLOCK: "阻塞",
+  BLOCK_AND_ALERT: "阻塞+告警",
 };
 
 export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info";
@@ -57,10 +72,11 @@ export function resultTone(result?: DataQualityCheckResult | string | null): Bad
   switch (result) {
     case "PASSED":
       return "success";
-    case "NOT_PASSED":
-      return "danger";
-    case "ERROR":
+    case "ORANGE":
       return "warning";
+    case "RED":
+    case "CHECK_FAILED":
+      return "danger";
     case "RUNNING":
       return "info";
     default:
@@ -81,6 +97,35 @@ export function executionStatusTone(
     case "RUNNING":
     case "WAITING":
       return "info";
+    default:
+      return "neutral";
+  }
+}
+
+export function severityTone(severity?: DataQualitySeverity | string | null): BadgeTone {
+  return severity === "STRONG" ? "danger" : "neutral";
+}
+
+export function handleStatusTone(status?: DataQualityHandleStatus | string | null): BadgeTone {
+  switch (status) {
+    case "UNHANDLED":
+      return "danger";
+    case "HANDLED":
+      return "success";
+    default:
+      return "neutral";
+  }
+}
+
+export function dispositionTone(
+  disposition?: DataQualityIssueDisposition | string | null,
+): BadgeTone {
+  switch (disposition) {
+    case "BLOCK":
+    case "BLOCK_AND_ALERT":
+      return "danger";
+    case "ALERT":
+      return "warning";
     default:
       return "neutral";
   }
@@ -112,6 +157,17 @@ export function formatDateTime(value?: string | number | null): string {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
+  });
+}
+
+export function formatDate(value?: string | number | null): string {
+  if (value === undefined || value === null || value === "") return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   });
 }
 

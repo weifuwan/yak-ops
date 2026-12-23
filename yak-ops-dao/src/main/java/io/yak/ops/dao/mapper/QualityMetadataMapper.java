@@ -3,7 +3,6 @@ package io.yak.ops.dao.mapper;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.DimensionTablePO;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
-import io.yak.ops.dao.model.QualityLatestPublishRow;
 
 import org.apache.ibatis.annotations.Param;
 
@@ -27,7 +26,12 @@ public interface QualityMetadataMapper extends BaseMapper<DimensionTablePO> {
     IPage<PublishedQualityTableRow> queryPublishedTables(
                                                          IPage<PublishedQualityTableRow> page,
                                                          @Param("projectCode") long projectCode,
-                                                         @Param("keywordLike") String keywordLike);
+                                                         @Param("keywordLike") String keywordLike,
+                                                         @Param("datasourceId") Integer datasourceId,
+                                                         @Param("owner") String owner,
+                                                         @Param("unconfiguredOnly") Boolean unconfiguredOnly,
+                                                         @Param("unenabledRuleOnly") Boolean unenabledRuleOnly,
+                                                         @Param("monitorMissingOnly") Boolean monitorMissingOnly);
 
     @InterceptorIgnore(tenantLine = "1")
     PublishedQualityTableRow queryPublishedTable(
@@ -35,12 +39,12 @@ public interface QualityMetadataMapper extends BaseMapper<DimensionTablePO> {
                                                  @Param("dimensionTableId") String dimensionTableId);
 
     @InterceptorIgnore(tenantLine = "1")
+    List<PublishedQualityTableRow> queryPublishedTablesByIds(
+                                                             @Param("projectCode") long projectCode,
+                                                             @Param("dimensionTableIds") List<String> dimensionTableIds);
+
+    @InterceptorIgnore(tenantLine = "1")
     List<DimensionTableFieldPO> queryFields(
                                             @Param("projectCode") long projectCode,
                                             @Param("dimensionTableId") String dimensionTableId);
-
-    @InterceptorIgnore(tenantLine = "1")
-    List<QualityLatestPublishRow> queryLatestPublishes(
-                                                       @Param("projectCode") long projectCode,
-                                                       @Param("dimensionTableIds") List<String> dimensionTableIds);
 }

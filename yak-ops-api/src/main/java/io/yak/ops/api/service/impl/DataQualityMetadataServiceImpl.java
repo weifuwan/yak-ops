@@ -32,14 +32,16 @@ public class DataQualityMetadataServiceImpl implements DataQualityMetadataServic
     private final QualityMetadataDao qualityMetadataDao;
 
     @Override
-    public PageInfo<DataQualityTableVO> listPublishedTables(User user, long projectCode,
-                                                            int pageNo, int pageSize, String keyword) {
+    public PageInfo<DataQualityTableVO> listPublishedTables(User user, long projectCode, int pageNo, int pageSize,
+                                                            String keyword, Integer datasourceId, String owner,
+                                                            Boolean unconfiguredOnly, Boolean unenabledRuleOnly,
+                                                            Boolean monitorMissingOnly) {
         projectService.checkProjectAndAuthThrowException(user, projectCode, null);
-        String keywordLike = StringUtils.isBlank(keyword)
-                ? null
+        String keywordLike = StringUtils.isBlank(keyword) ? null
                 : "%" + keyword.trim().toLowerCase() + "%";
         IPage<PublishedQualityTableRow> page = qualityMetadataDao.queryPublishedTables(
-                new Page<PublishedQualityTableRow>(pageNo, pageSize), projectCode, keywordLike);
+                new Page<PublishedQualityTableRow>(pageNo, pageSize), projectCode, keywordLike, datasourceId,
+                StringUtils.trimToNull(owner), unconfiguredOnly, unenabledRuleOnly, monitorMissingOnly);
         List<DataQualityTableVO> rows = new ArrayList<>(page.getRecords().size());
         for (PublishedQualityTableRow row : page.getRecords()) {
             rows.add(toTableVO(row));
@@ -67,11 +69,15 @@ public class DataQualityMetadataServiceImpl implements DataQualityMetadataServic
     }
 
     static DataQualityTableVO toTableVO(PublishedQualityTableRow row) {
+        if (row == null) {
+            return null;
+        }
         DataQualityTableVO vo = new DataQualityTableVO();
         vo.setDimensionTableId(row.getDimensionTableId());
         vo.setDimensionTableName(row.getDimensionTableName());
         vo.setTableCnName(row.getTableCnName());
         vo.setRemark(row.getTableRemark());
+        vo.setTableOwner(row.getTableOwner());
         vo.setPublishId(row.getPublishId());
         vo.setPublishVersionNumber(row.getPublishVersionNumber());
         vo.setDatasourceId(row.getDatasourceId());
@@ -79,7 +85,12 @@ public class DataQualityMetadataServiceImpl implements DataQualityMetadataServic
         vo.setDatabaseName(row.getDatabaseName());
         vo.setTargetTable(row.getTargetTable());
         vo.setPublishTime(row.getPublishTime());
+        vo.setTableCreateTime(row.getTableCreateTime());
         vo.setFieldCount(row.getFieldCount());
+        vo.setRuleCount(row.getRuleCount());
+        vo.setEnabledRuleCount(row.getEnabledRuleCount());
+        vo.setLinkedRuleCount(row.getLinkedRuleCount());
+        vo.setMonitorCount(row.getMonitorCount());
         return vo;
     }
 

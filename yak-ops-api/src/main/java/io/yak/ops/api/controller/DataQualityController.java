@@ -2,30 +2,46 @@ package io.yak.ops.api.controller;
 
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
+import io.yak.ops.api.dto.dataquality.DataQualityIssueHandlingRequest;
 import io.yak.ops.api.dto.dataquality.DataQualityMonitorRequest;
-import io.yak.ops.api.dto.dataquality.DataQualityRuleTemplateRequest;
-import io.yak.ops.api.dto.dataquality.DataQualityTemplateFolderRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityRuleBatchGenerateRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityRuleBatchStatusRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityRuleRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityTagAssignmentRequest;
+import io.yak.ops.api.dto.dataquality.DataQualityTagRequest;
 import io.yak.ops.api.service.DataQualityExecutionService;
+import io.yak.ops.api.service.DataQualityIssueHandlingService;
 import io.yak.ops.api.service.DataQualityMetadataService;
 import io.yak.ops.api.service.DataQualityMonitorService;
+import io.yak.ops.api.service.DataQualityRuleService;
+import io.yak.ops.api.service.DataQualityTagService;
 import io.yak.ops.api.service.DataQualityTemplateService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.utils.Result;
 import io.yak.ops.api.vo.DataQualityExecutionVO;
+import io.yak.ops.api.vo.DataQualityIssueHandlingVO;
 import io.yak.ops.api.vo.DataQualityMonitorVO;
 import io.yak.ops.api.vo.DataQualityOverviewVO;
+import io.yak.ops.api.vo.DataQualityRuleExecutionVO;
 import io.yak.ops.api.vo.DataQualityRuleTemplateVO;
+import io.yak.ops.api.vo.DataQualityRuleVO;
+import io.yak.ops.api.vo.DataQualityRunRecordVO;
 import io.yak.ops.api.vo.DataQualityTableVO;
-import io.yak.ops.api.vo.DataQualityTaskParamsVO;
-import io.yak.ops.api.vo.DataQualityTemplateFolderVO;
+import io.yak.ops.api.vo.DataQualityTagVO;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityExecutionStatus;
+import io.yak.ops.common.enums.DataQualityHandleStatus;
+import io.yak.ops.common.enums.DataQualityIssueDisposition;
+import io.yak.ops.common.enums.DataQualityQualityDimension;
+import io.yak.ops.common.enums.DataQualityRuleScope;
+import io.yak.ops.common.enums.DataQualitySeverity;
 import io.yak.ops.common.enums.DataQualityTriggerType;
 import io.yak.ops.dao.entity.User;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,9 +64,40 @@ import lombok.RequiredArgsConstructor;
 public class DataQualityController extends BaseController {
 
     private final DataQualityMetadataService metadataService;
+    private final DataQualityTemplateService templateService;
+    private final DataQualityRuleService ruleService;
     private final DataQualityMonitorService monitorService;
     private final DataQualityExecutionService executionService;
-    private final DataQualityTemplateService templateService;
+    private final DataQualityIssueHandlingService issueHandlingService;
+    private final DataQualityTagService tagService;
+
+    @GetMapping("/tags")
+    public Result<List<DataQualityTagVO>> listTags(
+                                                   @RequestAttribute(Constants.SESSION_USER) User user,
+                                                   @PathVariable long projectCode) {
+        return Result.success(tagService.listTags(user, projectCode));
+    }
+
+    @PostMapping("/tags")
+    @Operation(summary = "createDataQualityTag", description = "Create a data quality tag")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_TAG_CREATE)
+    public Result<DataQualityTagVO> createTag(
+                                              @RequestAttribute(Constants.SESSION_USER) User user,
+                                              @PathVariable long projectCode,
+                                              @RequestBody DataQualityTagRequest request) {
+        return Result.success(tagService.createTag(user, projectCode, request));
+    }
+
+    @DeleteMapping("/tags/{id}")
+    @Operation(summary = "deleteDataQualityTag", description = "Delete a data quality tag")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_TAG_DELETE)
+    public Result<Void> deleteTag(
+                                  @RequestAttribute(Constants.SESSION_USER) User user,
+                                  @PathVariable long projectCode,
+                                  @PathVariable long id) {
+        tagService.deleteTag(user, projectCode, id);
+        return Result.success();
+    }
 
     @GetMapping("/tables")
     public Result<PageInfo<DataQualityTableVO>> listTables(
@@ -58,9 +105,16 @@ public class DataQualityController extends BaseController {
                                                            @PathVariable long projectCode,
                                                            @RequestParam(defaultValue = "1") int pageNo,
                                                            @RequestParam(defaultValue = "20") int pageSize,
-                                                           @RequestParam(required = false) String keyword) {
+                                                           @RequestParam(required = false) String keyword,
+                                                           @RequestParam(required = false) Integer datasourceId,
+                                                           @RequestParam(required = false) String owner,
+                                                           @RequestParam(required = false) Boolean unconfiguredOnly,
+                                                           @RequestParam(required = false) Boolean unenabledRuleOnly,
+                                                           @RequestParam(required = false) Boolean monitorMissingOnly) {
         checkPageParams(pageNo, pageSize);
-        return Result.success(metadataService.listPublishedTables(user, projectCode, pageNo, pageSize, keyword));
+        return Result.success(metadataService.listPublishedTables(
+                user, projectCode, pageNo, pageSize, keyword, datasourceId, owner,
+                unconfiguredOnly, unenabledRuleOnly, monitorMissingOnly));
     }
 
     @GetMapping("/tables/{dimensionTableId}")
@@ -71,6 +125,109 @@ public class DataQualityController extends BaseController {
         return Result.success(metadataService.getPublishedTable(user, projectCode, dimensionTableId));
     }
 
+    @GetMapping("/rule-templates")
+    public Result<List<DataQualityRuleTemplateVO>> listRuleTemplates(
+                                                                     @RequestAttribute(Constants.SESSION_USER) User user,
+                                                                     @PathVariable long projectCode) {
+        return Result.success(templateService.listTemplates(user, projectCode));
+    }
+
+    @GetMapping("/rules")
+    public Result<PageInfo<DataQualityRuleVO>> listRules(
+                                                         @RequestAttribute(Constants.SESSION_USER) User user,
+                                                         @PathVariable long projectCode,
+                                                         @RequestParam(defaultValue = "1") int pageNo,
+                                                         @RequestParam(defaultValue = "20") int pageSize,
+                                                         @RequestParam(required = false) String keyword,
+                                                         @RequestParam(required = false) String tableKeyword,
+                                                         @RequestParam(required = false) String templateCode,
+                                                         @RequestParam(required = false) DataQualityRuleScope ruleScope,
+                                                         @RequestParam(required = false) DataQualitySeverity severity,
+                                                         @RequestParam(required = false) DataQualityQualityDimension qualityDimension,
+                                                         @RequestParam(required = false) Boolean enabled,
+                                                         @RequestParam(required = false) Integer datasourceId,
+                                                         @RequestParam(required = false) String dimensionTableId,
+                                                         @RequestParam(required = false) Long monitorId,
+                                                         @RequestParam(required = false) Boolean linked,
+                                                         @RequestParam(required = false) Long tagId) {
+        checkPageParams(pageNo, pageSize);
+        return Result.success(ruleService.listRules(user, projectCode, pageNo, pageSize, keyword,
+                tableKeyword, templateCode, ruleScope, severity, qualityDimension, enabled,
+                datasourceId, dimensionTableId, monitorId, linked, tagId));
+    }
+
+    @GetMapping("/rules/{id}")
+    public Result<DataQualityRuleVO> getRule(
+                                             @RequestAttribute(Constants.SESSION_USER) User user,
+                                             @PathVariable long projectCode,
+                                             @PathVariable long id) {
+        return Result.success(ruleService.getRule(user, projectCode, id));
+    }
+
+    @PostMapping("/rules")
+    @Operation(summary = "createDataQualityRule", description = "Create a data quality rule")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_CREATE)
+    public Result<DataQualityRuleVO> createRule(
+                                                @RequestAttribute(Constants.SESSION_USER) User user,
+                                                @PathVariable long projectCode,
+                                                @RequestBody DataQualityRuleRequest request) {
+        return Result.success(ruleService.createRule(user, projectCode, request));
+    }
+
+    @PutMapping("/rules/{id}")
+    @Operation(summary = "updateDataQualityRule", description = "Update a data quality rule")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_UPDATE)
+    public Result<DataQualityRuleVO> updateRule(
+                                                @RequestAttribute(Constants.SESSION_USER) User user,
+                                                @PathVariable long projectCode,
+                                                @PathVariable long id,
+                                                @RequestBody DataQualityRuleRequest request) {
+        return Result.success(ruleService.updateRule(user, projectCode, id, request));
+    }
+
+    @DeleteMapping("/rules/{id}")
+    @Operation(summary = "deleteDataQualityRule", description = "Delete a data quality rule")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_DELETE)
+    public Result<Void> deleteRule(
+                                   @RequestAttribute(Constants.SESSION_USER) User user,
+                                   @PathVariable long projectCode,
+                                   @PathVariable long id) {
+        ruleService.deleteRule(user, projectCode, id);
+        return Result.success();
+    }
+
+    @PostMapping("/rules/batch-status")
+    @Operation(summary = "updateDataQualityRuleStatus", description = "Batch enable or disable quality rules")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_STATUS)
+    public Result<Void> updateRuleStatus(
+                                         @RequestAttribute(Constants.SESSION_USER) User user,
+                                         @PathVariable long projectCode,
+                                         @RequestBody DataQualityRuleBatchStatusRequest request) {
+        ruleService.updateBatchStatus(user, projectCode, request);
+        return Result.success();
+    }
+
+    @PostMapping("/rules/batch-tags")
+    @Operation(summary = "updateDataQualityRuleTags", description = "Batch add or remove tags for quality rules")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_TAG_UPDATE)
+    public Result<Void> updateRuleTags(
+                                       @RequestAttribute(Constants.SESSION_USER) User user,
+                                       @PathVariable long projectCode,
+                                       @RequestBody DataQualityTagAssignmentRequest request) {
+        tagService.updateRuleTags(user, projectCode, request);
+        return Result.success();
+    }
+
+    @PostMapping("/rules/batch-generate")
+    @Operation(summary = "batchGenerateDataQualityRules", description = "Batch generate quality rules from one template")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_RULE_BATCH_GENERATE)
+    public Result<Map<String, Object>> batchGenerateRules(
+                                                          @RequestAttribute(Constants.SESSION_USER) User user,
+                                                          @PathVariable long projectCode,
+                                                          @RequestBody DataQualityRuleBatchGenerateRequest request) {
+        return Result.success(ruleService.batchGenerateRules(user, projectCode, request));
+    }
+
     @GetMapping("/monitors")
     public Result<PageInfo<DataQualityMonitorVO>> listMonitors(
                                                                @RequestAttribute(Constants.SESSION_USER) User user,
@@ -78,12 +235,14 @@ public class DataQualityController extends BaseController {
                                                                @RequestParam(defaultValue = "1") int pageNo,
                                                                @RequestParam(defaultValue = "20") int pageSize,
                                                                @RequestParam(required = false) String keyword,
-                                                               @RequestParam(required = false) Boolean enabled,
-                                                               @RequestParam(required = false) DataQualityCheckResult lastResult,
-                                                               @RequestParam(required = false) String dimensionTableId) {
+                                                               @RequestParam(required = false) String tableKeyword,
+                                                               @RequestParam(required = false) Integer datasourceId,
+                                                               @RequestParam(required = false) String owner,
+                                                               @RequestParam(required = false) String dimensionTableId,
+                                                               @RequestParam(required = false) Long tagId) {
         checkPageParams(pageNo, pageSize);
-        return Result.success(monitorService.listMonitors(
-                user, projectCode, pageNo, pageSize, keyword, enabled, lastResult, dimensionTableId));
+        return Result.success(monitorService.listMonitors(user, projectCode, pageNo, pageSize,
+                keyword, tableKeyword, datasourceId, owner, dimensionTableId, tagId));
     }
 
     @GetMapping("/monitors/{id}")
@@ -105,7 +264,7 @@ public class DataQualityController extends BaseController {
     }
 
     @PutMapping("/monitors/{id}")
-    @Operation(summary = "updateDataQualityMonitor", description = "Update a disabled data quality monitor")
+    @Operation(summary = "updateDataQualityMonitor", description = "Update a data quality monitor")
     @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_UPDATE)
     public Result<DataQualityMonitorVO> updateMonitor(
                                                       @RequestAttribute(Constants.SESSION_USER) User user,
@@ -115,38 +274,8 @@ public class DataQualityController extends BaseController {
         return Result.success(monitorService.updateMonitor(user, projectCode, id, request));
     }
 
-    @PostMapping("/monitors/{id}/enable")
-    @Operation(summary = "enableDataQualityMonitor", description = "Enable a data quality monitor")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_ENABLE)
-    public Result<DataQualityMonitorVO> enableMonitor(
-                                                      @RequestAttribute(Constants.SESSION_USER) User user,
-                                                      @PathVariable long projectCode,
-                                                      @PathVariable long id) {
-        return Result.success(monitorService.enableMonitor(user, projectCode, id));
-    }
-
-    @PostMapping("/monitors/{id}/disable")
-    @Operation(summary = "disableDataQualityMonitor", description = "Disable a data quality monitor")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_DISABLE)
-    public Result<DataQualityMonitorVO> disableMonitor(
-                                                       @RequestAttribute(Constants.SESSION_USER) User user,
-                                                       @PathVariable long projectCode,
-                                                       @PathVariable long id) {
-        return Result.success(monitorService.disableMonitor(user, projectCode, id));
-    }
-
-    @PostMapping("/monitors/{id}/run")
-    @Operation(summary = "runDataQualityMonitor", description = "Trigger a manual data quality monitor run")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_RUN)
-    public Result<DataQualityExecutionVO> runMonitor(
-                                                     @RequestAttribute(Constants.SESSION_USER) User user,
-                                                     @PathVariable long projectCode,
-                                                     @PathVariable long id) {
-        return Result.success(monitorService.runMonitor(user, projectCode, id));
-    }
-
     @DeleteMapping("/monitors/{id}")
-    @Operation(summary = "deleteDataQualityMonitor", description = "Delete a stopped data quality monitor")
+    @Operation(summary = "deleteDataQualityMonitor", description = "Delete a data quality monitor")
     @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_DELETE)
     public Result<Void> deleteMonitor(
                                       @RequestAttribute(Constants.SESSION_USER) User user,
@@ -156,95 +285,26 @@ public class DataQualityController extends BaseController {
         return Result.success();
     }
 
-    @GetMapping("/monitors/{id}/task-params")
-    public Result<DataQualityTaskParamsVO> monitorTaskParams(
-                                                             @RequestAttribute(Constants.SESSION_USER) User user,
-                                                             @PathVariable long projectCode,
-                                                             @PathVariable long id) {
-        return Result.success(monitorService.getTaskParams(user, projectCode, id));
-    }
-
-    @GetMapping("/templates")
-    public Result<List<DataQualityRuleTemplateVO>> listTemplates(
-                                                                 @RequestAttribute(Constants.SESSION_USER) User user,
-                                                                 @PathVariable long projectCode,
-                                                                 @RequestParam(required = false) Long folderId,
-                                                                 @RequestParam(required = false) String keyword,
-                                                                 @RequestParam(required = false) Boolean enabled,
-                                                                 @RequestParam(required = false) Boolean unfiled) {
-        return Result.success(templateService.listTemplates(
-                user, projectCode, folderId, keyword, enabled, unfiled));
-    }
-
-    @PostMapping("/templates")
-    @Operation(summary = "createDataQualityTemplate", description = "Create a custom quality rule template")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_CREATE)
-    public Result<DataQualityRuleTemplateVO> createTemplate(
-                                                            @RequestAttribute(Constants.SESSION_USER) User user,
-                                                            @PathVariable long projectCode,
-                                                            @RequestBody DataQualityRuleTemplateRequest request) {
-        return Result.success(templateService.createTemplate(user, projectCode, request));
-    }
-
-    @PutMapping("/templates/{id}")
-    @Operation(summary = "updateDataQualityTemplate", description = "Update a custom quality rule template")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_UPDATE)
-    public Result<DataQualityRuleTemplateVO> updateTemplate(
-                                                            @RequestAttribute(Constants.SESSION_USER) User user,
-                                                            @PathVariable long projectCode,
-                                                            @PathVariable long id,
-                                                            @RequestBody DataQualityRuleTemplateRequest request) {
-        return Result.success(templateService.updateTemplate(user, projectCode, id, request));
-    }
-
-    @DeleteMapping("/templates/{id}")
-    @Operation(summary = "deleteDataQualityTemplate", description = "Delete a custom quality rule template")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_DELETE)
-    public Result<Void> deleteTemplate(
-                                       @RequestAttribute(Constants.SESSION_USER) User user,
-                                       @PathVariable long projectCode,
-                                       @PathVariable long id) {
-        templateService.deleteTemplate(user, projectCode, id);
+    @PostMapping("/monitors/batch-tags")
+    @Operation(summary = "updateDataQualityMonitorTags", description = "Batch add or remove tags for quality monitors")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_TAG_UPDATE)
+    public Result<Void> updateMonitorTags(
+                                          @RequestAttribute(Constants.SESSION_USER) User user,
+                                          @PathVariable long projectCode,
+                                          @RequestBody DataQualityTagAssignmentRequest request) {
+        tagService.updateMonitorTags(user, projectCode, request);
         return Result.success();
     }
 
-    @GetMapping("/template-folders")
-    public Result<List<DataQualityTemplateFolderVO>> listTemplateFolders(
-                                                                         @RequestAttribute(Constants.SESSION_USER) User user,
-                                                                         @PathVariable long projectCode) {
-        return Result.success(templateService.listFolders(user, projectCode));
-    }
-
-    @PostMapping("/template-folders")
-    @Operation(summary = "createDataQualityTemplateFolder", description = "Create a data quality template folder")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_FOLDER_CREATE)
-    public Result<DataQualityTemplateFolderVO> createTemplateFolder(
-                                                                    @RequestAttribute(Constants.SESSION_USER) User user,
-                                                                    @PathVariable long projectCode,
-                                                                    @RequestBody DataQualityTemplateFolderRequest request) {
-        return Result.success(templateService.createFolder(user, projectCode, request));
-    }
-
-    @PutMapping("/template-folders/{id}")
-    @Operation(summary = "updateDataQualityTemplateFolder", description = "Update a data quality template folder")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_FOLDER_UPDATE)
-    public Result<DataQualityTemplateFolderVO> updateTemplateFolder(
-                                                                    @RequestAttribute(Constants.SESSION_USER) User user,
-                                                                    @PathVariable long projectCode,
-                                                                    @PathVariable long id,
-                                                                    @RequestBody DataQualityTemplateFolderRequest request) {
-        return Result.success(templateService.updateFolder(user, projectCode, id, request));
-    }
-
-    @DeleteMapping("/template-folders/{id}")
-    @Operation(summary = "deleteDataQualityTemplateFolder", description = "Delete an empty data quality template folder")
-    @OperatorLog(auditType = AuditType.DATA_QUALITY_TEMPLATE_FOLDER_DELETE)
-    public Result<Void> deleteTemplateFolder(
-                                             @RequestAttribute(Constants.SESSION_USER) User user,
-                                             @PathVariable long projectCode,
-                                             @PathVariable long id) {
-        templateService.deleteFolder(user, projectCode, id);
-        return Result.success();
+    @PostMapping("/monitors/{id}/run")
+    @Operation(summary = "runDataQualityMonitor", description = "Trigger a manual data quality monitor run")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_MONITOR_RUN)
+    public Result<DataQualityExecutionVO> runMonitor(
+                                                     @RequestAttribute(Constants.SESSION_USER) User user,
+                                                     @PathVariable long projectCode,
+                                                     @PathVariable long id,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate businessDate) {
+        return Result.success(monitorService.runMonitor(user, projectCode, id, businessDate));
     }
 
     @GetMapping("/executions")
@@ -254,14 +314,20 @@ public class DataQualityController extends BaseController {
                                                                    @RequestParam(defaultValue = "1") int pageNo,
                                                                    @RequestParam(defaultValue = "20") int pageSize,
                                                                    @RequestParam(required = false) Long monitorId,
-                                                                   @RequestParam(required = false) DataQualityExecutionStatus status,
-                                                                   @RequestParam(required = false) DataQualityCheckResult result,
+                                                                   @RequestParam(required = false) String dimensionTableId,
+                                                                   @RequestParam(required = false) Integer datasourceId,
+                                                                   @RequestParam(required = false) String keyword,
+                                                                   @RequestParam(required = false) DataQualityExecutionStatus executionStatus,
+                                                                   @RequestParam(required = false) DataQualityCheckResult checkResult,
                                                                    @RequestParam(required = false) DataQualityTriggerType triggerType,
+                                                                   @RequestParam(required = false) Boolean hasUnhandledIssue,
+                                                                   @RequestParam(required = false) Long tagId,
                                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
                                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
         checkPageParams(pageNo, pageSize);
         return Result.success(executionService.listExecutions(user, projectCode, pageNo, pageSize,
-                monitorId, status, result, triggerType, startTime, endTime));
+                monitorId, dimensionTableId, datasourceId, keyword, executionStatus, checkResult,
+                triggerType, hasUnhandledIssue, tagId, startTime, endTime));
     }
 
     @GetMapping("/executions/{executionNo}")
@@ -272,10 +338,78 @@ public class DataQualityController extends BaseController {
         return Result.success(executionService.getExecution(user, projectCode, executionNo));
     }
 
+    @GetMapping("/rule-executions")
+    public Result<PageInfo<DataQualityRunRecordVO>> listRuleExecutions(
+                                                                       @RequestAttribute(Constants.SESSION_USER) User user,
+                                                                       @PathVariable long projectCode,
+                                                                       @RequestParam(defaultValue = "1") int pageNo,
+                                                                       @RequestParam(defaultValue = "20") int pageSize,
+                                                                       @RequestParam(required = false) Long ruleId,
+                                                                       @RequestParam(required = false) Long monitorId,
+                                                                       @RequestParam(required = false) String dimensionTableId,
+                                                                       @RequestParam(required = false) Integer datasourceId,
+                                                                       @RequestParam(required = false) String ruleKeyword,
+                                                                       @RequestParam(required = false) String tableKeyword,
+                                                                       @RequestParam(required = false) String templateCode,
+                                                                       @RequestParam(required = false) DataQualityQualityDimension qualityDimension,
+                                                                       @RequestParam(required = false) DataQualityCheckResult checkResult,
+                                                                       @RequestParam(required = false) DataQualityIssueDisposition issueDisposition,
+                                                                       @RequestParam(required = false) DataQualityHandleStatus handleStatus,
+                                                                       @RequestParam(required = false) Boolean problemOnly,
+                                                                       @RequestParam(required = false) DataQualitySeverity severity,
+                                                                       @RequestParam(required = false) DataQualityRuleScope ruleScope,
+                                                                       @RequestParam(required = false) Long tagId,
+                                                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+                                                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
+        checkPageParams(pageNo, pageSize);
+        return Result.success(executionService.listRuleExecutions(user, projectCode, pageNo, pageSize,
+                ruleId, monitorId, dimensionTableId, datasourceId, ruleKeyword, tableKeyword,
+                templateCode, qualityDimension, checkResult, issueDisposition, handleStatus, problemOnly,
+                severity, ruleScope, tagId, startTime, endTime));
+    }
+
+    @PostMapping("/rule-executions/{id}/handling")
+    @Operation(summary = "handleDataQualityIssue", description = "Record handling for a quality issue")
+    @OperatorLog(auditType = AuditType.DATA_QUALITY_ISSUE_HANDLE)
+    public Result<DataQualityRuleExecutionVO> handleIssue(
+                                                          @RequestAttribute(Constants.SESSION_USER) User user,
+                                                          @PathVariable long projectCode,
+                                                          @PathVariable long id,
+                                                          @RequestBody DataQualityIssueHandlingRequest request) {
+        return Result.success(issueHandlingService.handleIssue(user, projectCode, id, request));
+    }
+
+    @GetMapping("/rule-executions/{id}/handling")
+    public Result<List<DataQualityIssueHandlingVO>> listHandling(
+                                                                 @RequestAttribute(Constants.SESSION_USER) User user,
+                                                                 @PathVariable long projectCode,
+                                                                 @PathVariable long id) {
+        return Result.success(issueHandlingService.listHandling(user, projectCode, id));
+    }
+
+    @GetMapping("/rules/{id}/executions")
+    public Result<PageInfo<DataQualityRunRecordVO>> listRuleHistory(
+                                                                    @RequestAttribute(Constants.SESSION_USER) User user,
+                                                                    @PathVariable long projectCode,
+                                                                    @PathVariable long id,
+                                                                    @RequestParam(defaultValue = "1") int pageNo,
+                                                                    @RequestParam(defaultValue = "20") int pageSize,
+                                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+                                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
+        checkPageParams(pageNo, pageSize);
+        return Result.success(executionService.getRuleHistory(user, projectCode, id, pageNo, pageSize,
+                startTime, endTime));
+    }
+
     @GetMapping("/overview")
     public Result<DataQualityOverviewVO> overview(
                                                   @RequestAttribute(Constants.SESSION_USER) User user,
-                                                  @PathVariable long projectCode) {
-        return Result.success(executionService.getOverview(user, projectCode));
+                                                  @PathVariable long projectCode,
+                                                  @RequestParam(required = false) Integer datasourceId,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate endDate,
+                                                  @RequestParam(required = false) String dimensionTableId) {
+        return Result.success(executionService.getOverview(user, projectCode, datasourceId,
+                startDate, endDate, dimensionTableId));
     }
 }

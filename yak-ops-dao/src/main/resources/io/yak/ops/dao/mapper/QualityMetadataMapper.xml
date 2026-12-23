@@ -3,21 +3,35 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.yak.ops.dao.mapper.QualityMetadataMapper">
 
-    <select id="queryPublishedTables" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
-        SELECT t.id AS dimension_table_id,
-               t.table_name AS dimension_table_name,
-               t.cn_name AS table_cn_name,
-               t.remark AS table_remark,
-               p.id AS publish_id,
-               p.version_number AS publish_version_number,
-               p.datasource_id AS datasource_id,
-               p.datasource_name AS datasource_name,
-               p.target_database AS database_name,
-               p.target_table AS target_table,
-               p.create_time AS publish_time,
-               (SELECT COUNT(*) FROM t_yak_ops_dimension_table_fields f
-                 WHERE f.table_id = t.id AND f.project_code = t.project_code) AS field_count
-        FROM t_yak_ops_dimension_table t
+    <sql id="publishedTableColumns">
+        t.id AS dimension_table_id,
+        t.table_name AS dimension_table_name,
+        t.cn_name AS table_cn_name,
+        t.remark AS table_remark,
+        t.director AS table_owner,
+        t.create_time AS table_create_time,
+        p.id AS publish_id,
+        p.version_number AS publish_version_number,
+        p.datasource_id AS datasource_id,
+        p.datasource_name AS datasource_name,
+        p.target_database AS database_name,
+        p.target_table AS target_table,
+        p.create_time AS publish_time,
+        (SELECT COUNT(*) FROM t_yak_ops_dimension_table_fields f
+          WHERE f.table_id = t.id AND f.project_code = t.project_code) AS field_count,
+        (SELECT COUNT(*) FROM t_yak_ops_quality_rule r
+          WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id) AS rule_count,
+        (SELECT COUNT(*) FROM t_yak_ops_quality_rule r
+          WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+            AND r.enabled = TRUE) AS enabled_rule_count,
+        (SELECT COUNT(DISTINCT mr.rule_id) FROM t_yak_ops_quality_monitor_rule mr
+          JOIN t_yak_ops_quality_rule r ON r.id = mr.rule_id AND r.project_code = mr.project_code
+          WHERE mr.project_code = t.project_code AND r.dimension_table_id = t.id) AS linked_rule_count,
+        (SELECT COUNT(*) FROM t_yak_ops_quality_monitor m
+          WHERE m.project_code = t.project_code AND m.dimension_table_id = t.id) AS monitor_count
+    </sql>
+
+    <sql id="latestPublishJoin">
         JOIN t_yak_ops_dimension_table_publish p ON p.id = (
             SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
             WHERE p2.table_id = t.id
@@ -25,41 +39,80 @@
               AND p2.status = 'SUCCESS'
             ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
         )
+    </sql>
+
+    <select id="queryPublishedTables" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
+        SELECT <include refid="publishedTableColumns"/>
+        FROM t_yak_ops_dimension_table t
+        <include refid="latestPublishJoin"/>
         WHERE t.project_code = #{projectCode}
           AND t.submit = TRUE
         <if test="keywordLike != null and keywordLike != ''">
             AND (LOWER(t.table_name) LIKE #{keywordLike}
                  OR LOWER(COALESCE(t.cn_name, '')) LIKE #{keywordLike})
         </if>
+        <if test="datasourceId != null">
+            AND p.datasource_id = #{datasourceId}
+        </if>
+        <if test="owner != null and owner != ''">
+            AND t.director = #{owner}
+        </if>
+        <if test="unconfiguredOnly != null and unconfiguredOnly">
+            AND NOT EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_rule r
+                WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+            )
+        </if>
+        <if test="unenabledRuleOnly != null and unenabledRuleOnly">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_rule r
+                WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_rule r
+                WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+                  AND r.enabled = TRUE
+            )
+        </if>
+        <if test="monitorMissingOnly != null and monitorMissingOnly">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_rule r
+                WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
+                  AND r.enabled = TRUE
+            )
+            AND NOT EXISTS (
+                SELECT 1
+                FROM t_yak_ops_quality_monitor_rule mr
+                JOIN t_yak_ops_quality_rule r2 ON r2.id = mr.rule_id AND r2.project_code = mr.project_code
+                JOIN t_yak_ops_quality_monitor m ON m.id = mr.monitor_id AND m.project_code = mr.project_code
+                WHERE mr.project_code = t.project_code
+                  AND r2.dimension_table_id = t.id
+                  AND r2.enabled = TRUE
+            )
+        </if>
         ORDER BY t.update_time DESC, t.id DESC
     </select>
 
     <select id="queryPublishedTable" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
-        SELECT t.id AS dimension_table_id,
-               t.table_name AS dimension_table_name,
-               t.cn_name AS table_cn_name,
-               t.remark AS table_remark,
-               p.id AS publish_id,
-               p.version_number AS publish_version_number,
-               p.datasource_id AS datasource_id,
-               p.datasource_name AS datasource_name,
-               p.target_database AS database_name,
-               p.target_table AS target_table,
-               p.create_time AS publish_time,
-               (SELECT COUNT(*) FROM t_yak_ops_dimension_table_fields f
-                 WHERE f.table_id = t.id AND f.project_code = t.project_code) AS field_count
+        SELECT <include refid="publishedTableColumns"/>
         FROM t_yak_ops_dimension_table t
-        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
-            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
-            WHERE p2.table_id = t.id
-              AND p2.project_code = t.project_code
-              AND p2.status = 'SUCCESS'
-            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
-        )
+        <include refid="latestPublishJoin"/>
         WHERE t.project_code = #{projectCode}
           AND t.id = #{dimensionTableId}
           AND t.submit = TRUE
         LIMIT 1
+    </select>
+
+    <select id="queryPublishedTablesByIds" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
+        SELECT <include refid="publishedTableColumns"/>
+        FROM t_yak_ops_dimension_table t
+        <include refid="latestPublishJoin"/>
+        WHERE t.project_code = #{projectCode}
+          AND t.submit = TRUE
+          AND t.id IN
+          <foreach collection="dimensionTableIds" item="id" open="(" separator="," close=")">
+              #{id}
+          </foreach>
     </select>
 
     <select id="queryFields" resultType="io.yak.ops.dao.entity.DimensionTableFieldPO">
@@ -67,23 +120,5 @@
         WHERE project_code = #{projectCode}
           AND table_id = #{dimensionTableId}
         ORDER BY ordinal ASC, id ASC
-    </select>
-
-    <select id="queryLatestPublishes" resultType="io.yak.ops.dao.model.QualityLatestPublishRow">
-        SELECT t.id AS dimension_table_id, p.id AS publish_id
-        FROM t_yak_ops_dimension_table t
-        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
-            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
-            WHERE p2.table_id = t.id
-              AND p2.project_code = t.project_code
-              AND p2.status = 'SUCCESS'
-            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
-        )
-        WHERE t.project_code = #{projectCode}
-          AND t.submit = TRUE
-          AND t.id IN
-          <foreach collection="dimensionTableIds" item="id" open="(" separator="," close=")">
-              #{id}
-          </foreach>
     </select>
 </mapper>
