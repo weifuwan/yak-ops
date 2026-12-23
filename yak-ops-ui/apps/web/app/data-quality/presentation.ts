@@ -1,5 +1,5 @@
+import type { BadgeTone } from "@/service/data-quality/presentation";
 import type {
-  DataQualityCheckResult,
   DataQualityExecutionStatus,
   DataQualityHandleStatus,
   DataQualityIssueDisposition,
@@ -8,6 +8,7 @@ import type {
 } from "@/service/data-quality";
 
 export {
+  CHECK_RESULT_LABELS,
   COMPARE_MODE_LABELS,
   COMPARE_MODE_OPTIONS,
   DEFAULT_ALERT_POLICY,
@@ -26,16 +27,10 @@ export {
   SEVERITY_OPTIONS,
   THRESHOLD_LEVEL_LABELS,
   TRIGGER_TYPE_LABELS,
+  resultLabel,
+  resultTone,
+  type BadgeTone,
 } from "@/service/data-quality/presentation";
-
-export const CHECK_RESULT_LABELS: Record<DataQualityCheckResult, string> = {
-  PASSED: "通过",
-  ORANGE: "橙色异常",
-  RED: "红色异常",
-  CHECK_FAILED: "校验失败",
-  RUNNING: "校验中",
-  NOT_RUN: "未运行",
-};
 
 export const EXECUTION_STATUS_LABELS: Record<DataQualityExecutionStatus, string> = {
   WAITING: "排队中",
@@ -65,24 +60,6 @@ export const DISPOSITION_LABELS: Record<DataQualityIssueDisposition, string> = {
   BLOCK: "阻塞",
   BLOCK_AND_ALERT: "阻塞+告警",
 };
-
-export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info";
-
-export function resultTone(result?: DataQualityCheckResult | string | null): BadgeTone {
-  switch (result) {
-    case "PASSED":
-      return "success";
-    case "ORANGE":
-      return "warning";
-    case "RED":
-    case "CHECK_FAILED":
-      return "danger";
-    case "RUNNING":
-      return "info";
-    default:
-      return "neutral";
-  }
-}
 
 export function executionStatusTone(
   status?: DataQualityExecutionStatus | string | null,
@@ -129,11 +106,6 @@ export function dispositionTone(
     default:
       return "neutral";
   }
-}
-
-export function resultLabel(result?: DataQualityCheckResult | string | null): string {
-  if (!result) return "—";
-  return CHECK_RESULT_LABELS[result as DataQualityCheckResult] ?? result;
 }
 
 export function executionStatusLabel(status?: DataQualityExecutionStatus | string | null): string {

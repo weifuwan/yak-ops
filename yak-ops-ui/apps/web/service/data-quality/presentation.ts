@@ -1,4 +1,5 @@
 import type {
+  DataQualityCheckResult,
   DataQualityCompareMode,
   DataQualityHandleStatus,
   DataQualityRuleScope,
@@ -96,6 +97,38 @@ export const POLICY_COMBO_LABELS: Record<string, string> = Object.fromEntries(PO
 
 export const DEFAULT_BLOCK_POLICY = ["STRONG:RED"];
 export const DEFAULT_ALERT_POLICY = POLICY_COMBO_OPTIONS.map(([value]) => value);
+
+export const CHECK_RESULT_LABELS: Record<DataQualityCheckResult, string> = {
+  PASSED: "通过",
+  ORANGE: "橙色异常",
+  RED: "红色异常",
+  CHECK_FAILED: "校验失败",
+  RUNNING: "校验中",
+  NOT_RUN: "未运行",
+};
+
+export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info";
+
+export function resultTone(result?: DataQualityCheckResult | string | null): BadgeTone {
+  switch (result) {
+    case "PASSED":
+      return "success";
+    case "ORANGE":
+      return "warning";
+    case "RED":
+    case "CHECK_FAILED":
+      return "danger";
+    case "RUNNING":
+      return "info";
+    default:
+      return "neutral";
+  }
+}
+
+export function resultLabel(result?: DataQualityCheckResult | string | null): string {
+  if (!result) return "—";
+  return CHECK_RESULT_LABELS[result as DataQualityCheckResult] ?? result;
+}
 
 export const HANDLE_STATUS_LABELS: Record<DataQualityHandleStatus, string> = {
   NONE: "无需处理",
