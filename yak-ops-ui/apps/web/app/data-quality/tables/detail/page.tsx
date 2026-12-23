@@ -89,7 +89,9 @@ export function DataQualityTableDetailPage() {
   const reportDates = useMemo(() => reportDateRange(reportRange), [reportRange]);
   const linkedParam = search.get("linked") ?? "ALL";
   const linked = linkedParam === "true" ? true : linkedParam === "false" ? false : undefined;
-  const [editor, setEditor] = useState<{ mode: "create" | "edit"; rule?: DataQualityRule }>();
+  const [editor, setEditor] = useState<
+    { mode: "create" | "edit"; rule?: DataQualityRule } | undefined
+  >(() => (search.get("create") === "1" ? { mode: "create" } : undefined));
   const [deleteRuleTarget, setDeleteRuleTarget] = useState<DataQualityRule>();
   const [deleteMonitorTarget, setDeleteMonitorTarget] = useState<DataQualityMonitor>();
   const [runningMonitorId, setRunningMonitorId] = useState<number>();
@@ -173,6 +175,14 @@ export function DataQualityTableDetailPage() {
   const table = tableQuery.data;
   const rules = rulesQuery.data?.totalList ?? [];
   const monitors = monitorsQuery.data?.totalList ?? [];
+  const closeEditor = () => {
+    setEditor(undefined);
+    if (search.has("create")) {
+      const next = new URLSearchParams(search);
+      next.delete("create");
+      setSearch(next, { replace: true });
+    }
+  };
 
   const ruleColumns: TableColumns<DataQualityRule> = [
     {
@@ -689,8 +699,8 @@ export function DataQualityTableDetailPage() {
           mode={editor.mode}
           dimensionTableId={dimensionTableId}
           rule={editor.rule}
-          onClose={() => setEditor(undefined)}
-          onSaved={() => setEditor(undefined)}
+          onClose={closeEditor}
+          onSaved={closeEditor}
         />
       ) : null}
       {deleteRuleTarget ? (

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, Input, Table, type TableColumns } from "@yak-ops/yak-ui";
+import { Alert, Button, Input, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -29,6 +29,7 @@ export function DataQualityTablesPage() {
   const unenabledRuleOnly = search.get("unenabledRuleOnly") === "true";
   const monitorMissingOnly = search.get("monitorMissingOnly") === "true";
   const mine = search.get("mine") === "true";
+  const createRuleIntent = search.get("intent") === "create-rule";
   const owner = mine ? currentUser?.userName : undefined;
 
   useEffect(() => {
@@ -166,12 +167,21 @@ export function DataQualityTablesPage() {
       width: 190,
       render: (_value, record) => (
         <div className="flex items-center gap-1">
-          <Link
-            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules`}
-            className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
-          >
-            规则管理
-          </Link>
+          {createRuleIntent ? (
+            <Link
+              to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules&create=1`}
+              className="inline-flex h-7 items-center rounded bg-[var(--yak-color-primary)] px-2 text-xs text-white hover:opacity-90"
+            >
+              新建规则
+            </Link>
+          ) : (
+            <Link
+              to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules`}
+              className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
+            >
+              规则管理
+            </Link>
+          )}
           <Link
             to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(record.dimensionTableId)}`}
             className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
@@ -256,6 +266,24 @@ export function DataQualityTablesPage() {
           重置
         </Button>
       </div>
+      {createRuleIntent ? (
+        <Alert className="mt-3">
+          <span className="flex-1">
+            选择已发布模型后点击「新建规则」，在模型规则管理中完成规则配置。
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const next = new URLSearchParams(search);
+              next.delete("intent");
+              setSearch(next, { replace: true });
+            }}
+          >
+            取消
+          </Button>
+        </Alert>
+      ) : null}
       <div className="mt-3 min-h-0 flex-1 overflow-auto">
         {query.isError ? (
           <QualityLoadError

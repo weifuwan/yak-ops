@@ -375,7 +375,7 @@ export function DataQualityRuleListPage() {
       extra={
         <div className="flex items-center gap-2">
           <Link
-            to="/data-quality/tables"
+            to="/data-quality/tables?intent=create-rule"
             className="inline-flex h-7 items-center rounded bg-[var(--yak-color-primary)] px-3 text-xs text-white hover:opacity-90"
           >
             新建规则
