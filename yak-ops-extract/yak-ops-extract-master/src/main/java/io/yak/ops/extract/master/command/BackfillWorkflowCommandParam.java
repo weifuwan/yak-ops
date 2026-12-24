@@ -17,6 +17,9 @@ public class BackfillWorkflowCommandParam extends AbstractCommandParam {
 
     private List<String> backfillTimeList;
 
+    // ISO zoned times in execution order. Older requests only carry the legacy wall times.
+    private List<String> zonedBackfillTimes;
+
     @Override
     public CommandType getCommandType() {
         return CommandType.COMPLEMENT_DATA;

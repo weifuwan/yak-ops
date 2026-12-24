@@ -20,7 +20,7 @@ const readPositiveNumber = (value: string | null, fallback: number) => {
 };
 
 export function UserManagementPage() {
-  const { currentUser } = useAuth();
+  const { currentUser, refreshCurrentUser } = useAuth();
   const canManage = currentUser?.userType === "ADMIN_USER";
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -102,6 +102,10 @@ export function UserManagementPage() {
           onClose={() => setFormOpen(false)}
           onSaved={() => {
             toast.success(editingRecord ? "用户保存成功" : "用户创建成功");
+            if (editingRecord && editingRecord.id === currentUser?.id) {
+              void refreshCurrentUser().then(() => queryClient.invalidateQueries()).catch(() => {});
+              return;
+            }
             void queryClient.invalidateQueries({ queryKey: userQueryKeys.all });
           }}
         />

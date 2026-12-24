@@ -86,6 +86,7 @@ class YakAuth:
     token: str = ""
     session_id: str = ""
     timeout: int = DEFAULT_TIMEOUT
+    api_time_zone: str | None = None
 
     def headers(self) -> dict[str, str]:
         headers = {"Accept": "application/json"}

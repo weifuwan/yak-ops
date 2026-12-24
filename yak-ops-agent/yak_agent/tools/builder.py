@@ -106,7 +106,7 @@ def build_tools(
                 is_concurrency_safe=readonly,
             )
         )
-    tools.extend(build_time_tools())
+    tools.extend(build_time_tools(auth))
     if page_spec is not None and page_spec.form is not None:
         if proposal_sink is None:
             raise ToolConfigurationError(f"page {page_spec.id!r} has a form but no proposal sink")

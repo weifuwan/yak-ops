@@ -51,12 +51,5 @@ public interface CuringParamsService {
                                                   String projectName,
                                                   String workflowDefinitionName);
 
-    /**
-     * preBuildBusinessParams
-     * @param workflowInstance
-     * @return
-     */
-    Map<String, Property> preBuildBusinessParams(WorkflowInstance workflowInstance);
-
     Map<String, Property> getProjectParameterMap(long projectCode);
 }

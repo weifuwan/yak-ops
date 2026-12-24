@@ -1,3 +1,4 @@
+import { apiTimeMillis, formatApiTime } from "@/utils/time";
 import { Button, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { Copy, PencilLine, Trash2 } from "lucide-react";
 
@@ -19,15 +20,7 @@ interface Props {
   onPageChange: (pageNo: number, pageSize: number) => void;
 }
 
-const formatDateTime = (value?: string | null) => {
-  if (!value) return "—";
-  return value.replace("T", " ").slice(0, 19);
-};
-
-const isExpired = (value: string) => {
-  const timestamp = new Date(value.replace(" ", "T")).getTime();
-  return Number.isFinite(timestamp) && timestamp <= Date.now();
-};
+const isExpired = (value: string) => apiTimeMillis(value) <= Date.now();
 
 const maskToken = (value: string) => {
   if (value.length <= 12) return "••••••••";
@@ -113,14 +106,14 @@ export function AccessTokenTable({
       title: "有效期至",
       dataIndex: "expireTime",
       width: 180,
-      render: (_value, record) => formatDateTime(record.expireTime),
+      render: (_value, record) => formatApiTime(record.expireTime),
     },
     {
       key: "createTime",
       title: "创建时间",
       dataIndex: "createTime",
       width: 180,
-      render: (_value, record) => formatDateTime(record.createTime),
+      render: (_value, record) => formatApiTime(record.createTime),
     },
     {
       key: "actions",

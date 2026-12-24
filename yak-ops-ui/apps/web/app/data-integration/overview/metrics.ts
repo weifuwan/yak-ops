@@ -1,3 +1,5 @@
+import { wallTime } from "@/utils/time";
+import { parseDate, toCalendarDate } from "@internationalized/date";
 import type { DataSyncExecutionDay, DataSyncExecutionStats } from "@/service/data-sync/overview";
 
 export type ExecutionTab = "ALL" | "OFFLINE" | "REALTIME";
@@ -30,19 +32,10 @@ const COUNT_KEYS = [
   "pausedCount",
 ] as const;
 
-function dateString(date: Date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-}
-
 export function rangeForPeriod(period: ExecutionPeriod, today = new Date()): ExecutionRange {
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  const length = period === "yesterday" ? 1 : period === "7d" ? 7 : 30;
-  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - length + 1);
-  return { startDate: dateString(start), endDate: dateString(end) };
+  const end = toCalendarDate(wallTime(today)).subtract({ days: 1 });
+  const length = { yesterday: 1, "7d": 7, "30d": 30 }[period];
+  return { startDate: end.subtract({ days: length - 1 }).toString(), endDate: end.toString() };
 }
 
 export function activePeriod(range: ExecutionRange, today = new Date()): ExecutionPeriod | undefined {
@@ -54,15 +47,14 @@ export function activePeriod(range: ExecutionRange, today = new Date()): Executi
 }
 
 export function validRange(range: ExecutionRange, today = new Date()): boolean {
-  const start = new Date(range.startDate + "T12:00:00");
-  const end = new Date(range.endDate + "T12:00:00");
-  const lastDay = rangeForPeriod("yesterday", today).endDate;
-  const days = (Date.parse(range.endDate + "T00:00:00Z") -
-    Date.parse(range.startDate + "T00:00:00Z")) / 86_400_000;
-  return !Number.isNaN(days) &&
-    dateString(start) === range.startDate &&
-    dateString(end) === range.endDate &&
-    days >= 0 && days < 90 && range.endDate <= lastDay;
+  try {
+    const start = parseDate(range.startDate);
+    const end = parseDate(range.endDate);
+    const days = end.compare(start);
+    return days >= 0 && days < 90 && range.endDate <= rangeForPeriod("yesterday", today).endDate;
+  } catch {
+    return false;
+  }
 }
 
 export function emptyCounts(): ExecutionCounts {
@@ -104,11 +96,12 @@ export function executionTrend(stats: DataSyncExecutionStats, tab: ExecutionTab)
     byDate.set(row.date, existing);
   }
   const points: Array<{ date: string; counts: ExecutionCounts }> = [];
-  const day = new Date(stats.startDate + "T12:00:00");
-  while (dateString(day) <= stats.endDate) {
-    const date = dateString(day);
+  let day = parseDate(stats.startDate);
+  const end = parseDate(stats.endDate);
+  while (day.compare(end) <= 0) {
+    const date = day.toString();
     points.push({ date, counts: sumExecutionCounts(byDate.get(date) ?? [], tab) });
-    day.setDate(day.getDate() + 1);
+    day = day.add({ days: 1 });
   }
   return points;
 }

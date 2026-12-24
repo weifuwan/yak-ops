@@ -69,9 +69,9 @@ export const listQueues = (): Promise<QueueOption[]> =>
   HttpUtils.getData<QueueOption[]>(`${QUEUE_API}/list`);
 
 export const createUser = async (payload: UserSavePayload): Promise<UserRecord> => {
-  const { userName, userPassword, tenantId, queue, email, phone, state } = payload;
+  const { userName, userPassword, tenantId, queue, email, phone, state, timeZone } = payload;
   return HttpUtils.postData<UserRecord>(
-    `${USER_API}/create?${queryString({ userName, userPassword, tenantId, queue, email, phone, state })}`,
+    `${USER_API}/create?${queryString({ userName, userPassword, tenantId, queue, email, phone, state, timeZone })}`,
   );
 };
 

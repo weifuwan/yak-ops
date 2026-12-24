@@ -1,3 +1,4 @@
+import { apiTimeMillis } from "@/utils/time";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { ExecutionStatusIndicator } from "@/app/components/execution-status-indicator";
@@ -131,7 +132,7 @@ export function RunHistoryPanel({ width }: { width: number }) {
       });
     return Array.from(itemsById.values()).sort(
       (left, right) =>
-        Date.parse(right.startTime ?? "") - Date.parse(left.startTime ?? ""),
+        apiTimeMillis(right.startTime ?? "") - apiTimeMillis(left.startTime ?? ""),
     );
   }, [items, keyword, searchQuery.data]);
   const workflowNamesByCode = useMemo(

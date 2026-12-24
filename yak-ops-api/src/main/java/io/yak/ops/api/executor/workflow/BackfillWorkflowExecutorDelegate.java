@@ -16,6 +16,7 @@ import io.yak.ops.extract.master.transportor.workflow.WorkflowBackfillTriggerRes
 import io.yak.ops.registry.api.RegistryClient;
 import io.yak.ops.registry.api.enums.RegistryNodeType;
 
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -152,12 +153,15 @@ public class BackfillWorkflowExecutorDelegate implements IExecutorDelegate<Backf
         }
 
         final List<String> backfillTimeList =
-                backfillDateTimes.stream().map(DateUtils::dateToString).collect(Collectors.toList());
+                backfillDateTimes.stream()
+                        .map(time -> DateUtils.dateToString(time, ZoneId.systemDefault()))
+                        .collect(Collectors.toList());
 
         final WorkflowDefinition workflowDefinition = backfillWorkflowDTO.getWorkflowDefinition();
         final WorkflowBackfillTriggerRequest backfillTriggerRequest = WorkflowBackfillTriggerRequest.builder()
                 .userId(backfillWorkflowDTO.getLoginUser().getId())
                 .backfillTimeList(backfillTimeList)
+                .zonedBackfillTimes(backfillDateTimes.stream().map(ZonedDateTime::toString).collect(Collectors.toList()))
                 .workflowCode(workflowDefinition.getCode())
                 .workflowVersion(workflowDefinition.getVersion())
                 .startNodes(backfillWorkflowDTO.getStartNodes())

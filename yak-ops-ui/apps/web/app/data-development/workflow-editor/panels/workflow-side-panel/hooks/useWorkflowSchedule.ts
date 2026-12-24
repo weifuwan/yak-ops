@@ -17,7 +17,7 @@ import {
   defaultScheduleForm,
   scheduleRecordToForm,
   toScheduleParam,
-} from "../shared/utils";
+} from "@/app/schedule/form/schedule-time";
 import type {
   PanelKey,
   ScheduleSection,

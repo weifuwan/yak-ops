@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/utils/time";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -35,29 +36,11 @@ const RANGE_ITEMS: Record<RangeKey, string> = {
   "30d": "最近 30 天",
 };
 
-function formatDate(value: Date) {
-  const pad = (item: number) => String(item).padStart(2, "0");
-  return [
-    value.getFullYear(),
-    "-",
-    pad(value.getMonth() + 1),
-    "-",
-    pad(value.getDate()),
-    " ",
-    pad(value.getHours()),
-    ":",
-    pad(value.getMinutes()),
-    ":",
-    pad(value.getSeconds()),
-  ].join("");
-}
-
 function rangeDates(range: RangeKey) {
   const end = new Date();
-  const start = new Date(end);
-  const days = range === "1d" ? 1 : range === "7d" ? 7 : 30;
-  start.setDate(start.getDate() - days);
-  return { startDate: formatDate(start), endDate: formatDate(end) };
+  const days = Number.parseInt(range, 10);
+  const start = new Date(end.getTime() - days * 86_400_000);
+  return { startDate: formatDateTime(start), endDate: formatDateTime(end) };
 }
 
 export function OperationsOverviewPage() {

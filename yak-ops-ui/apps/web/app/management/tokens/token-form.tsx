@@ -1,3 +1,4 @@
+import { apiTimeMillis, formatApiTime, toApiDateTime, wallTime } from "@/utils/time";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -41,27 +42,10 @@ type FormErrors = Partial<Record<keyof FormValues, string>>;
 
 const HORIZONTAL_FIELD_CLASS = "grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3";
 
-const toDateTimeInput = (value?: string | null) =>
-  value ? value.replace(" ", "T").slice(0, 16) : "";
-
-const toApiDateTime = (value: string) => value.replace("T", " ") + ":00";
-
-const defaultExpireTime = () => {
-  const date = new Date();
-  date.setFullYear(date.getFullYear() + 1);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return (
-    String(date.getFullYear()) +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    "T" +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes())
-  );
-};
+function expireInput(value?: string | null) {
+  if (value) return formatApiTime(value).replace(" ", "T");
+  return wallTime(new Date()).add({ years: 1 }).toString().slice(0, 16);
+}
 
 export function AccessTokenForm({ open, record, onClose, onSaved }: Props) {
   const { currentUser } = useAuth();
@@ -69,7 +53,7 @@ export function AccessTokenForm({ open, record, onClose, onSaved }: Props) {
   const currentUserId = currentUser?.id ?? "";
   const [values, setValues] = useState<FormValues>({
     userId: currentUserId,
-    expireTime: defaultExpireTime(),
+    expireTime: expireInput(),
   });
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -85,7 +69,7 @@ export function AccessTokenForm({ open, record, onClose, onSaved }: Props) {
     if (!open) return;
     setValues({
       userId: record?.userId ?? currentUserId,
-      expireTime: toDateTimeInput(record?.expireTime) || defaultExpireTime(),
+      expireTime: expireInput(record?.expireTime),
     });
     setErrors({});
   }, [open, record, currentUserId]);
@@ -102,7 +86,7 @@ export function AccessTokenForm({ open, record, onClose, onSaved }: Props) {
     }
     if (!values.expireTime) {
       next.expireTime = "请选择有效期";
-    } else if (new Date(values.expireTime).getTime() <= Date.now()) {
+    } else if (!(apiTimeMillis(values.expireTime) > Date.now())) {
       next.expireTime = "有效期必须晚于当前时间";
     }
     if (isAdmin && usersQuery.isError) {
@@ -222,6 +206,7 @@ export function AccessTokenForm({ open, record, onClose, onSaved }: Props) {
               size="small"
               variant="outlined"
               type="datetime-local"
+              step={1}
               value={values.expireTime}
               onChange={(event) => patch("expireTime", event.target.value)}
             />

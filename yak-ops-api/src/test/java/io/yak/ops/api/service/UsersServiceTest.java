@@ -114,7 +114,7 @@ public class UsersServiceTest {
         final String phoneInitial = phone;
         assertThrowsServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                 () -> usersService.createUser(loginUser, userNameInvalid, passwordInitial, emailInitial, tenantId,
-                        phoneInitial, queueName, state));
+                        phoneInitial, queueName, state, null));
 
         // password error
         userName = "userTest0001";
@@ -123,7 +123,7 @@ public class UsersServiceTest {
         final String passwordInvalid = userPassword;
         assertThrowsServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                 () -> usersService.createUser(loginUser, userNameOk, passwordInvalid, emailInitial, tenantId,
-                        phoneInitial, queueName, state));
+                        phoneInitial, queueName, state, null));
 
         // email error
         userPassword = "userTest0001";
@@ -132,7 +132,7 @@ public class UsersServiceTest {
         final String emailInvalid = email;
         assertThrowsServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                 () -> usersService.createUser(loginUser, userNameOk, passwordOk, emailInvalid, tenantId, phoneInitial,
-                        queueName, state));
+                        queueName, state, null));
 
         // phone error
         email = "122222@qq.com";
@@ -141,20 +141,20 @@ public class UsersServiceTest {
         final String phoneInvalid = phone;
         assertThrowsServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR,
                 () -> usersService.createUser(loginUser, userNameOk, passwordOk, emailOk, tenantId, phoneInvalid,
-                        queueName, state));
+                        queueName, state, null));
 
         // tenantId not exists
         phone = "13456432345";
         final String phoneOk = phone;
         assertThrowsServiceException(Status.TENANT_NOT_EXIST,
                 () -> usersService.createUser(loginUser, userNameOk, passwordOk, emailOk, tenantId, phoneOk, queueName,
-                        state));
+                        state, null));
 
         // success
         Mockito.when(tenantDao.queryDetailById(1)).thenReturn(getTenant());
         User created =
-                usersService.createUser(loginUser, userNameOk, passwordOk, emailOk, 1, phoneOk, queueName, state);
-        Assertions.assertNotNull(created);
+                usersService.createUser(loginUser, userNameOk, passwordOk, emailOk, 1, phoneOk, queueName, state, "Asia/Shanghai");
+        Assertions.assertEquals("Asia/Shanghai", created.getTimeZone());
     }
 
     @Test

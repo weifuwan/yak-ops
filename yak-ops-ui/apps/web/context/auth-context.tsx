@@ -1,3 +1,4 @@
+import { setSessionTimeZone } from "@/utils/time";
 import { createContext, useEffect, useState, type ReactNode } from "react";
 
 import { clearNativeDrafts } from "@/service/data-sync/native-draft";
@@ -19,12 +20,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshCurrentUser = async () => {
     const user = await getCurrentUser();
+    setSessionTimeZone(user.timeZone);
     setCurrentUser(user);
     return user;
   };
 
   const clearCurrentUser = () => {
     clearNativeDrafts();
+    setSessionTimeZone();
     setCurrentUser(undefined);
   };
 
@@ -33,7 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     getCurrentUser({ skipErrorHandler: true })
       .then((user) => {
-        if (active) setCurrentUser(user);
+        if (!active) return;
+        setSessionTimeZone(user.timeZone);
+        setCurrentUser(user);
       })
       .catch(() => {
         if (active) setCurrentUser(undefined);

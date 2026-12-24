@@ -318,13 +318,13 @@ export function TableExecutionResults({
     columns.push(
       {
         key: "startTime",
-        title: "开始时间",
+        title: "实例开始时间",
         width: 160,
         render: () => record.startTime || "—",
       },
       {
         key: "finishTime",
-        title: "完成时间",
+        title: "实例完成时间",
         width: 160,
         render: () => record.finishTime || "—",
       },

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@internationalized/date": "3.12.4",
     "@streamdown/cjk": "1.0.4",
     "@streamdown/code": "2.0.0",
     "@tanstack/react-query": "5.90.5",

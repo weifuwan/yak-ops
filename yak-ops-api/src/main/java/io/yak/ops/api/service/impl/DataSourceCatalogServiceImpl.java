@@ -22,11 +22,9 @@ import io.yak.ops.plugin.datasource.api.catalog.NamespaceLevel;
 import io.yak.ops.plugin.datasource.api.datasource.ConnectionProperty;
 import io.yak.ops.plugin.datasource.api.datasource.DataSourceProcessor;
 import io.yak.ops.plugin.datasource.api.utils.DataSourceUtils;
-import io.yak.ops.spi.datasource.ConnectionParam;
 import io.yak.ops.spi.enums.DbType;
 
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -55,8 +53,8 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
 
     @Override
     public CatalogCapabilities getCapabilities(User loginUser, long projectCode, Integer datasourceId) {
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        DataSourceCatalog catalog = processor.getCatalog();
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        DataSourceCatalog catalog = context.catalog;
         return catalog == null ? CatalogCapabilities.empty() : catalog.getCapabilities();
     }
 
@@ -67,8 +65,8 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
         int currentPage = pageNo == null || pageNo < 1 ? 1 : pageNo;
         int currentSize = pageSize == null ? 100 : Math.max(1, Math.min(pageSize, 500));
         CatalogPath safePath = path == null ? new CatalogPath() : path;
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        DataSourceCatalog catalog = processor.getCatalog();
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        DataSourceCatalog catalog = context.catalog;
         if (catalog == null) {
             return emptyPage(currentPage, currentSize);
         }
@@ -80,8 +78,7 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
             if (nextLevel == null) {
                 return page(groupNodes(datasourceId, safePath, capabilities), currentPage, currentSize);
             }
-            List<CatalogNamespace> namespaces = withConnection(
-                    loginUser, projectCode, datasourceId, processor, safePath,
+            List<CatalogNamespace> namespaces = context.withConnection(safePath,
                     (activeCatalog, connection) -> activeCatalog.listNamespaces(connection, safePath, nextLevel));
             List<CatalogTreeNodeVO> nodes = new ArrayList<>();
             for (CatalogNamespace namespace : namespaces) {
@@ -92,8 +89,7 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
 
         if (isObjectGroup(currentType)) {
             CatalogObjectType objectType = objectTypeForGroup(currentType);
-            CatalogPage<CatalogObject> objects = withConnection(
-                    loginUser, projectCode, datasourceId, processor, safePath,
+            CatalogPage<CatalogObject> objects = context.withConnection(safePath,
                     (activeCatalog, connection) -> activeCatalog.listObjects(connection,
                             new CatalogObjectQuery(safePath, objectType, keyword,
                                     (currentPage - 1) * currentSize, currentSize)));
@@ -109,8 +105,7 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
         }
 
         if (currentType == CatalogNodeType.COLUMN_GROUP) {
-            List<DataSourceCatalogColumn> columns = withConnection(
-                    loginUser, projectCode, datasourceId, processor, safePath,
+            List<DataSourceCatalogColumn> columns = context.withConnection(safePath,
                     (activeCatalog, connection) -> activeCatalog.listColumns(connection, safePath));
             List<CatalogTreeNodeVO> nodes = new ArrayList<>();
             for (DataSourceCatalogColumn column : columns) {
@@ -129,8 +124,7 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
         }
 
         if (currentType == CatalogNodeType.INDEX_GROUP) {
-            List<CatalogIndex> indexes = withConnection(
-                    loginUser, projectCode, datasourceId, processor, safePath,
+            List<CatalogIndex> indexes = context.withConnection(safePath,
                     (activeCatalog, connection) -> activeCatalog.listIndexes(connection, safePath));
             List<CatalogTreeNodeVO> nodes = new ArrayList<>();
             for (CatalogIndex index : indexes) {
@@ -154,14 +148,14 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
             return Collections.emptyList();
         }
         int safeLimit = limit == null ? 100 : Math.max(1, Math.min(limit, 200));
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        if (processor.getCatalog() == null) {
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        if (context.catalog == null) {
             return Collections.emptyList();
         }
-        List<CatalogObject> objects = withConnection(loginUser, projectCode, datasourceId, processor,
+        List<CatalogObject> objects = context.withConnection(
                 new CatalogPath(), (catalog, connection) -> catalog.searchObjects(connection, keyword, safeLimit));
         List<CatalogTreeNodeVO> result = new ArrayList<>();
-        CatalogCapabilities capabilities = processor.getCatalog().getCapabilities();
+        CatalogCapabilities capabilities = context.catalog.getCapabilities();
         for (CatalogObject object : objects) {
             result.add(objectNode(datasourceId, object, capabilities));
         }
@@ -170,56 +164,30 @@ public class DataSourceCatalogServiceImpl implements DataSourceCatalogService {
 
     @Override
     public CatalogObject getObject(User loginUser, long projectCode, Integer datasourceId, CatalogPath path) {
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        return withConnection(loginUser, projectCode, datasourceId, processor, path,
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        return context.withConnection(path,
                 (catalog, connection) -> catalog.getObject(connection, path));
     }
 
     @Override
     public List<DataSourceCatalogColumn> getColumns(User loginUser, long projectCode,
                                                     Integer datasourceId, CatalogPath path) {
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        return withConnection(loginUser, projectCode, datasourceId, processor, path,
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        return context.withConnection(path,
                 (catalog, connection) -> catalog.listColumns(connection, path));
     }
 
     @Override
     public List<CatalogIndex> getIndexes(User loginUser, long projectCode,
                                          Integer datasourceId, CatalogPath path) {
-        DataSourceProcessor processor = getAuthorizedProcessor(loginUser, projectCode, datasourceId);
-        return withConnection(loginUser, projectCode, datasourceId, processor, path,
+        DataSourceCatalogContext context = getAuthorizedCatalog(loginUser, projectCode, datasourceId);
+        return context.withConnection(path,
                 (catalog, connection) -> catalog.listIndexes(connection, path));
     }
 
-    private DataSourceProcessor getAuthorizedProcessor(User loginUser, long projectCode, Integer datasourceId) {
+    private DataSourceCatalogContext getAuthorizedCatalog(User loginUser, long projectCode, Integer datasourceId) {
         DataSource source = dataSourceService.getDataSourceForCatalog(loginUser, projectCode, datasourceId);
-        DataSourceProcessor processor = DataSourceUtils.getDatasourceProcessor(source.getType());
-        if (processor == null) {
-            throw new IllegalArgumentException("No registered datasource processor for " + source.getType());
-        }
-        return processor;
-    }
-
-    private <T> T withConnection(User loginUser, long projectCode, Integer datasourceId,
-                                 DataSourceProcessor processor, CatalogPath path, CatalogOperation<T> operation) {
-        DataSource source = dataSourceService.getDataSourceForCatalog(loginUser, projectCode, datasourceId);
-        DataSourceCatalog catalog = processor.getCatalog();
-        if (catalog == null) {
-            return null;
-        }
-        ConnectionParam connectionParam = processor.createConnectionParams(source.getConnectionParams());
-        try (Connection connection = processor.getConnection(connectionParam, path)) {
-            return operation.execute(catalog, connection);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to discover datasource catalog metadata", e);
-        }
-    }
-
-    private interface CatalogOperation<T> {
-
-        T execute(DataSourceCatalog catalog, Connection connection);
+        return new DataSourceCatalogContext(source);
     }
 
     private NamespaceLevel nextNamespaceLevel(CatalogCapabilities capabilities, CatalogNodeType currentType) {

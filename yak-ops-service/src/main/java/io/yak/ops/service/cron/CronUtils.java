@@ -17,6 +17,7 @@ import io.yak.ops.service.exceptions.CronParseException;
 
 import org.apache.commons.collections4.CollectionUtils;
 
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -198,7 +199,7 @@ public class CronUtils {
 
         // support left closed and right closed time interval (startDate <= N <= endDate)
         ZonedDateTime from = startTime.minusSeconds(1L);
-        ZonedDateTime to = endTime.plusSeconds(1L);
+        // getFireDateList already includes the upper bound.
 
         List<Schedule> listSchedule = new ArrayList<>();
         listSchedule.addAll(schedules);
@@ -208,7 +209,12 @@ public class CronUtils {
             listSchedule.add(schedule);
         }
         for (Schedule schedule : listSchedule) {
-            result.addAll(CronUtils.getFireDateList(from, to, schedule.getCrontab()));
+            ZoneId zone = startTime.getZone();
+            if (schedule.getTimezoneId() != null && !schedule.getTimezoneId().isEmpty()) {
+                zone = ZoneId.of(schedule.getTimezoneId());
+            }
+            result.addAll(getFireDateList(from.withZoneSameInstant(zone),
+                    endTime.withZoneSameInstant(zone), schedule.getCrontab()));
         }
         return result;
     }

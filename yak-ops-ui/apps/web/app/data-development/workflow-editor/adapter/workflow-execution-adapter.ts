@@ -1,3 +1,4 @@
+import { apiTimeMillis } from "@/utils/time";
 import type { WorkflowInstanceTask } from "@/service/workflow/management";
 
 import type {
@@ -116,8 +117,8 @@ function taskStatePresentation(state: string): Pick<WorkflowNodeExecution, "labe
 
 function latestTaskInstances(tasks: WorkflowInstanceTask[]): Map<number, WorkflowInstanceTask> {
   const sorted = [...tasks].sort((left, right) => {
-    const leftTime = Date.parse(left.startTime || left.submitTime || "") || 0;
-    const rightTime = Date.parse(right.startTime || right.submitTime || "") || 0;
+    const leftTime = apiTimeMillis(left.startTime || left.submitTime || "") || 0;
+    const rightTime = apiTimeMillis(right.startTime || right.submitTime || "") || 0;
     return rightTime - leftTime || right.id - left.id;
   });
   const result = new Map<number, WorkflowInstanceTask>();

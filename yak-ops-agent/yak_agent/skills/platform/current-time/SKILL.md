@@ -1,6 +1,6 @@
 ---
 name: current-time
-description: 服务器时间口径——何时必须调用 get_current_time、返回字段含义（平台时区 / UTC / epoch）、与任务实例 startTime/endTime（UTC 格式）对比、相对时间窗口换算。用户问“现在几点/今天/昨天/最近 N 小时”，或需要判断实例运行时长与日志时间先后时使用。
+description: 服务器时间口径——何时必须调用 get_current_time、返回字段含义（平台时区 / UTC / epoch）、与任务实例 startTime/endTime（账号时区）对比、相对时间窗口换算。用户问“现在几点/今天/昨天/最近 N 小时”，或需要判断实例运行时长与日志时间先后时使用。
 ---
 
 # 服务器当前时间
@@ -20,26 +20,18 @@ description: 服务器时间口径——何时必须调用 get_current_time、�
 
 | 字段 | 含义 |
 | --- | --- |
-| `timezone` | 平台时区（Asia/Shanghai） |
+| `timezone` | 平台显示时区 |
 | `iso` | 平台时区的 ISO 8601 时间，带偏移（如 `2026-11-23T14:32:05+08:00`） |
 | `utc` | UTC 的 ISO 8601 时间（如 `2026-11-23T06:32:05Z`） |
-| `apiUtcTime` | 平台接口的时间格式（`2026-11-23 06:32:05`，UTC） |
+| `apiUtcTime` | UTC 钟面值，仅用于已确认的 UTC 字段 |
 | `date` / `time` / `weekday` | 平台时区的日期、时刻、星期 |
 | `epochMillis` | Unix 毫秒时间戳，用于精确比较 |
+| `apiTimeZone` / `apiTime` | 当前 API 身份的时区及同一时刻的当地时间，无法确认时为空 |
 
 ## 时间口径
 
-- **平台接口返回的 `createTime` / `startTime` / `endTime` 是 UTC**，格式为 `yyyy-MM-dd HH:mm:ss`，不带时区后缀；与 `apiUtcTime` 或 `utc` 比较，不要直接和 `iso`（+08:00）比较。
-- 向用户展示时间时使用平台时区；UTC 时间加 8 小时或按 `iso` 口径描述。
-- “今天 / 昨天”按平台时区日期划分（UTC 16:00 之后平台日期才进入次日）。
-- 相对窗口用毫秒时间戳计算：`[now - N * 3600_000, now]`，避免手写日期字符串。
-- 耗时 = `endTime - startTime`；`endTime` 为空表示实例未结束，不能计算耗时。
-
-## 示例
-
-用户问“最近 2 小时有哪些失败实例”：
-
-1. `get_current_time` 得到 `epochMillis` / `apiUtcTime`；
-2. `list_sync_instances(status=FAILURE)` 取实例；
-3. 用实例 `startTime` 与 `apiUtcTime` 比较，筛出 2 小时内的实例；
-4. 回答时把时间换算成平台时区（+08:00）。
+- 先调用 `get_current_time`。平台的“今天”和“昨天”按 `timezone` 的日历日划分。
+- 对带 Z 或偏移的时间戳保留其原始偏移。对任务实例的无偏移时间，按 `apiTimeZone` 转换为时间点。时区未知或夏令时回拨产生歧义时，先核实，不能假设为 UTC。
+- 最近两小时的窗口为 `[epochMillis - 7200000, epochMillis]`。将 `list_sync_instances` 返回的开始时间转换为毫秒后比较。
+- 已结束的任务用结束时间减开始时间。运行中的任务用当前时间减开始时间。缺少开始时间或终态缺少结束时间时，说明无法确定耗时。
+- 展示时转换为平台时区并标明时区。日志和调度规则各自使用记录的时区。

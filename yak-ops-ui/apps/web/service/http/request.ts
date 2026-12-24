@@ -1,3 +1,5 @@
+import { getLocalTimeZone } from "@internationalized/date";
+import { YAK_OPS_API_PREFIX } from "@/config/api";
 import { isRequestAborted } from "@/service/http/abort";
 import {
   extractErrorMessage,
@@ -130,6 +132,9 @@ export default async function request<T>(url: string, options: RequestOptions = 
   } = options;
 
   const headers = new Headers(requestInit.headers);
+  if (url.startsWith(YAK_OPS_API_PREFIX + "/")) {
+    headers.set("X-Yak-Time-Zone", getLocalTimeZone());
+  }
 
   let body = requestInit.body;
 

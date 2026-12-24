@@ -10,95 +10,17 @@ import {
   publishWorkflowSchedule,
   updateWorkflowSchedule,
   workflowScheduleQueryKey,
-  type WorkflowScheduleParam,
   type WorkflowScheduleRecord,
   type WorkflowScheduleOptions,
 } from "@/service/workflow/management";
 import type { WorkflowScheduleForm } from "@/app/data-development/workflow-editor/panels/workflow-side-panel/shared/types";
+import { defaultScheduleForm, scheduleRecordToForm, toScheduleParam } from "../form/schedule-time";
 import type { ScheduleDialogProps } from "./types";
 
 type Confirmation = "delete" | "discard";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
-function defaultDateTimeInput(): string {
-  const date = new Date();
-  return (
-    date.getFullYear() +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    "T" +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes())
-  );
-}
-
 function defaultForm(): WorkflowScheduleForm {
-  return {
-    startTime: defaultDateTimeInput(),
-    endTime: "2099-12-31T23:59",
-    timezoneId: "Asia/Shanghai",
-    crontab: "",
-    missedFirePolicy: "FIRE_ONCE_NOW",
-    failureStrategy: "CONTINUE",
-    warningType: "NONE",
-    warningGroupId: 1,
-    workflowInstancePriority: "MEDIUM",
-    workerGroup: "default",
-    tenantCode: "default",
-  };
-}
-
-function dateTimeInput(value?: string | null): string {
-  if (!value) return "";
-  const matched = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value);
-  if (matched) return matched[1] + "T" + matched[2];
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return (
-    date.getFullYear() +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    "T" +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes())
-  );
-}
-
-function apiDateTime(value: string): string {
-  return value.replace("T", " ") + (value.length === 16 ? ":00" : "");
-}
-
-function formFromRecord(record: WorkflowScheduleRecord): WorkflowScheduleForm {
-  return {
-    startTime: dateTimeInput(record.startTime),
-    endTime: dateTimeInput(record.endTime),
-    timezoneId: record.timezoneId || "Asia/Shanghai",
-    crontab: record.crontab || "",
-    missedFirePolicy: record.missedFirePolicy || "FIRE_ALL_MISSED",
-    failureStrategy: record.failureStrategy || "END",
-    warningType: record.warningType || "NONE",
-    warningGroupId: record.warningGroupId || 1,
-    workflowInstancePriority: record.workflowInstancePriority || "MEDIUM",
-    workerGroup: record.workerGroup || "default",
-    tenantCode: record.tenantCode || "default",
-  };
-}
-
-function toScheduleParam(form: WorkflowScheduleForm): WorkflowScheduleParam {
-  return {
-    startTime: apiDateTime(form.startTime),
-    endTime: apiDateTime(form.endTime),
-    timezoneId: form.timezoneId,
-    crontab: form.crontab.trim(),
-    missedFirePolicy: form.missedFirePolicy,
-  };
+  return { ...defaultScheduleForm(), missedFirePolicy: "FIRE_ONCE_NOW" };
 }
 
 function toScheduleOptions(
@@ -162,7 +84,7 @@ export function useScheduleSession({
 
   useEffect(() => {
     if (!query.isSuccess || dirty || pending) return;
-    const next = query.data ? formFromRecord(query.data) : defaultForm();
+    const next = query.data ? scheduleRecordToForm(query.data) : defaultForm();
     setForm(next);
     setBaseForm(next);
   }, [query.dataUpdatedAt, query.isSuccess, query.data, dirty, pending]);
@@ -170,7 +92,7 @@ export function useScheduleSession({
   const refresh = async () => {
     const result = await query.refetch();
     if (result.isSuccess) {
-      const next = result.data ? formFromRecord(result.data) : defaultForm();
+      const next = result.data ? scheduleRecordToForm(result.data) : defaultForm();
       setForm(next);
       setBaseForm(next);
       setPreviewTimes([]);

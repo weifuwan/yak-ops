@@ -15,7 +15,7 @@ public interface UsersService {
      * create user, only system admin have permission
      */
     User createUser(User loginUser, String userName, String userPassword, String email,
-                    int tenantId, String phone, String queue, int state) throws Exception;
+                    int tenantId, String phone, String queue, int state, String timeZone) throws Exception;
 
     User createUser(String userName, String userPassword, String email,
                     int tenantId, String phone, String queue, int state);

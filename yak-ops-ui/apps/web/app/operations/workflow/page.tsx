@@ -1,3 +1,4 @@
+import { durationText } from "@/utils/time";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,6 @@ import { OperationsTableActions } from "../components/table-actions";
 import {
   ACTIVE_WORKFLOW_STATES,
   WORKFLOW_STATE_ITEMS,
-  durationText,
   triggerText,
 } from "../presentation";
 
@@ -356,7 +356,7 @@ export function WorkflowInstancesOperationsPage() {
       width: 110,
       render: (_v, r) => (
         <span className="whitespace-nowrap text-xs font-medium tabular-nums">
-          {r.duration || durationText(r.startTime, r.endTime)}
+          {r.duration || durationText(r.startTime, r.endTime, ACTIVE_WORKFLOW_STATES.has(r.state) && r.state !== "PAUSE")}
         </span>
       ),
     },
@@ -425,7 +425,13 @@ export function WorkflowInstancesOperationsPage() {
       key: "duration",
       title: "耗时",
       width: 100,
-      render: (_v, r) => r.duration || durationText(r.startTime, r.endTime),
+      render: (_v, r) =>
+        r.duration ||
+        durationText(
+          r.startTime,
+          r.endTime,
+          ACTIVE_WORKFLOW_STATES.has(r.state) && r.state !== "PAUSE",
+        ),
     },
     { key: "startTime", title: "开始时间", width: 170, render: (_v, r) => r.startTime || "-" },
     { key: "endTime", title: "结束时间", width: 170, render: (_v, r) => r.endTime || "-" },

@@ -14,6 +14,7 @@ import org.apache.ibatis.annotations.Select;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -36,7 +37,8 @@ public interface TaskInstanceMapper extends BaseMapper<TaskInstance> {
 
     List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(@Param("projectCode") long projectCode,
                                                                 @Param("startTime") Date startTime,
-                                                                @Param("endTime") Date endTime);
+                                                                @Param("endTime") Date endTime,
+                                                                @Param("dayEnds") Map<String, Date> dayEnds);
 
     List<TaskInstance> queryLatestByTaskCodes(@Param("projectCode") long projectCode,
                                                @Param("taskType") String taskType,

@@ -21,8 +21,8 @@ _AGENT_ROOT = Path(__file__).resolve().parent.parent
 _PACKAGE_DIR = Path(__file__).resolve().parent
 
 # Model-visible time zone: injected runtime state and the get_current_time tool
-# speak in this zone. yak-ops REST timestamps are UTC wall-clock strings.
-PLATFORM_TIMEZONE = "Asia/Shanghai"
+# speak in this zone. REST wall times follow the authenticated user.
+PLATFORM_TIMEZONE = os.getenv("YAK_OPS_PLATFORM_TIMEZONE") or "Asia/Shanghai"
 
 
 def _load_env_file() -> dict:

@@ -10,6 +10,7 @@ import io.yak.ops.plugin.task.api.enums.TaskExecutionStatus;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -22,7 +23,8 @@ public interface TaskInstanceDao extends IDao<TaskInstance> {
     /** Locks a task instance and resolves whether it is the latest valid attempt within its workflow. */
     TaskInstance queryByIdForUpdateWithAttempt(int taskInstanceId);
 
-    List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(long projectCode, Date startTime, Date endTime);
+    List<DataSyncExecutionDailyRow> queryDataSyncDailyExecution(long projectCode, Date startTime, Date endTime,
+                                                                Map<String, Date> dayEnds);
 
     List<TaskInstance> queryLatestByTaskCodes(long projectCode, String taskType,
                                               List<Long> taskCodes, int[] states);

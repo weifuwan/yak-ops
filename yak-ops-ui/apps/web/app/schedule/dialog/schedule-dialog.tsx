@@ -1,3 +1,4 @@
+import { formatApiTime } from "@/utils/time";
 import { useState } from "react";
 import {
   Alert,
@@ -151,7 +152,7 @@ function ScheduleDialogSession({
                       {schedule ? (scheduleOnline ? "调度已启用" : "调度已停用") : "尚未配置调度"}
                     </span>
                     {schedule?.updateTime ? (
-                      <span className="text-[#98a2b3]">更新于 {new Date(schedule.updateTime).toLocaleString("zh-CN", { hour12: false })}</span>
+                      <span className="text-[#98a2b3]">更新于 {formatApiTime(schedule.updateTime)}</span>
                     ) : null}
                   </div>
                   {schedule ? (

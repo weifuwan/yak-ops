@@ -1,6 +1,5 @@
 package io.yak.ops.modeling.api.vo.datadomain;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.util.Date;
@@ -52,7 +51,6 @@ public class DataDomainVO  {
     /**
      * 创建时间
      */
-    @JsonFormat(pattern = "yyyy年MM月dd HH:mm:ss", timezone = "GMT+8")
     private Date createTime;
 
     /**
@@ -63,7 +61,6 @@ public class DataDomainVO  {
     /**
      * 更新时间
      */
-    @JsonFormat(pattern = "yyyy年MM月dd HH:mm:ss", timezone = "GMT+8")
     private Date updateTime;
 
     /**

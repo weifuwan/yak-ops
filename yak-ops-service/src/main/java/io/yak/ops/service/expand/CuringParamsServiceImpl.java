@@ -14,7 +14,6 @@ import static java.util.Objects.nonNull;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.constants.DateConstants;
 import io.yak.ops.common.enums.CommandType;
-import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.common.utils.placeholder.BusinessTimeUtils;
 import io.yak.ops.dao.entity.ProjectParameter;
@@ -196,11 +195,13 @@ public class CuringParamsServiceImpl implements CuringParamsService {
             }
         }
 
-        // 7. Inject business/scheduling parameters (e.g., ${datetime}), which may contain or reference placeholders
-        Map<String, Property> businessParams = preBuildBusinessParams(workflowInstance);
-        safePutAll(prepareParamsMap, businessParams);
+        // Keep the scheduled time authoritative without recalculating it in the Master JVM zone.
+        if (workflowInstance.getScheduleTime() != null) {
+            String scheduled = builtInParams.get(DateConstants.PARAMETER_DATETIME);
+            prepareParamsMap.put(DateConstants.PARAMETER_DATETIME,
+                    new Property(DateConstants.PARAMETER_DATETIME, Direct.IN, DataType.VARCHAR, scheduled));
+        }
 
-        // 8. Resolve all placeholders (e.g., "${output_dir}") using the current parameter context
         resolvePlaceholders(prepareParamsMap);
 
         return prepareParamsMap;
@@ -296,21 +297,6 @@ public class CuringParamsServiceImpl implements CuringParamsService {
             return VarPoolUtils.deserializeVarPool(taskInstance.getVarPool());
         }
         return Collections.emptyList();
-    }
-
-    @Override
-    public Map<String, Property> preBuildBusinessParams(WorkflowInstance workflowInstance) {
-        Map<String, Property> paramsMap = new HashMap<>();
-        // replace variable TIME with $[YYYYmmddd...] in shell file when history run job and batch complement job
-        if (workflowInstance.getScheduleTime() != null) {
-            Date date = workflowInstance.getScheduleTime();
-            String dateTime = DateUtils.format(date, DateConstants.PARAMETER_FORMAT_TIME, null);
-            Property p = new Property();
-            p.setValue(dateTime);
-            p.setProp(DateConstants.PARAMETER_DATETIME);
-            paramsMap.put(DateConstants.PARAMETER_DATETIME, p);
-        }
-        return paramsMap;
     }
 
     @Override

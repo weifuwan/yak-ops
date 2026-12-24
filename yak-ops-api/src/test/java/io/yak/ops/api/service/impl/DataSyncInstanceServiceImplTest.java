@@ -66,7 +66,7 @@ class DataSyncInstanceServiceImplTest extends AbstractDataSyncServiceTest {
         DataSyncExecutionDailyRow success = dailyRow("2026-11-07", 0, 7, 3);
         DataSyncExecutionDailyRow failure = dailyRow("2026-11-07", 0, 6, 1);
         DataSyncExecutionDailyRow running = dailyRow("2026-11-07", 1, 1, 2);
-        when(taskInstanceDao.queryDataSyncDailyExecution(eq(PROJECT_CODE), any(), any()))
+        when(taskInstanceDao.queryDataSyncDailyExecution(eq(PROJECT_CODE), any(), any(), any()))
                 .thenReturn(Arrays.asList(success, failure, running));
 
         DataSyncExecutionStatsVO result = instanceService.getExecutionStats(

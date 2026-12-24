@@ -60,16 +60,3 @@ export function scopeText(scope?: DataSyncScope) {
 export function triggerText(value?: string | null) {
   return dataSyncTriggerText(value);
 }
-
-export function durationText(start?: string | null, end?: string | null) {
-  if (!start) return "-";
-  const startAt = Date.parse(start);
-  const endAt = end ? Date.parse(end) : Date.now();
-  if (!Number.isFinite(startAt) || !Number.isFinite(endAt)) return "-";
-  const seconds = Math.max(0, Math.floor((endAt - startAt) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ${minutes % 60}m`;
-}
