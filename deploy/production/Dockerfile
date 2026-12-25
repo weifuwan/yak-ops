@@ -15,5 +15,5 @@ RUN chmod 0755 ./bin/*.sh \
     && mkdir -p /var/log/yak-ops ./run \
     && test -f ./conf/application.yaml \
     && test -d ./libs
-EXPOSE 12345 5678 5679 1234 1235 50052 50053
+EXPOSE 12345 12346 5678 5679 1234 1235 50052 50053 50062
 ENTRYPOINT ["/opt/yak-ops/bin/run.sh"]

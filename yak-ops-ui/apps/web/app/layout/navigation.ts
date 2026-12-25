@@ -7,12 +7,14 @@ import {
   Database,
   GitBranch,
   FolderOpen,
+  FileText,
   LayoutDashboard,
   LayoutGrid,
   Layers,
   ListOrdered,
   Server,
   Settings,
+  ShieldCheck,
   Settings2,
   Sparkles,
   Table2,
@@ -64,6 +66,7 @@ type AllProductGroup = {
 export const DATA_INTEGRATION_PRODUCT_LABEL = "数据集成";
 export const DATA_DEVELOPMENT_PRODUCT_LABEL = "数据开发";
 export const DATA_MODELING_PRODUCT_LABEL = "数据建模";
+export const DATA_SERVICE_PRODUCT_LABEL = "数据服务";
 export const OPERATIONS_PRODUCT_LABEL = "运维中心";
 export const MANAGEMENT_PRODUCT_LABEL = "管理中心";
 export const RESOURCE_MANAGEMENT_PRODUCT_LABEL = "资源管理";
@@ -83,6 +86,52 @@ export const DATA_INTEGRATION_NAVIGATION: ProductNavigationItem[] = [
     label: "数据同步",
     path: "/data-sync",
     icon: ArrowRightLeft,
+  },
+];
+
+export const DATA_SERVICE_NAVIGATION: ProductNavigationItem[] = [
+  {
+    id: "data-service-api",
+    label: "API 集市",
+    path: "/data-service",
+    icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    id: "data-service-access",
+    label: "API 调用",
+    path: "/data-service/access",
+    icon: KeyRound,
+  },
+  {
+    id: "data-service-debug",
+    label: "API 调试",
+    path: "/data-service/debug",
+    icon: Wrench,
+  },
+  {
+    id: "data-service-overview",
+    label: "运行概览",
+    path: "/data-service/overview",
+    icon: Activity,
+  },
+  {
+    id: "data-service-logs",
+    label: "调用记录",
+    path: "/data-service/logs",
+    icon: FileText,
+  },
+  {
+    id: "data-service-mask-policies",
+    label: "脱敏策略",
+    path: "/data-service/mask-policies",
+    icon: ShieldCheck,
+  },
+  {
+    id: "data-service-alerts",
+    label: "告警事件",
+    path: "/data-service/alerts",
+    icon: Bell,
   },
 ];
 
@@ -398,6 +447,55 @@ const DATA_AGENT_PRODUCT: GlobalProductMenuItem = {
   path: "/data-agent",
 };
 
+const DATA_SERVICE_PRODUCT: GlobalProductMenuItem = {
+  id: "data-service",
+  label: DATA_SERVICE_PRODUCT_LABEL,
+  icon: Wrench,
+  path: "/data-service",
+};
+
+const DATA_SERVICE_ACCESS_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-access",
+  label: "API 调用",
+  icon: KeyRound,
+  path: "/data-service/access",
+};
+
+const DATA_SERVICE_MASK_POLICIES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-mask-policies",
+  label: "脱敏策略",
+  icon: ShieldCheck,
+  path: "/data-service/mask-policies",
+};
+
+const DATA_SERVICE_DEBUG_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-debug",
+  label: "API 调试",
+  icon: Wrench,
+  path: "/data-service/debug",
+};
+
+const DATA_SERVICE_OVERVIEW_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-overview",
+  label: "运行概览",
+  icon: Activity,
+  path: "/data-service/overview",
+};
+
+const DATA_SERVICE_LOGS_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-logs",
+  label: "调用记录",
+  icon: FileText,
+  path: "/data-service/logs",
+};
+
+const DATA_SERVICE_ALERTS_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-service-alerts",
+  label: "告警事件",
+  icon: Bell,
+  path: "/data-service/alerts",
+};
+
 const DATA_MODELING_PRODUCT: GlobalProductMenuItem = {
   id: "data-modeling",
   label: DATA_MODELING_PRODUCT_LABEL,
@@ -544,6 +642,7 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_INTEGRATION_PRODUCT,
   DATA_DEVELOPMENT_PRODUCT,
   DATA_MODELING_PRODUCT,
+  DATA_SERVICE_PRODUCT,
   RESOURCE_MANAGEMENT_PRODUCT,
   OPERATIONS_PRODUCT,
   MANAGEMENT_PRODUCT,
@@ -555,6 +654,10 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_STANDARD_SHORTCUT,
   DATA_INDICATORS_SHORTCUT,
   DIMENSION_MODELING_SHORTCUT,
+  DATA_SERVICE_ACCESS_SHORTCUT,
+  DATA_SERVICE_DEBUG_SHORTCUT,
+  DATA_SERVICE_OVERVIEW_SHORTCUT,
+  DATA_SERVICE_LOGS_SHORTCUT,
   RESOURCE_FILES_SHORTCUT,
   OPERATIONS_OVERVIEW_SHORTCUT,
   WORKFLOW_INSTANCES_SHORTCUT,
@@ -596,6 +699,19 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     ],
   },
   {
+    id: "data-service",
+    label: DATA_SERVICE_PRODUCT_LABEL,
+    path: DATA_SERVICE_PRODUCT.path,
+    products: [
+      DATA_SERVICE_ACCESS_SHORTCUT,
+      DATA_SERVICE_MASK_POLICIES_SHORTCUT,
+      DATA_SERVICE_DEBUG_SHORTCUT,
+      DATA_SERVICE_OVERVIEW_SHORTCUT,
+      DATA_SERVICE_LOGS_SHORTCUT,
+      DATA_SERVICE_ALERTS_SHORTCUT,
+    ],
+  },
+  {
     id: "resource-management",
     label: RESOURCE_MANAGEMENT_PRODUCT_LABEL,
     path: RESOURCE_MANAGEMENT_PRODUCT.path,
@@ -616,10 +732,6 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     id: "management",
     label: MANAGEMENT_PRODUCT_LABEL,
     path: MANAGEMENT_PRODUCT.path,
-    products: [
-      USER_MANAGEMENT_SHORTCUT,
-      TENANT_MANAGEMENT_SHORTCUT,
-      TOKEN_MANAGEMENT_SHORTCUT,
-    ],
+    products: [USER_MANAGEMENT_SHORTCUT, TENANT_MANAGEMENT_SHORTCUT, TOKEN_MANAGEMENT_SHORTCUT],
   },
 ];

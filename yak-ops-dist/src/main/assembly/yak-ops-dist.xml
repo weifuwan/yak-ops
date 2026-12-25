@@ -9,6 +9,7 @@
         <fileSet><directory>${project.basedir}/../yak-ops-master/target/distribution</directory><outputDirectory>master-server</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-worker/target/distribution</directory><outputDirectory>worker-server</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-alert/yak-ops-alert-server/target/distribution</directory><outputDirectory>alert-server</outputDirectory></fileSet>
+        <fileSet><directory>${project.basedir}/../yak-ops-data-service/yak-ops-data-service-server/target/distribution</directory><outputDirectory>data-service-server</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-tools/target/tools</directory><outputDirectory>tools</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-ui/dist</directory><outputDirectory>api-server/web</outputDirectory></fileSet>
         <fileSet>
@@ -20,14 +21,17 @@
         <fileSet><directory>${project.basedir}/../yak-ops-common/src/main/resources</directory><includes><include>common.properties</include></includes><outputDirectory>master-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-common/src/main/resources</directory><includes><include>common.properties</include></includes><outputDirectory>worker-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-common/src/main/resources</directory><includes><include>common.properties</include></includes><outputDirectory>alert-server/conf</outputDirectory></fileSet>
+        <fileSet><directory>${project.basedir}/../yak-ops-common/src/main/resources</directory><includes><include>common.properties</include></includes><outputDirectory>data-service-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory><includes><include>**/*.yaml</include></includes><outputDirectory>api-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory><includes><include>**/*.yaml</include></includes><outputDirectory>master-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory><includes><include>**/*.yaml</include></includes><outputDirectory>worker-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory><includes><include>**/*.yaml</include></includes><outputDirectory>alert-server/conf</outputDirectory></fileSet>
+        <fileSet><directory>${project.basedir}/../yak-ops-authentication/yak-ops-aws-authentication/src/main/resources</directory><includes><include>**/*.yaml</include></includes><outputDirectory>data-service-server/conf</outputDirectory></fileSet>
         <fileSet><directory>${project.basedir}/src/main/bin/service</directory><includes><include>service-env.sh</include><include>run.sh</include><include>start.sh</include><include>stop.sh</include><include>status.sh</include></includes><outputDirectory>api-server/bin</outputDirectory><fileMode>0755</fileMode></fileSet>
         <fileSet><directory>${project.basedir}/src/main/bin/service</directory><includes><include>service-env.sh</include><include>run.sh</include><include>start.sh</include><include>stop.sh</include><include>status.sh</include></includes><outputDirectory>master-server/bin</outputDirectory><fileMode>0755</fileMode></fileSet>
         <fileSet><directory>${project.basedir}/src/main/bin/service</directory><includes><include>service-env.sh</include><include>run.sh</include><include>start.sh</include><include>stop.sh</include><include>status.sh</include></includes><outputDirectory>worker-server/bin</outputDirectory><fileMode>0755</fileMode></fileSet>
         <fileSet><directory>${project.basedir}/src/main/bin/service</directory><includes><include>service-env.sh</include><include>run.sh</include><include>start.sh</include><include>stop.sh</include><include>status.sh</include></includes><outputDirectory>alert-server/bin</outputDirectory><fileMode>0755</fileMode></fileSet>
+        <fileSet><directory>${project.basedir}/src/main/bin/service</directory><includes><include>service-env.sh</include><include>run.sh</include><include>start.sh</include><include>stop.sh</include><include>status.sh</include></includes><outputDirectory>data-service-server/bin</outputDirectory><fileMode>0755</fileMode></fileSet>
         <fileSet>
             <directory>${project.basedir}/src/main/bin</directory>
             <includes><include>start-all.sh</include><include>stop-all.sh</include><include>status-all.sh</include><include>init-schema.sh</include></includes>

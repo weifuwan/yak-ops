@@ -2,6 +2,7 @@ package io.yak.ops.api.exceptions;
 
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.utils.Result;
+import io.yak.ops.dataservice.domain.exception.DataServiceNotFoundException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,14 @@ public class ApiExceptionHandler {
         log.error("{} Meet a ServiceException: {}", hm.getShortLogMessage(), e.getMessage());
         return ResponseEntity.status(resolveResponseStatus(hm))
                 .body(new Result<>(e.getCode(), e.getMessage()));
+    }
+
+    @ExceptionHandler(DataServiceNotFoundException.class)
+    public ResponseEntity<Result<Object>> dataServiceNotFoundExceptionHandler(
+            DataServiceNotFoundException e, HandlerMethod hm) {
+        log.warn("{} Data service not found: {}", hm.getShortLogMessage(), e.getMessage());
+        return ResponseEntity.status(resolveResponseStatus(hm))
+                .body(Result.<Object>errorWithArgs(Status.DATA_SERVICE_NOT_FOUND, e.getMessage()));
     }
 
     /**

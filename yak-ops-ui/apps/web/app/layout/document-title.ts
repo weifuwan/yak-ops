@@ -2,6 +2,8 @@ import {
   DATA_DEVELOPMENT_PRODUCT_LABEL,
   DATA_INTEGRATION_NAVIGATION,
   DATA_MODELING_MODULE_NAVIGATION,
+  DATA_SERVICE_NAVIGATION,
+  DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   OPERATIONS_NAVIGATION,
   RESOURCE_MANAGEMENT_NAVIGATION,
@@ -49,6 +51,15 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-sync\/[^/]+\/edit$/.test(path)) return "编辑数据同步任务";
   if (/^\/data-sync\/[^/]+\/detail$/.test(path)) return "数据同步任务详情";
 
+  if (path === "/data-service") return "API 集市";
+  if (path === "/data-service/new") return "新建 API";
+  if (/^\/data-service\/[^/]+\/edit$/.test(path)) return "编辑 API";
+  if (/^\/data-service\/\d+$/.test(path)) return "API 详情";
+  if (/^\/data-service\/access\/\d+$/.test(path)) return "消费方详情";
+  if (path.startsWith("/data-service/")) {
+    return findNavigationLabel(DATA_SERVICE_NAVIGATION, path) ?? DATA_SERVICE_PRODUCT_LABEL;
+  }
+
   if (path === "/operations") return "运维概览";
   if (path === "/operations/offline-tasks") return "离线任务";
   if (path === "/operations/realtime-tasks") return "实时任务";
@@ -75,6 +86,7 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
 
   const navigationGroups = [
     DATA_INTEGRATION_NAVIGATION,
+    DATA_SERVICE_NAVIGATION,
     OPERATIONS_NAVIGATION,
     MANAGEMENT_NAVIGATION,
     RESOURCE_MANAGEMENT_NAVIGATION,

@@ -2,7 +2,7 @@
 
 当前 `main` 分支版本为 `2.0.2`。发行目录和压缩包版本由根目录 `pom.xml` 自动决定；升级平台版本时，以构建脚本生成的实际文件名为准。
 
-生产发行采用 API、Master、Worker、Alert 四个独立服务。Standalone 继续保留给测试和集成环境使用，不参与这套生产发行的组装。
+生产发行采用 API、Master、Worker、Alert、Data Service 五个独立服务。Standalone 继续保留给测试和集成环境使用，不参与这套生产发行的组装。
 
 ## 1. 构建 tar.gz
 
@@ -17,8 +17,8 @@
 构建流程：
 
 1. 安装并构建 yak-ops-ui。
-2. 使用 Maven Reactor 构建 API、Master、Worker、Alert、Tools 及其依赖。
-3. 分别组装四个服务的 libs、conf 和 CDC 插件目录。
+2. 使用 Maven Reactor 构建 API、Master、Worker、Alert、Data Service、Tools 及其依赖。
+3. 分别组装五个服务的 libs、conf 和 CDC 插件目录。
 4. 将 UI、SQL、管理脚本、许可证和 Docker 构建文件放入发行目录。
 5. 校验 CDC 插件隔离及发行目录。
 6. 生成完整目录和 tar.gz。
@@ -76,7 +76,7 @@ REGISTRY_TYPE=jdbc
 ./bin/init-schema.sh
 ~~~
 
-同一台机器部署四个服务：
+同一台机器部署五个服务：
 
 ~~~bash
 ./bin/start-all.sh
@@ -96,6 +96,7 @@ api-server/bin/start.sh
 master-server/bin/start.sh
 worker-server/bin/start.sh
 alert-server/bin/start.sh
+data-service-server/bin/start.sh
 ~~~
 
 多节点部署时，每台机器解压完整发行包并配置相同的数据库、ZooKeeper 地址；只启动该节点需要承担的服务。Worker 可以部署多台，分别启动 worker-server。跨机器部署时，将 API_BASE_URL 设置为 API 节点可访问的地址，而不是 127.0.0.1。
@@ -120,6 +121,10 @@ yak-ops-2.0.2-bin/
 │   ├── libs/
 │   └── plugins/cdc/
 ├── alert-server/
+│   ├── bin/
+│   ├── conf/
+│   └── libs/
+├── data-service-server/
 │   ├── bin/
 │   ├── conf/
 │   └── libs/
@@ -182,7 +187,7 @@ vi conf/yak-ops_env.sh
 
 Compose 文件位于 `docker/` 子目录，而公共 `.env` 放在发行目录根目录。上面的软链接让直接执行 `docker compose -f docker/compose.yaml ...` 也能自动读取根目录配置，不需要每次额外传入 `--env-file`。
 
-先检查 Compose 配置并启动四个 Java 服务及 Nginx Gateway：
+先检查 Compose 配置并启动五个 Java 服务及 Nginx Gateway：
 
 ~~~bash
 docker compose -f docker/compose.yaml config
@@ -265,8 +270,8 @@ IMAGE_PREFIX=ghcr.io/your-org PUSH=true PLATFORMS=linux/amd64,linux/arm64 ./buil
 ## 7. 构建边界
 
 - build-production.sh：生成 tar.gz 和完整发行目录。
-- build-production-images.sh：从同一份发行源码构建 API、Master、Worker、Alert 四个 Java 镜像及独立 Data Agent 镜像。
-- docker/compose.yaml：部署四个独立服务。
+- build-production-images.sh：从同一份发行源码构建 API、Master、Worker、Alert、Data Service 五个 Java 镜像及独立 Data Agent 镜像。
+- docker/compose.yaml：部署五个独立服务；Gateway 将 `/yak-ops/api/v1/data-service/runtime/**` 转发到独立的 data-service 进程。
 - build-standalone.sh：继续用于 Standalone 测试/集成发行，不被生产发行流程替代。
 
 

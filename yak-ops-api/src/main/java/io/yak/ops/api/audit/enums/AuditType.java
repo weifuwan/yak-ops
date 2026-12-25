@@ -25,6 +25,7 @@ import static io.yak.ops.common.enums.AuditModelType.ALARM_GROUP;
 import static io.yak.ops.common.enums.AuditModelType.ALARM_INSTANCE;
 import static io.yak.ops.common.enums.AuditModelType.CLUSTER;
 import static io.yak.ops.common.enums.AuditModelType.DATASOURCE;
+import static io.yak.ops.common.enums.AuditModelType.DATA_SERVICE;
 import static io.yak.ops.common.enums.AuditModelType.ENVIRONMENT;
 import static io.yak.ops.common.enums.AuditModelType.FILE;
 import static io.yak.ops.common.enums.AuditModelType.FOLDER;
@@ -207,6 +208,51 @@ public enum AuditType {
     TOKEN_CREATE(TOKEN, CREATE, TokenAuditOperatorImpl.class, new String[]{}, new String[]{USER_ID}),
     TOKEN_UPDATE(TOKEN, UPDATE, TokenAuditOperatorImpl.class, new String[]{}, new String[]{USER_ID}),
     TOKEN_DELETE(TOKEN, DELETE, TokenAuditOperatorImpl.class, new String[]{ID}, new String[]{}),
+
+    DATA_SERVICE_API_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_API_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_API_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_API_ENABLE(DATA_SERVICE, ONLINE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_API_DISABLE(DATA_SERVICE, OFFLINE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_VERSION_PUBLISH(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_VERSION_ROLLBACK(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_KEY_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_KEY_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_KEY_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_IP_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_RUNTIME_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_DOCUMENTATION_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_CONSUMER_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_CONSUMER_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_CONSUMER_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_ALERT_RULE_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_ALERT_RULE_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_ALERT_RULE_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_MASK_POLICY_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_MASK_POLICY_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_MASK_POLICY_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
     ;
 
     private final Class<? extends AuditOperator> operatorClass;

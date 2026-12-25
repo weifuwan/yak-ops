@@ -15,6 +15,7 @@
         <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-master</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-worker</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-alert-server</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-data-service-server</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>io.yak.ops</groupId><artifactId>yak-ops-tools</artifactId><scope>runtime</scope></dependency>
     </dependencies>
     <build>

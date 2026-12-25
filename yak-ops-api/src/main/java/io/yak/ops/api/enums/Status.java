@@ -563,6 +563,10 @@ public enum Status {
     CREATE_WORKFLOW_LINEAGE_ERROR(1403001, "create workflow lineage error", "创建工作流血缘错误"),
     UPDATE_WORKFLOW_LINEAGE_ERROR(1403002, "update workflow lineage error", "更新工作流血缘错误"),
     DELETE_WORKFLOW_LINEAGE_ERROR(1403003, "delete workflow lineage error", "删除工作流血缘错误"),
+
+    DATA_SERVICE_SERVER_NOT_EXIST(1404001, "data service server does not exist", "无可用数据服务节点"),
+    DATA_SERVICE_RUNTIME_ERROR(1404002, "data service runtime error: {0}", "数据服务运行错误: {0}"),
+    DATA_SERVICE_NOT_FOUND(1404003, "data service not found: {0}", "数据服务不存在: {0}"),
     ;
 
     @Getter

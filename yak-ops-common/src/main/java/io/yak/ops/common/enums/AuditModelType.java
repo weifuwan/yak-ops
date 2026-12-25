@@ -10,6 +10,7 @@ import lombok.Getter;
 public enum AuditModelType {
 
     PROJECT("Project", null),
+    DATA_SERVICE("DataService", PROJECT),
     MODELING("DataModeling", PROJECT),
     WORKFLOW("Workflow", PROJECT),
     WORKFLOW_INSTANCE("WorkflowInstance", WORKFLOW),

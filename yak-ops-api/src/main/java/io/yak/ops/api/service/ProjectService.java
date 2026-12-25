@@ -44,6 +44,8 @@ public interface ProjectService {
 
     void checkHasProjectWritePermissionThrowException(User loginUser, Project project);
 
+    boolean hasProjectWritePermission(User loginUser, long projectCode);
+
     /**
      * admin can view all projects
      *

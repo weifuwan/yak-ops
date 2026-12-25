@@ -8,6 +8,7 @@ fail() { echo "Production packaging verification failed: $*" >&2; exit 1; }
 shopt -s nullglob
 declare -A SERVICE_ARTIFACTS=(
   [api]="yak-ops-api" [master]="yak-ops-master" [worker]="yak-ops-worker" [alert]="yak-ops-alert-server"
+  [data-service]="yak-ops-data-service-server"
 )
 FORBIDDEN_PATTERNS=(
   'yak-ops-connector-oceanbase-cdc-*.jar' 'yak-ops-cdc-pipeline-connector-oceanbase-*.jar'
@@ -20,8 +21,8 @@ FORBIDDEN_PATTERNS=(
   'debezium-connector-mysql-*.jar' 'debezium-connector-postgres-*.jar' 'antlr4-runtime-*.jar'
   'mysql-binlog-connector-java-*.jar' 'flink-connector-jdbc*.jar' 'flink-doris-connector-1.20-*.jar' 'mysql-connector-java-*.jar'
 )
-for service in api master worker alert; do
-  case "${service}" in api) directory=api-server ;; master) directory=master-server ;; worker) directory=worker-server ;; alert) directory=alert-server ;; esac
+for service in api master worker alert data-service; do
+  case "${service}" in api) directory=api-server ;; master) directory=master-server ;; worker) directory=worker-server ;; alert) directory=alert-server ;; data-service) directory=data-service-server ;; esac
   SERVICE_DIR="${DIST_DIR}/${directory}"
   LIBS_DIR="${SERVICE_DIR}/libs"
   [[ -f "${SERVICE_DIR}/conf/application.yaml" ]] || fail "${directory}/conf/application.yaml is missing"

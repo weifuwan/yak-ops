@@ -1327,3 +1327,134 @@ public class DataServiceInvocationController {
 | `.../dataservice/repository/*`（限流/统计事务） | `yak-ops-dao/repository/dataservice/*` + Mapper XML（按 DAO 规范） |
 | `yak-ops-business-data-development/.../DevelopmentDataServiceNodeSourceProvider.java` | Phase 4 可选；V1 不迁移 |
 | `yak-ops-ui/src/pages/data-service/**`、`services/data-service/**` | `yak-ops-ui/apps/web/app/data-service/**`、`yak-ops-ui/apps/web/service/data-service/**` |
+---
+
+## 14. 后续迭代实现记录（2026-12-25）
+
+- **参数契约**：`ParameterDoc` 增加 `defaultValue`、`operator`、`location`；文档保存校验默认值/操作符/位置，
+  OpenAPI 输出 `default`、`x-yak-operator` 与 `requestBody`（BODY 参数）；运行时通过
+  `DataServiceParameterBinder` 做必填校验、默认值填充、类型转换、`LIKE`/`IN` 值转换，并支持 POST JSON Body。
+- **响应字段自动解析**：`DataServiceQueryResponse` 携带 `columnTypes`；测试调用成功后由
+  `DataServiceDocumentationService.syncResponseFields` 按 JDBC 元数据同步响应字段并保留同名字段文档。
+- **基础告警**：新增告警规则/事件表与 `DataServiceAlertService`；调用审计后按失败率/平均耗时评估阈值，
+  使用数据库 CAS 冷却控制，支持站内告警事件与异步 Webhook；API 详情提供规则/事件面板，新增项目级「告警事件」页面。
+
+## 15. 后续迭代实现记录（消费方详情与用量）
+
+- **调用归属**：`t_yak_ops_data_service_call_log` 新增 `consumer_id`，运行时授权上下文携带消费方 ID，
+  调用审计落库时记录；日志查询支持按 `consumerId` 过滤。
+- **消费方用量聚合**：新增 `DataServiceConsumerUsageVO` 与 `DataServiceConsumerService.getUsage`，
+  按 24h/7d/30d 返回总调用、成功率、失败数、平均耗时、总行数、趋势桶、Top API 用量与各 Key 区间调用量。
+- **管理接口**：新增 `GET /projects/{projectCode}/data-service/consumers/{consumerId}/usage`。
+- **前端**：新增消费方独立详情/用量页面 `/data-service/access/:consumerId`（信息概览、用量指标卡、
+  调用趋势图、API 用量、Key 用量、最近调用与日志跳转），API 调用列表增加「详情与用量」入口，
+  调用记录页支持 `consumerId` URL 筛选。
+
+## 16. 后续迭代实现记录（向导模式 / 高级 SQL / 保存前预检）
+
+### 向导模式
+- 编辑器新增「脚本模式 / 向导模式」切换；向导复用现有数据源元数据能力（数据库、Schema、表、字段）：
+  - 选择数据库 / Schema / 表，支持表名搜索与字段类型、主键、注释展示；
+  - 勾选返回字段（未勾选时生成 `SELECT *`）；
+  - 过滤条件构建：`=`、`<>`、`>`、`>=`、`<`、`<=`、`LIKE`（自动生成 `CONCAT('%', :param, '%')`）；
+  - 排序字段与升降序；
+  - 实时预览生成的 SELECT，应用到脚本编辑器后可继续手动编辑和配置参数契约。
+- 表引用规则：存在 Schema 时使用 `schema.table`；MySQL / Doris / StarRocks / ClickHouse / OceanBase 无 Schema 时使用 `database.table`；其余使用 `table`。
+
+### 高级 SQL（动态标签）
+- 新增 `DataServiceDynamicSqlRenderer`，支持 MyBatis 风格标签：
+  - `<where>`：自动去除首个 `AND/OR` 并在非空时添加 `WHERE`；
+  - `<if test="...">`：支持 `null`、布尔、数字、字符串、`!=`/`==`/`>`/`>=`/`<`/`<=`、`and`/`or`/`not`、括号以及 `.length` / `.size()`；
+  - `<choose>/<when>/<otherwise>`；
+  - `<trim prefix suffix prefixOverrides suffixOverrides>`；
+  - `<foreach collection item index open separator close>`，内部使用 `#{item}` / `#{item.field}` 绑定占位符；
+  - `foreach` 的 `collection` 名称自动纳入请求参数契约与文档参数列表。
+- 动态参数未在契约中标记必填时默认非必填；显式契约 `required=true` 时仍强制校验。
+- 每次运行时先渲染模板，再对渲染结果执行单条只读 SELECT 校验，防止动态分支绕过只读限制；渲染后的 SQL 与绑定值进入原有缓存 Key。
+
+### 保存前预检
+- 新增接口 `POST /projects/{projectCode}/data-service/precheck`：
+  - 校验数据源归属当前 Project；
+  - 校验单条 SELECT / 动态标签结构，并返回 `dynamic`、`parameterNames` 与无参数渲染的 `previewSql`。
+- 编辑器新增「校验 SQL 与数据源」按钮，同时调用现有数据源连接测试并展示预检结果。
+
+## 17. 后续迭代实现记录（目录 / 标签 / 负责人 / 可见范围）
+
+- **元数据字段**：`t_yak_ops_data_service_api` 新增 `directory`、`tags`、`owner`、`visibility`；
+  创建/更新接口支持校验：目录自动规范为 `/a/b` 形式且 ≤128 字符；标签去重、最多 5 个、每个 ≤20 字符；
+  负责人 ≤64 字符；可见范围仅允许 `PROJECT` / `PRIVATE`，默认 `PROJECT`。
+- **目录接口**：新增 `GET /projects/{projectCode}/data-service/directories`，按当前用户可见范围返回去重目录列表；
+  列表接口支持 `directory` 精确筛选，关键词搜索同时匹配名称、路径、目录、标签与负责人。
+- **可见范围控制**：
+  - `PROJECT`：项目成员均可查看；
+  - `PRIVATE`：仅负责人与项目管理员（项目 owner / 项目管理员 / 系统管理员）可见；
+  - 列表按可见范围过滤（分页查询在 DAO 层过滤）；新增 `DataServiceVisibilityInterceptor` 对
+    `/projects/*/data-service/**` 中带 `{id}` 或 `apiId` 参数的请求统一拦截，不可见时返回数据服务不存在；
+  - `ProjectService` 增加非抛异常的项目写权限判断方法用于可见性计算。
+- **前端**：
+  - 编辑页新增目录、负责人、可见范围、标签字段及校验；
+  - API 集市新增目录筛选、目录/标签展示、负责人与可见范围列；
+  - API 详情页展示目录、标签、负责人、可见范围。
+
+## 18. 后续迭代实现记录（请求/响应过滤器）
+
+- **配置模型**：`DataServiceApiRequest` / `DataServiceApiVO` / `DataServiceVersionVO` 增加
+  `filterConfig`，数据结构为：
+  - `request`：有序请求转换规则列表，每条包含目标参数 `target`、引擎 `engine`（`FUNCTION` / `SPEL`）、
+    表达式 `expression`；目标参数必须存在于当前 SQL 命名参数中，最多 20 条；
+  - `response`：响应字段裁剪（`includeFields` 保留、`excludeFields` 排除，最多各 100 个）与脱敏规则
+    `masks`（字段名、类型、自定义正则与替换内容），脱敏字段最多 100 个且不能重复；
+  - 过滤配置持久化到 `t_yak_ops_data_service_api.filter_config_json`，发布时复制到
+    `t_yak_ops_data_service_api_version.filter_config_json`，线上调用读取版本快照，版本对比新增「过滤器」
+    差异项，回滚版本时同步恢复过滤器配置。
+- **请求参数转换**：
+  - 新增 `DataServiceFilterExpressions` 与 `DataServiceFilterProcessor`，在执行参数契约校验与 SQL
+    绑定前按顺序执行转换；转换后的值参与必填/默认值/类型/操作符处理，并进入 SQL 绑定与缓存 Key；
+  - 内置函数 `FUNCTION` 支持嵌套组合：`trim`、`upper`、`lower`、`default`、`coalesce`、`prefix`、
+    `suffix`、`concat`、`replace`、`regexReplace`、`substring`、`today`、`now`、`formatDate`、`addDays`；
+  - `SPEL` 使用 `SimpleEvaluationContext` + 只读 Map 属性访问器执行，仅支持参数变量、比较、逻辑与三元
+    表达式，禁用方法调用、构造器、类型引用与 Bean 引用；缺失参数解析为 `null`；
+  - 保存/发布时校验表达式语法、函数名与参数个数、字面量正则与日期格式。
+- **响应字段处理**：
+  - `DataServiceInvoker` 在查询返回后执行字段裁剪与脱敏（脱敏在字段裁剪之后），不影响 Runtime 缓存中的
+    原始结果，缓存命中时同样按当前版本配置处理；
+  - 内置脱敏类型：`PHONE`（保留前 3 后 4）、`EMAIL`（保留首字符与域名）、`ID_CARD`（保留前 6 后 4）、
+    `NAME`（保留首字符）、`BANK_CARD`（保留后 4）、`CUSTOM`（可选正则替换，缺省替换为 `****`）；
+  - 响应 `columns`、`columnTypes` 与 `rowCount` 同步裁剪结果，空值保持为空；测试调用后的响应文档同步
+    按裁剪后的列生成。
+- **前端**：
+  - 编辑页新增「过滤器」区块：请求转换规则列表（目标参数、引擎、表达式，支持增删）、响应保留/排除字段、
+    响应脱敏规则列表（字段、类型、自定义正则/替换，支持增删），并做前后端一致的字段与数量校验；
+  - API 详情页「服务配置」与版本快照弹窗展示过滤器摘要；新增共享标签与字段列表解析工具及前端单测。
+
+## 19. 后续迭代实现记录（操作栏优化与下线编辑约束）
+
+- **API 集市操作栏**：操作列改为紧凑的行内操作「详情 / 编辑 / 下线（或重新上线、发布草稿）」，
+  调试、复制调用地址、复制 cURL 与删除收拢到图标「更多」菜单，避免长下拉菜单与操作列错位。
+- **下线后才允许编辑**：
+  - 后端 `DataServiceApiService.updateApi` 在 API 处于运行中（`enabled=true`）时拒绝保存，
+    返回「请先下线数据服务后再编辑」；
+  - 集市列表与详情页的编辑入口在运行中禁用并提示，详情页按钮显示「下线后编辑」；
+  - 直接访问编辑页且 API 运行中时展示锁定提示，支持「下线并编辑」一步完成下线后进入编辑。
+- 测试同步调整：核心集成测试覆盖在线编辑被拒绝，E2E 测试覆盖下线编辑并重新上线后旧版本仍提供服务。
+
+## 20. 后续迭代实现记录（可复用脱敏策略）
+
+- **策略模型**：新增 `t_yak_ops_data_service_mask_policy`，项目级维护 `name`、`mask_type`、
+  `pattern`、`replacement`、`description`、`builtin`、`enabled`；`UNIQUE(project_code, name)`。
+  项目首次查询策略时自动初始化 5 个内置策略（手机号 / 邮箱 / 身份证号 / 姓名 / 银行卡号），
+  内置策略只读；自定义策略支持增改删。
+- **管理接口与页面**：
+  - 新增 `GET/POST/PUT/DELETE /projects/{projectCode}/data-service/mask-policies`；
+  - 新增数据服务导航「脱敏策略」页面 `/data-service/mask-policies`，支持列表、新建、编辑、删除，
+    CUSTOM 策略支持正则与替换内容配置；
+  - 自定义策略被 API 草稿或任意版本快照引用时禁止禁用与删除；策略变更会实时作用于引用它的 API。
+- **过滤器集成**：
+  - `DataServiceFilterConfig.MaskRule` 新增 `policyId`，保存/发布时校验策略归属当前项目且已启用；
+    旧的内联 `type/pattern/replacement` 配置继续兼容；
+  - 运行时由 `DataServiceInvoker` 解析项目策略，`DataServiceFilterProcessor` 按策略执行脱敏；
+    策略缺失或禁用时失败关闭，不返回明文；
+  - 编辑器脱敏规则改为「响应字段 + 脱敏策略」选择，旧配置自动匹配内置策略；详情页与版本快照按策略
+    名称展示摘要。
+- **测试**：新增策略单元测试、核心集成测试（默认策略初始化、引用保护、非法策略校验）及 HTTP E2E
+  （策略引用与策略更新实时生效）。
