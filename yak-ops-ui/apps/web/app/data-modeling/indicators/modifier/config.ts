@@ -37,7 +37,7 @@ export const MODIFIER_DEFINITION: IndicatorDefinition = {
       { key: "enShortName", title: "英文缩写", width: 145 },
       { key: "cnName", title: "修饰词名称", width: 220 },
       { key: "modifierType", title: "类型", width: 160 },
-      { key: "director", title: "负责人", width: 120 },
+      { key: "createBy", title: "创建人", width: 120 },
       { key: "submit", title: "状态", width: 90 },
     ],
   };

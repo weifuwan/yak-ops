@@ -22,8 +22,6 @@ public interface DimensionModelingService {
 
     DimensionTableVO updateById(DimensionTableDTO dto, String operator);
 
-    DimensionTableVO validateSubmission(String id);
-
     DimensionTableVO submit(String id);
 
     DimensionTableVO submit(String id, String operator);
@@ -48,15 +46,15 @@ public interface DimensionModelingService {
 
     List<DimensionVersionHistoryVO> getVersionHistory(String id);
 
-    DimensionTableVO rollbackToVersion(String id, Integer targetVersion);
+    DimensionTableVO rollbackToVersion(String id, Integer targetVersion, String operator);
 
     List<DimensionTableFieldVO> listFields(String tableId);
 
-    DimensionTableFieldVO createField(String tableId, DimensionTableFieldDTO dto);
+    DimensionTableFieldVO createField(String tableId, DimensionTableFieldDTO dto, String operator);
 
-    DimensionTableFieldVO updateField(String tableId, String fieldId, DimensionTableFieldDTO dto);
+    DimensionTableFieldVO updateField(String tableId, String fieldId, DimensionTableFieldDTO dto, String operator);
 
-    List<DimensionTableFieldVO> replaceFields(String tableId, List<DimensionTableFieldDTO> fields);
+    List<DimensionTableFieldVO> replaceFields(String tableId, List<DimensionTableFieldDTO> fields, String operator);
 
-    String deleteField(String tableId, String fieldId);
+    String deleteField(String tableId, String fieldId, String operator);
 }

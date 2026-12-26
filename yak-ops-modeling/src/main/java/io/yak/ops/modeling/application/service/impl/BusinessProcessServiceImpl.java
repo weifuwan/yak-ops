@@ -159,7 +159,6 @@ public class BusinessProcessServiceImpl extends BaseServiceImpl implements Busin
                 dto.getCnName(),
                 dto.getEnName(),
                 dto.getDataDomainId(),
-                dto.getDirector(),
                 dto.getCreateBy());
         List<BusinessProcessVO> records = result.getRecords().stream().map(item -> {
             BusinessProcessVO vo = ConvertUtil.sourceToTarget(item, BusinessProcessVO.class);
@@ -270,7 +269,6 @@ public class BusinessProcessServiceImpl extends BaseServiceImpl implements Busin
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
         dto.setDataDomainId(StringUtils.trim(dto.getDataDomainId()));
-        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())

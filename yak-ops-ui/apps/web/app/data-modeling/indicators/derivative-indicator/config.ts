@@ -36,7 +36,7 @@ export const DERIVATIVE_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "cnName", title: "指标名称", width: 220 },
     { key: "atomicId", title: "原子指标", width: 180 },
     { key: "timePeriodId", title: "时间周期", width: 150 },
-    { key: "director", title: "负责人", width: 120 },
+    { key: "createBy", title: "创建人", width: 120 },
     { key: "submit", title: "状态", width: 90 },
   ],
 };

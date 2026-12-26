@@ -1,4 +1,3 @@
-import { ReviewQueue } from "../components/review/review-dialog";
 import { formatApiTime, formatDateTime } from "@/utils/time";
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -422,7 +421,6 @@ export function DataModelingOverviewPage() {
                 指标管理
                 <PixelArrowIcon />
               </Link>
-              {projectCode && <ReviewQueue key={projectCode} projectCode={projectCode} />}
             </div>
           </div>
         </div>

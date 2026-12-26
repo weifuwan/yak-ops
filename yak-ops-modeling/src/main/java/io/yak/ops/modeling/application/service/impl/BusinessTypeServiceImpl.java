@@ -56,22 +56,34 @@ public class BusinessTypeServiceImpl extends BaseServiceImpl implements Business
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String create(BusinessTypeDTO businessType) {
+    public String create(BusinessTypeDTO businessType, String operator) {
         normalizeAndValidate(businessType);
         validateUniqueShortName(businessType.getEnShortName(), null);
         BusinessTypePO businessTypePO = ConvertUtil.sourceToTarget(businessType, BusinessTypePO.class);
+        businessTypePO.setId(null);
+        businessTypePO.setProjectCode(null);
         businessTypePO.initInsert();
+        businessTypePO.setCreateBy(operator);
+        businessTypePO.setUpdateBy(operator);
         businessTypeDao.insert(businessTypePO);
         return businessTypePO.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public BusinessTypeVO updateById(BusinessTypeDTO businessType) {
+    public BusinessTypeVO updateById(BusinessTypeDTO businessType, String operator) {
         normalizeAndValidate(businessType);
         validateUniqueShortName(businessType.getEnShortName(), businessType.getId());
         BusinessTypePO businessTypePO = ConvertUtil.sourceToTarget(businessType, BusinessTypePO.class);
+        BusinessTypePO existing = businessTypeDao.queryById(businessType.getId());
+        if (existing == null) {
+            throw new IllegalArgumentException("业务分类不存在");
+        }
+        businessTypePO.setProjectCode(null);
+        businessTypePO.setCreateTime(existing.getCreateTime());
+        businessTypePO.setCreateBy(existing.getCreateBy());
         businessTypePO.initUpdate();
+        businessTypePO.setUpdateBy(operator);
         businessTypeDao.updateById(businessTypePO);
         return ConvertUtil.sourceToTarget(businessTypePO, BusinessTypeVO.class);
     }
@@ -317,8 +329,6 @@ public class BusinessTypeServiceImpl extends BaseServiceImpl implements Business
         }
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setBusinessName(StringUtils.trim(dto.getBusinessName()));
-        dto.setReviewer(null);
-        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())

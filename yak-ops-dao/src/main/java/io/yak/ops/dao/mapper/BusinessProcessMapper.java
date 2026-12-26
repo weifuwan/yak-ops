@@ -13,6 +13,5 @@ public interface BusinessProcessMapper extends BaseMapper<BusinessProcessPO> {
             @Param("cnName") String cnName,
             @Param("enName") String enName,
             @Param("dataDomainId") String dataDomainId,
-            @Param("director") String director,
             @Param("createBy") String createBy);
 }

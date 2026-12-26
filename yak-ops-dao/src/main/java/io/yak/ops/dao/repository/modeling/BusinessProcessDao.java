@@ -12,6 +12,5 @@ public interface BusinessProcessDao extends IDao<BusinessProcessPO> {
             String cnName,
             String enName,
             String dataDomainId,
-            String director,
             String createBy);
 }

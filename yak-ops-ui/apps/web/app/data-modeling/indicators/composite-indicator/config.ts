@@ -83,7 +83,7 @@ export const COMPOSITE_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "cnName", title: "指标名称", width: 220 },
     { key: "computeMode", title: "计算模式", width: 130 },
     { key: "deriveId", title: "关联派生指标", width: 190 },
-    { key: "director", title: "负责人", width: 120 },
+    { key: "createBy", title: "创建人", width: 120 },
     { key: "submit", title: "状态", width: 90 },
   ],
 };

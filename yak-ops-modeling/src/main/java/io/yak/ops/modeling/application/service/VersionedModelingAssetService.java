@@ -9,8 +9,6 @@ import java.util.List;
 public interface VersionedModelingAssetService<D extends ModelingQueryDTO, V extends ModelingBaseVO>
         extends ModelingCrudService<D, V> {
 
-    V validateSubmission(String id);
-
     V submit(String id, String operator);
 
     List<ModelingAssetVersionVO> listVersions(String id);

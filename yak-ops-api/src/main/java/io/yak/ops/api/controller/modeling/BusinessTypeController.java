@@ -50,7 +50,7 @@ public class BusinessTypeController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody BusinessTypeDTO businessType) {
-        return Result.success(businessTypeService.create(businessType));
+        return Result.success(businessTypeService.create(businessType, loginUser.getUserName()));
     }
 
     /**
@@ -63,7 +63,7 @@ public class BusinessTypeController extends BaseController {
                                          @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                          @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                          @RequestBody BusinessTypeDTO businessType) {
-        return Result.success(businessTypeService.updateById(businessType));
+        return Result.success(businessTypeService.updateById(businessType, loginUser.getUserName()));
     }
 
     /**

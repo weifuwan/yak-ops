@@ -1,5 +1,4 @@
-import { useReview } from "@/app/data-modeling/components/review/use-review";
-import { ReviewActions } from "@/app/data-modeling/components/review/review-dialog";
+import { useModelAccess, VersionCompare } from "@/app/data-modeling/components/versions/version-compare";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -129,7 +128,6 @@ function initialValues(record?: DimensionTableRecord): Record<string, string> {
     tableName: String(record?.tableName || ""),
     cnName: String(record?.cnName || ""),
     lifeCycle: record?.lifeCycle === undefined || record?.lifeCycle === null ? "" : String(record.lifeCycle),
-    director: String(record?.director || ""),
     remark: String(record?.remark || ""),
   };
 }
@@ -222,7 +220,8 @@ export function DimensionEditor({
 }: DimensionEditorProps) {
   const queryClient = useQueryClient();
   const recordId = String(tab.record?.id || "");
-  const review = useReview({ projectCode, id: recordId, type: "TABLE" });
+  const access = useModelAccess(projectCode);
+  const canWrite = Boolean(access.data?.write && !access.isError);
   const [values, setValues] = useState<Record<string, string>>(() => ({
     ...initialValues(tab.record),
     tableType: String(tab.createType || tab.record?.tableType || ""),
@@ -598,7 +597,6 @@ export function DimensionEditor({
       cnName: values.cnName.trim(),
       storagePolicy: values.storagePolicy || null,
       lifeCycle: values.lifeCycle ? Number(values.lifeCycle) : null,
-      director: values.director || null,
       remark: values.remark || null,
     };
 
@@ -677,7 +675,7 @@ export function DimensionEditor({
   };
 
   const saveChanges = async () => {
-    if (!review.edit || saving || savingFields || (!basicDirty && !fieldsDirty)) return;
+    if (!canWrite || saving || savingFields || (!basicDirty && !fieldsDirty)) return;
 
     const hadBasicChanges = basicDirty;
     const hadFieldChanges = fieldsDirty;
@@ -699,12 +697,11 @@ export function DimensionEditor({
 
     setDirty(false);
     onDirtyChange(false);
-    void review.refresh();
     toast.success("模型信息已保存");
   };
 
   const submit = async () => {
-    if (!review.edit || !recordId || dirty || submitting) return;
+    if (!canWrite || !recordId || dirty || submitting) return;
     setSubmitting(true);
     try {
       const submitted = await dimensionModelingApi.submit(projectCode, recordId);
@@ -713,12 +710,11 @@ export function DimensionEditor({
       setFieldsDirty(false);
       setDirty(false);
       onDirtyChange(false);
-      await review.refresh();
-      toast.success(review.admin ? "已生成审核版本" : "已提交，等待管理员审核");
+      toast.success("已生成版本");
       await queryClient.invalidateQueries({ queryKey: ["modeling", "dimension-versions", projectCode, recordId] });
       await queryClient.invalidateQueries({ queryKey: ["modeling", "dimension-tree", projectCode] });
     } catch {
-      toast.warning("提交失败，请检查维度表信息");
+      toast.warning("生成版本失败，请检查维度表信息");
     } finally {
       setSubmitting(false);
     }
@@ -737,7 +733,6 @@ export function DimensionEditor({
       onDirtyChange(false);
       return;
     }
-    void review.refresh();
     try {
       const [record, nextFields] = await Promise.all([
         dimensionModelingApi.getById(projectCode, recordId),
@@ -761,10 +756,9 @@ export function DimensionEditor({
   };
 
   const rollback = async (version: DimensionVersionRecord) => {
-    if (!review.edit || !recordId) return;
+    if (!canWrite || !recordId) return;
     try {
       const restored = await dimensionModelingApi.rollback(projectCode, recordId, version.versionNumber);
-      void review.refresh();
       const restoredFields = await dimensionModelingApi.fields(projectCode, recordId);
       setValues(initialValues(restored));
       setFields(restoredFields.map((field) => ({
@@ -786,13 +780,13 @@ export function DimensionEditor({
     }
   };
 
-  const isSubmitted = review.data?.state === "APPROVED" || review.data?.state === "PUBLISHED";
+  const isSubmitted = tab.record?.submit === true || tab.record?.submit === "true";
   const currentVersion = Number(tab.record?.currentVersion || 0);
-  const canOpenPublish = Boolean(review.admin && recordId && selectedTableType !== "DIM" && isSubmitted && !dirty && !submitting && !fieldsQuery.isFetching && !fieldsQuery.isError);
-  const showNotice = dirty || Boolean(recordId && !isSubmitted && review.edit);
+  const canOpenPublish = Boolean(canWrite && recordId && selectedTableType !== "DIM" && isSubmitted && !dirty && !submitting && !fieldsQuery.isFetching && !fieldsQuery.isError);
+  const showNotice = dirty || Boolean(recordId && !isSubmitted && canWrite);
   const noticeMessage = dirty
-    ? "当前存在未保存的修改，请先保存相关内容，再提交生成版本。"
-    : "确认内容无误后再提交。成员提交后，由空间管理员审核。";
+    ? "当前修改尚未保存，请先保存再生成版本。"
+    : selectedTableType === "DIM" ? "保存的草稿可直接生成版本。" : "生成版本后即可预览 DDL 并发布到 Doris。";
 
   const propertyFields = fields.filter((field) => field.fieldType !== "PARTITION");
   const partitionFields = fields.filter((field) => field.fieldType === "PARTITION");
@@ -805,7 +799,7 @@ export function DimensionEditor({
             <Button
               size="sm"
               variant="ghost"
-              isDisabled={!review.edit || (!basicDirty && !fieldsDirty) || saving || savingFields || Boolean(recordId && fieldsDirty && (fieldsQuery.isFetching || fieldsQuery.isError))}
+              isDisabled={!canWrite || (!basicDirty && !fieldsDirty) || saving || savingFields || Boolean(recordId && fieldsDirty && (fieldsQuery.isFetching || fieldsQuery.isError))}
               isPending={saving || savingFields}
               onClick={() => void saveChanges()}
             >
@@ -814,18 +808,21 @@ export function DimensionEditor({
             <Button
               size="sm"
               variant="ghost"
-              isDisabled={!review.edit || !recordId || dirty || isSubmitted || submitting || fieldsQuery.isFetching || fieldsQuery.isError}
+              isDisabled={!canWrite || !recordId || dirty || isSubmitted || submitting || fieldsQuery.isFetching || fieldsQuery.isError}
               isPending={submitting}
               onClick={() => void submit()}
             >
-              <Upload size={13} />{review.admin ? "提交版本" : "提交审核"}
+              <Upload size={13} />生成版本
             </Button>
             <Button size="sm" variant="ghost" onClick={() => void refresh()}>
               <RefreshCw size={13} />刷新
             </Button>
             <span className="mx-1 h-4 w-px bg-[var(--yak-components-control-border)]" />
             <Button size="sm" variant="ghost" isDisabled={!canOpenPublish} onClick={() => setPublishOpen(true)}><Send size={13} />发布</Button>
-            <ReviewActions ctx={review} dirty={dirty} onChanged={() => void refresh()} />
+            <VersionCompare asset={{ projectCode, id: recordId, type: "TABLE" }} dirty={dirty || submitting} />
+            {access.isError ? (
+              <button type="button" className="text-xs text-red-600" onClick={() => void access.refetch()}>权限加载失败，点击重试</button>
+            ) : access.data && !canWrite ? <span className="text-xs">只读</span> : null}
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap text-xs text-[var(--yak-components-muted-text)]">
             <span className={isSubmitted ? "size-1.5 rounded-full bg-[var(--yak-color-success)]" : "size-1.5 rounded-full bg-[var(--yak-components-muted-text)]"} />
@@ -850,7 +847,7 @@ export function DimensionEditor({
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--yak-color-hover)] p-3.5">
-          <div ref={(node) => { if (node) node.inert = !review.edit; }} className="space-y-3.5">
+          <div ref={(node) => { if (node) node.inert = !canWrite; }} className="space-y-3.5">
             <section className="bg-white p-4">
               <FormSectionHeader title="基本信息" />
               <div className="grid grid-cols-1 gap-x-8 gap-y-3 xl:grid-cols-2">
@@ -1202,7 +1199,7 @@ export function DimensionEditor({
                   { key: "versionNumber", title: "版本", width: 56, render: (_value, version) => "V" + version.versionNumber },
                   { key: "updateTime", title: "提交时间", width: 128, render: (_value, version) => version.updateTime || "-" },
                   { key: "updateBy", title: "提交人", width: 76, render: (_value, version) => version.updateBy || "-" },
-                  { key: "actions", title: "操作", width: 64, align: "center", render: (_value, version) => <Button size="sm" variant="ghost" className="!h-6 !px-1 text-xs" isDisabled={!review.edit} onClick={() => void rollback(version)}>回滚</Button> },
+                  { key: "actions", title: "操作", width: 64, align: "center", render: (_value, version) => <Button size="sm" variant="ghost" className="!h-6 !px-1 text-xs" isDisabled={!canWrite} onClick={() => void rollback(version)}>回滚</Button> },
                 ]}
                 dataSource={versionQuery.data || []}
                 rowKey={(version) => version.key}
@@ -1218,6 +1215,7 @@ export function DimensionEditor({
           <DorisPublishHistoryPanel
             projectCode={projectCode}
             tableId={recordId}
+            canWrite={canWrite}
             onClose={() => setPublishHistoryOpen(false)}
           />
         ) : null}
@@ -1271,9 +1269,8 @@ export function DimensionEditor({
           fields={fields}
           open={publishOpen}
           onOpenChange={setPublishOpen}
-          key={review.data?.revision}
-          approvedTarget={review.data}
-          onModelUpdated={(record) => { onSaved(record); void review.refresh(); }}
+          key={currentVersion}
+          onModelUpdated={onSaved}
         />
       ) : null}
     </div>
@@ -1294,7 +1291,6 @@ type DimensionListFilters = {
   dwhId: string;
   busTypeId: string;
   domainId: string;
-  director: string;
   updateBy: string;
   tableType: string;
 };
@@ -1305,7 +1301,6 @@ const EMPTY_DIMENSION_LIST_FILTERS: DimensionListFilters = {
   dwhId: "",
   busTypeId: "",
   domainId: "",
-  director: "",
   updateBy: "",
   tableType: "",
 };
@@ -1415,19 +1410,6 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
         })),
     [domainsQuery.data],
   );
-  const directorOptions = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          (filterRecordsQuery.data || [])
-            .map((item) => String(item.director || "").trim())
-            .filter(Boolean),
-        ),
-      )
-        .sort((a, b) => a.localeCompare(b))
-        .map((value) => ({ value, label: value })),
-    [filterRecordsQuery.data],
-  );
   const updaterOptions = useMemo(
     () =>
       Array.from(
@@ -1466,7 +1448,6 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
         dwhId: appliedFilters.dwhId || undefined,
         busTypeId: appliedFilters.busTypeId || undefined,
         domainId: appliedFilters.domainId || undefined,
-        director: appliedFilters.director || undefined,
         updateBy: appliedFilters.updateBy || undefined,
         tableType: appliedFilters.tableType || undefined,
         submit:
@@ -1536,8 +1517,7 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
       title: "状态",
       width: 88,
       render: (_value, record) =>
-        record.reviewState === "PENDING" ? "待审核" : record.reviewState === "PUBLISHED" ? "已发布"
-          : record.submit === true || record.submit === "true" ? "已审核" : "草稿",
+        record.published ? "已发布" : record.submit === true || record.submit === "true" ? "已生成版本" : "草稿",
     },
     {
       key: "updateTime",
@@ -1576,7 +1556,6 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
     setAppliedFilters({
       ...filters,
       keyword: filters.keyword.trim(),
-      director: filters.director.trim(),
       updateBy: filters.updateBy.trim(),
     });
   };
@@ -1621,8 +1600,8 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
             >
               {[
                 ["ALL", "全部"],
-                ["SUBMITTED", "已审核"],
-                ["DRAFT", "未审核"],
+                ["SUBMITTED", "已生成版本"],
+                ["DRAFT", "草稿"],
               ].map(([value, label]) => (
                 <label
                   key={value}
@@ -1677,18 +1656,6 @@ export function DimensionList({ projectCode, dwType, onEdit }: DimensionListProp
               options={domainOptions}
               placeholder="全部"
               onChange={(value) => updateFilter("domainId", value)}
-            />
-          </div>
-
-          <div className={DIMENSION_LIST_FIELD_CLASS}>
-            <span className="text-right text-xs text-[var(--yak-components-muted-text)]">
-              负责人：
-            </span>
-            <ModelListFilterSelect
-              value={filters.director}
-              options={directorOptions}
-              placeholder="全部"
-              onChange={(value) => updateFilter("director", value)}
             />
           </div>
 

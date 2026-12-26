@@ -22,8 +22,7 @@ public class BusinessProcessDaoImpl extends BaseDao<BusinessProcessPO, BusinessP
             String cnName,
             String enName,
             String dataDomainId,
-            String director,
             String createBy) {
-        return mybatisMapper.paging(page, enShortName, cnName, enName, dataDomainId, director, createBy);
+        return mybatisMapper.paging(page, enShortName, cnName, enName, dataDomainId, createBy);
     }
 }

@@ -5,7 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Member writes must go through ModelReviewService within the mutation transaction. */
+/** Model and indicator mutations use the workspace write permission. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface ModelAssetWrite {

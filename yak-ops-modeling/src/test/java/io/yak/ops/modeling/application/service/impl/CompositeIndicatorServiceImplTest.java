@@ -208,7 +208,6 @@ class CompositeIndicatorServiceImplTest {
         dto.setComputeExpr("metric_a + metric_b");
         dto.setEnShortName("composite_metric");
         dto.setCnName("复合指标");
-        dto.setDirector("admin");
         dto.setDomainId("domain-id");
         dto.setBusProcessId("process-id");
         return dto;

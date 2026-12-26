@@ -58,11 +58,6 @@ public abstract class AbstractVersionedModelingAssetService<
                         .eq("version_type", versionType()));
     }
 
-    @Override
-    public V validateSubmission(String id) {
-        return toView(validatedEntity(id));
-    }
-
     private PO validatedEntity(String id) {
         PO current = requireEntity(id);
         D dto = newDto();
@@ -77,6 +72,9 @@ public abstract class AbstractVersionedModelingAssetService<
     public V submit(String id, String operator) {
         PO current = validatedEntity(id);
         BeanWrapperImpl bean = new BeanWrapperImpl(current);
+        if (Boolean.TRUE.equals(bean.getPropertyValue("submit"))) {
+            throw new IllegalArgumentException("当前内容已生成版本，请刷新");
+        }
         if (bean.isWritableProperty("submit")) {
             bean.setPropertyValue("submit", Boolean.TRUE);
         }
@@ -154,6 +152,8 @@ public abstract class AbstractVersionedModelingAssetService<
             version.setVersionData(objectMapper.writeValueAsString(entity));
             version.setProjectCode(null);
             version.initInsert();
+            version.setCreateBy(entity.getUpdateBy());
+            version.setUpdateBy(entity.getUpdateBy());
             if (modelingAssetDao.insert("version-management", version) <= 0) {
                 throw new IllegalStateException("指标版本保存失败");
             }

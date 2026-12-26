@@ -1,7 +1,7 @@
 package io.yak.ops.api.controller;
 
 import io.yak.ops.api.service.ModelAsset;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.controller.modeling.ModelAssetWrite;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
@@ -48,7 +48,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class DimensionModelingController extends BaseController {
 
     @Resource
-    private ModelReviewService reviews;
+    private ModelAssetService assets;
 
     @Resource
     private DimensionModelingService dimensionModelingService;
@@ -67,7 +67,7 @@ public class DimensionModelingController extends BaseController {
                                            @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                            @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                            @RequestBody DimensionTableDTO dto) {
-        return Result.success(reviews.create(loginUser, ModelAsset.TABLE, dto, () -> dimensionModelingService.create(dto, loginUser.getUserName()), DimensionTableVO::getId));
+        return Result.success(dimensionModelingService.create(dto, loginUser.getUserName()));
     }
 
     @Operation(description = "Update dimension table")
@@ -78,11 +78,11 @@ public class DimensionModelingController extends BaseController {
                                            @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                            @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                            @RequestBody DimensionTableDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, dto.getId(), dto,
+        return Result.success(assets.write(ModelAsset.TABLE, dto.getId(),
                 () -> dimensionModelingService.updateById(dto, loginUser.getUserName())));
     }
 
-    @Operation(description = "Submit dimension table")
+    @Operation(description = "Create dimension table version")
     @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     @PutMapping("/{id}/submit")
@@ -90,8 +90,8 @@ public class DimensionModelingController extends BaseController {
                                            @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                            @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                            @PathVariable("id") String id) {
-        return Result.success(reviews.submit(loginUser, ModelAsset.TABLE, id,
-                () -> dimensionModelingService.submit(id, loginUser.getUserName()), () -> dimensionModelingService.validateSubmission(id)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.submit(id, loginUser.getUserName())));
     }
 
     @Operation(description = "Delete dimension table")
@@ -102,7 +102,7 @@ public class DimensionModelingController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.TABLE, java.util.Collections.singletonList(id),
+        return Result.success(assets.write(ModelAsset.TABLE, id,
                 () -> dimensionModelingService.delete(id)));
     }
 
@@ -114,7 +114,7 @@ public class DimensionModelingController extends BaseController {
                                        @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                        @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                        @RequestBody List<String> ids) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.TABLE, ids,
+        return Result.success(assets.writeTables(ids,
                 () -> dimensionModelingService.deleteBatch(ids)));
     }
 
@@ -126,7 +126,7 @@ public class DimensionModelingController extends BaseController {
     @PostMapping("/page")
     public Result<PageInfo<DimensionTableVO>> page(@RequestBody DimensionTableDTO dto) {
         checkPageParams(dto.getPageNo(), dto.getPageSize());
-        return Result.success(reviews.page(ModelAsset.TABLE, dimensionModelingService.page(dto)));
+        return Result.success(PageInfo.of(dimensionModelingService.page(dto)));
     }
 
     @PostMapping("/tree")
@@ -153,8 +153,8 @@ public class DimensionModelingController extends BaseController {
                                              @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                              @PathVariable("id") String id,
                                              @RequestParam("targetVersion") Integer targetVersion) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, id, null,
-                () -> dimensionModelingService.rollbackToVersion(id, targetVersion)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.rollbackToVersion(id, targetVersion, loginUser.getUserName())));
     }
 
     @GetMapping("/options/select")
@@ -181,8 +181,8 @@ public class DimensionModelingController extends BaseController {
                                                      @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                      @PathVariable("id") String id,
                                                      @RequestBody DimensionTableFieldDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, id, null,
-                () -> dimensionModelingService.createField(id, dto)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.createField(id, dto, loginUser.getUserName())));
     }
 
     @Operation(description = "Replace dimension table fields")
@@ -194,8 +194,8 @@ public class DimensionModelingController extends BaseController {
                                                              @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                              @PathVariable("id") String id,
                                                              @RequestBody List<DimensionTableFieldDTO> fields) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, id, null,
-                () -> dimensionModelingService.replaceFields(id, fields)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.replaceFields(id, fields, loginUser.getUserName())));
     }
 
     @Operation(description = "Update dimension table field")
@@ -208,8 +208,8 @@ public class DimensionModelingController extends BaseController {
                                                      @PathVariable("id") String id,
                                                      @PathVariable("fieldId") String fieldId,
                                                      @RequestBody DimensionTableFieldDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, id, null,
-                () -> dimensionModelingService.updateField(id, fieldId, dto)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.updateField(id, fieldId, dto, loginUser.getUserName())));
     }
 
     @Operation(description = "Delete dimension table field")
@@ -221,8 +221,8 @@ public class DimensionModelingController extends BaseController {
                                       @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                       @PathVariable("id") String id,
                                       @PathVariable("fieldId") String fieldId) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.TABLE, id, null,
-                () -> dimensionModelingService.deleteField(id, fieldId)));
+        return Result.success(assets.write(ModelAsset.TABLE, id,
+                () -> dimensionModelingService.deleteField(id, fieldId, loginUser.getUserName())));
     }
     @GetMapping("/options/doris/field-types")
     public Result<List<DimensionDorisFieldTypeOptionVO>> dorisFieldTypes() {
@@ -230,6 +230,7 @@ public class DimensionModelingController extends BaseController {
     }
 
     @Operation(description = "Preview Doris create table DDL")
+    @ModelAssetWrite
     @PostMapping("/{id}/ddl/preview")
     public Result<DimensionDorisPublishVO> previewDorisDdl(
                                                            @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
@@ -246,6 +247,7 @@ public class DimensionModelingController extends BaseController {
 
     @Operation(description = "Publish dimension model to Doris")
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
+    @ModelAssetWrite
     @PostMapping("/{id}/publish")
     public Result<DimensionDorisPublishVO> publishDoris(
                                                         @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
@@ -257,11 +259,12 @@ public class DimensionModelingController extends BaseController {
         }
         DataSource datasource = dataSourceService.getDataSourceForPublish(
                 loginUser, projectCode, dto.getDatasourceId());
-        reviews.verifyPublish(loginUser, id, dto);
+        assets.requireCurrentVersion(id, dto.getVersionNumber());
         return Result.success(
                 dimensionDorisService.publish(id, dto, datasource, loginUser.getUserName()));
     }
 
+    @ModelAssetWrite
     @PostMapping("/{id}/publish-history/{publishId}/verify")
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<DimensionDorisPublishVO> reverifyDorisPublish(

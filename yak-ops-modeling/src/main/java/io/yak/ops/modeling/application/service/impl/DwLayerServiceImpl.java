@@ -253,7 +253,6 @@ public class DwLayerServiceImpl extends BaseServiceImpl implements DwLayerServic
         dto.setCnName(cnName);
         dto.setDwType(dwType);
         dto.setDwModelType(dwModelType);
-        dto.setDirector("admin");
         dto.setRemark(remark);
         return dto;
     }
@@ -270,7 +269,6 @@ public class DwLayerServiceImpl extends BaseServiceImpl implements DwLayerServic
         dto.setEnShortName(StringUtils.upperCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
-        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())) {

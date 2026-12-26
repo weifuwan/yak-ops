@@ -1,7 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
 import io.yak.ops.api.service.ModelAsset;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -38,7 +38,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class CompositeIndicatorController extends BaseController {
 
     @Resource
-    private ModelReviewService reviews;
+    private ModelAssetService assets;
 
     @Resource
     private CompositeIndicatorService compositeIndicatorService;
@@ -46,7 +46,7 @@ public class CompositeIndicatorController extends BaseController {
     @PostMapping("/page")
     public Result<PageInfo<CompositeIndicatorVO>> page(@RequestBody CompositeIndicatorDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(reviews.page(ModelAsset.COMPOSITE, compositeIndicatorService.page(query)));
+        return Result.success(PageInfo.of(compositeIndicatorService.page(query)));
     }
 
     @GetMapping("/list")
@@ -66,7 +66,7 @@ public class CompositeIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody CompositeIndicatorDTO dto) {
-        return Result.success(reviews.create(loginUser, ModelAsset.COMPOSITE, dto, () -> compositeIndicatorService.create(dto, loginUser.getUserName()), id -> id));
+        return Result.success(compositeIndicatorService.create(dto, loginUser.getUserName()));
     }
 
     @PutMapping("/{id}")
@@ -77,7 +77,7 @@ public class CompositeIndicatorController extends BaseController {
                                                @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                @PathVariable("id") String id,
                                                @RequestBody CompositeIndicatorDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.COMPOSITE, id, dto,
+        return Result.success(assets.write(ModelAsset.COMPOSITE, id,
                 () -> compositeIndicatorService.update(id, dto, loginUser.getUserName())));
     }
 
@@ -88,7 +88,7 @@ public class CompositeIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.COMPOSITE, java.util.Collections.singletonList(id),
+        return Result.success(assets.write(ModelAsset.COMPOSITE, id,
                 () -> compositeIndicatorService.delete(id)));
     }
 
@@ -99,8 +99,8 @@ public class CompositeIndicatorController extends BaseController {
                                                @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                                @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                @PathVariable("id") String id) {
-        return Result.success(reviews.submit(loginUser, ModelAsset.COMPOSITE, id,
-                () -> compositeIndicatorService.submit(id, loginUser.getUserName()), () -> compositeIndicatorService.validateSubmission(id)));
+        return Result.success(assets.write(ModelAsset.COMPOSITE, id,
+                () -> compositeIndicatorService.submit(id, loginUser.getUserName())));
     }
 
     @GetMapping("/{id}/versions")
@@ -116,7 +116,7 @@ public class CompositeIndicatorController extends BaseController {
                                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                  @PathVariable("id") String id,
                                                  @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.COMPOSITE, id, null,
+        return Result.success(assets.write(ModelAsset.COMPOSITE, id,
                 () -> compositeIndicatorService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 

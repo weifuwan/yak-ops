@@ -9,8 +9,6 @@ import io.yak.ops.dao.entity.DimensionDorisPublishPO;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.DimensionTablePO;
 import io.yak.ops.dao.entity.VersionManagementPO;
-import io.yak.ops.dao.entity.ModelReviewPO;
-import io.yak.ops.dao.repository.modeling.ModelReviewDao;
 import io.yak.ops.dao.entity.enums.DimensionTableTypeEnum;
 import io.yak.ops.dao.entity.enums.DorisDataModelEnum;
 import io.yak.ops.dao.entity.enums.DorisPublishModeEnum;
@@ -78,9 +76,6 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
     private VersionManagementDao versionManagementDao;
 
     @Resource
-    private ModelReviewDao modelReviewDao;
-
-    @Resource
     private DdlEngine ddlEngine;
 
     @Resource
@@ -103,15 +98,7 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
         validateDatasource(datasource);
 
         DimensionTablePO table = requirePhysicalTable(tableId);
-        if (dto.getReviewRevision() != null) {
-            ModelReviewPO review = modelReviewDao.queryOne(new QueryWrapper<ModelReviewPO>()
-                    .eq("asset_id", tableId).eq("asset_type", "TABLE").eq("review_state", "PENDING"));
-            if (review == null || !dto.getReviewRevision().equals(review.getRevision())) {
-                throw new IllegalArgumentException("待审版本已变化，请刷新");
-            }
-        } else {
-            requireSubmitted(table);
-        }
+        requireSubmitted(table);
         List<DimensionTableFieldPO> fields = listFields(tableId);
         try (DdlSession context = openSession(datasource)) {
             String database = context.getDatabase();
@@ -119,10 +106,8 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
             DdlPlan plan = ddlEngine.plan(context, request);
             DimensionDorisPublishVO vo = new DimensionDorisPublishVO();
             vo.setTableId(tableId);
-            if (dto.getReviewRevision() == null) {
-                VersionManagementPO current = latestVersion(tableId);
-                vo.setVersionNumber(current == null ? null : current.getVersionNumber());
-            }
+            VersionManagementPO current = latestVersion(tableId);
+            vo.setVersionNumber(current == null ? null : current.getVersionNumber());
             vo.setDatasourceId(datasource.getId());
             vo.setDatasourceName(datasource.getName());
             vo.setTargetDatabase(database);
@@ -170,9 +155,6 @@ public class DimensionDorisServiceImpl implements DimensionDorisService {
 
         try (DdlSession context = openSession(datasource)) {
             database = context.getDatabase();
-            if (dto.getApprovedDatabase() != null && !dto.getApprovedDatabase().equals(database)) {
-                throw new IllegalArgumentException("目标数据库与审核时不一致");
-            }
             if (dto.getVersionNumber() != null
                     && (version == null || !dto.getVersionNumber().equals(version.getVersionNumber()))) {
                 throw new IllegalArgumentException("版本已更新，请重新预览");

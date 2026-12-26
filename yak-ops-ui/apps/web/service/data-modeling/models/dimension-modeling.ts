@@ -49,7 +49,7 @@ export type DimensionTableRecord = ModelingRecord & {
   tableType?: string;
   storagePolicy?: string;
   lifeCycle?: number;
-  director?: string;
+  published?: boolean;
   remark?: string;
   submit?: boolean | string;
   currentVersion?: number;
@@ -96,7 +96,6 @@ export type DorisFieldTypeOption = {
 };
 export type DorisPublishRequest = {
   versionNumber?: number;
-  reviewRevision?: string;
   datasourceId: number;
   tableModel: DorisTableModel;
   replicationNum?: number | null;

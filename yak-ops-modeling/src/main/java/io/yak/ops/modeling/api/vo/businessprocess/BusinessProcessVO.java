@@ -35,7 +35,6 @@ public class BusinessProcessVO {
      */
     private String updateBy;
 
-
     /**
      * 英文缩写
      */
@@ -60,11 +59,6 @@ public class BusinessProcessVO {
      * 数据域中文名称
      */
     private String dataDomainCnName;
-
-    /**
-     * 负责人
-     */
-    private String director;
 
     /**
      * 备注

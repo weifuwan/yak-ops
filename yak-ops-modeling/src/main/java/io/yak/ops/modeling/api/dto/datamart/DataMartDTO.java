@@ -37,11 +37,6 @@ public class DataMartDTO extends PaginationBaseDTO {
     private String businessTypeId;
 
     /**
-     * 负责人
-     */
-    private String director;
-
-    /**
      * 备注
      */
     private String remark;

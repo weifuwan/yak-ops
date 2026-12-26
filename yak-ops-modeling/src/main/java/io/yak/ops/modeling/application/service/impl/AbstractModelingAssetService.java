@@ -123,6 +123,8 @@ public abstract class AbstractModelingAssetService<
         BeanUtils.copyProperties(dto, entity);
         entity.setId(id);
         entity.setProjectCode(null);
+        entity.setCreateBy(existing.getCreateBy());
+        entity.setCreateTime(existing.getCreateTime());
         entity.initUpdate();
         entity.setUpdateBy(resolveOperator(operator));
         modelingAssetDao.updateById(resourceKey(), entity);

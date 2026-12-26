@@ -21,7 +21,7 @@ public class CompositeIndicatorDTO extends ModelingQueryDTO {
     private String enShortName;
     private String enName;
     private String cnName;
-    private String director;
+
     private String remark;
     private String computeMode;
     private String computeExpr;

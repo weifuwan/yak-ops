@@ -40,7 +40,7 @@ public class DimensionTableDTO extends PaginationBaseDTO {
     private DimensionTableTypeEnum tableType;
     private DimensionStoragePolicyEnum storagePolicy;
     private Integer lifeCycle;
-    private String director;
+
     private String remark;
     private Boolean submit;
     private Date createTime;

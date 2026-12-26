@@ -252,7 +252,6 @@ class AtomIndicatorServiceImplTest {
         dto.setEnName("Active user count");
         dto.setCnName("活跃用户数");
         dto.setBusinessCaliber("符合活跃定义的用户数量");
-        dto.setDirector("owner");
         dto.setDomainId(DOMAIN_ID);
         dto.setBusProcessId(PROCESS_ID);
         return dto;

@@ -40,7 +40,7 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
     void prepareData() {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, "
-                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), director varchar(32), "
+                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), create_by varchar(100), director varchar(32), "
                 + "submit boolean, create_time timestamp, update_time timestamp)");
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_publish ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32) NOT NULL, "
@@ -218,7 +218,7 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
     private void insertTable(String id, String tableName, String cnName, String owner, boolean submit) {
         Timestamp now = new Timestamp(System.currentTimeMillis());
         jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table "
-                + "(id, project_code, table_name, cn_name, remark, director, submit, create_time, update_time) "
+                + "(id, project_code, table_name, cn_name, remark, create_by, submit, create_time, update_time) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, PROJECT_CODE, tableName, cnName, "remark", owner, submit, now, now);
     }

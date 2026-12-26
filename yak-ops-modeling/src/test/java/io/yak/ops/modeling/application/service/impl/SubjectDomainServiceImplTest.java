@@ -95,7 +95,6 @@ class SubjectDomainServiceImplTest {
         SubjectDomainDTO dto = new SubjectDomainDTO();
         dto.setEnShortName("research");
         dto.setDomainName("科研主题域");
-        dto.setDirector("owner");
         dto.setDataMartId(MART_ID);
         return dto;
     }

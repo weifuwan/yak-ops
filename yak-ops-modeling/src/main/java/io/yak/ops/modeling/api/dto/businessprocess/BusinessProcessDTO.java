@@ -44,7 +44,6 @@ public class BusinessProcessDTO extends PaginationBaseDTO {
      */
     private String updateBy;
 
-
     /**
      * 英文缩写
      */
@@ -64,11 +63,6 @@ public class BusinessProcessDTO extends PaginationBaseDTO {
      * 数据域关联ID
      */
     private String dataDomainId;
-
-    /**
-     * 负责人
-     */
-    private String director;
 
     /**
      * 备注

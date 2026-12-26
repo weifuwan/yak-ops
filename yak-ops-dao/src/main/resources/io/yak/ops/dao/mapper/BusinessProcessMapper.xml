@@ -21,9 +21,6 @@
             <if test="dataDomainId != null and dataDomainId != ''">
                 AND bp.data_domain_id = #{dataDomainId}
             </if>
-            <if test="director != null and director != ''">
-                AND bp.director = #{director}
-            </if>
             <if test="createBy != null and createBy != ''">
                 AND bp.create_by = #{createBy}
             </if>

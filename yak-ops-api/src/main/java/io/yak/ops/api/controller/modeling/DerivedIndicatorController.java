@@ -1,7 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
 import io.yak.ops.api.service.ModelAsset;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -38,7 +38,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class DerivedIndicatorController extends BaseController {
 
     @Resource
-    private ModelReviewService reviews;
+    private ModelAssetService assets;
 
     @Resource
     private DerivedIndicatorService derivedIndicatorService;
@@ -46,7 +46,7 @@ public class DerivedIndicatorController extends BaseController {
     @PostMapping("/page")
     public Result<PageInfo<DerivedIndicatorVO>> page(@RequestBody DerivedIndicatorDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(reviews.page(ModelAsset.DERIVED, derivedIndicatorService.page(query)));
+        return Result.success(PageInfo.of(derivedIndicatorService.page(query)));
     }
 
     @GetMapping("/list")
@@ -66,7 +66,7 @@ public class DerivedIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody DerivedIndicatorDTO dto) {
-        return Result.success(reviews.create(loginUser, ModelAsset.DERIVED, dto, () -> derivedIndicatorService.create(dto, loginUser.getUserName()), id -> id));
+        return Result.success(derivedIndicatorService.create(dto, loginUser.getUserName()));
     }
 
     @PutMapping("/{id}")
@@ -77,7 +77,7 @@ public class DerivedIndicatorController extends BaseController {
                                              @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                              @PathVariable("id") String id,
                                              @RequestBody DerivedIndicatorDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.DERIVED, id, dto,
+        return Result.success(assets.write(ModelAsset.DERIVED, id,
                 () -> derivedIndicatorService.update(id, dto, loginUser.getUserName())));
     }
 
@@ -88,7 +88,7 @@ public class DerivedIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.DERIVED, java.util.Collections.singletonList(id),
+        return Result.success(assets.write(ModelAsset.DERIVED, id,
                 () -> derivedIndicatorService.delete(id)));
     }
 
@@ -99,8 +99,8 @@ public class DerivedIndicatorController extends BaseController {
                                              @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                              @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                              @PathVariable("id") String id) {
-        return Result.success(reviews.submit(loginUser, ModelAsset.DERIVED, id,
-                () -> derivedIndicatorService.submit(id, loginUser.getUserName()), () -> derivedIndicatorService.validateSubmission(id)));
+        return Result.success(assets.write(ModelAsset.DERIVED, id,
+                () -> derivedIndicatorService.submit(id, loginUser.getUserName())));
     }
 
     @GetMapping("/{id}/versions")
@@ -116,7 +116,7 @@ public class DerivedIndicatorController extends BaseController {
                                                @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                                @PathVariable("id") String id,
                                                @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.DERIVED, id, null,
+        return Result.success(assets.write(ModelAsset.DERIVED, id,
                 () -> derivedIndicatorService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 

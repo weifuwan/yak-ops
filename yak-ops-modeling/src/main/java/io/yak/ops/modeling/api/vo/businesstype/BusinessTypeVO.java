@@ -25,15 +25,6 @@ public class BusinessTypeVO {
      */
     private String enShortName;
 
-    /**
-     * 模型评审人，逗号隔开的字符串
-     */
-    private String reviewer;
-
-    /**
-     * 负责人
-     */
-    private String director;
 
     /**
      * 父ID

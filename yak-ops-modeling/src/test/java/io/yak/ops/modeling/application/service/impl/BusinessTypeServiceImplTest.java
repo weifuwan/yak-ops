@@ -48,9 +48,8 @@ class BusinessTypeServiceImplTest {
         BusinessTypeDTO dto = new BusinessTypeDTO();
         dto.setBusinessName("零售业务");
         dto.setEnShortName("Retail_Sales");
-        dto.setDirector("owner");
 
-        service.create(dto);
+        service.create(dto, "alice");
 
         ArgumentCaptor<BusinessTypePO> captor = ArgumentCaptor.forClass(BusinessTypePO.class);
         verify(businessTypeDao).insert(captor.capture());
@@ -64,11 +63,10 @@ class BusinessTypeServiceImplTest {
         BusinessTypeDTO dto = new BusinessTypeDTO();
         dto.setBusinessName("零售业务");
         dto.setEnShortName("retail_sales");
-        dto.setDirector("owner");
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> service.create(dto));
+                () -> service.create(dto, "alice"));
 
         assertEquals("业务分类英文缩写已存在：retail_sales", exception.getMessage());
         verify(businessTypeDao, never()).insert(any());

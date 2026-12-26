@@ -1,7 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
 import io.yak.ops.api.service.ModelAsset;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -38,7 +38,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class AtomIndicatorController extends BaseController {
 
     @Resource
-    private ModelReviewService reviews;
+    private ModelAssetService assets;
 
     @Resource
     private AtomIndicatorService atomIndicatorService;
@@ -46,7 +46,7 @@ public class AtomIndicatorController extends BaseController {
     @PostMapping("/page")
     public Result<PageInfo<AtomIndicatorVO>> page(@RequestBody AtomIndicatorDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(reviews.page(ModelAsset.ATOM, atomIndicatorService.page(query)));
+        return Result.success(PageInfo.of(atomIndicatorService.page(query)));
     }
 
     @GetMapping("/list")
@@ -66,7 +66,7 @@ public class AtomIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody AtomIndicatorDTO dto) {
-        return Result.success(reviews.create(loginUser, ModelAsset.ATOM, dto, () -> atomIndicatorService.create(dto, loginUser.getUserName()), id -> id));
+        return Result.success(atomIndicatorService.create(dto, loginUser.getUserName()));
     }
 
     @PutMapping("/{id}")
@@ -77,7 +77,7 @@ public class AtomIndicatorController extends BaseController {
                                           @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                           @PathVariable("id") String id,
                                           @RequestBody AtomIndicatorDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.ATOM, id, dto,
+        return Result.success(assets.write(ModelAsset.ATOM, id,
                 () -> atomIndicatorService.update(id, dto, loginUser.getUserName())));
     }
 
@@ -88,7 +88,7 @@ public class AtomIndicatorController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.ATOM, java.util.Collections.singletonList(id),
+        return Result.success(assets.write(ModelAsset.ATOM, id,
                 () -> atomIndicatorService.delete(id)));
     }
 
@@ -99,8 +99,8 @@ public class AtomIndicatorController extends BaseController {
                                           @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                           @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                           @PathVariable("id") String id) {
-        return Result.success(reviews.submit(loginUser, ModelAsset.ATOM, id,
-                () -> atomIndicatorService.submit(id, loginUser.getUserName()), () -> atomIndicatorService.validateSubmission(id)));
+        return Result.success(assets.write(ModelAsset.ATOM, id,
+                () -> atomIndicatorService.submit(id, loginUser.getUserName())));
     }
 
     @GetMapping("/{id}/versions")
@@ -116,7 +116,7 @@ public class AtomIndicatorController extends BaseController {
                                             @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                             @PathVariable("id") String id,
                                             @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.ATOM, id, null,
+        return Result.success(assets.write(ModelAsset.ATOM, id,
                 () -> atomIndicatorService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 

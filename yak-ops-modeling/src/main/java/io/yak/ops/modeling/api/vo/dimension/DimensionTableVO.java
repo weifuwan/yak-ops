@@ -2,7 +2,6 @@ package io.yak.ops.modeling.api.vo.dimension;
 
 import io.yak.ops.dao.entity.enums.DimensionStoragePolicyEnum;
 import io.yak.ops.dao.entity.enums.DimensionTableTypeEnum;
-import io.yak.ops.modeling.api.vo.ReviewableAsset;
 import lombok.Data;
 
 import java.util.Date;
@@ -10,8 +9,8 @@ import java.util.List;
 
 /** Response model for dimension table modeling. */
 @Data
-public class DimensionTableVO implements ReviewableAsset {
-    private String reviewState;
+public class DimensionTableVO {
+    private boolean published;
     private Integer currentVersion;
     private List<String> busProcessIds;
     private String id;
@@ -32,7 +31,7 @@ public class DimensionTableVO implements ReviewableAsset {
     private DimensionTableTypeEnum tableType;
     private DimensionStoragePolicyEnum storagePolicy;
     private Integer lifeCycle;
-    private String director;
+
     private String remark;
     private Boolean submit;
     private String timePeriodId;

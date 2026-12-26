@@ -43,7 +43,7 @@ export const ATOM_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "cnName", title: "指标名称", width: 220 },
     { key: "dwType", title: "数仓分层", width: 110 },
     { key: "calculateFunction", title: "计算函数", width: 130 },
-    { key: "director", title: "负责人", width: 120 },
+    { key: "createBy", title: "创建人", width: 120 },
     { key: "submit", title: "状态", width: 90 },
   ],
 };

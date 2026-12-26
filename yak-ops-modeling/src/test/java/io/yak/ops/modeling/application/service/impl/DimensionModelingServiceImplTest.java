@@ -130,7 +130,7 @@ class DimensionModelingServiceImplTest {
         when(versionManagementDao.queryOne(any())).thenReturn(version);
         DimensionTableFieldDTO field = indicatorField();
         field.setOrdinal(0);
-        DimensionTableFieldVO result = service.createField("table-id", field);
+        DimensionTableFieldVO result = service.createField("table-id", field, "alice");
         assertEquals("indicator-id", result.getIndicatorId());
         assertEquals("DERIVATIVE", result.getIndicatorType());
         assertEquals(2, result.getIndicatorVersion());
@@ -145,7 +145,7 @@ class DimensionModelingServiceImplTest {
         io.yak.ops.dao.entity.DerivativeIndicatorPO indicator = new io.yak.ops.dao.entity.DerivativeIndicatorPO();
         indicator.setSubmit(false);
         when(derivativeIndicatorDao.queryById("indicator-id")).thenReturn(indicator);
-        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField()));
+        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField(), "alice"));
         verify(dimensionTableFieldDao, never()).insert(any());
     }
 
@@ -154,7 +154,7 @@ class DimensionModelingServiceImplTest {
         DimensionTablePO table = new DimensionTablePO();
         table.setTableType(DimensionTableTypeEnum.DETAIL);
         when(dimensionTableDao.queryById("table-id")).thenReturn(table);
-        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField()));
+        assertThrows(IllegalArgumentException.class, () -> service.createField("table-id", indicatorField(), "alice"));
         verify(dimensionTableFieldDao, never()).insert(any());
     }
 
@@ -311,7 +311,7 @@ class DimensionModelingServiceImplTest {
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
-                () -> service.createField("table-id", field));
+                () -> service.createField("table-id", field, "alice"));
 
         assertEquals("关联字段标准不存在或不属于当前项目", exception.getMessage());
         verify(dimensionTableFieldDao, never()).insert(any());
@@ -480,7 +480,7 @@ class DimensionModelingServiceImplTest {
         setSnapshotValue(snapshotType, snapshot, "fields", Collections.emptyList());
         doReturn(snapshot).when(objectMapper).treeToValue(any(JsonNode.class), any(Class.class));
 
-        service.rollbackToVersion("table-id", 2);
+        service.rollbackToVersion("table-id", 2, "alice");
 
         verify(dimensionTableDao).update(any(), any());
         verify(dimensionDorisPublishDao, never()).deleteByWrapper(any());
@@ -500,7 +500,7 @@ class DimensionModelingServiceImplTest {
         dto.setPrimaryFlag(Boolean.TRUE);
         dto.setNotNull(Boolean.FALSE);
 
-        service.createField("table-id", dto);
+        service.createField("table-id", dto, "alice");
 
         ArgumentCaptor<DimensionTableFieldPO> fieldCaptor =
                 ArgumentCaptor.forClass(DimensionTableFieldPO.class);
@@ -560,7 +560,7 @@ class DimensionModelingServiceImplTest {
         setSnapshotValue(snapshotType, snapshot, "fields", Collections.singletonList(snapshotField));
         doReturn(snapshot).when(objectMapper).treeToValue(any(JsonNode.class), any(Class.class));
 
-        service.rollbackToVersion("table-id", 2);
+        service.rollbackToVersion("table-id", 2, "alice");
 
         ArgumentCaptor<DimensionTableFieldPO> fieldCaptor =
                 ArgumentCaptor.forClass(DimensionTableFieldPO.class);
@@ -591,7 +591,6 @@ class DimensionModelingServiceImplTest {
         dto.setTableName(tableType == DimensionTableTypeEnum.DIM ? null : "sample_" + tableType.name().toLowerCase());
         dto.setEnShortName(tableType == DimensionTableTypeEnum.DIM ? "sample_dimension" : null);
         dto.setCnName("示例" + tableType.getName());
-        dto.setDirector("owner");
         return dto;
     }
 }

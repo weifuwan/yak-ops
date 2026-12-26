@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import io.yak.ops.api.exceptions.ServiceException;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.context.ProjectCodeContext;
@@ -26,7 +26,7 @@ import org.springframework.web.servlet.HandlerMapping;
 class ModelingProjectAccessInterceptorTest {
 
     @Mock private ProjectService projects;
-    @Mock private ModelReviewService reviews;
+    @Mock private ModelAssetService assets;
     @Mock private HttpServletRequest request;
     @InjectMocks private ModelingProjectAccessInterceptor interceptor;
     private final User user = new User();
@@ -46,10 +46,9 @@ class ModelingProjectAccessInterceptorTest {
     }
 
     @Test
-    void writableMemberCannotPublishOrChangeSharedAssets() {
-        when(reviews.access(user, 42L)).thenReturn(Collections.singletonMap("admin", false));
-        for (String path : new String[]{"dimensions/{id}/publish", "business-type", "field-standards",
-                "reviews/{type}/{id}/decide"}) {
+    void writableMemberCannotChangeSharedPlanningAssets() {
+        when(assets.access(user, 42L)).thenReturn(Collections.singletonMap("admin", false));
+        for (String path : new String[]{"business-type", "field-standards"}) {
             post("modeling/" + path);
             assertThrows(ServiceException.class, () -> interceptor.preHandle(request, null, new Object()));
             assertFalse(ProjectCodeContext.isActive());
@@ -61,7 +60,7 @@ class ModelingProjectAccessInterceptorTest {
         post("data-quality/monitors");
         assertTrue(interceptor.preHandle(request, null, new Object()));
         verify(projects).checkHasProjectWritePermissionThrowException(user, 42L);
-        verifyNoInteractions(reviews);
+        verifyNoInteractions(assets);
         interceptor.afterCompletion(request, null, null, null);
         assertFalse(ProjectCodeContext.isActive());
     }
@@ -76,6 +75,6 @@ class ModelingProjectAccessInterceptorTest {
         HandlerMethod handler = new HandlerMethod(this, getClass().getMethod("saveDraft"));
         assertTrue(interceptor.preHandle(request, null, handler));
         verify(projects).checkHasProjectWritePermissionThrowException(user, 42L);
-        verifyNoInteractions(reviews);
+        verifyNoInteractions(assets);
     }
 }

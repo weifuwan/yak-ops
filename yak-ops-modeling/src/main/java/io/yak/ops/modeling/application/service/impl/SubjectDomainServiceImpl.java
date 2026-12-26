@@ -209,7 +209,6 @@ public class SubjectDomainServiceImpl extends BaseServiceImpl implements Subject
         }
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setDomainName(StringUtils.trim(dto.getDomainName()));
-        dto.setDirector(null);
         dto.setDataMartId(StringUtils.trim(dto.getDataMartId()));
         dto.setParentId(StringUtils.trim(dto.getParentId()));
         dto.setRemark(StringUtils.trim(dto.getRemark()));

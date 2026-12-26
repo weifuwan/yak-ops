@@ -37,9 +37,6 @@ import { SqlCodeEditor } from "@/app/components/sql-code-editor";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 type Props = {
-  reviewRevision?: string;
-  onApprove?: (request: DorisPublishRequest) => Promise<void>;
-  approvedTarget?: { targetSource?: number; targetModel?: DorisTableModel; targetReplicas?: number };
   projectCode: string;
   tableId: string;
   tableType: string;
@@ -107,9 +104,6 @@ function planLabel(preview?: DorisPublishRecord) {
 }
 
 export function DorisPublishModal({
-  reviewRevision,
-  onApprove,
-  approvedTarget,
   projectCode,
   tableId,
   tableType,
@@ -128,11 +122,10 @@ export function DorisPublishModal({
     enabled,
   });
 
-  const bound = Boolean(approvedTarget?.targetSource);
-  const [datasourceId, setDatasourceId] = useState(String(approvedTarget?.targetSource || ""));
-  const [tableModel, setTableModel] = useState<DorisTableModel>(approvedTarget?.targetModel || "UNIQUE");
-  const [replicationMode, setReplicationMode] = useState<"AUTO" | "MANUAL">(approvedTarget?.targetReplicas ? "MANUAL" : "AUTO");
-  const [replicationNum, setReplicationNum] = useState(String(approvedTarget?.targetReplicas || 1));
+  const [datasourceId, setDatasourceId] = useState("");
+  const [tableModel, setTableModel] = useState<DorisTableModel>("UNIQUE");
+  const [replicationMode, setReplicationMode] = useState<"AUTO" | "MANUAL">("AUTO");
+  const [replicationNum, setReplicationNum] = useState("1");
   const [busy, setBusy] = useState(false);
   const [confirmDestructiveOpen, setConfirmDestructiveOpen] = useState(false);
   const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
@@ -177,13 +170,13 @@ export function DorisPublishModal({
   );
 
   useEffect(() => {
-    if (bound || !open || !datasourceOptions.length) return;
+    if (!open || !datasourceOptions.length) return;
     setDatasourceId((current) =>
       datasourceOptions.some((option) => option.value === current)
         ? current
         : datasourceOptions[0].value,
     );
-  }, [bound, open, datasourceOptions]);
+  }, [open, datasourceOptions]);
 
   const previewQuery = useQuery({
     queryKey: [
@@ -196,10 +189,8 @@ export function DorisPublishModal({
       replicationMode,
       replicationNum,
       fieldSignature,
-      reviewRevision,
     ],
     queryFn: () => dimensionModelingApi.previewDorisDdl(projectCode, tableId, {
-      reviewRevision,
       datasourceId: Number(datasourceId),
       tableModel,
       replicationNum: replicationMode === "MANUAL" ? Number(replicationNum) : null,
@@ -228,7 +219,7 @@ export function DorisPublishModal({
       toast.warning(previewError || "DDL 预览尚未完成");
       return;
     }
-    if (!onApprove && preview.requiresConfirmation && !confirmedDestructive) {
+    if (preview.requiresConfirmation && !confirmedDestructive) {
       setConfirmDestructiveOpen(true);
       return;
     }
@@ -245,10 +236,6 @@ export function DorisPublishModal({
     setBusy(true);
     setPublishSuccess(null);
     try {
-      if (onApprove) {
-        await onApprove(payload);
-        return;
-      }
       const result = await dimensionModelingApi.publishDoris(projectCode, tableId, payload);
       setConfirmDestructiveOpen(false);
       await client.invalidateQueries({
@@ -311,7 +298,7 @@ export function DorisPublishModal({
         maskClosable={false}
         title={
           <div className="flex min-w-0 items-center gap-2">
-            <span>{onApprove ? "审核发布目标 · 通过后仍需手动发布" : "发布到 Doris"}</span>
+            <span>发布到 Doris</span>
             <span className="truncate text-xs font-normal text-[var(--yak-components-muted-text)]">
               {modelName || tableId}
             </span>
@@ -334,7 +321,7 @@ export function DorisPublishModal({
               onClick={() => void publish()}
             >
               <Send size={14} />
-              {onApprove ? "确认审核通过" : "发布"}
+              发布
             </Button>
           </>
         }
@@ -358,7 +345,7 @@ export function DorisPublishModal({
               <RadioGroup
                 aria-label="Doris 表类型"
                 value={tableModel}
-                disabled={bound}
+                disabled={busy}
                 onValueChange={(value) => setTableModel(String(value) as DorisTableModel)}
                 className="flex flex-wrap items-center gap-5 pt-1"
               >
@@ -380,7 +367,7 @@ export function DorisPublishModal({
                   value={datasourceId}
                   options={datasourceOptions}
                   placeholder={datasourceQuery.isPending ? "正在加载..." : "请选择数据源"}
-                  disabled={bound || busy || datasourceQuery.isPending || datasourceQuery.isError}
+                  disabled={busy || datasourceQuery.isPending || datasourceQuery.isError}
                   onChange={setDatasourceId}
                 />
                 {datasourceQuery.isError ? (
@@ -414,7 +401,7 @@ export function DorisPublishModal({
                 <RadioGroup
                   aria-label="Doris 副本策略"
                   value={replicationMode}
-                  disabled={bound}
+                  disabled={busy}
                   onValueChange={(value) => setReplicationMode(String(value) as "AUTO" | "MANUAL")}
                   className="flex flex-wrap items-center gap-5 pt-1"
                 >
@@ -439,7 +426,7 @@ export function DorisPublishModal({
                       { value: "3", label: "3 个副本" },
                     ]}
                     placeholder="请选择副本数"
-                    disabled={bound || busy}
+                    disabled={busy}
                     onChange={setReplicationNum}
                   />
                 </Field>
@@ -471,7 +458,7 @@ export function DorisPublishModal({
             {tableType === "DIM" ? (
               <p className="mb-0 text-xs text-[var(--yak-components-danger-text)]">逻辑维度不支持发布为物理表。</p>
             ) : !physicalFields.length ? (
-              <p className="mb-0 text-xs text-[var(--yak-components-danger-text)]">请先完成字段管理并提交模型。</p>
+              <p className="mb-0 text-xs text-[var(--yak-components-danger-text)]">请先配置字段并生成版本。</p>
             ) : null}
           </section>
         </div>

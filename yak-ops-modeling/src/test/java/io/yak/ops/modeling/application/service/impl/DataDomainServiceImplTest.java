@@ -68,7 +68,6 @@ class DataDomainServiceImplTest {
         dto.setEnShortName("patient");
         dto.setEnName("Patient");
         dto.setCnName("患者");
-        dto.setDirector("owner");
 
         String id = service.create(dto, "alice");
 
@@ -77,7 +76,6 @@ class DataDomainServiceImplTest {
         verify(businessProcessService).create(captor.capture(), eq("alice"));
         assertEquals(id, captor.getValue().getDataDomainId());
         assertEquals(1, captor.getValue().getFlag());
-        org.junit.jupiter.api.Assertions.assertNull(captor.getValue().getDirector());
     }
 
     @Test

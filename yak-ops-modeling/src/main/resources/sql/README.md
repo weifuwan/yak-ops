@@ -71,7 +71,6 @@ WHERE table_schema = DATABASE()
     't_yak_ops_dw_layer', 't_yak_ops_data_domain', 't_yak_ops_business_process',
     't_yak_ops_data_mart', 't_yak_ops_subject_domain', 't_yak_ops_dimension_table',
     't_yak_ops_dimension_table_fields', 't_yak_ops_dimension_table_publish', 't_yak_ops_standard_directory',
-    't_yak_ops_model_review', 't_yak_ops_model_editor',
     't_yak_ops_field_standard', 't_yak_ops_code_standard', 't_yak_ops_code_detail',
     't_yak_ops_unit_standard', 't_yak_ops_dictionary_standard', 't_yak_ops_indicator_atom',
     't_yak_ops_indicator_derivative', 't_yak_ops_indicator_compose',
@@ -110,17 +109,12 @@ Every modeling table must contain a non-null `project_code`; the read-only schem
 
 For existing 2.0.0 databases, back up and apply the matching `upgrade_indicator_field_<dialect>.sql` once before deploying this build. These scripts add nullable reference columns and an index without deleting existing data. For new installations use only the complete baseline script. The startup schema validator remains read-only. Do not run reset scripts to upgrade.
 
-## Model collaboration and approvals
+## Model versions and workspace access
 
-Before upgrading an existing installation, back up the metadata database and run exactly one
-of `upgrade_model_review_mysql.sql`, `upgrade_model_review_postgresql.sql` or
-`upgrade_model_review_h2.sql` according to the metadata database engine. These additive scripts
-create two empty tables. They preserve existing directors, reviewers, versions and physical tables.
-Run the script before replacing the API and UI together. The startup preflight requires both tables.
-For a new installation use the complete baseline only. Never use a reset script for an upgrade.
+Workspace members with write access can save drafts, create versions and roll back tables
+and indicators. Publishing a physical model also requires write access to the Doris data source.
+The API records the signed-in user on creation and on subsequent changes.
 
-A legacy asset starts under the workspace owner. Free-text names do not grant access.
-The owner or a system administrator can transfer it to a writable member. The first mutation
-persists that ownership. Rolling back a version restores a draft and keeps the current access list.
-If the application release is rolled back, leave the new tables intact and suspend writes from
-old clients until review state and versions can be reconciled. Older releases lack these checks.
+Existing installations need no database migration for this change. The API ignores legacy
+review and collaborator rows. Unsubmitted content remains a draft, including previously
+pending changes. Existing versions and publish history are preserved.

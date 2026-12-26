@@ -74,7 +74,6 @@ public class DataDomainServiceImpl extends BaseServiceImpl implements DataDomain
                 .cnName(appendSuffix(dto.getCnName(), "_默认", 64))
                 .enName(appendSuffix(dto.getEnName(), "_default", 64))
                 .enShortName(appendSuffix(dto.getEnShortName(), "_default", 64))
-                .director(dto.getDirector())
                 .remark(String.format("%s下的默认业务过程", dto.getCnName()))
                 .flag(1)
                 .dataDomainId(po.getId())
@@ -208,8 +207,6 @@ public class DataDomainServiceImpl extends BaseServiceImpl implements DataDomain
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
-        dto.setReviewer(null);
-        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())

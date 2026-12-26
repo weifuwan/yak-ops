@@ -171,7 +171,6 @@ class ModifierServiceImplTest {
         dto.setEnShortName("active_user");
         dto.setCnName("活跃用户");
         dto.setBusinessCaliber("符合活跃定义的用户");
-        dto.setDirector("owner");
         return dto;
     }
 }

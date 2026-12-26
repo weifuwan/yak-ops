@@ -105,7 +105,7 @@ public class CompositeIndicatorServiceImpl
     @Override
     protected void validate(CompositeIndicatorDTO dto) {
         normalize(dto);
-        requireFields(dto, "cnName", "enShortName", "director", "dwType");
+        requireFields(dto, "cnName", "enShortName", "dwType");
         validateUniqueFields(resourceKey(), dto, dto.getId());
         validateComputeMode(dto);
         validateWarehouseOwnership(dto);
@@ -136,7 +136,6 @@ public class CompositeIndicatorServiceImpl
         dto.setEnShortName(text(dto.getEnShortName()));
         dto.setEnName(optionalText(dto.getEnName()));
         dto.setCnName(text(dto.getCnName()));
-        dto.setDirector(optionalText(dto.getDirector()));
         dto.setRemark(optionalText(dto.getRemark()));
         dto.setComputeMode(text(dto.getComputeMode()));
         dto.setComputeExpr(optionalText(dto.getComputeExpr()));

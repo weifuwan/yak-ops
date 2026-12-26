@@ -1,4 +1,4 @@
-import type { Comparison } from "@/service/data-modeling/review";
+import type { Comparison } from "@/service/data-modeling/assets";
 
 type Values = Record<string, unknown>;
 type Change = { key: string; before: string; after: string; action: string };

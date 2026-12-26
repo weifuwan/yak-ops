@@ -8,7 +8,7 @@
         t.table_name AS dimension_table_name,
         t.cn_name AS table_cn_name,
         t.remark AS table_remark,
-        t.director AS table_owner,
+        COALESCE(NULLIF(t.create_by, ''), t.director) AS table_owner,
         t.create_time AS table_create_time,
         p.id AS publish_id,
         p.version_number AS publish_version_number,
@@ -67,7 +67,7 @@
             AND p.datasource_id = #{datasourceId}
         </if>
         <if test="owner != null and owner != ''">
-            AND t.director = #{owner}
+            AND COALESCE(NULLIF(t.create_by, ''), t.director) = #{owner}
         </if>
         <if test="unconfiguredOnly != null and unconfiguredOnly">
             AND NOT EXISTS (

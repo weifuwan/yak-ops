@@ -41,10 +41,7 @@ public class DwLayerDTO extends PaginationBaseDTO {
      * 模型类型
      */
     private DwModelEnum dwModelType;
-    /**
-     * 负责人
-     */
-    private String director;
+
     /**
      * 备注
      */
@@ -70,6 +67,5 @@ public class DwLayerDTO extends PaginationBaseDTO {
      */
     private String updateBy;
 }
-
 
 

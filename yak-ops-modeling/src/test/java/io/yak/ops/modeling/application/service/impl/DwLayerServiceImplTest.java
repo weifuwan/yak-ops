@@ -196,7 +196,6 @@ class DwLayerServiceImplTest {
         dto.setEnShortName("dwd_order");
         dto.setEnName("Dwd Order");
         dto.setCnName("订单明细层");
-        dto.setDirector("owner");
         dto.setDwType(layerType);
         dto.setDwModelType(modelType);
         return dto;

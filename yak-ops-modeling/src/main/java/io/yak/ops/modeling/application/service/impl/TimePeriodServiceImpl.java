@@ -78,7 +78,7 @@ public class TimePeriodServiceImpl
 
     @Override
     protected void validate(TimePeriodDTO dto) {
-        requireFields(dto, "cnName", "categoryId", "enShortName", "director");
+        requireFields(dto, "cnName", "categoryId", "enShortName");
         validateUniqueFields(resourceKey(), dto, dto.getId());
         requireExists("time-period-category", dto.getCategoryId(), "时间周期目录不存在");
     }

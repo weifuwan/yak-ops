@@ -84,7 +84,7 @@ public class AtomIndicatorServiceImpl
     @Override
     protected void validate(AtomIndicatorDTO dto) {
         normalize(dto);
-        requireFields(dto, "cnName", "enShortName", "businessCaliber", "director", "domainId", "busProcessId");
+        requireFields(dto, "cnName", "enShortName", "businessCaliber", "domainId", "busProcessId");
         validateLengths(dto);
 
         if (dto.getCalculateFunction() != null && !CALCULATE_FUNCTIONS.contains(dto.getCalculateFunction())) {
@@ -140,7 +140,6 @@ public class AtomIndicatorServiceImpl
         dto.setEnShortName(text(dto.getEnShortName()));
         dto.setEnName(optionalText(dto.getEnName()));
         dto.setCnName(text(dto.getCnName()));
-        dto.setDirector(text(dto.getDirector()));
         dto.setRemark(optionalText(dto.getRemark()));
         dto.setBusinessCaliber(text(dto.getBusinessCaliber()));
         dto.setBusTypeId(optionalText(dto.getBusTypeId()));
@@ -155,7 +154,6 @@ public class AtomIndicatorServiceImpl
         validateLength(dto.getEnShortName(), 500, "英文缩写");
         validateLength(dto.getEnName(), 128, "英文名称");
         validateLength(dto.getCnName(), 2048, "中文名称");
-        validateLength(dto.getDirector(), 32, "负责人");
         validateLength(dto.getBusinessCaliber(), 500, "业务口径");
         validateLength(dto.getRemark(), 2048, "描述");
     }

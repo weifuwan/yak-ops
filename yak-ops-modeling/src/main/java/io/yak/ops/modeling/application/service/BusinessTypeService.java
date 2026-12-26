@@ -19,9 +19,9 @@ import java.util.Map;
  */
 public interface BusinessTypeService {
 
-    String create(BusinessTypeDTO businessType);
+    String create(BusinessTypeDTO businessType, String operator);
 
-    BusinessTypeVO updateById(BusinessTypeDTO businessType);
+    BusinessTypeVO updateById(BusinessTypeDTO businessType, String operator);
 
     String delete(String id);
 

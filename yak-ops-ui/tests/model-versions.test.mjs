@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changes } from "../apps/web/app/data-modeling/components/review/changes.ts";
+import { changes } from "../apps/web/app/data-modeling/components/versions/changes.ts";
 
 test("compares physical columns by stable identity across rename, removal and addition", () => {
   const snapshot = JSON.stringify({
@@ -22,7 +22,7 @@ test("reports indicator formula changes without audit metadata", () => {
     [{key:"计算表达式", before:"a+b", after:"a-b", action:"修改"}]);
 });
 
-test("first submission can be reviewed without previous snapshots", () => {
+test("first version can be compared without previous snapshots", () => {
   const diff = changes({current:{cnName:"新表"},fields:[{fieldName:"id",dataType:"INT"}]});
   assert.deepEqual(diff.map(item=>item.action),["新增","新增"]);
 });

@@ -139,7 +139,6 @@ public class DerivedIndicatorServiceImpl
         dto.setEnShortName(text(dto.getEnShortName()));
         dto.setEnName(optionalText(dto.getEnName()));
         dto.setCnName(text(dto.getCnName()));
-        dto.setDirector(optionalText(dto.getDirector()));
         dto.setRemark(optionalText(dto.getRemark()));
         dto.setModifierId(optionalText(dto.getModifierId()));
         dto.setMartId(optionalText(dto.getMartId()));

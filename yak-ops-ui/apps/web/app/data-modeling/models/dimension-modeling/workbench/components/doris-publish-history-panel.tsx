@@ -1,4 +1,3 @@
-import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, toast } from "@yak-ops/yak-ui";
@@ -9,6 +8,7 @@ import { dimensionModelingApi, type DorisPublishRecord } from "@/service/data-mo
 type Props = {
   projectCode: string;
   tableId: string;
+  canWrite: boolean;
   onClose: () => void;
 };
 
@@ -30,7 +30,7 @@ function statusClassName(status?: string) {
   return "text-[var(--yak-components-muted-text)]";
 }
 
-export function DorisPublishHistoryPanel({ projectCode, tableId, onClose }: Props) {
+export function DorisPublishHistoryPanel({ projectCode, tableId, canWrite, onClose }: Props) {
   const [reverifyingId, setReverifyingId] = useState<string | null>(null);
   const historyQuery = useQuery({
     queryKey: ["modeling", "doris-publish-history", projectCode, tableId],
@@ -111,8 +111,8 @@ export function DorisPublishHistoryPanel({ projectCode, tableId, onClose }: Prop
               {item.status === "VERIFY_FAILED" ? (
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="text-xs text-amber-700">DDL 已执行，校验未通过</span>
-                  {item.id && item.datasourceId != null ? (
-                    <SpaceAdmin><Button
+                  {canWrite && item.id && item.datasourceId != null ? (
+                    <Button
                       size="sm"
                       variant="secondary"
                       isDisabled={Boolean(reverifyingId)}
@@ -120,7 +120,7 @@ export function DorisPublishHistoryPanel({ projectCode, tableId, onClose }: Prop
                       onClick={() => void reverify(item)}
                     >
                       重新校验
-                    </Button></SpaceAdmin>
+                    </Button>
                   ) : null}
                 </div>
               ) : null}

@@ -94,7 +94,7 @@ function OptionSelect({
           <SelectSearch
             size="small"
             value={keyword}
-            placeholder="搜索负责人"
+            placeholder="搜索选项"
             onChange={(event) => setKeyword(event.target.value)}
           />
         ) : undefined}

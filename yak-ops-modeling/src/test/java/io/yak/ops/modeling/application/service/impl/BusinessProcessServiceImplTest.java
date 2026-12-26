@@ -138,7 +138,6 @@ class BusinessProcessServiceImplTest {
         dto.setEnName("Admission");
         dto.setCnName("入院");
         dto.setDataDomainId(DOMAIN_ID);
-        dto.setDirector("owner");
         return dto;
     }
 }

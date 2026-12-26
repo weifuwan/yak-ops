@@ -115,7 +115,6 @@ public class DimensionTreeBuilder {
         if (notBlank(dto.getDimId())) wrapper.eq("dim_id", dto.getDimId());
         if (notBlank(dto.getBusProcessId())) wrapper.eq("bus_process_id", dto.getBusProcessId());
         if (notBlank(dto.getUpdateBy())) wrapper.eq("update_by", dto.getUpdateBy());
-        if (notBlank(dto.getDirector())) wrapper.eq("director", dto.getDirector());
         if (dto.getSubmit() != null) wrapper.eq("submit", dto.getSubmit());
         if (notBlank(dto.getKeyword())) {
             wrapper.and(q -> q.like("cn_name", dto.getKeyword())

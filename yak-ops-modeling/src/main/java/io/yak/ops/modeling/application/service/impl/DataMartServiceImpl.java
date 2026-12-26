@@ -225,7 +225,6 @@ public class DataMartServiceImpl extends BaseServiceImpl implements DataMartServ
         }
         dto.setEnShortName(StringUtils.trim(dto.getEnShortName()));
         dto.setMartName(StringUtils.trim(dto.getMartName()));
-        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
         if (StringUtils.isBlank(dto.getEnShortName()) || dto.getEnShortName().length() > 64) {
             throw new IllegalArgumentException("数据集市英文缩写不能为空且不能超过64个字符");

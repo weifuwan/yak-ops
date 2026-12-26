@@ -1,7 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
 import io.yak.ops.api.service.ModelAsset;
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -38,7 +38,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class ModifierController extends BaseController {
 
     @Resource
-    private ModelReviewService reviews;
+    private ModelAssetService assets;
 
     @Resource
     private ModifierService modifierService;
@@ -46,7 +46,7 @@ public class ModifierController extends BaseController {
     @PostMapping("/page")
     public Result<PageInfo<ModifierVO>> page(@RequestBody ModifierDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(reviews.page(ModelAsset.MODIFIER, modifierService.page(query)));
+        return Result.success(PageInfo.of(modifierService.page(query)));
     }
 
     @GetMapping("/list")
@@ -66,7 +66,7 @@ public class ModifierController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody ModifierDTO dto) {
-        return Result.success(reviews.create(loginUser, ModelAsset.MODIFIER, dto, () -> modifierService.create(dto, loginUser.getUserName()), id -> id));
+        return Result.success(modifierService.create(dto, loginUser.getUserName()));
     }
 
     @PutMapping("/{id}")
@@ -77,7 +77,7 @@ public class ModifierController extends BaseController {
                                      @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                      @PathVariable("id") String id,
                                      @RequestBody ModifierDTO dto) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.MODIFIER, id, dto,
+        return Result.success(assets.write(ModelAsset.MODIFIER, id,
                 () -> modifierService.update(id, dto, loginUser.getUserName())));
     }
 
@@ -88,7 +88,7 @@ public class ModifierController extends BaseController {
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(reviews.delete(loginUser, ModelAsset.MODIFIER, java.util.Collections.singletonList(id),
+        return Result.success(assets.write(ModelAsset.MODIFIER, id,
                 () -> modifierService.delete(id)));
     }
 
@@ -99,8 +99,8 @@ public class ModifierController extends BaseController {
                                      @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                      @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                      @PathVariable("id") String id) {
-        return Result.success(reviews.submit(loginUser, ModelAsset.MODIFIER, id,
-                () -> modifierService.submit(id, loginUser.getUserName()), () -> modifierService.validateSubmission(id)));
+        return Result.success(assets.write(ModelAsset.MODIFIER, id,
+                () -> modifierService.submit(id, loginUser.getUserName())));
     }
 
     @GetMapping("/{id}/versions")
@@ -116,7 +116,7 @@ public class ModifierController extends BaseController {
                                        @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                        @PathVariable("id") String id,
                                        @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(reviews.edit(loginUser, ModelAsset.MODIFIER, id, null,
+        return Result.success(assets.write(ModelAsset.MODIFIER, id,
                 () -> modifierService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 

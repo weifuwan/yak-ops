@@ -79,7 +79,7 @@ public class ModifierServiceImpl
 
     @Override
     protected void validate(ModifierDTO dto) {
-        requireFields(dto, "cnName", "enShortName", "modifierType", "businessCaliber", "director");
+        requireFields(dto, "cnName", "enShortName", "modifierType", "businessCaliber");
         validateUniqueFields(resourceKey(), dto, dto.getId());
         validateRelations(dto);
     }

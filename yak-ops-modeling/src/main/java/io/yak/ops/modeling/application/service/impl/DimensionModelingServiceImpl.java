@@ -21,6 +21,7 @@ import io.yak.ops.dao.entity.ComposeIndicatorPO;
 import io.yak.ops.dao.entity.SubjectDomainPO;
 import io.yak.ops.dao.entity.VersionManagementPO;
 import io.yak.ops.dao.entity.enums.DimensionTableTypeEnum;
+import io.yak.ops.dao.entity.enums.DorisPublishStatusEnum;
 import io.yak.ops.dao.entity.enums.DwModelEnum;
 import io.yak.ops.dao.entity.enums.DwTypeEnum;
 import io.yak.ops.dao.repository.modeling.BusinessProcessDao;
@@ -180,11 +181,6 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         return submit(id, "sys");
     }
 
-    @Override
-    public DimensionTableVO validateSubmission(String id) {
-        return toVO(validatedTable(id));
-    }
-
     private DimensionTablePO validatedTable(String id) {
         DimensionTablePO po = requireTable(id);
         DimensionTableDTO dto = new DimensionTableDTO();
@@ -202,6 +198,9 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
     @Transactional(rollbackFor = Exception.class)
     public DimensionTableVO submit(String id, String operator) {
         DimensionTablePO po = validatedTable(id);
+        if (Boolean.TRUE.equals(po.getSubmit())) {
+            throw new IllegalArgumentException("当前内容已生成版本，请刷新");
+        }
         po.setSubmit(Boolean.TRUE);
         po.initUpdate();
         po.setUpdateBy(org.apache.commons.lang3.StringUtils.defaultIfBlank(operator, "sys"));
@@ -252,6 +251,20 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         IPage<DimensionTablePO> result = dimensionTableDao.queryPage(new Page<DimensionTablePO>(pageNo, pageSize), wrapper);
         List<DimensionTableVO> records = result.getRecords().stream().map(this::toVO).collect(Collectors.toList());
         Page<DimensionTableVO> page = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
+        Map<String, DimensionTableVO> versioned = records.stream()
+                .filter(row -> Boolean.TRUE.equals(row.getSubmit()) && row.getCurrentVersion() > 0)
+                .collect(Collectors.toMap(DimensionTableVO::getId, row -> row));
+        if (!versioned.isEmpty()) {
+            for (DimensionDorisPublishPO publish : dimensionDorisPublishDao.queryList(
+                    new QueryWrapper<DimensionDorisPublishPO>().select("table_id", "version_number")
+                            .in("table_id", versioned.keySet()).eq("status", DorisPublishStatusEnum.SUCCESS)
+                            .groupBy("table_id", "version_number"))) {
+                DimensionTableVO row = versioned.get(publish.getTableId());
+                if (row.getCurrentVersion().equals(publish.getVersionNumber())) {
+                    row.setPublished(true);
+                }
+            }
+        }
         page.setRecords(records);
         return page;
     }
@@ -319,7 +332,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public DimensionTableVO rollbackToVersion(String id, Integer targetVersion) {
+    public DimensionTableVO rollbackToVersion(String id, Integer targetVersion, String operator) {
         if (!notBlank(id)) throw new IllegalArgumentException("主键不能为空");
         if (targetVersion == null || targetVersion <= 0) throw new IllegalArgumentException("目标版本号必须大于0");
         requireTable(id);
@@ -340,10 +353,10 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 snapshot.table.setId(id);
                 snapshot.table.setProjectCode(null);
                 snapshot.table.initUpdate();
-                snapshot.table.setUpdateBy("sys");
+                snapshot.table.setUpdateBy(operator);
                 restoreSnapshot(snapshot.table, id);
                 migrateLegacyDorisPrimaryFields(root, snapshot.fields);
-                restoreFields(id, snapshot.fields == null ? Collections.emptyList() : snapshot.fields);
+                restoreFields(id, snapshot.fields == null ? Collections.emptyList() : snapshot.fields, operator);
             } else {
                 // Backward compatibility: historical versions stored only DimensionTablePO.
                 DimensionTablePO snapshot = objectMapper.treeToValue(root, DimensionTablePO.class);
@@ -355,7 +368,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 snapshot.setId(id);
                 snapshot.setProjectCode(null);
                 snapshot.initUpdate();
-                snapshot.setUpdateBy("sys");
+                snapshot.setUpdateBy(operator);
                 restoreSnapshot(snapshot, id);
             }
             return toVO(dimensionTableDao.queryById(id));
@@ -374,7 +387,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public DimensionTableFieldVO createField(String tableId, DimensionTableFieldDTO dto) {
+    public DimensionTableFieldVO createField(String tableId, DimensionTableFieldDTO dto, String operator) {
         requireTable(tableId);
         if (dto == null) throw new IllegalArgumentException("字段参数不能为空");
         DimensionTableFieldPO po = toFieldPO(dto, tableId);
@@ -386,14 +399,16 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             po.setOrdinal(nextFieldOrdinal(tableId));
         }
         po.initInsert();
+        po.setCreateBy(operator);
+        po.setUpdateBy(operator);
         dimensionTableFieldDao.insert(po);
-        markTableDraft(tableId);
+        markTableDraft(tableId, operator);
         return toFieldVO(po);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public DimensionTableFieldVO updateField(String tableId, String fieldId, DimensionTableFieldDTO dto) {
+    public DimensionTableFieldVO updateField(String tableId, String fieldId, DimensionTableFieldDTO dto, String operator) {
         requireTable(tableId);
         if (dto == null) throw new IllegalArgumentException("字段参数不能为空");
         DimensionTableFieldPO existing = dimensionTableFieldDao.queryOne(new QueryWrapper<DimensionTableFieldPO>()
@@ -415,15 +430,15 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         po.setCreateTime(existing.getCreateTime());
         po.setCreateBy(existing.getCreateBy());
         po.initUpdate();
-        po.setUpdateBy("sys");
+        po.setUpdateBy(operator);
         updateFieldColumns(po, tableId, fieldId);
-        markTableDraft(tableId);
+        markTableDraft(tableId, operator);
         return toFieldVO(dimensionTableFieldDao.queryById(fieldId));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<DimensionTableFieldVO> replaceFields(String tableId, List<DimensionTableFieldDTO> fields) {
+    public List<DimensionTableFieldVO> replaceFields(String tableId, List<DimensionTableFieldDTO> fields, String operator) {
         requireTable(tableId);
         List<DimensionTableFieldPO> existing = dimensionTableFieldDao.queryList(
                 new QueryWrapper<DimensionTableFieldPO>().eq("table_id", tableId));
@@ -453,7 +468,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                     po.setCreateTime(old.getCreateTime());
                     po.setCreateBy(old.getCreateBy());
                     po.initUpdate();
-                    po.setUpdateBy("sys");
+                    po.setUpdateBy(operator);
                     updateFieldColumns(po, tableId, old.getId());
                     retainedIds.add(old.getId());
                 } else {
@@ -465,6 +480,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                     po.setId(null);
                     po.setProjectCode(null);
                     po.initInsert();
+                    po.setCreateBy(operator);
+                    po.setUpdateBy(operator);
                     dimensionTableFieldDao.insert(po);
                     retainedIds.add(po.getId());
                 }
@@ -480,13 +497,13 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 dimensionTableFieldDao.deleteById(old.getId());
             }
         }
-        markTableDraft(tableId);
+        markTableDraft(tableId, operator);
         return listFields(tableId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String deleteField(String tableId, String fieldId) {
+    public String deleteField(String tableId, String fieldId, String operator) {
         requireTable(tableId);
         DimensionTableFieldPO field = dimensionTableFieldDao.queryOne(new QueryWrapper<DimensionTableFieldPO>()
                 .eq("id", fieldId).eq("table_id", tableId));
@@ -496,7 +513,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         }
 
         dimensionTableFieldDao.deleteById(fieldId);
-        markTableDraft(tableId);
+        markTableDraft(tableId, operator);
         return fieldId;
     }
 
@@ -517,7 +534,6 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         if (notBlank(dto.getBusTypeId())) wrapper.eq("bus_type_id", dto.getBusTypeId());
         if (notBlank(dto.getBusProcessId())) wrapper.eq("bus_process_id", dto.getBusProcessId());
         if (notBlank(dto.getUpdateBy())) wrapper.eq("update_by", dto.getUpdateBy());
-        if (notBlank(dto.getDirector())) wrapper.eq("director", dto.getDirector());
         if (dto.getSubmit() != null) wrapper.eq("submit", dto.getSubmit());
         if (notBlank(dto.getKeyword())) {
             wrapper.and(q -> q.like("cn_name", dto.getKeyword())
@@ -542,7 +558,6 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         dto.setDimId(org.apache.commons.lang3.StringUtils.trimToNull(dto.getDimId()));
         dto.setModifier(org.apache.commons.lang3.StringUtils.trimToNull(dto.getModifier()));
         dto.setNameRuleId(org.apache.commons.lang3.StringUtils.trimToNull(dto.getNameRuleId()));
-        dto.setDirector(org.apache.commons.lang3.StringUtils.trimToNull(dto.getDirector()));
         dto.setRemark(org.apache.commons.lang3.StringUtils.trimToNull(dto.getRemark()));
         dto.setMartOrSubject(org.apache.commons.lang3.StringUtils.trimToNull(dto.getMartOrSubject()));
     }
@@ -651,7 +666,6 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             dto.setNameRuleId(null);
             dto.setStoragePolicy(null);
             dto.setLifeCycle(null);
-            dto.setDirector(null);
             dto.setBusProcessId(null);
             dto.setMartId(null);
             dto.setSubjectId(null);
@@ -719,16 +733,16 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             case SOURCE:
             case DIMENSION:
             case SUMMARY:
-                requireTableNameAndDirector(dto);
+                requireTableName(dto);
                 break;
             case DETAIL:
-                requireTableNameAndDirector(dto);
+                requireTableName(dto);
                 if (!notBlank(dto.getBusProcessId())) {
                     throw new IllegalArgumentException("明细表必须选择业务过程");
                 }
                 break;
             case APPLICATION:
-                requireTableNameAndDirector(dto);
+                requireTableName(dto);
                 if (!notBlank(dto.getMartId()) && !notBlank(dto.getSubjectId())) {
                     throw new IllegalArgumentException("应用表必须选择数据集市或主题域");
                 }
@@ -754,12 +768,9 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         return Objects.equals(existing.getTableName(), dto.getTableName());
     }
 
-    private void requireTableNameAndDirector(DimensionTableDTO dto) {
+    private void requireTableName(DimensionTableDTO dto) {
         if (!notBlank(dto.getTableName())) {
             throw new IllegalArgumentException("英文表名不能为空");
-        }
-        if (!notBlank(dto.getDirector())) {
-            throw new IllegalArgumentException("负责人不能为空");
         }
     }
 
@@ -871,6 +882,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             version.setVersionData(objectMapper.writeValueAsString(snapshot));
             version.setProjectCode(null);
             version.initInsert();
+            version.setCreateBy(po.getUpdateBy());
+            version.setUpdateBy(po.getUpdateBy());
             if (versionManagementDao.insert(version) <= 0) {
                 throw new IllegalStateException("版本快照保存失败");
             }
@@ -936,7 +949,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         }
     }
 
-    private void restoreFields(String tableId, List<DimensionTableFieldPO> snapshotFields) {
+    private void restoreFields(String tableId, List<DimensionTableFieldPO> snapshotFields, String operator) {
         List<DimensionTableFieldPO> existingFields = dimensionTableFieldDao.queryList(
                 new QueryWrapper<DimensionTableFieldPO>().eq("table_id", tableId));
         Map<String, DimensionTableFieldPO> existingById = new HashMap<>();
@@ -951,6 +964,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             snapshotField.setProjectCode(null);
             if (!notBlank(snapshotField.getId())) {
                 snapshotField.initInsert();
+                snapshotField.setCreateBy(operator);
+                snapshotField.setUpdateBy(operator);
                 dimensionTableFieldDao.insert(snapshotField);
                 retainedIds.add(snapshotField.getId());
                 continue;
@@ -963,6 +978,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                     throw new IllegalArgumentException("版本字段ID已被其他维度表占用: " + snapshotField.getId());
                 }
                 snapshotField.initInsert();
+                snapshotField.setCreateBy(operator);
+                snapshotField.setUpdateBy(operator);
                 dimensionTableFieldDao.insert(snapshotField);
             } else {
                 if (!Objects.equals(current.getCodeStdId(), snapshotField.getCodeStdId())
@@ -974,7 +991,7 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 snapshotField.setCreateTime(current.getCreateTime());
                 snapshotField.setCreateBy(current.getCreateBy());
                 snapshotField.initUpdate();
-                snapshotField.setUpdateBy("sys");
+                snapshotField.setUpdateBy(operator);
                 updateFieldColumns(snapshotField, tableId, snapshotField.getId());
             }
             retainedIds.add(snapshotField.getId());
@@ -1015,14 +1032,12 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         }
     }
 
-    private void markTableDraft(String tableId) {
-        DimensionTablePO table = requireTable(tableId);
-        if (Boolean.TRUE.equals(table.getSubmit())) {
-            table.setSubmit(Boolean.FALSE);
-            table.initUpdate();
-            table.setUpdateBy("sys");
-            dimensionTableDao.updateById(table);
-        }
+    private void markTableDraft(String tableId, String operator) {
+        dimensionTableDao.update(null, new UpdateWrapper<DimensionTablePO>()
+                .eq("id", tableId)
+                .set("submit", Boolean.FALSE)
+                .set("update_time", new java.util.Date())
+                .set("update_by", operator));
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,6 +1,6 @@
 package io.yak.ops.api.controller.modeling;
 
-import io.yak.ops.api.service.ModelReviewService;
+import io.yak.ops.api.service.ModelAssetService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
@@ -25,12 +25,12 @@ import org.springframework.web.servlet.HandlerMapping;
 @Component
 public class ModelingProjectAccessInterceptor implements HandlerInterceptor {
 
-    private final ModelReviewService reviews;
+    private final ModelAssetService assets;
 
     private final ProjectService projectService;
 
-    public ModelingProjectAccessInterceptor(ProjectService projectService, ModelReviewService reviews) {
-        this.reviews = reviews;
+    public ModelingProjectAccessInterceptor(ProjectService projectService, ModelAssetService assets) {
+        this.assets = assets;
         this.projectService = projectService;
     }
 
@@ -76,7 +76,7 @@ public class ModelingProjectAccessInterceptor implements HandlerInterceptor {
         if (writeOperation) {
             projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
             if (requestPath.contains("/modeling/") && !allowsMemberWrite(handler)
-                    && !reviews.access(loginUser, projectCode).get("admin")) {
+                    && !assets.access(loginUser, projectCode).get("admin")) {
                 throw new ServiceException(Status.USER_NO_OPERATION_PERM);
             }
         } else {
