@@ -36,6 +36,7 @@ import {
   SEVERITY_OPTIONS,
   TRIGGER_TYPE_FILTER_OPTIONS,
 } from "../../presentation";
+import { useQualitySourceFilter } from "../../published-sources";
 import { qualityKeys, useQualityScope } from "../../query-keys";
 import { monitorColumns, ruleColumns } from "./columns";
 
@@ -52,11 +53,10 @@ function positiveId(value: string | null) {
 }
 
 function useExecutionParams() {
-  const { search, pageNo, datasourceId } = useQualityListSearch();
+  const { search, pageNo } = useQualityListSearch();
   return {
     pageNo,
     pageSize: PAGE_SIZE,
-    datasourceId,
     monitorId: positiveId(search.get("monitorId")),
     tagId: positiveId(search.get("tag")),
     checkResult: (search.get("checkResult") || undefined) as DataQualityCheckResult | undefined,
@@ -216,8 +216,10 @@ function RuleView() {
   const scope = useQualityScope();
   const [search] = useSearchParams();
   const sharedParams = useExecutionParams();
+  const { datasourceId, ready, sources } = useQualitySourceFilter();
   const params = {
     ...sharedParams,
+    datasourceId,
     ruleId: positiveId(search.get("ruleId")),
     ruleKeyword: search.get("ruleKeyword")?.trim() || undefined,
     tableKeyword: search.get("tableKeyword")?.trim() || undefined,
@@ -235,15 +237,20 @@ function RuleView() {
   const query = useQuery({
     queryKey: [...qualityKeys.ruleExecutions(scope), params],
     queryFn: ({ signal }) => listQualityRuleExecutions(params, signal),
-    enabled: Boolean(scope),
+    enabled: Boolean(scope) && ready,
     refetchInterval: (current) =>
       current.state.data?.totalList.some((row) => row.checkResult === "RUNNING") ? 4000 : false,
   });
-  const pagination = useQualityPagination(query.data?.total);
+  const pagination = useQualityPagination(ready ? query.data?.total : undefined);
   return (
     <>
-      <ExecutionToolbar busy={query.isFetching} onRefresh={() => void query.refetch()} />
-      {query.isError ? (
+      <ExecutionToolbar busy={!ready || query.isFetching} onRefresh={() => void query.refetch()} />
+      {!ready && sources.isError ? (
+        <QualityLoadError
+          message="无法确认已发布的 Doris 数据源"
+          onRetry={() => void sources.refetch()}
+        />
+      ) : query.isError ? (
         <QualityLoadError
           message={query.error instanceof Error ? query.error.message : "运行记录加载失败"}
           onRetry={() => void query.refetch()}
@@ -251,10 +258,10 @@ function RuleView() {
       ) : (
         <Table
           columns={ruleColumns}
-          dataSource={query.data?.totalList ?? []}
+          dataSource={ready ? (query.data?.totalList ?? []) : []}
           rowKey="id"
           size="small"
-          loading={query.isFetching || query.isPending}
+          loading={!ready || query.isFetching || query.isPending}
           scroll={{ x: true }}
           pagination={pagination}
           emptyText="暂无运行记录"
@@ -268,8 +275,10 @@ function MonitorView() {
   const scope = useQualityScope();
   const [search] = useSearchParams();
   const sharedParams = useExecutionParams();
+  const { datasourceId, ready, sources } = useQualitySourceFilter();
   const params = {
     ...sharedParams,
+    datasourceId,
     keyword: search.get("keyword")?.trim() || undefined,
     executionStatus: (search.get("status") || undefined) as DataQualityExecutionStatus | undefined,
     triggerType: (search.get("triggerType") || undefined) as DataQualityTriggerType | undefined,
@@ -278,7 +287,7 @@ function MonitorView() {
   const query = useQuery({
     queryKey: [...qualityKeys.executions(scope), params],
     queryFn: ({ signal }) => listQualityExecutions(params, signal),
-    enabled: Boolean(scope),
+    enabled: Boolean(scope) && ready,
     refetchInterval: (current) =>
       current.state.data?.totalList.some(
         (row) => row.executionStatus === "WAITING" || row.executionStatus === "RUNNING",
@@ -286,11 +295,16 @@ function MonitorView() {
         ? 3000
         : false,
   });
-  const pagination = useQualityPagination(query.data?.total);
+  const pagination = useQualityPagination(ready ? query.data?.total : undefined);
   return (
     <>
-      <ExecutionToolbar busy={query.isFetching} onRefresh={() => void query.refetch()} />
-      {query.isError ? (
+      <ExecutionToolbar busy={!ready || query.isFetching} onRefresh={() => void query.refetch()} />
+      {!ready && sources.isError ? (
+        <QualityLoadError
+          message="无法确认已发布的 Doris 数据源"
+          onRetry={() => void sources.refetch()}
+        />
+      ) : query.isError ? (
         <QualityLoadError
           message={query.error instanceof Error ? query.error.message : "运行记录加载失败"}
           onRetry={() => void query.refetch()}
@@ -298,10 +312,10 @@ function MonitorView() {
       ) : (
         <Table
           columns={monitorColumns}
-          dataSource={query.data?.totalList ?? []}
+          dataSource={ready ? (query.data?.totalList ?? []) : []}
           rowKey="id"
           size="small"
-          loading={query.isFetching || query.isPending}
+          loading={!ready || query.isFetching || query.isPending}
           scroll={{ x: true }}
           pagination={pagination}
           emptyText="暂无运行记录"

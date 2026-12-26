@@ -7,6 +7,7 @@ import type {
   DataQualityOverviewProblemOwner,
   DataQualityOverviewProblemTable,
 } from "@/service/data-quality";
+import type { QualityListPath } from "../published-sources";
 import { formatRate } from "../components/quality-metrics";
 import { DashboardPanel } from "./overview-charts";
 import {
@@ -226,10 +227,10 @@ const recentColumns: TableColumns<DataQualityExecution> = [
 
 export function OverviewTables({
   data,
-  tablePath,
+  listPath,
 }: {
   data: DataQualityOverview;
-  tablePath: (query?: string) => string;
+  listPath: QualityListPath;
 }) {
   const config = [
     {
@@ -237,27 +238,27 @@ export function OverviewTables({
       value: formatRate(
         data.publishedTableCount ? data.configuredTableCount / data.publishedTableCount : null,
       ),
-      to: tablePath(),
+      to: listPath("tables"),
     },
     {
       label: "未配置规则表数",
       value: data.unconfiguredTableCount,
-      to: tablePath("unconfiguredOnly=true"),
+      to: listPath("tables", "unconfiguredOnly=true"),
     },
     {
       label: "未启用规则表数",
       value: data.unenabledRuleTableCount,
-      to: tablePath("unenabledRuleOnly=true"),
+      to: listPath("tables", "unenabledRuleOnly=true"),
     },
     {
       label: "未配置监控表数",
       value: data.monitorMissingTableCount,
-      to: tablePath("monitorMissingOnly=true"),
+      to: listPath("tables", "monitorMissingOnly=true"),
     },
     {
       label: "缺少告警接收人的监控数",
       value: data.alertMissingMonitorCount,
-      to: "/data-quality/monitors",
+      to: listPath("monitors"),
     },
   ];
   return (
@@ -266,7 +267,7 @@ export function OverviewTables({
         <DashboardPanel
           title="TOP 质量问题表"
           extra={
-            <Link to="/data-quality/executions?view=rule&problemOnly=true" className={linkStyle}>
+            <Link to={listPath("executions", "view=rule&problemOnly=true")} className={linkStyle}>
               查看问题规则
             </Link>
           }
@@ -296,7 +297,7 @@ export function OverviewTables({
       <DashboardPanel
         title="质量配置分析"
         extra={
-          <Link to={tablePath()} className={linkStyle}>
+          <Link to={listPath("tables")} className={linkStyle}>
             按表配置
           </Link>
         }
@@ -326,7 +327,7 @@ export function OverviewTables({
       <DashboardPanel
         title="最近运行"
         extra={
-          <Link to="/data-quality/executions?view=monitor" className={linkStyle}>
+          <Link to={listPath("executions", "view=monitor")} className={linkStyle}>
             全部运行记录
           </Link>
         }

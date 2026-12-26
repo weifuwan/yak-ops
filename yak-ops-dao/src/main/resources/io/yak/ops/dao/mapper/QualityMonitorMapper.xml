@@ -21,17 +21,9 @@
         </if>
         <if test="datasourceId != null">
             AND EXISTS (
-                SELECT 1 FROM t_yak_ops_dimension_table_publish p
-                WHERE p.table_id = m.dimension_table_id
-                  AND p.project_code = m.project_code
-                  AND p.status = 'SUCCESS'
-                  AND p.id = (
-                      SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
-                      WHERE p2.table_id = m.dimension_table_id
-                        AND p2.project_code = m.project_code
-                        AND p2.status = 'SUCCESS'
-                      ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
-                  )
+                SELECT 1 FROM t_yak_ops_dimension_table t
+                <include refid="io.yak.ops.dao.mapper.QualityMetadataMapper.publishedDorisJoin"/>
+                WHERE t.id = m.dimension_table_id AND t.project_code = m.project_code
                   AND p.datasource_id = #{datasourceId}
             )
         </if>

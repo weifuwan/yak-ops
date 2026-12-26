@@ -7,6 +7,7 @@ import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.utils.PageInfo;
 import io.yak.ops.api.vo.DataQualityTableFieldVO;
 import io.yak.ops.api.vo.DataQualityTableVO;
+import io.yak.ops.api.vo.DataSourceSimpleInfoVO;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
@@ -16,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -30,6 +32,14 @@ public class DataQualityMetadataServiceImpl implements DataQualityMetadataServic
 
     private final ProjectService projectService;
     private final QualityMetadataDao qualityMetadataDao;
+
+    @Override
+    public List<DataSourceSimpleInfoVO> listPublishedDataSources(User user, long projectCode) {
+        projectService.checkProjectAndAuthThrowException(user, projectCode, null);
+        return qualityMetadataDao.queryPublishedDataSources(projectCode).stream()
+                .map(DataSourceSimpleInfoVO::new)
+                .collect(Collectors.toList());
+    }
 
     @Override
     public PageInfo<DataQualityTableVO> listPublishedTables(User user, long projectCode, int pageNo, int pageSize,

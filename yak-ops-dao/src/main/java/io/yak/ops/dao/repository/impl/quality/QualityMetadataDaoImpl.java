@@ -1,5 +1,6 @@
 package io.yak.ops.dao.repository.impl.quality;
 
+import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.mapper.QualityMetadataMapper;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
@@ -22,6 +23,11 @@ public class QualityMetadataDaoImpl implements QualityMetadataDao {
 
     public QualityMetadataDaoImpl(@NonNull QualityMetadataMapper mybatisMapper) {
         this.mybatisMapper = mybatisMapper;
+    }
+
+    @Override
+    public List<DataSource> queryPublishedDataSources(long projectCode) {
+        return mybatisMapper.queryPublishedDataSources(projectCode);
     }
 
     @Override

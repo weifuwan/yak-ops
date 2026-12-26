@@ -47,6 +47,10 @@ const url = (path: string) =>
   "/data-quality" +
   path;
 
+/** Current project's Doris targets for successfully published models. */
+export const listPublishedQualitySources = (signal?: AbortSignal) =>
+  HttpUtils.getData<Array<{ id: number; name: string }>>(url("/datasources"), { signal });
+
 export const listQualityTables = (
   params: DataQualityTableListParams,
   signal?: AbortSignal,

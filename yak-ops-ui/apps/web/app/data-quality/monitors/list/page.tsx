@@ -40,6 +40,7 @@ import { QualityLoadError } from "../../components/quality-page-state";
 import { ConfirmModal } from "../../components/confirm-modal";
 import { TagAssignmentModal, TagBadges, TagManagementModal } from "../../components/quality-tags";
 import { formatDateTime, resultLabel, resultTone } from "../../presentation";
+import { useQualitySourceFilter } from "../../published-sources";
 import { qualityKeys, useQualityScope } from "../../query-keys";
 
 function previousDateString() {
@@ -54,7 +55,8 @@ export function DataQualityMonitorListPage() {
   const scope = useQualityScope();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { search, updateSearch, datasourceId, pageNo } = useQualityListSearch();
+  const { search, updateSearch, pageNo } = useQualityListSearch();
+  const { datasourceId, ready, sources } = useQualitySourceFilter();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DataQualityMonitor>();
   const [runTarget, setRunTarget] = useState<DataQualityMonitor>();
@@ -104,10 +106,10 @@ export function DataQualityMonitorListPage() {
         },
         signal,
       ),
-    enabled: Boolean(scope),
+    enabled: Boolean(scope) && ready,
   });
-  const records = query.data?.totalList ?? [];
-  const pagination = useQualityPagination(query.data?.total);
+  const records = ready ? (query.data?.totalList ?? []) : [];
+  const pagination = useQualityPagination(ready ? query.data?.total : undefined);
   const selected = records
     .filter((record) => selectedIds.includes(record.id))
     .map((record) => record.id);
@@ -311,8 +313,16 @@ export function DataQualityMonitorListPage() {
       {tagsQuery.isError && (
         <QualityLoadError message="监控标签加载失败" onRetry={() => void tagsQuery.refetch()} />
       )}
-      <QualityListToolbar busy={query.isFetching} onRefresh={() => void query.refetch()} />
-      {query.isError ? (
+      <QualityListToolbar
+        busy={!ready || query.isFetching}
+        onRefresh={() => void query.refetch()}
+      />
+      {!ready && sources.isError ? (
+        <QualityLoadError
+          message="无法确认已发布的 Doris 数据源"
+          onRetry={() => void sources.refetch()}
+        />
+      ) : query.isError ? (
         <QualityLoadError
           message={query.error instanceof Error ? query.error.message : "质量监控加载失败"}
           onRetry={() => void query.refetch()}
@@ -323,7 +333,7 @@ export function DataQualityMonitorListPage() {
           dataSource={records}
           rowKey="id"
           size="small"
-          loading={query.isPending || query.isFetching}
+          loading={!ready || query.isPending || query.isFetching}
           scroll={{ x: true }}
           pagination={pagination}
           rowSelection={{

@@ -17,12 +17,14 @@ import {
 import { QualityPageShell } from "../components/quality-page-shell";
 import { QualityLoadError } from "../components/quality-page-state";
 import { formatDateTime } from "../presentation";
+import { useQualitySourceFilter } from "../published-sources";
 import { qualityKeys, useQualityScope } from "../query-keys";
 
 export function DataQualityTablesPage({ reports = false }: { reports?: boolean }) {
   const scope = useQualityScope();
   const { currentUser } = useAuth();
-  const { search, updateSearch, datasourceId, pageNo } = useQualityListSearch();
+  const { search, updateSearch, pageNo } = useQualityListSearch();
+  const { datasourceId, ready, sources } = useQualitySourceFilter();
   const keyword = search.get("keyword")?.trim() ?? "";
   const unconfiguredOnly = search.get("unconfiguredOnly") === "true";
   const unenabledRuleOnly = search.get("unenabledRuleOnly") === "true";
@@ -56,10 +58,10 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
         },
         signal,
       ),
-    enabled: Boolean(scope),
+    enabled: Boolean(scope) && ready,
   });
-  const records = query.data?.totalList ?? [];
-  const pagination = useQualityPagination(query.data?.total);
+  const records = ready ? (query.data?.totalList ?? []) : [];
+  const pagination = useQualityPagination(ready ? query.data?.total : undefined);
 
   const detailLink = (record: DataQualityTable) => ({
     pathname: encodeURIComponent(record.dimensionTableId),
@@ -182,7 +184,7 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <QualitySearch
           name="keyword"
-          placeholder="搜索模型名或中文名"
+          placeholder="搜索模型名、中文名或物理表名"
           className="min-w-48 flex-1"
         />
         <QualityToggle name="unconfiguredOnly" label="未配置规则" />
@@ -192,7 +194,10 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
         <ResetFilters />
       </div>
       {!reports ? (
-        <QualityListToolbar busy={query.isFetching} onRefresh={() => void query.refetch()} />
+        <QualityListToolbar
+          busy={!ready || query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
       ) : datasourceId ? (
         <Button
           size="sm"
@@ -214,7 +219,12 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
         </Alert>
       ) : null}
       <div className={reports || createRuleIntent ? "mt-3 min-h-0 overflow-auto" : undefined}>
-        {query.isError ? (
+        {!ready && sources.isError ? (
+          <QualityLoadError
+            message="无法确认已发布的 Doris 数据源"
+            onRetry={() => void sources.refetch()}
+          />
+        ) : query.isError ? (
           <QualityLoadError
             message={query.error instanceof Error ? query.error.message : "模型列表加载失败"}
             onRetry={() => void query.refetch()}
@@ -225,7 +235,7 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
             dataSource={records}
             rowKey="dimensionTableId"
             size="small"
-            loading={query.isPending || query.isFetching}
+            loading={!ready || query.isPending || query.isFetching}
             scroll={{ x: true }}
             pagination={pagination}
             emptyText="暂无已发布的模型"
@@ -242,7 +252,7 @@ export function DataQualityTablesPage({ reports = false }: { reports?: boolean }
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={query.isFetching}
+            isDisabled={!ready || query.isFetching}
             onClick={() => void query.refetch()}
           >
             <RefreshCw

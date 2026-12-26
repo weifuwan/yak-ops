@@ -1,5 +1,6 @@
 package io.yak.ops.dao.mapper;
 
+import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.DimensionTableFieldPO;
 import io.yak.ops.dao.entity.DimensionTablePO;
 import io.yak.ops.dao.model.PublishedQualityTableRow;
@@ -21,6 +22,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
  * isolation is still enforced by project_code and asserted by DAO tests.
  */
 public interface QualityMetadataMapper extends BaseMapper<DimensionTablePO> {
+
+    @InterceptorIgnore(tenantLine = "1")
+    List<DataSource> queryPublishedDataSources(@Param("projectCode") long projectCode);
 
     @InterceptorIgnore(tenantLine = "1")
     IPage<PublishedQualityTableRow> queryPublishedTables(

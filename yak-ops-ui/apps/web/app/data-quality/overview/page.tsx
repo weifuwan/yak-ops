@@ -18,12 +18,12 @@ import {
   TabsTab,
 } from "@yak-ops/yak-ui";
 import { Eye, EyeOff, RefreshCw } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { listDataSources } from "@/service/datasource";
 import { getQualityOverview } from "@/service/data-quality";
 import { QualityLoadError } from "../components/quality-page-state";
+import { useQualitySourceFilter, type QualityListPath } from "../published-sources";
 import { qualityKeys, useQualityScope } from "../query-keys";
 import { OverviewHighlights, ExecutionAnalysis } from "./overview-charts";
 import { OverviewTables } from "./overview-tables";
@@ -66,12 +66,12 @@ export function DataQualityOverviewPage() {
   const range: RangePreset = RANGE_OPTIONS.some(([value]) => value === rangeParam)
     ? rangeParam
     : "7d";
-  const datasourceIdText = search.get("datasourceId") ?? "";
-  const datasourceId = Number(datasourceIdText);
-  const selectedDatasourceId =
-    datasourceIdText && Number.isSafeInteger(datasourceId) && datasourceId > 0
-      ? datasourceId
-      : undefined;
+  const {
+    sources: dataSourcesQuery,
+    datasourceId: selectedDatasourceId,
+    ready,
+  } = useQualitySourceFilter();
+  const dataSources = dataSourcesQuery.data ?? [];
   const defaultRange = presetRange(range);
   const startDate =
     range === "custom" ? search.get("startDate") || defaultRange.startDate : defaultRange.startDate;
@@ -98,23 +98,6 @@ export function DataQualityOverviewPage() {
     [setSearch],
   );
 
-  const dataSourcesQuery = useQuery({
-    queryKey: ["data-quality", scope, "overview-datasources"],
-    queryFn: ({ signal }) => listDataSources({ pageNo: 1, pageSize: 200 }, signal),
-    enabled: Boolean(scope),
-    staleTime: 60_000,
-  });
-  const dataSources = useMemo(
-    () =>
-      (dataSourcesQuery.data?.totalList ?? [])
-        .map((item) => ({
-          id: Number(item.id),
-          name: item.name || `数据源 #${item.id ?? ""}`,
-        }))
-        .filter((item) => Number.isSafeInteger(item.id) && item.id > 0),
-    [dataSourcesQuery.data],
-  );
-
   const query = useQuery({
     queryKey: [...qualityKeys.overview(scope), selectedDatasourceId ?? "", startDate, endDate],
     queryFn: ({ signal }) =>
@@ -126,36 +109,36 @@ export function DataQualityOverviewPage() {
         },
         signal,
       ),
-    enabled: Boolean(scope),
+    enabled: Boolean(scope) && ready,
   });
-  const data = query.data;
+  const data = ready ? query.data : undefined;
 
   const hideGuide = search.get("guide") === "hidden";
   const sourceValue = selectedDatasourceId ? String(selectedDatasourceId) : "ALL";
-  const tablePath = (query = "") => {
+  const listPath: QualityListPath = (area, query = "") => {
     const params = new URLSearchParams(query);
     if (selectedDatasourceId) params.set("datasourceId", String(selectedDatasourceId));
-    return "/data-quality/tables" + (params.size ? "?" + params.toString() : "");
+    return `/data-quality/${area}` + (params.size ? "?" + params.toString() : "");
   };
   const steps = [
-    { title: "选择数据表", text: "选择已发布的模型表", action: "选择表", to: tablePath() },
+    { title: "选择数据表", text: "选择已发布的模型表", action: "选择表", to: listPath("tables") },
     {
       title: "添加质量规则",
       text: "选择模板，设置校验阈值",
       action: "配置规则",
-      to: tablePath("intent=create-rule"),
+      to: listPath("tables", "intent=create-rule"),
     },
     {
       title: "新建质量监控",
       text: "关联规则，设置监控触发方式",
       action: "配置监控",
-      to: tablePath("monitorMissingOnly=true"),
+      to: listPath("tables", "monitorMissingOnly=true"),
     },
     {
       title: "设置告警订阅",
       text: "在监控中选择告警策略和接收组",
       action: "管理监控",
-      to: "/data-quality/monitors",
+      to: listPath("monitors"),
     },
   ];
   return (
@@ -229,7 +212,7 @@ export function DataQualityOverviewPage() {
               >
                 <TabsList aria-label="数据源" className="flex-wrap gap-x-5 gap-y-1 border-none">
                   <TabsTab value="ALL" className="pb-1">
-                    全部
+                    全部 Doris 数据源
                   </TabsTab>
                   {dataSources.map((item) => (
                     <TabsTab
@@ -248,7 +231,7 @@ export function DataQualityOverviewPage() {
                 <Select<string>
                   size="small"
                   items={{
-                    ALL: "全部数据源",
+                    ALL: "全部 Doris 数据源",
                     ...Object.fromEntries(dataSources.map((item) => [String(item.id), item.name])),
                   }}
                   value={sourceValue}
@@ -259,7 +242,7 @@ export function DataQualityOverviewPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">
-                      <SelectItemText>全部数据源</SelectItemText>
+                      <SelectItemText>全部 Doris 数据源</SelectItemText>
                       <SelectItemIndicator />
                     </SelectItem>
                     {dataSources.map((item) => (
@@ -285,9 +268,9 @@ export function DataQualityOverviewPage() {
             <Button
               size="sm"
               variant="secondary"
-              isDisabled={query.isFetching || !scope}
+              isDisabled={query.isFetching || dataSourcesQuery.isFetching || !scope}
               onClick={() => {
-                void query.refetch();
+                if (ready) void query.refetch();
                 void dataSourcesQuery.refetch();
               }}
             >
@@ -301,6 +284,11 @@ export function DataQualityOverviewPage() {
         </div>
       </div>
       <div className="space-y-4 p-4">
+        {dataSourcesQuery.isSuccess && !dataSources.length && (
+          <p className="text-xs text-[var(--yak-components-muted-text)]">
+            暂无已发布的 Doris 模型表，请先在数据建模中发布物理表。
+          </p>
+        )}
         {dataSourcesQuery.isError && (
           <QualityLoadError
             message="数据源列表加载失败"
@@ -336,7 +324,7 @@ export function DataQualityOverviewPage() {
             </ol>
           </Card>
         )}
-        {query.isError ? (
+        {!ready && dataSourcesQuery.isError ? null : query.isError ? (
           <QualityLoadError
             message={query.error instanceof Error ? query.error.message : "质量大盘加载失败"}
             onRetry={() => void query.refetch()}
@@ -351,18 +339,19 @@ export function DataQualityOverviewPage() {
           <>
             <div className="grid gap-4 @min-[1040px]:grid-cols-2">
               <OverviewHighlights
-                tablesUrl={tablePath()}
+                listPath={listPath}
                 data={data}
                 tables={search.get("focus") !== "rule"}
                 onChange={(value) => updateSearch({ focus: value === "rule" ? value : undefined })}
               />
               <ExecutionAnalysis
+                recordsUrl={listPath("executions", "view=monitor")}
                 data={data}
                 rules={search.get("trend") === "rules"}
                 onChange={(value) => updateSearch({ trend: value === "rules" ? value : undefined })}
               />
             </div>
-            <OverviewTables data={data} tablePath={tablePath} />
+            <OverviewTables data={data} listPath={listPath} />
           </>
         )}
       </div>
