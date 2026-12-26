@@ -4,12 +4,12 @@ import io.yak.ops.dao.entity.DataServiceCallLogHourlyPO;
 import io.yak.ops.dao.entity.DataServiceCallLogPO;
 import io.yak.ops.dao.repository.dataservice.DataServiceCallLogDao;
 
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+
+import org.springframework.stereotype.Component;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,6 +30,8 @@ public class DataServiceRuntimeMetricsReader {
         long total = 0L;
         long success = 0L;
         long failure = 0L;
+        long clientError = 0L;
+        long serverFailure = 0L;
         long totalDuration = 0L;
         Date lastSuccess = null;
         Date lastFailure = null;
@@ -38,7 +40,9 @@ public class DataServiceRuntimeMetricsReader {
             long rowTotal = value(row.getTotalCalls());
             total += rowTotal;
             success += value(row.getSuccessCalls());
-            failure += value(row.getFailureCalls());
+            long rowFailure = value(row.getFailureCalls());
+            failure += rowFailure;
+            serverFailure += rowFailure;
             totalDuration += value(row.getTotalDurationMs());
             lastSuccess = maxDate(lastSuccess, row.getLastSuccessAt());
             lastFailure = maxDate(lastFailure, row.getLastFailureAt());
@@ -53,6 +57,12 @@ public class DataServiceRuntimeMetricsReader {
                 lastSuccess = maxDate(lastSuccess, row.getCreateTime());
             } else {
                 failure++;
+                Integer status = row.getHttpStatus();
+                if (status != null && status >= 400 && status < 500) {
+                    clientError++;
+                } else {
+                    serverFailure++;
+                }
                 lastFailure = maxDate(lastFailure, row.getCreateTime());
             }
         }
@@ -61,8 +71,8 @@ public class DataServiceRuntimeMetricsReader {
                 : durations.get(Math.min(durations.size() - 1, (int) Math.ceil(durations.size() * 0.95D) - 1));
         long average = total == 0L ? 0L : totalDuration / total;
         double successRate = total == 0L ? 0D : Math.round(success * 1000D / total) / 10D;
-        return new ClusterMetrics(total, success, failure, totalDuration, average, p95,
-                successRate, lastSuccess, lastFailure);
+        return new ClusterMetrics(total, success, failure, clientError, serverFailure,
+                totalDuration, average, p95, successRate, lastSuccess, lastFailure);
     }
 
     private long value(Long value) {
@@ -88,6 +98,10 @@ public class DataServiceRuntimeMetricsReader {
         private long successCalls;
 
         private long failureCalls;
+
+        private long clientErrorCalls;
+
+        private long serverFailureCalls;
 
         private long totalDurationMs;
 

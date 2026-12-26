@@ -149,7 +149,7 @@ export function AlertPanel({ apiId, scope }: { apiId: number; scope: string }) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: rulesKey }),
       queryClient.invalidateQueries({ queryKey: eventsKey }),
-      queryClient.invalidateQueries({ queryKey: ["data-service", scope, "alert-unread", apiId] }),
+      queryClient.invalidateQueries({ queryKey: ["data-service", scope, "alert-unread"] }),
       queryClient.invalidateQueries({ queryKey: ["data-service", scope, "alert-events", "all"] }),
     ]);
   };
@@ -398,7 +398,7 @@ export function AlertPanel({ apiId, scope }: { apiId: number; scope: string }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-black/45">
             调用发生后按最近 N
-            分钟的真实调用统计评估失败率或平均耗时；命中阈值且不在冷却期内时生成站内告警事件，并异步发送
+            分钟的真实调用统计评估失败率、服务端错误率（5xx）或平均耗时；命中阈值且不在冷却期内时生成站内告警事件，并异步发送
             Webhook。
           </div>
           <Button size="sm" variant="secondary" onClick={openCreate}>

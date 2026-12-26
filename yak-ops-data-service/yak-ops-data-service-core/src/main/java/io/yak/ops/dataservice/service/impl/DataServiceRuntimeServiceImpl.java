@@ -10,10 +10,10 @@ import io.yak.ops.dataservice.runtime.DataServiceRuntimeMetricsReader;
 import io.yak.ops.dataservice.runtime.LocalDataServiceRuntime;
 import io.yak.ops.dataservice.service.DataServiceRuntimeService;
 
+import java.util.Date;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Date;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +33,8 @@ public class DataServiceRuntimeServiceImpl extends BaseServiceImpl implements Da
         local.setTotalCalls(metrics.getTotalCalls());
         local.setSuccessCalls(metrics.getSuccessCalls());
         local.setFailureCalls(metrics.getFailureCalls());
+        local.setClientErrorCalls(metrics.getClientErrorCalls());
+        local.setServerFailureCalls(metrics.getServerFailureCalls());
         local.setSuccessRate(metrics.getSuccessRate());
         local.setAverageDurationMs(metrics.getAverageDurationMs());
         local.setP95DurationMs(metrics.getP95DurationMs());

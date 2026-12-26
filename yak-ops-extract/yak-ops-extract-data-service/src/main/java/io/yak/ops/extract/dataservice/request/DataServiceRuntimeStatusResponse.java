@@ -37,6 +37,10 @@ public class DataServiceRuntimeStatusResponse {
 
     private Long failureCalls;
 
+    private Long clientErrorCalls;
+
+    private Long serverFailureCalls;
+
     private Long cacheHits;
 
     private Long circuitRejected;

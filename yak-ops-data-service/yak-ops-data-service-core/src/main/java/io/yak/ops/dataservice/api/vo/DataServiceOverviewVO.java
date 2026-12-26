@@ -61,6 +61,8 @@ public class DataServiceOverviewVO {
         private String code;
 
         private Long calls;
+
+        private Integer httpStatus;
     }
 
     @Data

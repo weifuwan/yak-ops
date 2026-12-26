@@ -216,6 +216,37 @@ class DataServiceInvocationE2ETest {
     }
 
     @Test
+    void runtimeStatusSplitsClientAndServerErrors() throws Exception {
+        long projectCode = 94112L;
+        ExternalDatabase database = createOrdersDatabase("runtime-split");
+        DataServiceApiVO api = createApi(projectCode, database, "/e2e/runtime-split-orders",
+                "select id, name from orders where amount >= :minAmount order by id", false, 100);
+        String url = runtimeUrl(api.getPath());
+        ResponseEntity<String> success = restTemplate.getForEntity(url + "?minAmount=20", String.class);
+        assertEquals(HttpStatus.OK, success.getStatusCode());
+        ResponseEntity<String> missingParameter = restTemplate.getForEntity(url, String.class);
+        assertEquals(HttpStatus.BAD_REQUEST, missingParameter.getStatusCode());
+
+        DataServiceRuntimeStatusVO status = runtimeService.snapshot(projectCode, api.getId());
+        assertEquals(2L, status.getTotalCalls());
+        assertEquals(1L, status.getSuccessCalls());
+        assertEquals(1L, status.getFailureCalls());
+        assertEquals(1L, status.getClientErrorCalls());
+        assertEquals(0L, status.getServerFailureCalls());
+
+        ExternalDatabase failingDatabase = createOrdersDatabase("runtime-split-fail");
+        DataServiceApiVO failing = createApi(projectCode, failingDatabase, "/e2e/runtime-split-missing",
+                "select id from not_exist_orders where id = :id", false, 100);
+        ResponseEntity<String> failed = restTemplate.getForEntity(
+                runtimeUrl(failing.getPath()) + "?id=1", String.class);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failed.getStatusCode());
+        DataServiceRuntimeStatusVO failingStatus = runtimeService.snapshot(projectCode, failing.getId());
+        assertEquals(1L, failingStatus.getFailureCalls());
+        assertEquals(0L, failingStatus.getClientErrorCalls());
+        assertEquals(1L, failingStatus.getServerFailureCalls());
+    }
+
+    @Test
     void cachesQueryResultsUntilPolicyChanges() throws Exception {
         long projectCode = 94103L;
         ExternalDatabase database = createOrdersDatabase("cache");
@@ -643,6 +674,48 @@ class DataServiceInvocationE2ETest {
         Map<String, Object> result = precheckService.precheck(projectCode, invalid);
         assertEquals(Boolean.FALSE, result.get("valid"));
         assertTrue(String.valueOf(result.get("message")).contains("SELECT"));
+    }
+
+    @Test
+    void precheckDetectsMissingTablesColumnsAndFriendlySyntaxErrors() throws Exception {
+        long projectCode = 94113L;
+        ExternalDatabase database = createOrdersDatabase("precheck-existence");
+        DataServiceApiVO api = createApi(projectCode, database, "/e2e/precheck-existence",
+                "select id, name from orders where id = :id", false, 100);
+
+        DataServiceSqlPrecheckRequest valid = new DataServiceSqlPrecheckRequest();
+        valid.setDataSourceId(api.getDataSourceId());
+        valid.setSql("select id, name from orders where id = :id");
+        Map<String, Object> validResult = precheckService.precheck(projectCode, valid);
+        assertEquals(Boolean.TRUE, validResult.get("valid"));
+        assertEquals(Boolean.TRUE, validResult.get("existenceChecked"));
+        assertTrue(String.valueOf(validResult.get("existenceMessage")).contains("通过"));
+
+        DataServiceSqlPrecheckRequest missingTable = new DataServiceSqlPrecheckRequest();
+        missingTable.setDataSourceId(api.getDataSourceId());
+        missingTable.setSql("select id from not_exist_table where id = :id");
+        Map<String, Object> tableResult = precheckService.precheck(projectCode, missingTable);
+        assertEquals(Boolean.FALSE, tableResult.get("valid"));
+        assertEquals(Boolean.TRUE, tableResult.get("existenceChecked"));
+        assertTrue(String.valueOf(tableResult.get("message")).contains("表不存在"));
+        assertNotNull(tableResult.get("technicalDetail"));
+
+        DataServiceSqlPrecheckRequest missingColumn = new DataServiceSqlPrecheckRequest();
+        missingColumn.setDataSourceId(api.getDataSourceId());
+        missingColumn.setSql("select not_a_column from orders where id = :id");
+        Map<String, Object> columnResult = precheckService.precheck(projectCode, missingColumn);
+        assertEquals(Boolean.FALSE, columnResult.get("valid"));
+        assertEquals(Boolean.TRUE, columnResult.get("existenceChecked"));
+        assertTrue(String.valueOf(columnResult.get("message")).contains("列不存在"));
+
+        DataServiceSqlPrecheckRequest syntaxError = new DataServiceSqlPrecheckRequest();
+        syntaxError.setDataSourceId(api.getDataSourceId());
+        syntaxError.setSql("SELEC order_id FORM orders");
+        Map<String, Object> syntaxResult = precheckService.precheck(projectCode, syntaxError);
+        assertEquals(Boolean.FALSE, syntaxResult.get("valid"));
+        assertTrue(String.valueOf(syntaxResult.get("message")).contains("无法识别的关键字「SELEC」"));
+        assertTrue(String.valueOf(syntaxResult.get("message")).contains("SELECT"));
+        assertNotNull(syntaxResult.get("technicalDetail"));
     }
 
     @Test

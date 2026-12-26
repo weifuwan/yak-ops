@@ -153,6 +153,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
                 projectCode, apiId, window.start, window.end);
         Map<Integer, Long> statusCounts = new LinkedHashMap<>();
         Map<String, Long> errorCounts = new LinkedHashMap<>();
+        Map<String, Integer> errorStatuses = new LinkedHashMap<>();
 
         List<MutableBucket> buckets = new ArrayList<>(window.bucketCount);
         for (int i = 0; i < window.bucketCount; i++) {
@@ -223,6 +224,9 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
                 }
                 String code = StringUtils.defaultIfBlank(row.getErrorCode(), String.valueOf(status));
                 increment(errorCounts, code);
+                if (!errorStatuses.containsKey(code)) {
+                    errorStatuses.put(code, status);
+                }
             }
         }
         Collections.sort(failures, new Comparator<DataServiceCallLogPO>() {
@@ -323,6 +327,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
             DataServiceOverviewVO.ErrorStat stat = new DataServiceOverviewVO.ErrorStat();
             stat.setCode(entry.getKey());
             stat.setCalls(entry.getValue());
+            stat.setHttpStatus(errorStatuses.get(entry.getKey()));
             errorStats.add(stat);
         }
         vo.setErrorDistribution(errorStats);

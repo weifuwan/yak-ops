@@ -4,13 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.junit.jupiter.api.Test;
 
 class DataServiceSqlCompilerTest {
 
@@ -60,5 +60,20 @@ class DataServiceSqlCompilerTest {
     void rejectsMissingNamedParameter() {
         assertThrows(IllegalArgumentException.class,
                 () -> compiler.compile("select * from t where id = :id", new HashMap<String, Object>()));
+    }
+
+    @Test
+    void translatesSqlSyntaxErrorsToFriendlyChineseMessages() {
+        IllegalArgumentException misspelledKeyword = assertThrows(IllegalArgumentException.class,
+                () -> compiler.validateSelectOnly("SELEC order_id FORM orders"));
+        assertTrue(misspelledKeyword.getMessage().contains("无法识别的关键字「SELEC」"));
+        assertTrue(misspelledKeyword.getMessage().contains("SELECT"));
+        assertTrue(misspelledKeyword.getMessage().contains("第 1 行第 1 列"));
+        assertTrue(misspelledKeyword.getCause() != null);
+
+        IllegalArgumentException incomplete = assertThrows(IllegalArgumentException.class,
+                () -> compiler.validateSelectOnly("SELECT id FROM orders WHERE"));
+        assertTrue(incomplete.getMessage().contains("第 1 行第 23 列"));
+        assertTrue(incomplete.getMessage().contains("SQL 语法错误"));
     }
 }

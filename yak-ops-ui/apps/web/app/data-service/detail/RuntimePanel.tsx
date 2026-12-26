@@ -167,8 +167,11 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
           <Metric label="总调用" value={formatCount(data?.totalCalls)} />
           <Metric
             label="成功率"
+            title="成功率 = 成功调用 / 总调用（失败包含 4xx 与 5xx）"
             value={(data?.totalCalls ?? 0) > 0 ? formatPercent(data?.successRate) : "—"}
           />
+          <Metric label="调用方错误（4xx）" value={formatCount(data?.clientErrorCalls)} />
+          <Metric label="服务端失败（5xx）" value={formatCount(data?.serverFailureCalls)} />
           <Metric label="平均耗时" value={`${formatCount(data?.averageDurationMs)} ms`} />
           <Metric label="P95 耗时" value={`${formatCount(data?.p95DurationMs)} ms`} />
           <Metric label="熔断状态" value={circuitStateLabel(data?.circuitState)} />
@@ -183,9 +186,17 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({
+  label,
+  value,
+  title,
+}: {
+  label: string;
+  value: string | number;
+  title?: string;
+}) {
   return (
-    <div className="rounded border border-black/5 px-3 py-2">
+    <div className="rounded border border-black/5 px-3 py-2" title={title}>
       <div className="text-black/45">{label}</div>
       <div className="mt-1 text-sm font-medium">{value}</div>
     </div>

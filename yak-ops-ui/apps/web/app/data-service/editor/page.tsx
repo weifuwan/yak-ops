@@ -18,11 +18,12 @@ import {
   Switch,
   toast,
 } from "@yak-ops/yak-ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { SqlCodeEditor } from "@/app/data-development/task-editor/sql/sql-code-editor";
 import { useAuth } from "@/hooks/use-auth";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
   createDataService,
@@ -42,6 +43,7 @@ import { testSavedDataSourceConnection } from "@/service/datasource";
 import { FieldMultiSelect } from "../components/field-multi-select";
 import {
   FILTER_ENGINE_LABELS,
+  FILTER_FUNCTION_DETAILS,
   FILTER_FUNCTION_HELP,
   VISIBILITY_LABELS,
   extractNamedParameters,
@@ -65,6 +67,9 @@ interface PrecheckState {
   dynamic?: boolean;
   parameterNames?: string[];
   previewSql?: string | null;
+  existenceChecked?: boolean;
+  existenceMessage?: string | null;
+  technicalDetail?: string | null;
   connectionOk?: boolean;
   connectionMessage?: string;
 }
@@ -144,6 +149,7 @@ export function DataServiceEditorPage() {
   const [prechecking, setPrechecking] = useState(false);
   const [precheck, setPrecheck] = useState<PrecheckState>();
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const skipLeaveGuard = useRef(false);
   const [baselineSnapshot, setBaselineSnapshot] = useState<string>(() =>
     editorSnapshot({
       name: "",
@@ -178,16 +184,7 @@ export function DataServiceEditorPage() {
     filterDraft,
   });
   const dirty = currentSnapshot !== baselineSnapshot;
-
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  useUnsavedChanges(() => dirty && !skipLeaveGuard.current, "当前有未保存的修改，离开后将丢失。");
 
   useEffect(() => {
     setPrecheck(undefined);
@@ -464,6 +461,7 @@ export function DataServiceEditorPage() {
             : "API 已保存为草稿",
       );
       await queryClient.invalidateQueries({ queryKey: ["data-service", scope] });
+      skipLeaveGuard.current = true;
       navigate(`/data-service/${saved.id}`);
     } finally {
       setSaving(undefined);
@@ -719,6 +717,20 @@ export function DataServiceEditorPage() {
                       <span className={precheck.valid ? "text-green-700" : "text-red-700"}>
                         {precheck.valid ? "预检通过" : "预检失败"}：{precheck.message}
                       </span>
+                      {precheck.existenceMessage &&
+                      (precheck.valid || precheck.existenceMessage !== precheck.message) ? (
+                        <span
+                          className={
+                            precheck.valid && precheck.existenceChecked
+                              ? "text-green-700"
+                              : precheck.valid
+                                ? "text-amber-700"
+                                : "text-red-700"
+                          }
+                        >
+                          表/列校验：{precheck.existenceMessage}
+                        </span>
+                      ) : null}
                       {precheck.connectionMessage ? (
                         <span>
                           数据源连接：
@@ -734,6 +746,16 @@ export function DataServiceEditorPage() {
                           {precheck.previewSql}
                         </pre>
                       ) : null}
+                      {precheck.technicalDetail ? (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer select-none text-[11px] text-black/45 hover:text-black/70">
+                            技术详情
+                          </summary>
+                          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/[0.04] p-2 font-mono text-[11px] text-black/60">
+                            {precheck.technicalDetail}
+                          </pre>
+                        </details>
+                      ) : null}
                     </div>
                   </Alert>
                 ) : null}
@@ -746,7 +768,24 @@ export function DataServiceEditorPage() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-medium">前置请求参数转换</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">前置请求参数转换</span>
+                  <details className="relative text-[11px] text-black/45">
+                    <summary className="cursor-pointer select-none hover:text-black/70">
+                      内置函数
+                    </summary>
+                    <div className="mt-1 max-h-56 max-w-2xl overflow-auto rounded border border-black/10 bg-white p-2 shadow-sm">
+                      <div className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+                        {FILTER_FUNCTION_DETAILS.map((item) => (
+                          <div key={item.name} className="flex gap-2">
+                            <code className="shrink-0 font-mono text-black/70">{item.usage}</code>
+                            <span>{item.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </details>
+                </div>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -1098,6 +1137,7 @@ export function DataServiceEditorPage() {
               variant="danger"
               onClick={() => {
                 setLeaveConfirmOpen(false);
+                skipLeaveGuard.current = true;
                 navigate(-1);
               }}
             >

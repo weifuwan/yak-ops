@@ -187,6 +187,8 @@ vi conf/yak-ops_env.sh
 
 Compose 文件位于 `docker/` 子目录，而公共 `.env` 放在发行目录根目录。上面的软链接让直接执行 `docker compose -f docker/compose.yaml ...` 也能自动读取根目录配置，不需要每次额外传入 `--env-file`。
 
+升级到包含数据服务的版本时：data-service 启动阶段会自动检测并补充缺失的增量列（日志输出 `[Data Service]` 警告，可用 `data-service.schema.auto-migrate=false` 关闭）；缺失的数据服务表仍需先执行基线 SQL 的 Data Service 段落。详细 DDL 见 `docs/data-service/migration.md`。
+
 先检查 Compose 配置并启动五个 Java 服务及 Nginx Gateway：
 
 ~~~bash

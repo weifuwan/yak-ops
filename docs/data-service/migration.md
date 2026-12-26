@@ -255,10 +255,24 @@ ALTER TABLE t_yak_ops_data_service_call_log
 
 ## 存量环境升级
 
-当前分支的初始化工具只支持空库初始化，不执行历史增量迁移。已存在 `t_yak_ops_version`
-数据的存量环境（如 MySQL / PostgreSQL）在升级前需要手工执行对应基线 SQL 文件末尾
-「Data Service」段落的建表与索引语句；这些语句均使用 `CREATE TABLE IF NOT EXISTS` /
-`CREATE INDEX IF NOT EXISTS`，不会修改已有业务表。
+当前分支的初始化工具只支持空库初始化，不执行完整历史增量迁移。已存在 `t_yak_ops_version`
+数据的存量环境（如 MySQL / PostgreSQL）在升级前需要先按对应基线 SQL 文件末尾
+「Data Service」段落的建表与索引语句补齐缺失的数据服务表；这些语句均使用
+`CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`，不会修改已有业务表。
+
+为避免增量列缺失导致概览/日志接口启动后返回 500，数据服务模块启动时会执行表结构自检
+（`DataServiceSchemaGuard`）：
+
+- 对已存在的数据服务表，自动检测并补充缺失的增量列（如 `request_id`、`http_status`、
+  `error_code`、`consumer_id`、`client_ip`、`filter_config_json`、`directory`、`tags` 等），
+  在日志中打印 `[Data Service] 检测到数据库缺少增量列并已自动补充` 警告；
+- 如果数据服务表本身缺失，不会自动执行建表 SQL，而是打印醒目 ERROR，提示执行本文件或对应
+  基线 SQL 的 Data Service 段落；
+- 如不希望应用启动时执行 DDL，可设置 `data-service.schema.auto-migrate=false`，此时仅打印缺失列提示，
+  需按本文档的 Phase 2.x 手工执行 ALTER 语句。
+
+启动日志若出现 `[Data Service] 数据库缺少数据服务表` 或
+`[Data Service] 数据库增量列缺失且未自动补充`，请按日志提示处理后再使用数据服务功能。
 
 新环境直接执行 `bin/init-schema.sh` 即可完整创建全部表。
 

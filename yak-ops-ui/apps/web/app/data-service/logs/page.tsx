@@ -255,7 +255,7 @@ export function DataServiceLogsPage() {
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
         title="调用记录"
-        description="支持按 Request ID、API、调用方、结果与日期筛选的脱敏调用审计记录"
+        description="支持按 Request ID、API、调用方、结果与日期筛选的脱敏调用审计记录（异步落库，约 1 秒延迟）"
         bordered
         className="px-6 max-md:px-4"
         extra={

@@ -89,6 +89,8 @@ public class DataServiceRuntimeClient {
         vo.setTotalCalls(source.getTotalCalls());
         vo.setSuccessCalls(source.getSuccessCalls());
         vo.setFailureCalls(source.getFailureCalls());
+        vo.setClientErrorCalls(source.getClientErrorCalls());
+        vo.setServerFailureCalls(source.getServerFailureCalls());
         vo.setCacheHits(source.getCacheHits());
         vo.setCircuitRejected(source.getCircuitRejected());
         vo.setSuccessRate(source.getSuccessRate());

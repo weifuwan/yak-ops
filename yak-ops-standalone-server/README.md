@@ -150,6 +150,8 @@ Run once before the first start:
 
 The initializer creates a new schema when the database is empty. If the database is already initialized, it validates the current Yak Ops schema version and required tables. It intentionally refuses unsupported legacy schemas and does not perform historical schema upgrades. Do not point it at a database containing unrelated or valuable tables.
 
+For upgrades that bring data-service tables or columns: the data-service runtime detects missing incremental columns on startup and adds them automatically, logging a `[Data Service]` warning. Missing data-service tables still need the Data Service section of the baseline SQL; see `docs/data-service/migration.md` for the exact DDL and the `data-service.schema.auto-migrate=false` switch.
+
 ### 5. Start and verify
 
 ```bash

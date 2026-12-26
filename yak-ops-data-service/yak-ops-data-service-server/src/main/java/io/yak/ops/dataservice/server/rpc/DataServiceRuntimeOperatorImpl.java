@@ -90,6 +90,8 @@ public class DataServiceRuntimeOperatorImpl implements IDataServiceRuntimeOperat
         target.setTotalCalls(source.getTotalCalls());
         target.setSuccessCalls(source.getSuccessCalls());
         target.setFailureCalls(source.getFailureCalls());
+        target.setClientErrorCalls(source.getClientErrorCalls());
+        target.setServerFailureCalls(source.getServerFailureCalls());
         target.setCacheHits(source.getCacheHits());
         target.setCircuitRejected(source.getCircuitRejected());
         target.setSuccessRate(source.getSuccessRate());

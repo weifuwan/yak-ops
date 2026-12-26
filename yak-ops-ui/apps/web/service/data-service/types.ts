@@ -119,6 +119,9 @@ export interface DataServiceSqlPrecheckResult {
   parameterNames: string[];
   previewSql?: string | null;
   dataSourceName?: string | null;
+  existenceChecked?: boolean;
+  existenceMessage?: string | null;
+  technicalDetail?: string | null;
 }
 
 export interface DataServiceKeyPayload {
@@ -291,6 +294,8 @@ export interface DataServiceRuntimeStatus extends DataServiceRuntimePolicyPayloa
   totalCalls: number;
   successCalls: number;
   failureCalls: number;
+  clientErrorCalls?: number;
+  serverFailureCalls?: number;
   cacheHits: number;
   circuitRejected: number;
   successRate: number;
@@ -432,6 +437,7 @@ export interface DataServiceStatusStat {
 export interface DataServiceErrorStat {
   code: string;
   calls: number;
+  httpStatus?: number | null;
 }
 
 export interface DataServiceOverview {

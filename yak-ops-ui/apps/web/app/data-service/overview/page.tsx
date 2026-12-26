@@ -264,14 +264,16 @@ export function DataServiceOverviewPage() {
   const errorItems = (data?.errorDistribution ?? []).map((stat) => ({
     label: `错误码 ${stat.code}`,
     value: stat.calls,
-    tone: "danger" as const,
+    tone: (stat.httpStatus != null && stat.httpStatus >= 400 && stat.httpStatus < 500
+      ? "warning"
+      : "danger") as "warning" | "danger",
   }));
 
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
         title="运行概览"
-        description="数据服务调用指标、趋势、热点 API 与近期失败"
+        description="数据服务调用指标、趋势、热点 API 与近期失败（调用日志异步落库，统计约 1 秒延迟）"
         bordered
         className="px-6 max-md:px-4"
         extra={
@@ -330,10 +332,26 @@ export function DataServiceOverviewPage() {
             value={`${formatCount(data?.runningApis)} / ${formatCount(data?.stoppedApis)}`}
           />
           <Metric label="总调用" value={formatCount(data?.totalCalls)} />
-          <Metric label="成功率" value={hasCalls ? formatPercent(data?.successRate) : "—"} />
-          <Metric label="失败调用" value={formatCount(data?.failureCalls)} />
-          <Metric label="调用方错误（4xx）" value={formatCount(data?.clientErrorCalls)} />
-          <Metric label="服务端失败（5xx）" value={formatCount(data?.serverFailureCalls)} />
+          <Metric
+            label="成功率"
+            hint="成功率 = 成功调用 / 总调用（失败包含 4xx 与 5xx）"
+            value={hasCalls ? formatPercent(data?.successRate) : "—"}
+          />
+          <Metric
+            label="失败调用"
+            hint="失败调用 = 调用方错误（4xx）+ 服务端失败（5xx）"
+            value={formatCount(data?.failureCalls)}
+          />
+          <Metric
+            label="调用方错误（4xx）"
+            hint="参数校验、鉴权、限流、路径不存在等 4xx 失败"
+            value={formatCount(data?.clientErrorCalls)}
+          />
+          <Metric
+            label="服务端失败（5xx）"
+            hint="SQL 执行失败、超时、服务端错误等 5xx 失败"
+            value={formatCount(data?.serverFailureCalls)}
+          />
           <Metric label="平均耗时" value={`${formatCount(data?.averageDurationMs)} ms`} />
           <Metric label="返回总行数" value={formatCount(data?.totalRows)} />
           <Metric label="时间范围" value={RANGE_ITEMS[activeRange]} />
@@ -412,10 +430,17 @@ export function DataServiceOverviewPage() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
-    <div className="rounded border border-black/5 p-3">
-      <div className="text-xs text-black/45">{label}</div>
+    <div className="rounded border border-black/5 p-3" title={hint}>
+      <div className="flex items-center gap-1 text-xs text-black/45">
+        <span>{label}</span>
+        {hint ? (
+          <span className="cursor-help text-black/30" aria-label={hint} title={hint}>
+            ?
+          </span>
+        ) : null}
+      </div>
       <div className="mt-1 text-lg font-semibold">{value}</div>
     </div>
   );

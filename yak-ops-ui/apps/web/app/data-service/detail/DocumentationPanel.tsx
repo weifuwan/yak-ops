@@ -19,6 +19,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import {
   getDataServiceDocumentation,
   getDataServiceOpenApi,
@@ -131,16 +132,7 @@ export function DocumentationPanel({
     [query.data],
   );
   const dirty = Boolean(query.data) && docSnapshot(parameters, responseFields) !== savedSnapshot;
-
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  useUnsavedChanges(dirty, "接口文档有未保存的修改，离开后将丢失。");
 
   const editableParameters = parameters
     .map((parameter, index) => ({ parameter, index }))

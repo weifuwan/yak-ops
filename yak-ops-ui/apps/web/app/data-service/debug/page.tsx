@@ -161,7 +161,15 @@ export function DataServiceDebugPage() {
     URL.revokeObjectURL(url);
   };
 
-  const renderParameterInput = (name: string, meta?: DataServiceParameterDoc) => {
+  const renderParameterInput = (
+    name: string,
+    meta: DataServiceParameterDoc | undefined,
+    invalid: boolean,
+  ) => {
+    const ariaProps = {
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid ? "ds-debug-error-message" : undefined,
+    };
     if (meta?.type === "BOOLEAN") {
       return (
         <Select
@@ -175,7 +183,11 @@ export function DataServiceDebugPage() {
             }))
           }
         >
-          <SelectTrigger variant="outlined">
+          <SelectTrigger
+            variant="outlined"
+            className={invalid ? "border-[var(--yak-components-input-border-danger)]" : undefined}
+            {...ariaProps}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -207,6 +219,7 @@ export function DataServiceDebugPage() {
               ? `示例 ${meta.example}`
               : undefined
         }
+        {...ariaProps}
         onChange={(event) =>
           setParameters((current) => ({ ...current, [name]: event.target.value }))
         }
@@ -334,7 +347,7 @@ export function DataServiceDebugPage() {
                             <span className="text-[10px] text-black/45">Body</span>
                           ) : null}
                         </span>
-                        {renderParameterInput(name, meta)}
+                        {renderParameterInput(name, meta, errorParam === name)}
                       </label>
                     );
                   })}
@@ -353,6 +366,10 @@ export function DataServiceDebugPage() {
                           variant="outlined"
                           value={parameters.pageNum ?? ""}
                           placeholder="默认 1"
+                          aria-invalid={errorParam === "pageNum" || undefined}
+                          aria-describedby={
+                            errorParam === "pageNum" ? "ds-debug-error-message" : undefined
+                          }
                           onChange={(event) =>
                             setParameters((current) => ({
                               ...current,
@@ -374,6 +391,10 @@ export function DataServiceDebugPage() {
                           variant="outlined"
                           value={parameters.pageSize ?? ""}
                           placeholder="默认 20"
+                          aria-invalid={errorParam === "pageSize" || undefined}
+                          aria-describedby={
+                            errorParam === "pageSize" ? "ds-debug-error-message" : undefined
+                          }
                           onChange={(event) =>
                             setParameters((current) => ({
                               ...current,
@@ -405,7 +426,18 @@ export function DataServiceDebugPage() {
                             }))
                           }
                         >
-                          <SelectTrigger variant="outlined">
+                          <SelectTrigger
+                            variant="outlined"
+                            className={
+                              errorParam === "returnTotalNum"
+                                ? "border-[var(--yak-components-input-border-danger)]"
+                                : undefined
+                            }
+                            aria-invalid={errorParam === "returnTotalNum" || undefined}
+                            aria-describedby={
+                              errorParam === "returnTotalNum" ? "ds-debug-error-message" : undefined
+                            }
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -472,7 +504,7 @@ export function DataServiceDebugPage() {
         </SectionCard>
         {errorMessage ? (
           <Alert>
-            <div className="flex flex-col gap-1">
+            <div id="ds-debug-error-message" className="flex flex-col gap-1">
               <span>测试调用失败：{errorMessage}</span>
               {errorParam ? <span>请检查参数：{errorParam}</span> : null}
             </div>
@@ -504,10 +536,9 @@ export function DataServiceDebugPage() {
                     <Badge tone="neutral">Request ID {result.requestId}</Badge>
                     <CopyButton
                       text={result.requestId}
-                      isIconOnly
+                      label="复制 ID"
                       title="复制 Request ID"
                       successMessage="Request ID 已复制"
-                      variant="tertiary"
                     />
                   </span>
                 ) : null}

@@ -14,6 +14,8 @@ import {
   circuitStateLabel,
   extractNamedParameters,
   extractSelectFields,
+  FILTER_FUNCTION_DETAILS,
+  FILTER_FUNCTION_NAMES,
   filterEngineLabel,
   formatPercent,
   isDynamicSql,
@@ -121,6 +123,11 @@ test("dynamic SQL detection and foreach collection parameters", () => {
 });
 
 test("filter expressions and IP rules validate before submission", () => {
+  assert.equal(FILTER_FUNCTION_DETAILS.length, FILTER_FUNCTION_NAMES.length);
+  assert.deepEqual(
+    FILTER_FUNCTION_DETAILS.map((item) => item.name),
+    FILTER_FUNCTION_NAMES,
+  );
   assert.equal(validateFilterExpression("FUNCTION", "upper(name)"), undefined);
   assert.equal(validateFilterExpression("FUNCTION", "default(status, 'PAID')"), undefined);
   assert.match(validateFilterExpression("FUNCTION", "unknown(name)"), /不支持的函数/);

@@ -1497,3 +1497,32 @@ public class DataServiceInvocationController {
   - 告警事件支持「全部标记已读」；
   - 数据服务导航分组为「服务开发 / 消费与授权 / 服务运维」，并将「API 集市」更名为「API 管理」、
     「API 调用」更名为「调用方管理」。
+
+## 22. 后续迭代实现记录（第二轮体验走查优化）
+
+针对 `docs/data-service/data-service-ux-review-2026-12-26.md` 的 P1 与 P2 项完成以下优化：
+
+- **升级兼容（N1）**：
+  - 新增 `DataServiceSchemaGuard`，数据服务启动时检查必需表与增量列；缺失列自动执行
+    `ALTER TABLE ... ADD COLUMN` 并打印 `[Data Service]` 警告，缺失表打印醒目 ERROR 并提示按
+    `migration.md` / 基线 SQL 补齐；支持 `data-service.schema.auto-migrate=false` 关闭自动补列；
+  - 同步补充 `migration.md`、生产与 standalone 部署说明。
+- **路由级未保存保护（N2）**：
+  - 编辑器与接口文档接入 `LeaveGuardProvider` / `useUnsavedChanges`（`useBlocker` + `beforeunload`），
+    覆盖侧栏、顶部返回/链接、浏览器前进后退等应用内导航；编辑器保存/放弃后跳过确认弹窗。
+- **SQL 预检增强（N3 / N4）**：
+  - 预检在表结构解析通过后，使用 `SELECT * FROM (<预览 SQL>) __yak_ds_precheck WHERE 1 = 0`
+    在目标数据源轻量验证表/列存在性，失败转换为「表不存在 / 列不存在 / 列名存在歧义」等中文提示；
+    无法执行校验时在结果中明确标记「未执行表/列存在性校验」；
+  - JSqlParser 语法错误转换为中文提示（行列号、无法识别标记、常见关键字拼写建议），原始异常信息通过
+    `technicalDetail` 返回并在预检结果「技术详情」中折叠展示。
+- **监控口径与交互（N5 / N6 / N7 / N8）**：
+  - 单 API Runtime 状态新增 `clientErrorCalls` / `serverFailureCalls`，接口、RPC 与详情卡片同步拆分
+    4xx/5xx，成功率补充口径说明；告警说明文案补齐「服务端错误率（5xx）」；
+  - 调试页按错误参数为对应输入添加 `aria-invalid`、`aria-describedby` 与红色边框，Request ID 复制按钮
+    改为显式文本；
+  - 数据服务侧栏「告警事件」接入未读数角标，30 秒轮询并在标记已读后随查询失效刷新；
+  - 概览失败调用/4xx/5xx 指标增加口径提示，错误码分布按 4xx 橙色/5xx 红色区分；概览与调用记录补充
+    「调用日志异步落库，约 1 秒延迟」说明；过滤器增加可展开的内置函数说明面板。
+- **测试**：新增 SQL 语法错误中文化/表列预检/启动补列单测，E2E 覆盖单 API Runtime 4xx/5xx 拆分及
+  缺失表、缺失列、语法错误预检场景。

@@ -1,22 +1,41 @@
 package io.yak.ops.dataservice.execution;
 
-import net.sf.jsqlparser.parser.CCJSqlParserUtil;
-import net.sf.jsqlparser.statement.Statements;
-import net.sf.jsqlparser.statement.select.Select;
-
-import org.springframework.stereotype.Component;
+import org.apache.commons.lang3.StringUtils;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Component;
+
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+import net.sf.jsqlparser.parser.ParseException;
+import net.sf.jsqlparser.parser.Token;
+import net.sf.jsqlparser.statement.Statements;
+import net.sf.jsqlparser.statement.select.Select;
 
 /** Validates read-only service SQL and compiles named parameters to JDBC placeholders. */
 @Component
 public class DataServiceSqlCompiler {
+
+    private static final Pattern UNEXPECTED_TOKEN_PATTERN = Pattern.compile(
+            "Encountered unexpected token:\\s*\"([^\"]+)\".*?at line (\\d+),\\s*column (\\d+)",
+            Pattern.DOTALL);
+    private static final String[] SQL_KEYWORDS = {
+            "SELECT", "FROM", "WHERE", "ORDER", "GROUP", "BY", "HAVING", "LIMIT", "OFFSET",
+            "UNION", "ALL", "DISTINCT", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "FULL",
+            "CROSS", "ON", "AND", "OR", "NOT", "IN", "IS", "NULL", "LIKE", "BETWEEN", "EXISTS",
+            "AS", "ASC", "DESC", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE",
+            "ALTER", "DROP", "TABLE", "VIEW", "INDEX", "WITH", "CASE", "WHEN", "THEN", "ELSE",
+            "END", "CAST", "COUNT", "SUM", "AVG", "MIN", "MAX", "TRUE", "FALSE"
+    };
 
     public CompiledSql compile(String sql, Map<String, ?> parameters) {
         if (sql == null || sql.trim().isEmpty()) {
@@ -202,8 +221,123 @@ public class DataServiceSqlCompiler {
         } catch (IllegalArgumentException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new IllegalArgumentException("SQL 解析失败：" + exception.getMessage(), exception);
+            throw new IllegalArgumentException(friendlyParseMessage(exception), exception);
         }
+    }
+
+    private String friendlyParseMessage(Exception exception) {
+        String detail = rootMessage(exception);
+        String token = null;
+        Integer line = null;
+        Integer column = null;
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof ParseException) {
+                ParseException parseException = (ParseException) cause;
+                if (parseException.currentToken != null && parseException.currentToken.next != null) {
+                    Token offending = parseException.currentToken.next;
+                    token = offending.image;
+                    line = offending.beginLine;
+                    column = offending.beginColumn;
+                }
+                break;
+            }
+            cause = cause.getCause();
+        }
+        if (StringUtils.isBlank(token)) {
+            Matcher matcher = UNEXPECTED_TOKEN_PATTERN.matcher(detail);
+            if (matcher.find()) {
+                token = matcher.group(1);
+                line = Integer.valueOf(matcher.group(2));
+                column = Integer.valueOf(matcher.group(3));
+            }
+        }
+        String location = line != null && column != null
+                ? "（第 " + line + " 行第 " + column + " 列）"
+                : "";
+        if (StringUtils.isBlank(token)) {
+            if (detail.contains("Encountered EOF") || detail.contains("Unexpected EOF")) {
+                return "SQL 语句不完整" + location + "，请检查是否缺少关键字或表达式";
+            }
+            return "SQL 语法错误" + location + "，请检查语句结构";
+        }
+        String normalized = token.trim();
+        if (normalized.contains("EOF")) {
+            return "SQL 语句不完整" + location + "，请检查是否缺少关键字或表达式";
+        }
+        String suggestion = keywordSuggestion(normalized);
+        if (suggestion != null) {
+            return "无法识别的关键字「" + normalized + "」" + location
+                    + "，是否想输入 " + suggestion + "？";
+        }
+        if (isSqlKeyword(normalized)) {
+            return "SQL 语法错误：意外的关键字「" + normalized + "」" + location
+                    + "，请检查该位置附近的 SQL 语法";
+        }
+        return "SQL 语法错误：意外的标记「" + normalized + "」" + location
+                + "，请检查该位置附近的 SQL 语法";
+    }
+
+    private String keywordSuggestion(String token) {
+        if (!token.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+            return null;
+        }
+        String upper = token.toUpperCase(Locale.ROOT);
+        String best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (String keyword : SQL_KEYWORDS) {
+            if (keyword.equals(upper)) {
+                return null;
+            }
+            int distance = levenshtein(upper, keyword);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = keyword;
+            }
+        }
+        return bestDistance > 0 && bestDistance <= 2 ? best : null;
+    }
+
+    private boolean isSqlKeyword(String token) {
+        String upper = token.toUpperCase(Locale.ROOT);
+        for (String keyword : SQL_KEYWORDS) {
+            if (keyword.equals(upper)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int levenshtein(String left, String right) {
+        int[] previous = new int[right.length() + 1];
+        int[] current = new int[right.length() + 1];
+        for (int j = 0; j <= right.length(); j++) {
+            previous[j] = j;
+        }
+        for (int i = 1; i <= left.length(); i++) {
+            current[0] = i;
+            for (int j = 1; j <= right.length(); j++) {
+                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + cost);
+            }
+            int[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return previous[right.length()];
+    }
+
+    private String rootMessage(Throwable throwable) {
+        Throwable current = throwable;
+        String message = throwable == null ? null : throwable.getMessage();
+        while (current != null) {
+            if (StringUtils.isNotBlank(current.getMessage())) {
+                message = current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return message == null ? "" : message;
     }
 
     private static final class ParameterOccurrence {

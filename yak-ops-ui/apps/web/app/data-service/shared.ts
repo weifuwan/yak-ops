@@ -179,6 +179,28 @@ export const FILTER_FUNCTION_NAMES = [
 
 export const FILTER_FUNCTION_HELP = `内置函数：${FILTER_FUNCTION_NAMES.join("、")}`;
 
+export const FILTER_FUNCTION_DETAILS: Array<{
+  name: string;
+  usage: string;
+  description: string;
+}> = [
+  { name: "trim", usage: "trim(v)", description: "去除首尾空白" },
+  { name: "upper", usage: "upper(v)", description: "转大写" },
+  { name: "lower", usage: "lower(v)", description: "转小写" },
+  { name: "default", usage: "default(v, fallback)", description: "为空时使用默认值" },
+  { name: "coalesce", usage: "coalesce(v1, v2, ...)", description: "返回第一个非空值" },
+  { name: "prefix", usage: "prefix(v, text)", description: "在值前拼接文本" },
+  { name: "suffix", usage: "suffix(v, text)", description: "在值后拼接文本" },
+  { name: "concat", usage: "concat(v1, v2, ...)", description: "拼接多个值" },
+  { name: "replace", usage: "replace(v, old, new)", description: "替换普通文本" },
+  { name: "regexReplace", usage: "regexReplace(v, regex, new)", description: "按正则替换" },
+  { name: "substring", usage: "substring(v, start[, end])", description: "截取字符串" },
+  { name: "today", usage: "today()", description: "当前日期 yyyy-MM-dd" },
+  { name: "now", usage: "now()", description: "当前时间 yyyy-MM-dd HH:mm:ss" },
+  { name: "formatDate", usage: "formatDate(v, pattern)", description: "按格式转换日期" },
+  { name: "addDays", usage: "addDays(v, days[, pattern])", description: "日期加减天数" },
+];
+
 export function validateFilterExpression(
   engine: string | null | undefined,
   expression: string | null | undefined,
