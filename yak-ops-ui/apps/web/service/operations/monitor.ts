@@ -1,7 +1,7 @@
 import { YAK_OPS_API_PREFIX } from "@/config/api";
 import HttpUtils from "@/service/http/HttpUtils";
 
-export type MonitorNodeType = "MASTER" | "WORKER" | "ALERT_SERVER";
+export type MonitorNodeType = "MASTER" | "WORKER" | "ALERT_SERVER" | "DATA_SERVICE_SERVER";
 export type ServerStatus = "NORMAL" | "BUSY";
 
 export interface ServerHeartbeat {
@@ -20,6 +20,7 @@ export interface ServerHeartbeat {
   serverStatus?: ServerStatus | string;
   host?: string;
   port?: number;
+  rpcPort?: number;
   workerHostWeight?: number;
   threadPoolUsage?: number;
   workerGroup?: string;
@@ -55,10 +56,9 @@ export async function listMonitorServers(
   nodeType: MonitorNodeType,
   signal?: AbortSignal,
 ): Promise<MonitorServer[]> {
-  return HttpUtils.getData<MonitorServer[]>(
-    MONITOR_API + "/" + encodeURIComponent(nodeType),
-    { signal },
-  );
+  return HttpUtils.getData<MonitorServer[]>(MONITOR_API + "/" + encodeURIComponent(nodeType), {
+    signal,
+  });
 }
 
 export async function listDatabaseMetrics(signal?: AbortSignal): Promise<DatabaseMetrics[]> {

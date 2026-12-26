@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
+  Boxes,
   Cpu,
   HardDrive,
   MemoryStick,
@@ -11,14 +12,7 @@ import {
   Server,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  Table,
-  type TableColumns,
-} from "@yak-ops/yak-ui";
+import { Badge, Button, Card, CardContent, Table, type TableColumns } from "@yak-ops/yak-ui";
 
 import {
   listDatabaseMetrics,
@@ -37,8 +31,8 @@ function percent(value?: number): string {
 }
 
 function average(values: Array<number | undefined>): number | undefined {
-  const valid = values.filter((value): value is number =>
-    value !== undefined && Number.isFinite(value),
+  const valid = values.filter(
+    (value): value is number => value !== undefined && Number.isFinite(value),
   );
   if (!valid.length) return undefined;
   return valid.reduce((sum, value) => sum + value, 0) / valid.length;
@@ -287,9 +281,7 @@ const databaseColumns: TableColumns<DatabaseMetrics> = [
     key: "dbType",
     title: "数据库",
     minWidth: 140,
-    render: (_value, record) => (
-      <span className="font-medium">{record.dbType || "—"}</span>
-    ),
+    render: (_value, record) => <span className="font-medium">{record.dbType || "—"}</span>,
   },
   {
     key: "state",
@@ -364,6 +356,11 @@ export function SystemMonitorPage() {
     queryFn: ({ signal }) => listMonitorServers("ALERT_SERVER", signal),
     refetchInterval: REFRESH_INTERVAL,
   });
+  const dataServicesQuery = useQuery({
+    queryKey: ["operations", "system-monitor", "data-service-server"],
+    queryFn: ({ signal }) => listMonitorServers("DATA_SERVICE_SERVER", signal),
+    refetchInterval: REFRESH_INTERVAL,
+  });
   const databaseQuery = useQuery({
     queryKey: ["operations", "system-monitor", "database"],
     queryFn: ({ signal }) => listDatabaseMetrics(signal),
@@ -373,7 +370,8 @@ export function SystemMonitorPage() {
   const masters = (mastersQuery.data ?? []).map(parseServerHeartbeat);
   const workers = (workersQuery.data ?? []).map(parseServerHeartbeat);
   const alertServers = (alertsQuery.data ?? []).map(parseServerHeartbeat);
-  const allServers = [...masters, ...workers, ...alertServers];
+  const dataServiceServers = (dataServicesQuery.data ?? []).map(parseServerHeartbeat);
+  const allServers = [...masters, ...workers, ...alertServers, ...dataServiceServers];
 
   const busyCount = allServers.filter((item) => item.heartbeat.serverStatus === "BUSY").length;
   const avgCpu = average(allServers.map((item) => item.heartbeat.cpuUsage));
@@ -383,12 +381,14 @@ export function SystemMonitorPage() {
     mastersQuery.isFetching ||
     workersQuery.isFetching ||
     alertsQuery.isFetching ||
+    dataServicesQuery.isFetching ||
     databaseQuery.isFetching;
 
   const hasError =
     mastersQuery.isError ||
     workersQuery.isError ||
     alertsQuery.isError ||
+    dataServicesQuery.isError ||
     databaseQuery.isError;
 
   const refresh = async () => {
@@ -396,6 +396,7 @@ export function SystemMonitorPage() {
       mastersQuery.refetch(),
       workersQuery.refetch(),
       alertsQuery.refetch(),
+      dataServicesQuery.refetch(),
       databaseQuery.refetch(),
     ]);
   };
@@ -421,10 +422,11 @@ export function SystemMonitorPage() {
           </div>
         ) : null}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
           <MetricCard label="Master 节点" value={masters.length} icon={Server} />
           <MetricCard label="Worker 节点" value={workers.length} icon={Server} />
           <MetricCard label="Alert Server" value={alertServers.length} icon={AlertTriangle} />
+          <MetricCard label="Data Service" value={dataServiceServers.length} icon={Boxes} />
           <MetricCard label="繁忙节点" value={busyCount} icon={AlertTriangle} />
           <MetricCard label="平均 CPU" value={percent(avgCpu)} icon={Cpu} />
           <MetricCard label="平均内存" value={percent(avgMemory)} icon={MemoryStick} />
@@ -432,11 +434,7 @@ export function SystemMonitorPage() {
 
         <ResourceOverview servers={allServers} />
 
-        <ServerTableCard
-          title="Master 节点"
-          records={masters}
-          loading={mastersQuery.isPending}
-        />
+        <ServerTableCard title="Master 节点" records={masters} loading={mastersQuery.isPending} />
 
         <ServerTableCard
           title="Worker 节点"
@@ -449,6 +447,12 @@ export function SystemMonitorPage() {
           title="Alert Server"
           records={alertServers}
           loading={alertsQuery.isPending}
+        />
+
+        <ServerTableCard
+          title="Data Service"
+          records={dataServiceServers}
+          loading={dataServicesQuery.isPending}
         />
 
         <Card className="p-3">

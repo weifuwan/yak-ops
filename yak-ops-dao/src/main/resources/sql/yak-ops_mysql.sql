@@ -1496,6 +1496,298 @@ CREATE TABLE `t_yak_ops_data_sync_offset_point` (
   KEY `idx_data_sync_offset_execution_collected` (`execution_id`, `collected_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_bin;
 
+
+-- ----------------------------
+-- Data Service
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_api` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `path` VARCHAR(255) NOT NULL,
+  `data_source_id` BIGINT NOT NULL,
+  `sql_text` LONGTEXT NOT NULL,
+  `max_rows` INT NOT NULL DEFAULT 1000,
+  `timeout_seconds` INT NOT NULL DEFAULT 30,
+  `pagination_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `auth_mode` VARCHAR(16) NOT NULL DEFAULT 'NONE',
+  `cache_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `cache_ttl_seconds` INT NOT NULL DEFAULT 60,
+  `cache_max_entries` INT NOT NULL DEFAULT 200,
+  `circuit_breaker_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `circuit_failure_threshold` INT NOT NULL DEFAULT 5,
+  `circuit_recovery_seconds` INT NOT NULL DEFAULT 30,
+  `runtime_generation` BIGINT NOT NULL DEFAULT 1,
+  `published_version_id` BIGINT DEFAULT NULL,
+  `published_version_no` INT DEFAULT NULL,
+  `draft_dirty` TINYINT(1) NOT NULL DEFAULT 1,
+  `description` VARCHAR(500) DEFAULT NULL,
+  `filter_config_json` TEXT DEFAULT NULL,
+  `directory` VARCHAR(128) DEFAULT NULL,
+  `tags` VARCHAR(500) DEFAULT NULL,
+  `owner` VARCHAR(64) DEFAULT NULL,
+  `visibility` VARCHAR(16) NOT NULL DEFAULT 'PROJECT',
+  `source_type` VARCHAR(64) DEFAULT NULL,
+  `source_ref` VARCHAR(128) DEFAULT NULL,
+  `source_revision_id` BIGINT DEFAULT NULL,
+  `source_revision_no` INT DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_path` (`path`),
+  UNIQUE KEY `uk_yak_ops_data_service_source` (`source_type`, `source_ref`),
+  KEY `idx_yak_ops_data_service_ds` (`data_source_id`),
+  KEY `idx_yak_ops_data_service_project_update` (`project_code`, `update_time`, `id`),
+  KEY `idx_yak_ops_data_service_project_enabled` (`project_code`, `enabled`),
+  KEY `idx_yak_ops_data_service_project_directory` (`project_code`, `directory`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_api_key` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `api_id` BIGINT DEFAULT NULL,
+  `consumer_id` BIGINT DEFAULT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `key_prefix` VARCHAR(24) NOT NULL,
+  `key_hash` CHAR(64) NOT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `rate_limit_per_minute` INT NOT NULL DEFAULT 60,
+  `expires_at` DATETIME(3) DEFAULT NULL,
+  `last_used_at` DATETIME(3) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_key_hash` (`key_hash`),
+  KEY `idx_yak_ops_data_service_key_api` (`api_id`),
+  KEY `idx_yak_ops_data_service_key_consumer` (`consumer_id`, `enabled`),
+  KEY `idx_yak_ops_data_service_key_expire` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_documentation` (
+  `api_id` BIGINT NOT NULL,
+  `sql_hash` CHAR(64) DEFAULT NULL,
+  `parameter_schema_json` MEDIUMTEXT DEFAULT NULL,
+  `response_schema_json` MEDIUMTEXT DEFAULT NULL,
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`api_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_call_log` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `api_id` BIGINT NOT NULL,
+  `service_name` VARCHAR(128) NOT NULL,
+  `service_path` VARCHAR(255) NOT NULL,
+  `request_id` VARCHAR(64) DEFAULT NULL,
+  `caller_type` VARCHAR(32) NOT NULL DEFAULT 'PUBLIC',
+  `api_key_id` BIGINT DEFAULT NULL,
+  `api_key_name` VARCHAR(128) DEFAULT NULL,
+  `api_key_prefix` VARCHAR(24) DEFAULT NULL,
+  `consumer_id` BIGINT DEFAULT NULL,
+  `client_ip` VARCHAR(64) DEFAULT NULL,
+  `params_json` TEXT DEFAULT NULL,
+  `success` TINYINT(1) NOT NULL DEFAULT 0,
+  `http_status` INT DEFAULT NULL,
+  `error_code` VARCHAR(32) DEFAULT NULL,
+  `duration_ms` BIGINT NOT NULL DEFAULT 0,
+  `row_count` INT NOT NULL DEFAULT 0,
+  `error_message` VARCHAR(1000) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_yak_ops_data_service_log_api_time` (`api_id`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_log_project_time` (`project_code`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_log_project_api_time` (`project_code`, `api_id`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_log_success_time` (`success`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_log_time` (`create_time`),
+  KEY `idx_yak_ops_data_service_log_request` (`request_id`),
+  KEY `idx_yak_ops_data_service_log_consumer` (`project_code`, `consumer_id`, `create_time`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_rate_window` (
+  `api_key_id` BIGINT NOT NULL,
+  `window_minute` BIGINT NOT NULL,
+  `request_count` INT NOT NULL DEFAULT 0,
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`api_key_id`, `window_minute`),
+  KEY `idx_yak_ops_data_service_rate_window_minute` (`window_minute`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_call_log_hourly` (
+  `project_code` BIGINT NOT NULL,
+  `api_id` BIGINT NOT NULL,
+  `bucket_hour` DATETIME NOT NULL,
+  `service_name` VARCHAR(128) NOT NULL,
+  `service_path` VARCHAR(255) NOT NULL,
+  `total_calls` BIGINT NOT NULL DEFAULT 0,
+  `success_calls` BIGINT NOT NULL DEFAULT 0,
+  `failure_calls` BIGINT NOT NULL DEFAULT 0,
+  `total_duration_ms` BIGINT NOT NULL DEFAULT 0,
+  `total_rows` BIGINT NOT NULL DEFAULT 0,
+  `first_call_at` DATETIME(3) DEFAULT NULL,
+  `last_call_at` DATETIME(3) DEFAULT NULL,
+  `last_success_at` DATETIME(3) DEFAULT NULL,
+  `last_failure_at` DATETIME(3) DEFAULT NULL,
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`project_code`, `api_id`, `bucket_hour`),
+  KEY `idx_yak_ops_data_service_rollup_project_hour` (`project_code`, `bucket_hour`),
+  KEY `idx_yak_ops_data_service_rollup_api_hour` (`project_code`, `api_id`, `bucket_hour`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_ip_access_policy` (
+  `api_id` BIGINT NOT NULL,
+  `mode` VARCHAR(16) NOT NULL DEFAULT 'NONE',
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`api_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_ip_access_rule` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `api_id` BIGINT NOT NULL,
+  `rule_type` VARCHAR(16) NOT NULL,
+  `network_cidr` VARCHAR(80) NOT NULL,
+  `description` VARCHAR(255) DEFAULT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `expires_at` DATETIME(3) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_ip_rule` (`api_id`, `rule_type`, `network_cidr`),
+  KEY `idx_yak_ops_data_service_ip_rule_active` (`api_id`, `rule_type`, `enabled`, `expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_consumer` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `description` VARCHAR(500) DEFAULT NULL,
+  `access_scope` VARCHAR(16) NOT NULL DEFAULT 'SELECTED',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `default_rate_limit_per_minute` INT NOT NULL DEFAULT 60,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_consumer_name` (`project_code`, `name`),
+  KEY `idx_yak_ops_data_service_consumer_project` (`project_code`, `update_time`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_consumer_api_grant` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `consumer_id` BIGINT NOT NULL,
+  `api_id` BIGINT NOT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_consumer_api` (`consumer_id`, `api_id`),
+  KEY `idx_yak_ops_data_service_grant_api` (`api_id`, `consumer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_consumer_ip_access_policy` (
+  `consumer_id` BIGINT NOT NULL,
+  `mode` VARCHAR(16) NOT NULL DEFAULT 'NONE',
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`consumer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_consumer_ip_access_rule` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `consumer_id` BIGINT NOT NULL,
+  `rule_type` VARCHAR(16) NOT NULL,
+  `network_cidr` VARCHAR(80) NOT NULL,
+  `description` VARCHAR(255) DEFAULT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `expires_at` DATETIME(3) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_consumer_ip_rule` (`consumer_id`, `rule_type`, `network_cidr`),
+  KEY `idx_yak_ops_data_service_consumer_ip_active` (`consumer_id`, `rule_type`, `enabled`, `expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_api_version` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `api_id` BIGINT NOT NULL,
+  `project_code` BIGINT NOT NULL,
+  `version_no` INT NOT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `path` VARCHAR(255) NOT NULL,
+  `data_source_id` BIGINT NOT NULL,
+  `sql_text` LONGTEXT NOT NULL,
+  `max_rows` INT NOT NULL DEFAULT 1000,
+  `timeout_seconds` INT NOT NULL DEFAULT 30,
+  `pagination_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `description` VARCHAR(500) DEFAULT NULL,
+  `filter_config_json` TEXT DEFAULT NULL,
+  `source_type` VARCHAR(64) DEFAULT NULL,
+  `source_ref` VARCHAR(128) DEFAULT NULL,
+  `source_revision_id` BIGINT DEFAULT NULL,
+  `source_revision_no` INT DEFAULT NULL,
+  `status` VARCHAR(16) NOT NULL DEFAULT 'PUBLISHED',
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_version` (`api_id`, `version_no`),
+  KEY `idx_yak_ops_data_service_version_path` (`path`, `status`),
+  KEY `idx_yak_ops_data_service_version_project` (`project_code`, `api_id`, `version_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_mask_policy` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `mask_type` VARCHAR(32) NOT NULL,
+  `pattern` VARCHAR(300) DEFAULT NULL,
+  `replacement` VARCHAR(100) DEFAULT NULL,
+  `description` VARCHAR(500) DEFAULT NULL,
+  `builtin` TINYINT(1) NOT NULL DEFAULT 0,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_yak_ops_data_service_mask_policy_name` (`project_code`, `name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_alert_rule` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `api_id` BIGINT NOT NULL,
+  `name` VARCHAR(128) NOT NULL,
+  `metric` VARCHAR(32) NOT NULL,
+  `threshold_value` DECIMAL(14,2) NOT NULL,
+  `window_minutes` INT NOT NULL DEFAULT 5,
+  `min_samples` INT NOT NULL DEFAULT 5,
+  `cooldown_seconds` INT NOT NULL DEFAULT 300,
+  `notify_in_site` TINYINT(1) NOT NULL DEFAULT 1,
+  `webhook_url` VARCHAR(500) DEFAULT NULL,
+  `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+  `last_triggered_at` DATETIME(3) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `update_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_yak_ops_data_service_alert_rule_api` (`api_id`, `enabled`),
+  KEY `idx_yak_ops_data_service_alert_rule_project` (`project_code`, `api_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `t_yak_ops_data_service_alert_event` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `project_code` BIGINT NOT NULL,
+  `api_id` BIGINT NOT NULL,
+  `rule_id` BIGINT NOT NULL,
+  `rule_name` VARCHAR(128) NOT NULL,
+  `metric` VARCHAR(32) NOT NULL,
+  `threshold_value` DECIMAL(14,2) NOT NULL,
+  `observed_value` DECIMAL(14,2) NOT NULL,
+  `sample_count` INT NOT NULL DEFAULT 0,
+  `window_minutes` INT NOT NULL DEFAULT 0,
+  `message` VARCHAR(1000) NOT NULL,
+  `webhook_status` VARCHAR(16) NOT NULL DEFAULT 'SKIPPED',
+  `webhook_error` VARCHAR(500) DEFAULT NULL,
+  `acknowledged` TINYINT(1) NOT NULL DEFAULT 0,
+  `acknowledged_at` DATETIME(3) DEFAULT NULL,
+  `create_time` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_yak_ops_data_service_alert_event_project` (`project_code`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_alert_event_api` (`api_id`, `create_time`, `id`),
+  KEY `idx_yak_ops_data_service_alert_event_unread` (`project_code`, `acknowledged`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ----------------------------
 -- ----------------------------
 -- Data quality management

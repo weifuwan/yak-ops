@@ -3,6 +3,8 @@ import {
   DATA_INTEGRATION_NAVIGATION,
   DATA_MODELING_MODULE_NAVIGATION,
   DATA_QUALITY_NAVIGATION,
+  DATA_SERVICE_NAVIGATION,
+  DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   OPERATIONS_NAVIGATION,
   RESOURCE_MANAGEMENT_NAVIGATION,
@@ -14,9 +16,7 @@ const findNavigationLabel = (
   pathname: string,
 ): string | undefined => {
   for (const item of items) {
-    const childLabel = item.children
-      ? findNavigationLabel(item.children, pathname)
-      : undefined;
+    const childLabel = item.children ? findNavigationLabel(item.children, pathname) : undefined;
 
     if (childLabel) return childLabel;
     if (item.path === pathname) return item.label;
@@ -56,6 +56,15 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-quality\/monitors\/[^/]+\/edit$/.test(path)) return "编辑质量监控";
   if (/^\/data-quality\/executions\/[^/]+$/.test(path)) return "运行详情";
 
+  if (path === "/data-service") return "API 管理";
+  if (path === "/data-service/new") return "新建 API";
+  if (/^\/data-service\/[^/]+\/edit$/.test(path)) return "编辑 API";
+  if (/^\/data-service\/\d+$/.test(path)) return "API 详情";
+  if (/^\/data-service\/access\/\d+$/.test(path)) return "调用方详情";
+  if (path.startsWith("/data-service/")) {
+    return findNavigationLabel(DATA_SERVICE_NAVIGATION, path) ?? DATA_SERVICE_PRODUCT_LABEL;
+  }
+
   if (path === "/operations") return "运维概览";
   if (path === "/operations/offline-tasks") return "离线任务";
   if (path === "/operations/realtime-tasks") return "实时任务";
@@ -74,15 +83,13 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   ).sort((left, right) => right.matchPath.length - left.matchPath.length)[0];
 
   if (modelingModule) {
-    return (
-      findNavigationLabel(modelingModule.navigation, path) ??
-      modelingModule.label
-    );
+    return findNavigationLabel(modelingModule.navigation, path) ?? modelingModule.label;
   }
 
   const navigationGroups = [
     DATA_INTEGRATION_NAVIGATION,
     DATA_QUALITY_NAVIGATION,
+    DATA_SERVICE_NAVIGATION,
     OPERATIONS_NAVIGATION,
     MANAGEMENT_NAVIGATION,
     RESOURCE_MANAGEMENT_NAVIGATION,

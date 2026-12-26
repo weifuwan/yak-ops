@@ -31,6 +31,7 @@ public class SpaFallbackFilter extends OncePerRequestFilter {
             "/data-source",
             "/data-sync",
             "/data-quality",
+            "/data-service",
             "/operations",
             "/management");
 

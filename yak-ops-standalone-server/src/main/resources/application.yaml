@@ -74,7 +74,18 @@ mybatis-plus:
     banner: false
 
 registry:
-  type: jdbc
+  type: ${REGISTRY_TYPE:jdbc}
+  zookeeper:
+    namespace: ${REGISTRY_ZOOKEEPER_NAMESPACE:yak-ops}
+    connect-string: ${REGISTRY_ZOOKEEPER_CONNECT_STRING:localhost:2181}
+    retry-policy:
+      base-sleep-time: 1s
+      max-sleep: 3s
+      max-retries: 5
+    session-timeout: 60s
+    connection-timeout: 15s
+    block-until-connected: 15s
+    digest: ~
 
 security:
   authentication:
@@ -280,6 +291,16 @@ api:
     # Close each active connection of socket server if python program not active after x milliseconds. Define value is
     # (0 = infinite), and socket server would never close even though no requests accept
     read-timeout: 0
+
+data-service:
+  rpc-port: ${DATA_SERVICE_RPC_PORT:50062}
+  access:
+    trusted-proxies: ${YAK_DATA_SERVICE_TRUSTED_PROXIES:}
+  observability:
+    raw-retention-days: ${DATA_SERVICE_RAW_RETENTION_DAYS:30}
+    rollup-retention-days: ${DATA_SERVICE_ROLLUP_RETENTION_DAYS:365}
+    max-hourly-buckets-per-run: ${DATA_SERVICE_MAX_HOURLY_BUCKETS_PER_RUN:168}
+    maintenance-cron: ${DATA_SERVICE_MAINTENANCE_CRON:0 20 3 * * *}
 
 server:
   port: ${SERVER_PORT:12345}
