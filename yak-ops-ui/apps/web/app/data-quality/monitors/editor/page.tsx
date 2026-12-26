@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Skeleton } from "@yak-ops/yak-ui";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { getQualityMonitor, getQualityTable } from "@/service/data-quality";
+import { getQualityMonitor, getQualityRule, getQualityTable } from "@/service/data-quality";
 import { QualityPageShell } from "../../components/quality-page-shell";
 import { QualityLoadError } from "../../components/quality-page-state";
 import { qualityKeys, useQualityScope } from "../../query-keys";
@@ -29,6 +29,13 @@ export function DataQualityMonitorEditorPage() {
     queryKey: qualityKeys.table(scope, tableId ?? ""),
     queryFn: ({ signal }) => getQualityTable(tableId as string, signal),
     enabled: Boolean(scope && tableId),
+  });
+  const ruleId = Number(search.get("ruleId"));
+  const withRule = !hasId && Number.isSafeInteger(ruleId) && ruleId > 0;
+  const ruleQuery = useQuery({
+    queryKey: qualityKeys.rule(scope, ruleId),
+    queryFn: ({ signal }) => getQualityRule(ruleId, signal),
+    enabled: Boolean(scope && tableId && withRule),
   });
   if (hasId && !validId) {
     return (
@@ -98,6 +105,20 @@ export function DataQualityMonitorEditorPage() {
       </QualityPageShell>
     );
   }
+  if (withRule && (ruleQuery.isError || ruleQuery.data?.dimensionTableId !== tableId)) {
+    return (
+      <QualityPageShell title="新建质量监控">
+        {ruleQuery.isPending ? (
+          <Skeleton className="h-24" />
+        ) : (
+          <QualityLoadError
+            message="规则加载失败或与模型不匹配"
+            onRetry={() => void ruleQuery.refetch()}
+          />
+        )}
+      </QualityPageShell>
+    );
+  }
   const monitor = validId ? monitorQuery.data : undefined;
   return (
     <QualityPageShell
@@ -105,7 +126,8 @@ export function DataQualityMonitorEditorPage() {
       description="配置质量规则与问题处理策略"
     >
       <MonitorEditorForm
-        key={monitor?.id ?? `new:${tableId}`}
+        key={monitor?.id ?? `new:${tableId}:${ruleId}`}
+        initialRule={withRule ? ruleQuery.data : undefined}
         monitor={monitor}
         table={tableQuery.data}
       />

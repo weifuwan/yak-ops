@@ -159,6 +159,8 @@ export interface DataQualityRuleBatchGeneratePayload {
   params?: Record<string, unknown>;
   enabled?: boolean;
   dimensionTableIds: string[];
+  fieldNames?: Record<string, string>;
+  monitorIds?: Record<string, number>;
 }
 
 export interface DataQualityRuleBatchGenerateResult {

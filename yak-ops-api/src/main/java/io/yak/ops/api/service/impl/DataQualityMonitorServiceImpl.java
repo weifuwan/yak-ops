@@ -307,6 +307,50 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void attachGeneratedRule(User user, long projectCode, long monitorId, long ruleId) {
+        authorizeWrite(user, projectCode);
+        QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCodeForUpdate(monitorId, projectCode);
+        QualityRulePO rule = qualityRuleDao.queryByIdAndProjectCode(ruleId, projectCode);
+        if (monitor == null || rule == null) {
+            throw new ServiceException(Status.RESOURCE_NOT_EXIST_OR_NO_PERMISSION);
+        }
+        if (!monitor.getDimensionTableId().equals(rule.getDimensionTableId())) {
+            throw badRequest("只能关联当前模型下的规则");
+        }
+        PublishedQualityTableRow published = requirePublishedTable(projectCode, monitor.getDimensionTableId());
+        DataSource dataSource = requireDataSource(projectCode, published.getDatasourceId());
+        List<DataQualityMonitorRequest.CompareDataset> requested = new ArrayList<>();
+        for (QualityMonitorCompareDatasetPO dataset : qualityMonitorCompareDatasetDao
+                .queryByMonitorId(projectCode, monitorId)) {
+            DataQualityMonitorRequest.CompareDataset item = new DataQualityMonitorRequest.CompareDataset();
+            item.setCompareName(dataset.getCompareName());
+            item.setDimensionTableId(dataset.getDimensionTableId());
+            item.setFilterCondition(dataset.getFilterCondition());
+            requested.add(item);
+        }
+        List<DataQualityParameters.CompareDataset> datasets =
+                validateCompareDatasets(projectCode, published, dataSource, requested);
+        List<QualityRulePO> rules = Collections.singletonList(rule);
+        validateCompareReferences(rules, datasets);
+        ruleSupport.validateMonitorRules(rules, published, dataSource, monitor.getWhereClause(), datasets);
+
+        Date now = new Date();
+        QualityMonitorRulePO relation = new QualityMonitorRulePO();
+        relation.setProjectCode(projectCode);
+        relation.setMonitorId(monitorId);
+        relation.setRuleId(ruleId);
+        relation.setCreateTime(now);
+        qualityMonitorRuleDao.insert(relation);
+        monitor.setRevision(monitor.getRevision() + 1);
+        monitor.setUpdatedBy(actor(user));
+        monitor.setUpdateTime(now);
+        if (!qualityMonitorDao.updateById(monitor)) {
+            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+        }
+    }
+
+    @Override
     public void deleteMonitor(User user, long projectCode, long id) {
         authorizeWrite(user, projectCode);
         QualityMonitorPO monitor = qualityMonitorDao.queryByIdAndProjectCode(id, projectCode);

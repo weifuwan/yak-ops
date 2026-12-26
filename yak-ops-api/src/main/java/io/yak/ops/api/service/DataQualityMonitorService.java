@@ -20,6 +20,8 @@ public interface DataQualityMonitorService {
 
     DataQualityMonitorVO updateMonitor(User user, long projectCode, long id, DataQualityMonitorRequest request);
 
+    void attachGeneratedRule(User user, long projectCode, long monitorId, long ruleId);
+
     void deleteMonitor(User user, long projectCode, long id);
 
     DataQualityExecutionVO runMonitor(User user, long projectCode, long id, LocalDate businessDate);

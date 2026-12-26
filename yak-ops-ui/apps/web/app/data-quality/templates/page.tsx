@@ -73,22 +73,14 @@ const columns: TableColumns<DataQualityRuleTemplate> = [
     title: "操作",
     width: 110,
     fixed: "right",
-    render: (_, row) =>
-      row.ruleScope === "TABLE" ? (
-        <Link
-          to={`/data-quality/rules/batch?templateCode=${encodeURIComponent(row.code)}`}
-          className="text-[var(--yak-color-primary)] hover:underline"
-        >
-          批量配置规则
-        </Link>
-      ) : (
-        <span
-          className="text-[var(--yak-components-muted-text)]"
-          title="字段级模板暂不支持批量配置"
-        >
-          —
-        </span>
-      ),
+    render: (_, row) => (
+      <Link
+        to={`/data-quality/rules/batch?templateCode=${encodeURIComponent(row.code)}`}
+        className="text-[var(--yak-color-primary)] hover:underline"
+      >
+        批量配置规则
+      </Link>
+    ),
   },
 ];
 

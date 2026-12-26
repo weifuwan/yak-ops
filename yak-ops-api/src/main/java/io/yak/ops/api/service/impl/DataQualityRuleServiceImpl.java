@@ -5,6 +5,7 @@ import io.yak.ops.api.dto.dataquality.DataQualityRuleBatchStatusRequest;
 import io.yak.ops.api.dto.dataquality.DataQualityRuleRequest;
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.exceptions.ServiceException;
+import io.yak.ops.api.service.DataQualityMonitorService;
 import io.yak.ops.api.service.DataQualityRuleService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.api.utils.PageInfo;
@@ -60,6 +61,7 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
     private final QualityTagDao qualityTagDao;
     private final QualityRuleTagDao qualityRuleTagDao;
     private final DataQualityRuleSupport ruleSupport;
+    private final DataQualityMonitorService monitorService;
 
     @Override
     public PageInfo<DataQualityRuleVO> listRules(User user, long projectCode, int pageNo, int pageSize,
@@ -237,10 +239,12 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
         if (template == null) {
             throw badRequest("不支持的质量规则模板：" + templateCode);
         }
-        if (template.getScope() != DataQualityRuleScope.TABLE) {
-            throw badRequest("字段级模板暂不支持批量配置");
-        }
         List<String> tableIds = normalizeBatchTableIds(request.getDimensionTableIds());
+        boolean column = template.getScope() == DataQualityRuleScope.COLUMN;
+        Map<String, String> fieldNames = request.getFieldNames();
+        if (column && (fieldNames == null || !fieldNames.keySet().containsAll(tableIds))) {
+            throw badRequest("字段级模板需要为每张表选择字段");
+        }
         Map<String, PublishedQualityTableRow> publishedTables = new LinkedHashMap<>();
         for (PublishedQualityTableRow row : qualityMetadataDao.queryPublishedTablesByIds(projectCode, tableIds)) {
             publishedTables.put(row.getDimensionTableId(), row);
@@ -265,18 +269,22 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
                 continue;
             }
             List<QualityRulePO> existingRules = qualityRuleDao.queryByDimensionTableId(projectCode, tableId);
-            String ruleName = batchRuleName(published, template, suffix);
+            String field = column ? StringUtils.trimToEmpty(fieldNames.get(tableId)) : null;
+            String ruleName = tableLabel + (column ? "_" + field : "") + "_" + template.getName() + suffix;
             DataQualityRuleRequest candidate = batchRuleRequest(tableId, ruleName, request, template);
+            candidate.setFieldName(field);
+            Map<String, DimensionTableFieldPO> fields = column
+                    ? loadFields(projectCode, tableId) : Collections.emptyMap();
             QualityRulePO rule;
             try {
-                rule = ruleSupport.validateAndBuildRule(candidate, published, Collections.emptyMap(), dataSource,
+                rule = ruleSupport.validateAndBuildRule(candidate, published, fields, dataSource,
                         null, published.getTableOwner(), actor);
             } catch (ServiceException exception) {
                 errors.add(tableLabel + "：" + exception.getMessage());
                 continue;
             }
-            if (hasExistingTemplateRule(existingRules, template.getCode())) {
-                skipped.add(tableLabel + "：已存在同模板规则");
+            if (hasExistingTemplateRule(existingRules, rule)) {
+                skipped.add(tableLabel + (column ? "." + field : "") + "：已存在同模板规则");
                 continue;
             }
             boolean nameExists = false;
@@ -303,6 +311,11 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
         List<DataQualityRuleVO> created = new ArrayList<>(rulesToCreate.size());
         for (QualityRulePO rule : rulesToCreate) {
             qualityRuleDao.insert(rule);
+            Long monitorId = request.getMonitorIds() == null
+                    ? null : request.getMonitorIds().get(rule.getDimensionTableId());
+            if (monitorId != null) {
+                monitorService.attachGeneratedRule(user, projectCode, monitorId, rule.getId());
+            }
             created.add(ruleSupport.toRuleVO(rule, publishedTables.get(rule.getDimensionTableId())));
         }
         Map<String, Object> result = new LinkedHashMap<>();
@@ -377,11 +390,6 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
                 published.getDimensionTableName(), published.getTargetTable()), published.getDimensionTableId());
     }
 
-    private static String batchRuleName(PublishedQualityTableRow published,
-                                        DataQualityTemplateCatalog.Template template, String suffix) {
-        return batchTableName(published) + "_" + template.getName() + suffix;
-    }
-
     private static DataQualityRuleRequest batchRuleRequest(String dimensionTableId, String ruleName,
                                                            DataQualityRuleBatchGenerateRequest request,
                                                            DataQualityTemplateCatalog.Template template) {
@@ -398,10 +406,11 @@ public class DataQualityRuleServiceImpl implements DataQualityRuleService {
         return candidate;
     }
 
-    private static boolean hasExistingTemplateRule(List<QualityRulePO> existingRules, String templateCode) {
+    private static boolean hasExistingTemplateRule(List<QualityRulePO> existingRules, QualityRulePO candidate) {
         for (QualityRulePO rule : existingRules) {
-            if (StringUtils.equalsIgnoreCase(rule.getTemplateCode(), templateCode)
-                    && StringUtils.isBlank(rule.getFieldName())) {
+            if (StringUtils.equalsIgnoreCase(rule.getTemplateCode(), candidate.getTemplateCode())
+                    && StringUtils.equalsIgnoreCase(StringUtils.trimToNull(rule.getFieldName()),
+                            StringUtils.trimToNull(candidate.getFieldName()))) {
                 return true;
             }
         }

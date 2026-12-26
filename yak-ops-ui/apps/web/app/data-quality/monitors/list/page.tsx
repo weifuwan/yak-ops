@@ -2,10 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge,
   Button,
-  Field,
-  FieldLabel,
-  Input,
-  Modal,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -23,7 +19,6 @@ import {
   deleteQualityMonitor,
   listQualityMonitors,
   listQualityTags,
-  runQualityMonitor,
   updateQualityMonitorTags,
   type DataQualityMonitor,
 } from "@/service/data-quality";
@@ -37,19 +32,12 @@ import {
   useQualityPagination,
 } from "../../components/quality-list-search";
 import { QualityLoadError } from "../../components/quality-page-state";
+import { RunMonitorModal } from "../../components/run-monitor-modal";
 import { ConfirmModal } from "../../components/confirm-modal";
 import { TagAssignmentModal, TagBadges, TagManagementModal } from "../../components/quality-tags";
 import { formatDateTime, resultLabel, resultTone } from "../../presentation";
 import { useQualitySourceFilter } from "../../published-sources";
 import { qualityKeys, useQualityScope } from "../../query-keys";
-
-function previousDateString() {
-  const date = new Date();
-  date.setDate(date.getDate() - 1);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 export function DataQualityMonitorListPage() {
   const scope = useQualityScope();
@@ -60,9 +48,6 @@ export function DataQualityMonitorListPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DataQualityMonitor>();
   const [runTarget, setRunTarget] = useState<DataQualityMonitor>();
-  const [businessDate, setBusinessDate] = useState(previousDateString);
-  const [runError, setRunError] = useState<string>();
-  const [runningId, setRunningId] = useState<number>();
   const [tagManagerOpen, setTagManagerOpen] = useState(false);
   const [tagTarget, setTagTarget] = useState<DataQualityMonitor | number[]>();
 
@@ -113,34 +98,6 @@ export function DataQualityMonitorListPage() {
   const selected = records
     .filter((record) => selectedIds.includes(record.id))
     .map((record) => record.id);
-
-  const openRunDialog = (monitor: DataQualityMonitor) => {
-    setRunError(undefined);
-    setBusinessDate(previousDateString());
-    setRunTarget(monitor);
-  };
-
-  const runMonitor = async (monitor: DataQualityMonitor, date: string) => {
-    if (!date) {
-      setRunError("请选择业务日期");
-      return;
-    }
-    setRunningId(monitor.id);
-    setRunError(undefined);
-    try {
-      const execution = await runQualityMonitor(monitor.id, date);
-      toast.success("已触发测试运行");
-      await queryClient.invalidateQueries({ queryKey: qualityKeys.all(scope) });
-      setRunTarget(undefined);
-      navigate(`/data-quality/executions/${encodeURIComponent(execution.executionNo)}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "触发运行失败";
-      setRunError(message);
-      toast.error(message);
-    } finally {
-      setRunningId(undefined);
-    }
-  };
 
   const columns: TableColumns<DataQualityMonitor> = [
     {
@@ -241,8 +198,8 @@ export function DataQualityMonitorListPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-32">
               <DropdownMenuItem
-                disabled={runningId !== undefined || record.enabledRuleCount === 0}
-                onClick={() => openRunDialog(record)}
+                disabled={record.enabledRuleCount === 0}
+                onClick={() => setRunTarget(record)}
               >
                 测试运行
               </DropdownMenuItem>
@@ -381,64 +338,13 @@ export function DataQualityMonitorListPage() {
         />
       ) : null}
       {runTarget ? (
-        <Modal
-          open
-          onClose={() => {
-            if (runningId === undefined) setRunTarget(undefined);
-          }}
-          title="测试运行"
-          width={480}
-          footer={
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                isDisabled={runningId !== undefined}
-                onClick={() => setRunTarget(undefined)}
-              >
-                取消
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                isPending={runningId === runTarget.id}
-                isDisabled={runningId !== undefined || !businessDate}
-                onClick={() => void runMonitor(runTarget, businessDate)}
-              >
-                测试运行
-              </Button>
-            </div>
+        <RunMonitorModal
+          monitor={runTarget}
+          onClose={() => setRunTarget(undefined)}
+          onStarted={(executionNo) =>
+            navigate(`/data-quality/executions/${encodeURIComponent(executionNo)}`)
           }
-        >
-          <div className="space-y-3 text-sm">
-            <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-2 text-xs">
-              <div className="text-[var(--yak-components-muted-text)]">质量监控</div>
-              <div className="break-words font-medium">
-                {runTarget.monitorName}（{runTarget.id}）
-              </div>
-              <div className="text-[var(--yak-components-muted-text)]">数据范围</div>
-              <div className="break-words">{runTarget.whereClause || "全表"}</div>
-              <div className="text-[var(--yak-components-muted-text)]">已启用规则数</div>
-              <div>{runTarget.enabledRuleCount}</div>
-            </div>
-            <Field className="grid grid-cols-[96px_minmax(0,1fr)] items-center !gap-3">
-              <FieldLabel required>业务日期</FieldLabel>
-              <Input
-                size="small"
-                variant="outlined"
-                type="date"
-                value={businessDate}
-                onChange={(event) => setBusinessDate(event.target.value)}
-              />
-            </Field>
-            <div className="text-xs text-[var(--yak-components-muted-text)]">
-              业务日期用于解析数据范围中的日期变量，默认取前一天。
-            </div>
-            {runError ? (
-              <div className="text-xs text-[var(--yak-components-danger-text)]">{runError}</div>
-            ) : null}
-          </div>
-        </Modal>
+        />
       ) : null}
       {deleteTarget ? (
         <ConfirmModal

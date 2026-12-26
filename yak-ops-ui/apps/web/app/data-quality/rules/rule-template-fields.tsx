@@ -159,20 +159,34 @@ export function TemplateParamsEditor({
 
 export function ThresholdEditor({
   thresholds,
+  inline = false,
   disabled,
   onChange,
 }: {
   thresholds: DataQualityRuleThreshold[];
+  inline?: boolean;
   disabled?: boolean;
   onChange: (next: DataQualityRuleThreshold[]) => void;
 }) {
   return (
-    <div className="space-y-2 rounded-md border border-[var(--yak-components-panel-border)] p-3">
-      <div className="text-xs font-medium text-[var(--yak-components-muted-text)]">监控阈值</div>
+    <div
+      className={
+        inline
+          ? "max-w-[680px] space-y-2"
+          : "space-y-2 rounded-md border border-[var(--yak-components-panel-border)] p-3"
+      }
+    >
+      {!inline && (
+        <div className="text-xs font-medium text-[var(--yak-components-muted-text)]">监控阈值</div>
+      )}
       {thresholds.map((threshold, index) => (
         <Field
           key={threshold.level}
-          className="grid grid-cols-[100px_minmax(0,1fr)] items-center !gap-3"
+          className={
+            inline
+              ? "grid items-center !gap-2 @min-[640px]:grid-cols-[80px_minmax(0,1fr)]"
+              : "grid grid-cols-[100px_minmax(0,1fr)] items-center !gap-3"
+          }
         >
           <FieldLabel required>
             <span className="inline-flex items-center gap-1.5">
@@ -183,7 +197,7 @@ export function ThresholdEditor({
             </span>
           </FieldLabel>
           <div className="flex min-w-0 items-center gap-2">
-            <div className="w-[96px] shrink-0">
+            <div className={inline ? "w-[45%] shrink-0" : "w-[96px] shrink-0"}>
               <Select<string>
                 size="small"
                 items={Object.fromEntries(OPERATOR_OPTIONS)}

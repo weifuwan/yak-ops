@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import io.yak.ops.api.dto.dataquality.DataQualityRuleBatchGenerateRequest;
 import io.yak.ops.api.dto.dataquality.DataQualityRuleRequest;
 import io.yak.ops.api.exceptions.ServiceException;
+import io.yak.ops.api.service.DataQualityMonitorService;
 import io.yak.ops.api.service.ProjectService;
 import io.yak.ops.common.enums.DataQualityComparisonOperator;
 import io.yak.ops.common.enums.DataQualityQualityDimension;
@@ -61,13 +62,16 @@ class DataQualityRuleServiceImplTest {
     @Mock
     private QualityRuleTagDao qualityRuleTagDao;
 
+    @Mock
+    private DataQualityMonitorService monitorService;
+
     private DataQualityRuleServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new DataQualityRuleServiceImpl(projectService, qualityMetadataDao, dataSourceDao,
                 qualityRuleDao, qualityMonitorRuleDao, qualityTagDao, qualityRuleTagDao,
-                new DataQualityRuleSupport());
+                new DataQualityRuleSupport(), monitorService);
     }
 
     @Test
@@ -112,13 +116,13 @@ class DataQualityRuleServiceImplTest {
     }
 
     @Test
-    void batchGenerateRejectsColumnLevelTemplate() {
+    void batchGenerateRejectsColumnTemplateWithoutField() {
         DataQualityRuleBatchGenerateRequest request = validRequest(Collections.singletonList("table-1"));
         request.setTemplateCode("COLUMN_NULL_COUNT_FIXED");
 
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.batchGenerateRules(user(), 1001L, request));
-        assertTrue(exception.getMessage().contains("字段级模板暂不支持批量配置"));
+        assertTrue(exception.getMessage().contains("字段级模板需要为每张表选择字段"));
         verify(qualityMetadataDao, never()).queryPublishedTablesByIds(anyLong(), anyList());
         verify(qualityRuleDao, never()).insert(any(QualityRulePO.class));
     }

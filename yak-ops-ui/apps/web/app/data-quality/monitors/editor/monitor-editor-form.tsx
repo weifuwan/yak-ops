@@ -22,9 +22,11 @@ import { BasicSection, CompareDatasetsSection, PolicySection, RulesSection } fro
 
 export function MonitorEditorForm({
   monitor,
+  initialRule,
   table,
 }: {
   monitor?: DataQualityMonitor;
+  initialRule?: DataQualityRule;
   table: DataQualityTable;
 }) {
   const scope = useQualityScope();
@@ -37,7 +39,9 @@ export function MonitorEditorForm({
   const [ownerName, setOwnerName] = useState(monitor?.ownerName ?? "");
   const [whereClause, setWhereClause] = useState(monitor?.whereClause ?? "");
   const [workerGroup, setWorkerGroup] = useState(monitor?.workerGroup ?? "default");
-  const [selectedRules, setSelectedRules] = useState<DataQualityRule[]>(monitor?.rules ?? []);
+  const [selectedRules, setSelectedRules] = useState<DataQualityRule[]>(
+    monitor?.rules ?? (initialRule ? [initialRule] : []),
+  );
   const [compareDatasets, setCompareDatasets] = useState<DataQualityMonitorCompareDataset[]>(
     monitor?.compareDatasets ?? [],
   );

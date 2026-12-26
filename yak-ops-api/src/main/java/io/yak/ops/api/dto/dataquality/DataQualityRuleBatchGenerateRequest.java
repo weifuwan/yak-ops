@@ -8,7 +8,7 @@ import java.util.Map;
 
 import lombok.Data;
 
-/** Batch rule generation payload based on one table-level template. */
+/** Batch rule generation payload based on one template. */
 @Data
 public class DataQualityRuleBatchGenerateRequest {
 
@@ -21,4 +21,6 @@ public class DataQualityRuleBatchGenerateRequest {
     private Map<String, Object> params;
     private Boolean enabled;
     private List<String> dimensionTableIds;
+    private Map<String, String> fieldNames;
+    private Map<String, Long> monitorIds;
 }
