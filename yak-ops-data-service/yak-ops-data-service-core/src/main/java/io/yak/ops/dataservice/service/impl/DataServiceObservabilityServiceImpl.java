@@ -15,10 +15,6 @@ import io.yak.ops.dataservice.domain.exception.DataServiceNotFoundException;
 import io.yak.ops.dataservice.service.DataServiceObservabilityService;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -32,6 +28,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
@@ -40,7 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
-        implements DataServiceObservabilityService {
+        implements
+            DataServiceObservabilityService {
 
     private static final int HOT_API_LIMIT = 8;
     private static final int FAILURE_LIMIT = 8;
@@ -54,14 +56,13 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
     private final int maxHourlyBucketsPerRun;
 
     public DataServiceObservabilityServiceImpl(
-            DataServiceApiDao apiDao,
-            DataServiceCallLogDao callLogDao,
-            DataServiceRateWindowDao rateWindowDao,
-            PlatformTransactionManager transactionManager,
-            @Value("${data-service.observability.raw-retention-days:30}") int rawRetentionDays,
-            @Value("${data-service.observability.rollup-retention-days:365}") int rollupRetentionDays,
-            @Value("${data-service.observability.max-hourly-buckets-per-run:168}")
-                    int maxHourlyBucketsPerRun) {
+                                               DataServiceApiDao apiDao,
+                                               DataServiceCallLogDao callLogDao,
+                                               DataServiceRateWindowDao rateWindowDao,
+                                               PlatformTransactionManager transactionManager,
+                                               @Value("${data-service.observability.raw-retention-days:30}") int rawRetentionDays,
+                                               @Value("${data-service.observability.rollup-retention-days:365}") int rollupRetentionDays,
+                                               @Value("${data-service.observability.max-hourly-buckets-per-run:168}") int maxHourlyBucketsPerRun) {
         this.apiDao = apiDao;
         this.callLogDao = callLogDao;
         this.rateWindowDao = rateWindowDao;
@@ -161,6 +162,8 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         long totalCalls = 0L;
         long successCalls = 0L;
         long failureCalls = 0L;
+        long clientErrorCalls = 0L;
+        long serverFailureCalls = 0L;
         long totalDuration = 0L;
         long totalRows = 0L;
         Map<Long, MutableHotApi> hotMap = new LinkedHashMap<>();
@@ -173,6 +176,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
             totalCalls += calls;
             successCalls += success;
             failureCalls += failure;
+            serverFailureCalls += failure;
             totalDuration += duration;
             totalRows += rows;
             Date time = row.getBucketHour();
@@ -212,11 +216,17 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
             increment(statusCounts, status);
             if (failure == 1L) {
                 failures.add(row);
+                if (status >= 400 && status < 500) {
+                    clientErrorCalls++;
+                } else {
+                    serverFailureCalls++;
+                }
                 String code = StringUtils.defaultIfBlank(row.getErrorCode(), String.valueOf(status));
                 increment(errorCounts, code);
             }
         }
         Collections.sort(failures, new Comparator<DataServiceCallLogPO>() {
+
             @Override
             public int compare(DataServiceCallLogPO left, DataServiceCallLogPO right) {
                 return right.getCreateTime().compareTo(left.getCreateTime());
@@ -233,6 +243,8 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         vo.setTotalCalls(totalCalls);
         vo.setSuccessCalls(successCalls);
         vo.setFailureCalls(failureCalls);
+        vo.setClientErrorCalls(clientErrorCalls);
+        vo.setServerFailureCalls(serverFailureCalls);
         vo.setSuccessRate(percent(successCalls, totalCalls));
         vo.setAverageDurationMs(average(totalDuration, totalCalls));
         vo.setTotalRows(totalRows);
@@ -249,6 +261,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         vo.setTrend(trend);
         List<MutableHotApi> hotList = new ArrayList<>(hotMap.values());
         Collections.sort(hotList, new Comparator<MutableHotApi>() {
+
             @Override
             public int compare(MutableHotApi left, MutableHotApi right) {
                 int byCalls = Long.compare(right.calls, left.calls);
@@ -298,6 +311,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         vo.setStatusDistribution(statusStats);
         List<Map.Entry<String, Long>> errors = new ArrayList<>(errorCounts.entrySet());
         Collections.sort(errors, new Comparator<Map.Entry<String, Long>>() {
+
             @Override
             public int compare(Map.Entry<String, Long> left, Map.Entry<String, Long> right) {
                 int byCalls = Long.compare(right.getValue(), left.getValue());
@@ -360,7 +374,8 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         long currentMinute = now.getTime() / 60_000L;
         int expiredWindows = rateWindowDao.deleteBefore(currentMinute - 2L);
         if (buckets > 0 || expiredRollups > 0 || expiredWindows > 0) {
-            log.info("Data Service observability maintenance complete: hourlyBuckets={}, expiredRollups={}, expiredRateWindows={}",
+            log.info(
+                    "Data Service observability maintenance complete: hourlyBuckets={}, expiredRollups={}, expiredRateWindows={}",
                     buckets, expiredRollups, expiredWindows);
         }
     }
@@ -454,6 +469,7 @@ public class DataServiceObservabilityServiceImpl extends BaseServiceImpl
         vo.setApiKeyName(po.getApiKeyName());
         vo.setApiKeyPrefix(po.getApiKeyPrefix());
         vo.setConsumerId(po.getConsumerId());
+        vo.setClientIp(po.getClientIp());
         vo.setParamsJson(po.getParamsJson());
         vo.setSuccess(po.getSuccess());
         vo.setHttpStatus(po.getHttpStatus());

@@ -88,7 +88,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
             />
             <span>启用本机结果缓存</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid grid-cols-2 gap-2 ${cacheEnabled ? "" : "opacity-50"}`}>
             <label className="flex flex-col gap-1 text-xs">
               <span>缓存有效期（秒）</span>
               <Input
@@ -97,6 +97,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
                 type="number"
                 min={1}
                 max={3600}
+                disabled={!cacheEnabled}
                 value={cacheTtlSeconds}
                 onChange={(event) => setCacheTtlSeconds(event.target.value)}
               />
@@ -109,6 +110,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
                 type="number"
                 min={1}
                 max={5000}
+                disabled={!cacheEnabled}
                 value={cacheMaxEntries}
                 onChange={(event) => setCacheMaxEntries(event.target.value)}
               />
@@ -122,7 +124,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
             />
             <span>启用熔断保护</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid grid-cols-2 gap-2 ${circuitBreakerEnabled ? "" : "opacity-50"}`}>
             <label className="flex flex-col gap-1 text-xs">
               <span>连续失败阈值</span>
               <Input
@@ -131,6 +133,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
                 type="number"
                 min={1}
                 max={20}
+                disabled={!circuitBreakerEnabled}
                 value={failureThreshold}
                 onChange={(event) => setFailureThreshold(event.target.value)}
               />
@@ -143,6 +146,7 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
                 type="number"
                 min={1}
                 max={300}
+                disabled={!circuitBreakerEnabled}
                 value={recoverySeconds}
                 onChange={(event) => setRecoverySeconds(event.target.value)}
               />
@@ -161,7 +165,10 @@ export function RuntimePanel({ apiId, scope }: { apiId: number; scope: string })
         </div>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <Metric label="总调用" value={formatCount(data?.totalCalls)} />
-          <Metric label="成功率" value={formatPercent(data?.successRate)} />
+          <Metric
+            label="成功率"
+            value={(data?.totalCalls ?? 0) > 0 ? formatPercent(data?.successRate) : "—"}
+          />
           <Metric label="平均耗时" value={`${formatCount(data?.averageDurationMs)} ms`} />
           <Metric label="P95 耗时" value={`${formatCount(data?.p95DurationMs)} ms`} />
           <Metric label="熔断状态" value={circuitStateLabel(data?.circuitState)} />

@@ -5,12 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.junit.jupiter.api.Test;
 
 class DataServiceDynamicSqlRendererTest {
 
@@ -30,7 +30,8 @@ class DataServiceDynamicSqlRendererTest {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("name", "am");
         params.put("minAmount", 20L);
-        assertEquals("select id, name from orders WHERE name like CONCAT('%', :name, '%') and amount >= :minAmount order by id",
+        assertEquals(
+                "select id, name from orders WHERE name like CONCAT('%', :name, '%') and amount >= :minAmount order by id",
                 normalize(DataServiceDynamicSqlRenderer.render(template, params)));
     }
 
@@ -64,12 +65,20 @@ class DataServiceDynamicSqlRendererTest {
 
     @Test
     void rejectsInvalidTemplatesAndNonSelectDynamicSql() {
-        assertThrows(IllegalArgumentException.class, () ->
-                compiler.compile("select * from orders <if test=\"id != null\">where id = :id", new HashMap<String, Object>()));
+        IllegalArgumentException unclosed = assertThrows(IllegalArgumentException.class, () -> compiler
+                .compile("select * from orders <if test=\"id != null\">where id = :id", new HashMap<String, Object>()));
+        assertTrue(unclosed.getMessage().contains("<if>"));
+        assertTrue(unclosed.getMessage().contains("第 1 行"));
+        IllegalArgumentException mismatched = assertThrows(IllegalArgumentException.class,
+                () -> compiler.compile("select * from orders <where>\n<if test=\"id != null\">and id = :id\n</where>",
+                        new HashMap<String, Object>()));
+        assertTrue(mismatched.getMessage().contains("</where>"));
+        assertTrue(mismatched.getMessage().contains("<if>"));
+        assertTrue(mismatched.getMessage().contains("第 3 行"));
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("id", 1L);
-        assertThrows(IllegalArgumentException.class, () ->
-                compiler.compile("select * from orders <if test=\"id != null\">; delete from orders</if>", params));
+        assertThrows(IllegalArgumentException.class, () -> compiler
+                .compile("select * from orders <if test=\"id != null\">; delete from orders</if>", params));
         assertFalse(DataServiceDynamicSqlRenderer.isDynamic("select * from orders where amount < :max"));
     }
 

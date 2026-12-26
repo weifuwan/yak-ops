@@ -24,6 +24,8 @@ public class DataServiceQueryData {
 
     private Integer totalNum;
 
+    private boolean totalNumCapped;
+
     private Integer pageNum;
 
     private Integer pageSize;

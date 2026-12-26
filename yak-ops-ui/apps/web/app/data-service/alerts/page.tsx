@@ -21,6 +21,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
+  acknowledgeAllDataServiceAlertEvents,
   acknowledgeDataServiceAlertEvent,
   getDataServiceAlertUnreadCount,
   listDataServices,
@@ -54,6 +55,7 @@ export function DataServiceAlertsPage() {
   const [readFilter, setReadFilter] = useState("ALL");
   const [pageNo, setPageNo] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [acknowledgingAll, setAcknowledgingAll] = useState(false);
 
   const apisQuery = useQuery({
     queryKey: ["data-service", scope, "apis", "alerts-filter"],
@@ -103,6 +105,22 @@ export function DataServiceAlertsPage() {
       await queryClient.invalidateQueries({ queryKey: ["data-service", scope, "alert-unread"] });
     } catch (error) {
       toast.error((error as Error)?.message || "标记告警已读失败");
+    }
+  };
+
+  const acknowledgeAll = async () => {
+    setAcknowledgingAll(true);
+    try {
+      const count = await acknowledgeAllDataServiceAlertEvents();
+      toast.success(count > 0 ? `已将 ${count} 条告警标记为已读` : "没有未读告警");
+      await queryClient.invalidateQueries({
+        queryKey: ["data-service", scope, "alert-events"],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["data-service", scope, "alert-unread"] });
+    } catch (error) {
+      toast.error((error as Error)?.message || "批量标记告警失败");
+    } finally {
+      setAcknowledgingAll(false);
     }
   };
 
@@ -196,19 +214,31 @@ export function DataServiceAlertsPage() {
             {unreadQuery.data ? <Badge tone="warning">{unreadQuery.data} 条未读</Badge> : null}
           </span>
         }
-        description="数据服务失败率或耗时超过阈值时生成的站内告警记录"
+        description="数据服务失败率、服务端错误率或耗时达到阈值时生成的站内告警记录"
         bordered
         className="px-6 max-md:px-4"
         extra={
-          <Button
-            size="sm"
-            variant="secondary"
-            isPending={query.isFetching}
-            onClick={() => void refresh()}
-          >
-            <RefreshCw size={14} />
-            刷新
-          </Button>
+          <>
+            {(unreadQuery.data ?? 0) > 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                isPending={acknowledgingAll}
+                onClick={() => void acknowledgeAll()}
+              >
+                全部标记已读
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              isPending={query.isFetching}
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={14} />
+              刷新
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-3 p-6 max-md:p-4">

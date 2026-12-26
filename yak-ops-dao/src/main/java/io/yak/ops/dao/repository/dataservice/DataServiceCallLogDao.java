@@ -15,9 +15,9 @@ public interface DataServiceCallLogDao extends IDao<DataServiceCallLogPO> {
     List<DataServiceCallLogPO> queryRecent(Long projectCode, Long apiId, int limit);
 
     IPage<DataServiceCallLogPO> queryPageByProject(Page<DataServiceCallLogPO> page, long projectCode,
-                                                    Long apiId, Long consumerId, String callerType,
-                                                    Boolean success, String keyword, Long minDurationMs,
-                                                    Date start, Date end);
+                                                   Long apiId, Long consumerId, String callerType,
+                                                   Boolean success, String keyword, Long minDurationMs,
+                                                   Date start, Date end);
 
     List<DataServiceCallLogPO> queryRawBetweenByConsumer(long projectCode, long consumerId,
                                                          Date start, Date end);
@@ -25,6 +25,8 @@ public interface DataServiceCallLogDao extends IDao<DataServiceCallLogPO> {
     long countByApiSince(long projectCode, long apiId, Date since);
 
     long countFailuresByApiSince(long projectCode, long apiId, Date since);
+
+    long countServerFailuresByApiSince(long projectCode, long apiId, Date since);
 
     Double averageDurationMsSince(long projectCode, long apiId, Date since);
 

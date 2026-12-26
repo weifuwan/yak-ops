@@ -56,6 +56,17 @@ const DATABASE_QUALIFIED_TYPES = new Set([
   "OCEANBASE",
 ]);
 
+const SYSTEM_DATABASES = new Set([
+  "information_schema",
+  "mysql",
+  "performance_schema",
+  "sys",
+  "pg_catalog",
+  "pg_toast",
+  "template0",
+  "template1",
+]);
+
 function safeParamName(column: string, existing: ConditionRow[]): string {
   let base = column.replace(/[^A-Za-z0-9_]/g, "_");
   if (!base) base = "param";
@@ -129,7 +140,10 @@ export function DataServiceWizard({
     queryFn: () => listDataSourceDatabases(dataSourceId),
     enabled: validId,
   });
-  const databases = databasesQuery.data ?? [];
+  const databases = useMemo(
+    () => (databasesQuery.data ?? []).filter((name) => !SYSTEM_DATABASES.has(name.toLowerCase())),
+    [databasesQuery.data],
+  );
 
   const schemasQuery = useQuery({
     queryKey: ["data-service", scope, "wizard", "schemas", dataSourceId, database],
@@ -324,24 +338,28 @@ export function DataServiceWizard({
       >
         <label className="flex flex-col gap-1.5 text-sm">
           <span>数据库</span>
-          <Select
+          <Combobox<string>
             size="small"
-            items={Object.fromEntries(databases.map((item) => [item, item]))}
+            items={databases}
             value={database}
             onValueChange={(value) => setDatabase(String(value ?? ""))}
           >
-            <SelectTrigger variant="outlined">
-              <SelectValue placeholder="选择数据库" />
-            </SelectTrigger>
-            <SelectContent>
-              {databases.map((item) => (
-                <SelectItem key={item} value={item}>
-                  <SelectItemText>{item}</SelectItemText>
-                  <SelectItemIndicator />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <ComboboxInput
+              variant="outlined"
+              aria-label="数据库"
+              placeholder={databasesQuery.isFetching ? "加载中..." : "搜索并选择数据库"}
+            />
+            <ComboboxContent
+              emptyText={databasesQuery.isFetching ? "加载中..." : "未找到匹配的数据库"}
+            >
+              {(option: string) => (
+                <ComboboxItem key={option} value={option}>
+                  <span className="min-w-0 flex-1 truncate">{option}</span>
+                  <ComboboxItemIndicator />
+                </ComboboxItem>
+              )}
+            </ComboboxContent>
+          </Combobox>
         </label>
         {schemaMode ? (
           <label className="flex flex-col gap-1.5 text-sm">

@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Input,
+  Modal,
   PageHeader,
   SectionCard,
   Segmented,
@@ -41,11 +42,13 @@ import { testSavedDataSourceConnection } from "@/service/datasource";
 import { FieldMultiSelect } from "../components/field-multi-select";
 import {
   FILTER_ENGINE_LABELS,
+  FILTER_FUNCTION_HELP,
   VISIBILITY_LABELS,
   extractNamedParameters,
   extractSelectFields,
   isDynamicSql,
   maskPolicyLabel,
+  validateFilterExpression,
 } from "../shared";
 import { useDataSources } from "../use-data-sources";
 import { DataServiceWizard } from "./DataServiceWizard";
@@ -90,6 +93,26 @@ function emptyFilterDraft(): FilterDraftState {
   return { request: [], excludeFields: [], masks: [] };
 }
 
+interface EditorSnapshotValues {
+  name: string;
+  path: string;
+  dataSourceId: string;
+  sql: string;
+  maxRows: string;
+  timeoutSeconds: string;
+  paginationEnabled: boolean;
+  description: string;
+  directory: string;
+  tagsInput: string;
+  owner: string;
+  visibility: "PROJECT" | "PRIVATE";
+  filterDraft: FilterDraftState;
+}
+
+function editorSnapshot(values: EditorSnapshotValues): string {
+  return JSON.stringify(values);
+}
+
 export function DataServiceEditorPage() {
   const params = useParams<{ id?: string }>();
   const editId = params.id ? Number(params.id) : undefined;
@@ -120,6 +143,51 @@ export function DataServiceEditorPage() {
   const [mode, setMode] = useState<"script" | "wizard">("script");
   const [prechecking, setPrechecking] = useState(false);
   const [precheck, setPrecheck] = useState<PrecheckState>();
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [baselineSnapshot, setBaselineSnapshot] = useState<string>(() =>
+    editorSnapshot({
+      name: "",
+      path: "",
+      dataSourceId: "",
+      sql: "",
+      maxRows: "1000",
+      timeoutSeconds: "30",
+      paginationEnabled: false,
+      description: "",
+      directory: "",
+      tagsInput: "",
+      owner: "",
+      visibility: "PROJECT",
+      filterDraft: emptyFilterDraft(),
+    }),
+  );
+
+  const currentSnapshot = editorSnapshot({
+    name,
+    path,
+    dataSourceId,
+    sql,
+    maxRows,
+    timeoutSeconds,
+    paginationEnabled,
+    description,
+    directory,
+    tagsInput,
+    owner,
+    visibility,
+    filterDraft,
+  });
+  const dirty = currentSnapshot !== baselineSnapshot;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
 
   useEffect(() => {
     setPrecheck(undefined);
@@ -157,7 +225,7 @@ export function DataServiceEditorPage() {
     setOwner(api.owner ?? "");
     setVisibility(api.visibility === "PRIVATE" ? "PRIVATE" : "PROJECT");
     const filters = api.filterConfig;
-    setFilterDraft({
+    const loadedFilterDraft: FilterDraftState = {
       request: (filters?.request ?? []).map((rule) => ({
         target: rule.target ?? "",
         engine: rule.engine === "SPEL" ? "SPEL" : "FUNCTION",
@@ -171,7 +239,25 @@ export function DataServiceEditorPage() {
         pattern: mask.pattern ?? "",
         replacement: mask.replacement ?? "",
       })),
-    });
+    };
+    setFilterDraft(loadedFilterDraft);
+    setBaselineSnapshot(
+      editorSnapshot({
+        name: api.name,
+        path: api.path,
+        dataSourceId: String(api.dataSourceId),
+        sql: api.sql,
+        maxRows: String(api.maxRows),
+        timeoutSeconds: String(api.timeoutSeconds),
+        paginationEnabled: api.paginationEnabled,
+        description: api.description ?? "",
+        directory: api.directory ?? "",
+        tagsInput: (api.tags ?? []).join(", "),
+        owner: api.owner ?? "",
+        visibility: api.visibility === "PRIVATE" ? "PRIVATE" : "PROJECT",
+        filterDraft: loadedFilterDraft,
+      }),
+    );
   }, [detailQuery.data]);
 
   useEffect(() => {
@@ -336,6 +422,12 @@ export function DataServiceEditorPage() {
     setSubmitAttempted(true);
     if (Object.keys(errors).length > 0) {
       toast.error("请修正表单中的错误");
+      requestAnimationFrame(() => {
+        const element = document.querySelector("[data-field-error]");
+        if (element instanceof HTMLElement) {
+          element.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
       return;
     }
     const payload: DataServiceApiPayload = {
@@ -736,6 +828,11 @@ export function DataServiceEditorPage() {
                         <Input
                           size="small"
                           variant="outlined"
+                          title={
+                            rule.engine === "SPEL"
+                              ? "支持属性访问、比较与三元表达式，禁止方法调用与类型引用"
+                              : FILTER_FUNCTION_HELP
+                          }
                           placeholder={
                             rule.engine === "SPEL"
                               ? `${rule.target || "status"} == 'paid' ? 'PAID' : ${rule.target || "status"}`
@@ -955,7 +1052,8 @@ export function DataServiceEditorPage() {
           </div>
         </SectionCard>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty ? <Badge tone="warning">有未保存修改</Badge> : null}
           <Button
             size="sm"
             variant="primary"
@@ -974,11 +1072,42 @@ export function DataServiceEditorPage() {
           >
             {editId ? "保存草稿" : "保存为草稿"}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => navigate(-1)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              if (dirty) setLeaveConfirmOpen(true);
+              else navigate(-1);
+            }}
+          >
             取消
           </Button>
         </div>
       </div>
+      <Modal
+        open={leaveConfirmOpen}
+        onClose={() => setLeaveConfirmOpen(false)}
+        title="放弃未保存修改"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setLeaveConfirmOpen(false)}>
+              继续编辑
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                setLeaveConfirmOpen(false);
+                navigate(-1);
+              }}
+            >
+              放弃并离开
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">当前有未保存的修改，离开后将丢失。</p>
+      </Modal>
     </div>
   );
 }
@@ -1005,6 +1134,10 @@ function validateFilterDraft(
     }
     if (rule.expression.trim().length > 500) {
       return `第 ${index + 1} 条请求转换表达式不能超过 500 个字符`;
+    }
+    const expressionError = validateFilterExpression(rule.engine, rule.expression);
+    if (expressionError) {
+      return `第 ${index + 1} 条请求转换表达式无效：${expressionError}`;
     }
   }
   const excludeFields = draft.excludeFields;
@@ -1067,5 +1200,9 @@ function buildFilterPayload(draft: FilterDraftState): DataServiceFilterConfig {
 }
 
 function FieldError({ message }: { message?: string }) {
-  return message ? <span className="text-xs text-red-600">{message}</span> : null;
+  return message ? (
+    <span data-field-error="true" className="text-xs text-red-600">
+      {message}
+    </span>
+  ) : null;
 }

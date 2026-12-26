@@ -86,6 +86,13 @@ function toPayload(form: PolicyForm): DataServiceMaskPolicyPayload {
   if (pattern && pattern.length > 300) {
     throw new Error("脱敏正则表达式不能超过 300 个字符");
   }
+  if (pattern) {
+    try {
+      new RegExp(pattern);
+    } catch {
+      throw new Error("脱敏正则表达式无效");
+    }
+  }
   if (replacement && replacement.length > 100) {
     throw new Error("脱敏替换内容不能超过 100 个字符");
   }

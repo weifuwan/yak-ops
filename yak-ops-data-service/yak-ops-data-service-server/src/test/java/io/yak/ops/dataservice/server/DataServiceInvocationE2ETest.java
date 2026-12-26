@@ -2,11 +2,8 @@ package io.yak.ops.dataservice.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpServer;
 
 import io.yak.ops.dao.entity.DataServiceCallLogPO;
 import io.yak.ops.dao.entity.DataSource;
@@ -46,17 +43,6 @@ import io.yak.ops.dataservice.service.DataServiceRuntimeService;
 import io.yak.ops.dataservice.service.DataServiceVersionService;
 import io.yak.ops.spi.enums.DbType;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -76,18 +62,31 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-@SpringBootTest(classes = DataServiceServer.class,
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {
-                "spring.profiles.active=h2",
-                "spring.datasource.url=jdbc:h2:mem:ds-e2e-internal;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true;",
-                "spring.datasource.username=sa",
-                "spring.datasource.password=",
-                "spring.sql.init.mode=always",
-                "spring.sql.init.schema-locations=classpath:sql/yak-ops_h2.sql",
-                "registry.type=jdbc",
-                "data-service.rpc-port=50963"
-        })
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+
+@SpringBootTest(classes = DataServiceServer.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.profiles.active=h2",
+        "spring.datasource.url=jdbc:h2:mem:ds-e2e-internal;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true;",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.sql.init.mode=always",
+        "spring.sql.init.schema-locations=classpath:sql/yak-ops_h2.sql",
+        "registry.type=jdbc",
+        "data-service.rpc-port=50963"
+})
 class DataServiceInvocationE2ETest {
 
     @Autowired
@@ -143,6 +142,7 @@ class DataServiceInvocationE2ETest {
         assertEquals(2, data.path("pageNum").asInt());
         assertEquals(2, data.path("pageSize").asInt());
         assertFalse(data.path("truncated").asBoolean());
+        assertFalse(data.path("totalNumCapped").asBoolean());
         String requestId = data.path("requestId").asText();
         assertFalse(requestId.isEmpty());
 
@@ -161,6 +161,7 @@ class DataServiceInvocationE2ETest {
         assertTrue(logs.stream().anyMatch(log -> Boolean.TRUE.equals(log.getSuccess())
                 && "PUBLIC".equals(log.getCallerType())
                 && requestId.equals(log.getRequestId())
+                && log.getClientIp() != null && !log.getClientIp().isEmpty()
                 && Integer.valueOf(2).equals(log.getRowCount())));
         assertTrue(logs.stream().anyMatch(log -> Boolean.FALSE.equals(log.getSuccess())
                 && log.getErrorMessage() != null
@@ -290,10 +291,37 @@ class DataServiceInvocationE2ETest {
         versionService.takeOffline(projectCode, api.getId());
         ResponseEntity<String> offline = restTemplate.getForEntity(url + "?minAmount=20", String.class);
         assertEquals(HttpStatus.NOT_FOUND, offline.getStatusCode());
+        JsonNode offlineBody = objectMapper.readTree(offline.getBody());
+        assertEquals(404, offlineBody.path("code").asInt());
+        assertTrue(offlineBody.path("msg").asText().contains("已下线"));
 
         versionService.bringOnline(projectCode, api.getId());
         ResponseEntity<String> online = restTemplate.getForEntity(url + "?minAmount=20", String.class);
         assertEquals(HttpStatus.OK, online.getStatusCode());
+    }
+
+    @Test
+    void marksTotalNumWhenCappedByMaxRows() throws Exception {
+        long projectCode = 94108L;
+        ExternalDatabase database = createOrdersDatabase("capped");
+        DataServiceApiVO api = createApi(projectCode, database, "/e2e/capped-orders",
+                "select id, name from orders order by id", true, 3);
+
+        ResponseEntity<String> response = restTemplate.getForEntity(
+                runtimeUrl(api.getPath()) + "?pageNum=1&pageSize=2&returnTotalNum=true", String.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        JsonNode data = objectMapper.readTree(response.getBody()).path("data");
+        assertEquals(2, data.path("rowCount").asInt());
+        assertEquals(3, data.path("totalNum").asInt());
+        assertTrue(data.path("truncated").asBoolean());
+        assertTrue(data.path("totalNumCapped").asBoolean());
+
+        ResponseEntity<String> capped = restTemplate.getForEntity(
+                runtimeUrl(api.getPath()) + "?pageSize=3&returnTotalNum=true", String.class);
+        JsonNode cappedData = objectMapper.readTree(capped.getBody()).path("data");
+        assertEquals(3, cappedData.path("rowCount").asInt());
+        assertEquals(3, cappedData.path("totalNum").asInt());
+        assertTrue(cappedData.path("totalNumCapped").asBoolean());
     }
 
     @Test
@@ -392,7 +420,8 @@ class DataServiceInvocationE2ETest {
                 new ResponseFieldDoc("name", "STRING", false, "订单名称", "alpha")));
         documentationService.save(projectCode, api.getId(), doc);
 
-        DataServiceQueryResponse response = invoker.test(projectCode, api.getId(), Collections.<String, String>emptyMap());
+        DataServiceQueryResponse response =
+                invoker.test(projectCode, api.getId(), Collections.<String, String>emptyMap());
         assertEquals(3, response.getRowCount());
         assertTrue(response.getRequestId() != null && !response.getRequestId().isEmpty());
         assertEquals("INTEGER", response.getColumnTypes().get("id"));
@@ -703,6 +732,26 @@ class DataServiceInvocationE2ETest {
         assertEquals(2, documentation.getResponseFields().size());
         assertEquals("id", documentation.getResponseFields().get(0).getName());
         assertEquals("name", documentation.getResponseFields().get(1).getName());
+        assertNotNull(documentation.getFilterConfig());
+        JsonNode openApi = objectMapper.valueToTree(
+                documentationService.openApi(projectCode, api.getId()));
+        JsonNode operation = openApi.path("paths").path(api.getRuntimePath()).path("get");
+        assertTrue(operation.has("x-yak-request-transforms"));
+        assertTrue(operation.has("x-yak-response-masks"));
+        JsonNode nameParameter = null;
+        for (JsonNode parameter : operation.path("parameters")) {
+            if ("name".equals(parameter.path("name").asText())) {
+                nameParameter = parameter;
+                break;
+            }
+        }
+        assertNotNull(nameParameter);
+        assertEquals("lower(name)",
+                nameParameter.path("schema").path("x-yak-transform").asText());
+        JsonNode rowProperties = operation.path("responses").path("200").path("content")
+                .path("application/json").path("schema").path("properties").path("data")
+                .path("properties").path("rows").path("items").path("properties");
+        assertTrue(rowProperties.path("name").path("x-yak-masked").asBoolean());
 
         DataServiceApiRequest draft = new DataServiceApiRequest();
         draft.setName(api.getName());
@@ -779,7 +828,8 @@ class DataServiceInvocationE2ETest {
     }
 
     private void execute(String jdbcUrl, String sql) throws Exception {
-        try (Connection connection = DriverManager.getConnection(jdbcUrl, "sa", "");
+        try (
+                Connection connection = DriverManager.getConnection(jdbcUrl, "sa", "");
                 Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }

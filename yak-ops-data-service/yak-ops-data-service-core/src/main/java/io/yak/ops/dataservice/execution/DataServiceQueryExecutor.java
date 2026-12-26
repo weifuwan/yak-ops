@@ -7,9 +7,6 @@ import io.yak.ops.dataservice.api.vo.DataServiceQueryResponse;
 import io.yak.ops.plugin.datasource.api.datasource.DataSourceProcessor;
 import io.yak.ops.plugin.datasource.api.utils.DataSourceUtils;
 import io.yak.ops.spi.datasource.ConnectionParam;
-import io.yak.ops.spi.enums.DbType;
-
-import org.springframework.stereotype.Component;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -17,10 +14,19 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
@@ -51,7 +57,8 @@ public class DataServiceQueryExecutor {
         Map<String, String> columnTypes = new LinkedHashMap<>();
         List<Map<String, Object>> allRows = new ArrayList<>();
         boolean truncated = false;
-        try (Connection connection = processor.getConnection(connectionParam);
+        try (
+                Connection connection = processor.getConnection(connectionParam);
                 PreparedStatement statement = connection.prepareStatement(compiled.getSql())) {
             if (definition.getTimeoutSeconds() != null && definition.getTimeoutSeconds() > 0) {
                 statement.setQueryTimeout(definition.getTimeoutSeconds());
@@ -75,13 +82,7 @@ public class DataServiceQueryExecutor {
                     }
                     Map<String, Object> row = new LinkedHashMap<>();
                     for (int i = 1; i <= columnCount; i++) {
-                        Object value = resultSet.getObject(i);
-                        if (value instanceof Timestamp) {
-                            value = new java.util.Date(((Timestamp) value).getTime());
-                        } else if (value instanceof java.sql.Date) {
-                            value = new java.util.Date(((java.sql.Date) value).getTime());
-                        }
-                        row.put(columns.get(i - 1), value);
+                        row.put(columns.get(i - 1), normalizeValue(resultSet.getObject(i)));
                     }
                     allRows.add(row);
                 }
@@ -91,6 +92,35 @@ public class DataServiceQueryExecutor {
         }
         long duration = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
         return buildResponse(columns, columnTypes, allRows, truncated, pagination, duration);
+    }
+
+    private Object normalizeValue(Object value) {
+        if (value instanceof Timestamp) {
+            return new Date(((Timestamp) value).getTime());
+        }
+        if (value instanceof java.sql.Date) {
+            return new Date(((java.sql.Date) value).getTime());
+        }
+        if (value instanceof java.sql.Time) {
+            return new Date(((java.sql.Time) value).getTime());
+        }
+        if (value instanceof LocalDateTime) {
+            return Date.from(((LocalDateTime) value).atZone(ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof LocalDate) {
+            return Date.from(((LocalDate) value).atStartOfDay(ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof LocalTime) {
+            return Date.from(((LocalTime) value).atDate(LocalDate.of(1970, 1, 1))
+                    .atZone(ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof OffsetDateTime) {
+            return Date.from(((OffsetDateTime) value).toInstant());
+        }
+        if (value instanceof ZonedDateTime) {
+            return Date.from(((ZonedDateTime) value).toInstant());
+        }
+        return value;
     }
 
     private String schemaType(int sqlType) {
@@ -156,6 +186,7 @@ public class DataServiceQueryExecutor {
         response.setRows(pageRows);
         response.setRowCount(pageRows.size());
         response.setTotalNum(pagination.isReturnTotalNum() ? allRows.size() : null);
+        response.setTotalNumCapped(pagination.isReturnTotalNum() && truncated);
         response.setPageNum(pagination.getPageNum());
         response.setPageSize(pagination.getPageSize());
         return response;

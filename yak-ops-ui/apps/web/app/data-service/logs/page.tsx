@@ -53,22 +53,55 @@ function formatJson(value?: string | null): string {
   }
 }
 
+function formatDateOnly(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function DataServiceLogsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const consumerFilter = searchParams.get("consumerId") ?? "";
+  const keyword = searchParams.get("keyword") ?? "";
+  const apiId = searchParams.get("apiId") ?? "ALL";
+  const resultFilter = searchParams.get("result") ?? "ALL";
+  const callerFilter = searchParams.get("caller") ?? "ALL";
+  const startDate = searchParams.get("startDate") ?? "";
+  const endDate = searchParams.get("endDate") ?? "";
+  const pageNo = Math.max(1, Number(searchParams.get("pageNo") ?? "1") || 1);
+  const pageSize = Math.max(1, Number(searchParams.get("pageSize") ?? "20") || 20);
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const scope =
     currentUser?.id && currentWorkspace?.id ? `${currentUser.id}:${currentWorkspace.id}` : "";
-  const [keyword, setKeyword] = useState("");
-  const [apiId, setApiId] = useState("ALL");
-  const [resultFilter, setResultFilter] = useState("ALL");
-  const [callerFilter, setCallerFilter] = useState("ALL");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [pageNo, setPageNo] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [detail, setDetail] = useState<DataServiceInvocationRecord>();
+
+  const updateParams = (patch: Record<string, string | undefined>, resetPage = true) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(patch)) {
+          if (!value || value === "ALL") next.delete(key);
+          else next.set(key, value);
+        }
+        if (resetPage) next.delete("pageNo");
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const setDateRange = (days: number | null) => {
+    if (days == null) {
+      updateParams({ startDate: undefined, endDate: undefined });
+      return;
+    }
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - days + 1);
+    updateParams({ startDate: formatDateOnly(start), endDate: formatDateOnly(end) });
+  };
 
   const apisQuery = useQuery({
     queryKey: ["data-service", scope, "apis", "logs-filter"],
@@ -116,31 +149,8 @@ export function DataServiceLogsPage() {
     enabled: Boolean(scope),
   });
 
-  const updateFilter = (setter: (value: string) => void) => (value: string) => {
-    setter(value);
-    setPageNo(1);
-  };
-
   const reset = () => {
-    setKeyword("");
-    setApiId("ALL");
-    setResultFilter("ALL");
-    setCallerFilter("ALL");
-    setStartDate("");
-    setEndDate("");
-    setPageNo(1);
-    if (consumerFilter) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("consumerId");
-      setSearchParams(next, { replace: true });
-    }
-  };
-
-  const clearConsumerFilter = () => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("consumerId");
-    setSearchParams(next, { replace: true });
-    setPageNo(1);
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   const columns: TableColumns<DataServiceInvocationRecord> = [
@@ -153,12 +163,24 @@ export function DataServiceLogsPage() {
     {
       key: "requestId",
       title: "Request ID",
-      width: 150,
-      render: (_v, r) => (
-        <span className="block truncate font-mono text-xs" title={r.requestId ?? undefined}>
-          {r.requestId || "-"}
-        </span>
-      ),
+      width: 190,
+      render: (_v, r) =>
+        r.requestId ? (
+          <div className="flex items-center gap-1">
+            <span className="block min-w-0 flex-1 truncate font-mono text-xs" title={r.requestId}>
+              {r.requestId}
+            </span>
+            <CopyButton
+              text={r.requestId}
+              isIconOnly
+              variant="ghost"
+              title="复制 Request ID"
+              successMessage="Request ID 已复制"
+            />
+          </div>
+        ) : (
+          "-"
+        ),
     },
     {
       key: "service",
@@ -179,7 +201,7 @@ export function DataServiceLogsPage() {
     {
       key: "caller",
       title: "调用方",
-      width: 130,
+      width: 140,
       render: (_v, r) => callerTypeLabel(r.callerType, r.apiKeyName),
     },
     {
@@ -256,10 +278,7 @@ export function DataServiceLogsPage() {
               variant="outlined"
               placeholder="Request ID / API / 路径 / 调用方"
               value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value);
-                setPageNo(1);
-              }}
+              onChange={(event) => updateParams({ keyword: event.target.value })}
             />
           </div>
           <div className="w-44">
@@ -267,7 +286,7 @@ export function DataServiceLogsPage() {
               size="small"
               items={apiItems}
               value={apiId}
-              onValueChange={(value) => updateFilter(setApiId)(String(value))}
+              onValueChange={(value) => updateParams({ apiId: String(value) })}
             >
               <SelectTrigger variant="outlined">
                 <SelectValue />
@@ -291,7 +310,7 @@ export function DataServiceLogsPage() {
               size="small"
               items={RESULT_ITEMS}
               value={resultFilter}
-              onValueChange={(value) => updateFilter(setResultFilter)(String(value))}
+              onValueChange={(value) => updateParams({ result: String(value) })}
             >
               <SelectTrigger variant="outlined">
                 <SelectValue />
@@ -311,7 +330,7 @@ export function DataServiceLogsPage() {
               size="small"
               items={CALLER_ITEMS}
               value={callerFilter}
-              onValueChange={(value) => updateFilter(setCallerFilter)(String(value))}
+              onValueChange={(value) => updateParams({ caller: String(value) })}
             >
               <SelectTrigger variant="outlined">
                 <SelectValue />
@@ -334,10 +353,7 @@ export function DataServiceLogsPage() {
                 variant="outlined"
                 type="date"
                 value={startDate}
-                onChange={(event) => {
-                  setStartDate(event.target.value);
-                  setPageNo(1);
-                }}
+                onChange={(event) => updateParams({ startDate: event.target.value })}
               />
             </div>
           </div>
@@ -349,20 +365,34 @@ export function DataServiceLogsPage() {
                 variant="outlined"
                 type="date"
                 value={endDate}
-                onChange={(event) => {
-                  setEndDate(event.target.value);
-                  setPageNo(1);
-                }}
+                onChange={(event) => updateParams({ endDate: event.target.value })}
               />
             </div>
           </div>
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setDateRange(7)}>
+              近 7 天
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setDateRange(30)}>
+              近 30 天
+            </Button>
+            {startDate || endDate ? (
+              <Button size="sm" variant="ghost" onClick={() => setDateRange(null)}>
+                清除日期
+              </Button>
+            ) : null}
+          </div>
           <Button size="sm" variant="secondary" onClick={reset}>
-            重置
+            重置筛选
           </Button>
           {consumerFilter ? (
             <>
               <Badge tone="warning">仅消费方 #{consumerFilter}</Badge>
-              <Button size="sm" variant="secondary" onClick={clearConsumerFilter}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => updateParams({ consumerId: undefined })}
+              >
                 清除消费方筛选
               </Button>
             </>
@@ -391,8 +421,13 @@ export function DataServiceLogsPage() {
                   total: query.data.total,
                   showSizeChanger: true,
                   onChange: (page, size) => {
-                    setPageNo(page);
-                    setPageSize(size);
+                    updateParams(
+                      {
+                        pageNo: String(page),
+                        pageSize: size === pageSize ? undefined : String(size),
+                      },
+                      false,
+                    );
                   },
                 }
               : false
@@ -438,6 +473,7 @@ export function DataServiceLogsPage() {
                 value={callerTypeLabel(detail.callerType, detail.apiKeyName)}
               />
               <DetailField label="API Key" value={detail.apiKeyName || "-"} />
+              <DetailField label="来源 IP" value={detail.clientIp || "-"} mono />
               <DetailField label="结果" value={detail.success ? "成功" : "失败"} />
               <DetailField
                 label="HTTP 状态"

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Badge,
   Button,
   Input,
@@ -40,10 +41,12 @@ import {
   type CreatedDataServiceKey,
   type DataServiceConsumer,
   type DataServiceIpAccessMode,
+  type DataServiceIpAccessRule,
+  type DataServiceKey,
 } from "@/service/data-service";
 
 import { CopyButton } from "../components/copy-button";
-import { keyExpiryText, keyLastUsedText } from "../shared";
+import { isValidIpOrCidr, keyExpiryText, keyLastUsedText } from "../shared";
 
 const IP_MODES: Record<string, string> = {
   NONE: "不限制",
@@ -65,13 +68,18 @@ export function DataServiceAccessPage() {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("60");
   const [keyName, setKeyName] = useState("");
-  const [keyRate, setKeyRate] = useState("60");
+  const [keyRate, setKeyRate] = useState("");
   const [created, setCreated] = useState<CreatedDataServiceKey>();
   const [networkCidr, setNetworkCidr] = useState("");
   const [ruleType, setRuleType] = useState("ALLOWLIST");
   const [selectedApiIds, setSelectedApiIds] = useState<number[]>([]);
   const [scopeMode, setScopeMode] = useState<"ALL" | "SELECTED">("SELECTED");
   const [pendingDelete, setPendingDelete] = useState<DataServiceConsumer>();
+  const [pendingKeyAction, setPendingKeyAction] = useState<{
+    kind: "toggle" | "rotate" | "delete";
+    key: DataServiceKey;
+  }>();
+  const [pendingIpRule, setPendingIpRule] = useState<DataServiceIpAccessRule>();
 
   const consumersKey = ["data-service", scope, "consumers"] as const;
   const consumersQuery = useQuery({
@@ -92,6 +100,8 @@ export function DataServiceAccessPage() {
     if (!selected) return;
     setScopeMode(selected.accessScope);
     setSelectedApiIds(selected.apiIds);
+    setKeyRate("");
+    setNetworkCidr("");
   }, [selected?.id]);
 
   const consumerId = selected?.id;
@@ -155,13 +165,22 @@ export function DataServiceAccessPage() {
       toast.error("请输入 Key 名称");
       return;
     }
+    const rateText = keyRate.trim();
+    if (
+      rateText &&
+      (!/^\d+$/.test(rateText) || Number(rateText) < 1 || Number(rateText) > 100000)
+    ) {
+      toast.error("每分钟调用限制必须在 1~100000 之间");
+      return;
+    }
     setCreated(
       await createDataServiceConsumerKey(selected.id, {
         name: keyName.trim(),
-        rateLimitPerMinute: Number(keyRate) || 60,
+        rateLimitPerMinute: rateText ? Number(rateText) : undefined,
       }),
     );
     setKeyName("");
+    setKeyRate("");
     await queryClient.invalidateQueries({ queryKey: keysKey });
   };
 
@@ -170,12 +189,41 @@ export function DataServiceAccessPage() {
       toast.error("请输入 IP 或 CIDR");
       return;
     }
+    if (!isValidIpOrCidr(networkCidr)) {
+      toast.error("IP 或 CIDR 格式无效");
+      return;
+    }
     await createDataServiceConsumerIpAccessRule(selected.id, {
       ruleType: ruleType as "ALLOWLIST" | "DENYLIST",
       networkCidr: networkCidr.trim(),
       enabled: true,
     });
     setNetworkCidr("");
+    await queryClient.invalidateQueries({ queryKey: ipKey });
+  };
+
+  const confirmKeyAction = async () => {
+    if (!selected || !pendingKeyAction) return;
+    const { kind, key } = pendingKeyAction;
+    if (kind === "toggle") {
+      await setDataServiceConsumerKeyEnabled(selected.id, key.id, !key.enabled);
+      toast.success(key.enabled ? "Key 已停用" : "Key 已启用");
+    } else if (kind === "rotate") {
+      setCreated(await rotateDataServiceConsumerKey(selected.id, key.id));
+      toast.success("Key 已轮换，旧 Secret 立即失效");
+    } else {
+      await deleteDataServiceConsumerKey(selected.id, key.id);
+      toast.success("Key 已删除");
+    }
+    setPendingKeyAction(undefined);
+    await queryClient.invalidateQueries({ queryKey: keysKey });
+  };
+
+  const confirmDeleteIpRule = async () => {
+    if (!selected || !pendingIpRule) return;
+    await deleteDataServiceConsumerIpAccessRule(selected.id, pendingIpRule.id);
+    toast.success("IP 规则已删除");
+    setPendingIpRule(undefined);
     await queryClient.invalidateQueries({ queryKey: ipKey });
   };
 
@@ -206,8 +254,8 @@ export function DataServiceAccessPage() {
     },
     {
       key: "keys",
-      title: "Key",
-      width: 100,
+      title: "Key（可用/全部）",
+      width: 140,
       render: (_v, r) => `${r.activeKeyCount}/${r.keyCount}`,
     },
     {
@@ -244,7 +292,7 @@ export function DataServiceAccessPage() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
-        title="API 调用"
+        title="调用方管理"
         description="管理调用方、凭证、API 授权范围与来源 IP 访问策略"
         bordered
         className="px-6 max-md:px-4"
@@ -319,6 +367,11 @@ export function DataServiceAccessPage() {
                     </Select>
                   </div>
                 </div>
+                {scopeMode === "SELECTED" && selectedApiIds.length === 0 ? (
+                  <Alert>
+                    <span>尚未授权任何 API，该调用方的 Key 调用将返回 401。</span>
+                  </Alert>
+                ) : null}
                 {scopeMode === "SELECTED" ? (
                   <div className="flex flex-wrap gap-3">
                     {apis.map((api) => (
@@ -359,14 +412,14 @@ export function DataServiceAccessPage() {
                     onChange={(event) => setKeyName(event.target.value)}
                   />
                 </div>
-                <div className="w-32">
+                <div className="w-44">
                   <Input
                     size="small"
                     variant="outlined"
                     type="number"
                     min={1}
                     max={100000}
-                    placeholder="每分钟限流"
+                    placeholder={`默认 ${selected.defaultRateLimitPerMinute} 次/分钟`}
                     aria-label="每分钟调用次数"
                     value={keyRate}
                     onChange={(event) => setKeyRate(event.target.value)}
@@ -400,30 +453,21 @@ export function DataServiceAccessPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={async () => {
-                          await setDataServiceConsumerKeyEnabled(selected.id, key.id, !key.enabled);
-                          await queryClient.invalidateQueries({ queryKey: keysKey });
-                        }}
+                        onClick={() => setPendingKeyAction({ kind: "toggle", key })}
                       >
                         {key.enabled ? "停用" : "启用"}
                       </Button>
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={async () => {
-                          setCreated(await rotateDataServiceConsumerKey(selected.id, key.id));
-                          await queryClient.invalidateQueries({ queryKey: keysKey });
-                        }}
+                        onClick={() => setPendingKeyAction({ kind: "rotate", key })}
                       >
                         轮换
                       </Button>
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={async () => {
-                          await deleteDataServiceConsumerKey(selected.id, key.id);
-                          await queryClient.invalidateQueries({ queryKey: keysKey });
-                        }}
+                        onClick={() => setPendingKeyAction({ kind: "delete", key })}
                       >
                         删除
                       </Button>
@@ -514,14 +558,7 @@ export function DataServiceAccessPage() {
                         <span className="text-black/45">到期：{keyExpiryText(rule.expiresAt)}</span>
                       ) : null}
                     </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        await deleteDataServiceConsumerIpAccessRule(selected.id, rule.id);
-                        await queryClient.invalidateQueries({ queryKey: ipKey });
-                      }}
-                    >
+                    <Button size="sm" variant="secondary" onClick={() => setPendingIpRule(rule)}>
                       删除
                     </Button>
                   </div>
@@ -587,6 +624,68 @@ export function DataServiceAccessPage() {
       >
         <p className="text-sm">
           确认删除调用方「{pendingDelete?.name}」？其 Key、IP 规则和 API 授权将一并清理。
+        </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(pendingKeyAction)}
+        onClose={() => setPendingKeyAction(undefined)}
+        title={
+          pendingKeyAction?.kind === "rotate"
+            ? "轮换调用方 Key"
+            : pendingKeyAction?.kind === "delete"
+              ? "删除调用方 Key"
+              : pendingKeyAction?.key.enabled
+                ? "停用调用方 Key"
+                : "启用调用方 Key"
+        }
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setPendingKeyAction(undefined)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant={
+                pendingKeyAction?.kind === "toggle" && !pendingKeyAction.key.enabled
+                  ? "primary"
+                  : "danger"
+              }
+              onClick={() => void confirmKeyAction()}
+            >
+              确认
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">
+          {pendingKeyAction?.kind === "rotate"
+            ? `轮换「${pendingKeyAction.key.name}」后旧 Secret 立即失效，调用方需要更新为新 Secret。`
+            : pendingKeyAction?.kind === "delete"
+              ? `删除「${pendingKeyAction?.key.name}」后该 Key 立即失效且不可恢复。`
+              : pendingKeyAction?.key.enabled
+                ? `停用「${pendingKeyAction?.key.name}」后使用该 Key 的调用将立即返回 401。`
+                : `重新启用「${pendingKeyAction?.key.name}」？`}
+        </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(pendingIpRule)}
+        onClose={() => setPendingIpRule(undefined)}
+        title="删除 IP 访问规则"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setPendingIpRule(undefined)}>
+              取消
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => void confirmDeleteIpRule()}>
+              删除
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">
+          确认删除 IP 规则「{pendingIpRule?.networkCidr}」？删除后该规则立即失效。
         </p>
       </Modal>
     </div>

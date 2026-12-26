@@ -493,7 +493,7 @@ export function AlertPanel({ apiId, scope }: { apiId: number; scope: string }) {
             </Select>
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            <span>{form.metric === "FAILURE_RATE" ? "阈值（%）" : "阈值（毫秒）"}</span>
+            <span>{form.metric === "AVG_DURATION_MS" ? "阈值（毫秒）" : "阈值（%）"}</span>
             <Input
               size="small"
               variant="outlined"

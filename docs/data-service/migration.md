@@ -232,6 +232,27 @@ CREATE TABLE IF NOT EXISTS t_yak_ops_data_service_mask_policy (
 存量 API 过滤器中内联的 `type` / `pattern` / `replacement` 配置继续兼容；新配置保存后统一引用
 `policyId`。
 
+## Phase 2.6 增量（调用日志来源 IP）
+
+- `t_yak_ops_data_service_call_log` 新增 `client_ip VARCHAR(64)`，记录调用来源 IP（优先取
+  `X-Forwarded-For` / `X-Real-IP`，缺省为远端地址），用于排查 IP 白名单/黑名单拒绝原因。
+
+MySQL：
+
+```sql
+ALTER TABLE t_yak_ops_data_service_call_log
+  ADD COLUMN client_ip VARCHAR(64) DEFAULT NULL;
+```
+
+PostgreSQL：
+
+```sql
+ALTER TABLE t_yak_ops_data_service_call_log
+  ADD COLUMN IF NOT EXISTS client_ip VARCHAR(64) DEFAULT NULL;
+```
+
+存量日志该列为空，新产生的调用记录会自动写入。
+
 ## 存量环境升级
 
 当前分支的初始化工具只支持空库初始化，不执行历史增量迁移。已存在 `t_yak_ops_version`

@@ -35,7 +35,7 @@ export const CIRCUIT_STATE_LABELS: Record<string, string> = {
 };
 
 export const METRICS_SCOPE_LABELS: Record<string, string> = {
-  CLUSTER_INVOCATION_LOCAL_RESILIENCE: "集群调用统计 + 本机缓存/熔断",
+  CLUSTER_INVOCATION_LOCAL_RESILIENCE: "集群调用统计（本机缓存/熔断）",
   LOCAL: "本机缓存与熔断",
 };
 
@@ -57,6 +57,7 @@ export const PARAMETER_LOCATION_LABELS: Record<string, string> = {
 
 export const ALERT_METRIC_LABELS: Record<string, string> = {
   FAILURE_RATE: "失败率",
+  SERVER_ERROR_RATE: "服务端错误率（5xx）",
   AVG_DURATION_MS: "平均耗时",
 };
 
@@ -136,7 +137,7 @@ export function webhookStatusLabel(status?: string | null): string {
 
 export function alertThresholdText(metric?: string | null, value?: number | null): string {
   if (value == null) return "-";
-  return metric === "FAILURE_RATE" ? `${value}%` : `${value} ms`;
+  return metric === "AVG_DURATION_MS" ? `${value} ms` : `${value}%`;
 }
 
 const YAK_OPS_CONTEXT_PATH = "/yak-ops";
@@ -154,7 +155,123 @@ export function visibilityLabel(visibility?: string | null): string {
 export function callerTypeLabel(callerType?: string | null, apiKeyName?: string | null): string {
   if (apiKeyName) return apiKeyName;
   if (!callerType) return "-";
+  if (callerType === "API_KEY") return "无效/未携带 Key";
   return CALLER_TYPE_LABELS[callerType] ?? callerType;
+}
+
+export const FILTER_FUNCTION_NAMES = [
+  "trim",
+  "upper",
+  "lower",
+  "default",
+  "coalesce",
+  "prefix",
+  "suffix",
+  "concat",
+  "replace",
+  "regexReplace",
+  "substring",
+  "today",
+  "now",
+  "formatDate",
+  "addDays",
+];
+
+export const FILTER_FUNCTION_HELP = `内置函数：${FILTER_FUNCTION_NAMES.join("、")}`;
+
+export function validateFilterExpression(
+  engine: string | null | undefined,
+  expression: string | null | undefined,
+): string | undefined {
+  const text = (expression ?? "").trim();
+  if (!text) return "表达式不能为空";
+  let depth = 0;
+  let quote = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const current = text[index];
+    if (quote) {
+      if (current === "\\") {
+        index += 1;
+        continue;
+      }
+      if (current === quote) quote = "";
+      continue;
+    }
+    if (current === "'" || current === '"') {
+      quote = current;
+      continue;
+    }
+    if (current === "(") depth += 1;
+    if (current === ")") {
+      depth -= 1;
+      if (depth < 0) return "表达式括号不匹配";
+    }
+  }
+  if (quote) return "表达式引号未闭合";
+  if (depth !== 0) return "表达式括号不匹配";
+  if (engine === "SPEL") {
+    if (/(^|[^A-Za-z0-9_])T\s*\(/.test(text)) return "SpEL 不支持类型引用 T(...)";
+    if (/\bnew\s+[A-Za-z_]/.test(text)) return "SpEL 不支持 new 构造对象";
+    if (text.includes("@")) return "SpEL 不支持 Bean 引用";
+    return undefined;
+  }
+  const functions = new Set(FILTER_FUNCTION_NAMES.map((name) => name.toLowerCase()));
+  let index = 0;
+  while (index < text.length) {
+    const current = text[index];
+    if (current === "'" || current === '"') {
+      const quoteChar = current;
+      index += 1;
+      while (index < text.length && text[index] !== quoteChar) {
+        index += text[index] === "\\" ? 2 : 1;
+      }
+      index += 1;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(current)) {
+      let end = index + 1;
+      while (end < text.length && /[A-Za-z0-9_]/.test(text[end])) end += 1;
+      const name = text.slice(index, end);
+      let cursor = end;
+      while (cursor < text.length && /\s/.test(text[cursor])) cursor += 1;
+      if (text[cursor] === "(" && !functions.has(name.toLowerCase())) {
+        return `不支持的函数：${name}`;
+      }
+      index = end;
+      continue;
+    }
+    index += 1;
+  }
+  return undefined;
+}
+
+export function isValidIpOrCidr(value: string): boolean {
+  const text = value.trim();
+  if (!text) return false;
+  const parts = text.split("/");
+  if (parts.length > 2) return false;
+  const address = parts[0];
+  const prefix = parts[1];
+  const ipv4 = address.split(".");
+  const isIpv4 =
+    ipv4.length === 4 && ipv4.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+  if (isIpv4) {
+    if (prefix === undefined) return true;
+    if (!/^\d{1,2}$/.test(prefix)) return false;
+    return Number(prefix) <= 32;
+  }
+  if (!address.includes(":")) return false;
+  const groups = address.split("::");
+  if (groups.length > 2) return false;
+  const validGroup = (group: string) => /^[0-9a-fA-F]{1,4}$/.test(group);
+  const left = groups[0] ? groups[0].split(":") : [];
+  const right = groups.length === 2 && groups[1] ? groups[1].split(":") : [];
+  if (!left.every(validGroup) || !right.every(validGroup)) return false;
+  const total = left.length + right.length;
+  if (groups.length === 2 ? total > 7 : total !== 8) return false;
+  if (prefix === undefined) return true;
+  if (!/^\d{1,3}$/.test(prefix)) return false;
+  return Number(prefix) <= 128;
 }
 
 export function circuitStateLabel(state?: string | null): string {

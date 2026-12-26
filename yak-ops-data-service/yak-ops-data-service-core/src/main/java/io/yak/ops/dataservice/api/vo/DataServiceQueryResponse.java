@@ -24,6 +24,8 @@ public class DataServiceQueryResponse {
 
     private Integer totalNum;
 
+    private boolean totalNumCapped;
+
     private Integer pageNum;
 
     private Integer pageSize;
@@ -39,6 +41,7 @@ public class DataServiceQueryResponse {
         copy.setRowCount(rowCount);
         copy.setDurationMs(duration);
         copy.setTotalNum(totalNum);
+        copy.setTotalNumCapped(totalNumCapped);
         copy.setPageNum(pageNum);
         copy.setPageSize(pageSize);
         copy.setRequestId(requestId);

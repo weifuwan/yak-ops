@@ -20,10 +20,10 @@ import io.yak.ops.dataservice.api.dto.DataServiceAlertRuleRequest;
 import io.yak.ops.dataservice.api.dto.DataServiceApiRequest;
 import io.yak.ops.dataservice.api.dto.DataServiceConsumerAccessRequest;
 import io.yak.ops.dataservice.api.dto.DataServiceConsumerRequest;
-import io.yak.ops.dataservice.api.dto.DataServiceLogQuery;
 import io.yak.ops.dataservice.api.dto.DataServiceDocumentationRequest;
 import io.yak.ops.dataservice.api.dto.DataServiceFilterConfig;
 import io.yak.ops.dataservice.api.dto.DataServiceKeyRequest;
+import io.yak.ops.dataservice.api.dto.DataServiceLogQuery;
 import io.yak.ops.dataservice.api.dto.DataServiceMaskPolicyRequest;
 import io.yak.ops.dataservice.api.dto.DataServiceRuntimePolicyRequest;
 import io.yak.ops.dataservice.api.dto.ParameterDoc;
@@ -52,13 +52,6 @@ import io.yak.ops.dataservice.service.DataServiceRuntimeService;
 import io.yak.ops.dataservice.service.DataServiceVersionService;
 import io.yak.ops.spi.enums.DbType;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -68,6 +61,13 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(classes = DataServiceCoreIntegrationTest.TestApp.class)
 @Transactional
@@ -174,6 +174,10 @@ class DataServiceCoreIntegrationTest {
         DataServiceApiPO stored = apiDao.queryByIdAndProject(created.getId(), projectCode);
         assertTrue(stored.getRuntimeGeneration() > 1L);
 
+        IllegalArgumentException deleteOnline = assertThrows(IllegalArgumentException.class,
+                () -> apiService.deleteApi(projectCode, created.getId()));
+        assertTrue(deleteOnline.getMessage().contains("下线"));
+        versionService.takeOffline(projectCode, created.getId());
         apiService.deleteApi(projectCode, created.getId());
         assertNull(apiDao.queryByIdAndProject(created.getId(), projectCode));
     }
@@ -265,6 +269,7 @@ class DataServiceCoreIntegrationTest {
         versionService.bringOnline(projectCode, created.getId());
         assertNotNull(apiDao.queryPublishedByPath("/test/versioned"));
 
+        versionService.takeOffline(projectCode, created.getId());
         apiService.deleteApi(projectCode, created.getId());
         assertTrue(versionDao.queryByApiId(created.getId()).isEmpty());
     }
@@ -492,6 +497,12 @@ class DataServiceCoreIntegrationTest {
         ruleRequest.setEnabled(true);
         DataServiceAlertRuleVO rule = alertService.createRule(projectCode, created.getId(), ruleRequest);
         assertNotNull(rule.getId());
+        DataServiceAlertRuleRequest serverRuleRequest = new DataServiceAlertRuleRequest();
+        serverRuleRequest.setName("服务端错误率");
+        serverRuleRequest.setMetric("SERVER_ERROR_RATE");
+        serverRuleRequest.setThresholdValue(new BigDecimal("50"));
+        serverRuleRequest.setEnabled(false);
+        assertNotNull(alertService.createRule(projectCode, created.getId(), serverRuleRequest).getId());
 
         Date now = new Date();
         for (int i = 0; i < 2; i++) {
@@ -513,6 +524,11 @@ class DataServiceCoreIntegrationTest {
             callLogDao.insert(log);
         }
 
+        assertEquals(2L, callLogDao.countServerFailuresByApiSince(
+                projectCode, created.getId(), new Date(now.getTime() - 1000L)));
+        assertEquals(2L, callLogDao.countFailuresByApiSince(
+                projectCode, created.getId(), new Date(now.getTime() - 1000L)));
+
         DataServiceApiPO definition = apiDao.queryByIdAndProject(created.getId(), projectCode);
         alertService.evaluate(definition);
         DataServiceAlertEventQuery query = new DataServiceAlertEventQuery();
@@ -521,14 +537,19 @@ class DataServiceCoreIntegrationTest {
         assertEquals(1, events.size());
         assertEquals("FAILURE_RATE", events.get(0).getMetric());
         assertTrue(events.get(0).getMessage().contains("失败率"));
-        assertTrue(alertService.listRules(projectCode, created.getId()).get(0).getLastTriggeredAt() != null);
+        assertTrue(events.get(0).getMessage().contains("达到阈值"));
+        assertTrue(alertService.listRules(projectCode, created.getId()).stream()
+                .anyMatch(item -> rule.getId().equals(item.getId())
+                        && item.getLastTriggeredAt() != null));
         assertEquals(1L, alertService.unreadCount(projectCode, created.getId()));
 
         alertService.evaluate(definition);
         assertEquals(1L, alertService.pageEvents(projectCode, query).getTotal());
-        assertTrue(alertService.acknowledgeEvent(projectCode, events.get(0).getId()));
+        assertEquals(1, alertService.acknowledgeAll(projectCode, created.getId()));
         assertEquals(0L, alertService.unreadCount(projectCode, created.getId()));
+        assertTrue(alertService.acknowledgeEvent(projectCode, events.get(0).getId()));
 
+        versionService.takeOffline(projectCode, created.getId());
         apiService.deleteApi(projectCode, created.getId());
         DataServiceAlertEventQuery projectQuery = new DataServiceAlertEventQuery();
         assertEquals(0L, alertService.pageEvents(projectCode, projectQuery).getTotal());

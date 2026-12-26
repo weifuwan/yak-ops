@@ -247,13 +247,15 @@ public enum AuditType {
             new String[]{PROJECT_CODE}, new String[]{}),
     DATA_SERVICE_ALERT_RULE_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
             new String[]{PROJECT_CODE}, new String[]{}),
+    DATA_SERVICE_ALERT_EVENT_ACKNOWLEDGE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
+            new String[]{PROJECT_CODE}, new String[]{}),
     DATA_SERVICE_MASK_POLICY_CREATE(DATA_SERVICE, CREATE, ProjectAuditOperatorImpl.class,
             new String[]{PROJECT_CODE}, new String[]{}),
     DATA_SERVICE_MASK_POLICY_UPDATE(DATA_SERVICE, UPDATE, ProjectAuditOperatorImpl.class,
             new String[]{PROJECT_CODE}, new String[]{}),
     DATA_SERVICE_MASK_POLICY_DELETE(DATA_SERVICE, DELETE, ProjectAuditOperatorImpl.class,
             new String[]{PROJECT_CODE}, new String[]{}),
-    ;
+            ;
 
     private final Class<? extends AuditOperator> operatorClass;
     private final AuditModelType auditModelType;

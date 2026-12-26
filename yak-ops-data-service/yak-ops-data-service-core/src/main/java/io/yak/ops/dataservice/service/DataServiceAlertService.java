@@ -27,6 +27,8 @@ public interface DataServiceAlertService {
 
     boolean acknowledgeEvent(long projectCode, long eventId);
 
+    int acknowledgeAll(long projectCode, Long apiId);
+
     void evaluate(DataServiceApiPO definition);
 
     void deleteForApi(long apiId);

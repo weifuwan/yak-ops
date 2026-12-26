@@ -1612,6 +1612,7 @@ CREATE TABLE IF NOT EXISTS t_yak_ops_data_service_call_log (
     api_key_name VARCHAR(128) DEFAULT NULL,
     api_key_prefix VARCHAR(24) DEFAULT NULL,
     consumer_id BIGINT DEFAULT NULL,
+    client_ip VARCHAR(64) DEFAULT NULL,
     params_json TEXT DEFAULT NULL,
     success BOOLEAN NOT NULL DEFAULT FALSE,
     http_status INT DEFAULT NULL,

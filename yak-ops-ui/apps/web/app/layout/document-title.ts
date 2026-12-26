@@ -15,9 +15,7 @@ const findNavigationLabel = (
   pathname: string,
 ): string | undefined => {
   for (const item of items) {
-    const childLabel = item.children
-      ? findNavigationLabel(item.children, pathname)
-      : undefined;
+    const childLabel = item.children ? findNavigationLabel(item.children, pathname) : undefined;
 
     if (childLabel) return childLabel;
     if (item.path === pathname) return item.label;
@@ -51,11 +49,11 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-sync\/[^/]+\/edit$/.test(path)) return "编辑数据同步任务";
   if (/^\/data-sync\/[^/]+\/detail$/.test(path)) return "数据同步任务详情";
 
-  if (path === "/data-service") return "API 集市";
+  if (path === "/data-service") return "API 管理";
   if (path === "/data-service/new") return "新建 API";
   if (/^\/data-service\/[^/]+\/edit$/.test(path)) return "编辑 API";
   if (/^\/data-service\/\d+$/.test(path)) return "API 详情";
-  if (/^\/data-service\/access\/\d+$/.test(path)) return "消费方详情";
+  if (/^\/data-service\/access\/\d+$/.test(path)) return "调用方详情";
   if (path.startsWith("/data-service/")) {
     return findNavigationLabel(DATA_SERVICE_NAVIGATION, path) ?? DATA_SERVICE_PRODUCT_LABEL;
   }
@@ -78,10 +76,7 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   ).sort((left, right) => right.matchPath.length - left.matchPath.length)[0];
 
   if (modelingModule) {
-    return (
-      findNavigationLabel(modelingModule.navigation, path) ??
-      modelingModule.label
-    );
+    return findNavigationLabel(modelingModule.navigation, path) ?? modelingModule.label;
   }
 
   const navigationGroups = [

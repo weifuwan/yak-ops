@@ -72,6 +72,7 @@ export function DataServiceMarketplacePage() {
   const [directoryFilter, setDirectoryFilter] = useState("ALL");
   const [pageNo, setPageNo] = useState(1);
   const [pendingDelete, setPendingDelete] = useState<DataServiceApi>();
+  const [pendingOffline, setPendingOffline] = useState<DataServiceApi>();
   const [busyId, setBusyId] = useState<number>();
 
   const directoriesQuery = useQuery({
@@ -117,6 +118,14 @@ export function DataServiceMarketplacePage() {
   };
 
   const toggleEnabled = async (api: DataServiceApi) => {
+    if (api.enabled) {
+      setPendingOffline(api);
+      return;
+    }
+    await performToggle(api);
+  };
+
+  const performToggle = async (api: DataServiceApi) => {
     setBusyId(api.id);
     try {
       await setDataServiceEnabled(api.id, !api.enabled);
@@ -127,6 +136,13 @@ export function DataServiceMarketplacePage() {
     } finally {
       setBusyId(undefined);
     }
+  };
+
+  const confirmOffline = async () => {
+    if (!pendingOffline) return;
+    const target = pendingOffline;
+    setPendingOffline(undefined);
+    await performToggle(target);
   };
 
   const confirmDelete = async () => {
@@ -310,8 +326,19 @@ export function DataServiceMarketplacePage() {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void copyCurl(record)}>复制 cURL</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem tone="danger" onClick={() => setPendingDelete(record)}>
-                删除
+              <DropdownMenuItem
+                tone="danger"
+                disabled={record.enabled}
+                title={record.enabled ? "请先下线后再删除" : undefined}
+                onClick={() => {
+                  if (record.enabled) {
+                    toast.error("请先下线后再删除");
+                    return;
+                  }
+                  setPendingDelete(record);
+                }}
+              >
+                {record.enabled ? "删除（需先下线）" : "删除"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -323,7 +350,7 @@ export function DataServiceMarketplacePage() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
-        title="API 集市"
+        title="API 管理"
         description="将只读 SQL 发布为受控的数据服务 API"
         bordered
         className="px-6 max-md:px-4"
@@ -479,7 +506,33 @@ export function DataServiceMarketplacePage() {
         }
       >
         <p className="text-sm">
-          确认删除「{pendingDelete?.name}」？其 API Key、IP 访问策略、文档和调用方授权也会一并清理。
+          确认删除「{pendingDelete?.name}」？删除后不可恢复，其 API Key、IP
+          访问策略、文档和调用方授权也会一并清理。
+        </p>
+      </Modal>
+      <Modal
+        open={Boolean(pendingOffline)}
+        onClose={() => setPendingOffline(undefined)}
+        title="下线 API"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setPendingOffline(undefined)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              isPending={busyId === pendingOffline?.id}
+              onClick={() => void confirmOffline()}
+            >
+              确认下线
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">
+          下线「{pendingOffline?.name}」后线上调用将立即中断，调用方会收到
+          404，历史调用记录不受影响。
         </p>
       </Modal>
     </div>

@@ -18,9 +18,6 @@ import io.yak.ops.dataservice.runtime.LocalDataServiceRuntime;
 import io.yak.ops.dataservice.service.DataServiceDocumentationService;
 
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,6 +27,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
@@ -55,7 +56,7 @@ public class DataServiceInvoker {
     public DataServiceQueryResponse test(long projectCode, long apiId, Map<String, String> parameters) {
         DataServiceApiPO definition = requireApi(projectCode, apiId);
         DataServiceQueryResponse response = execute(
-                definition, parameters, AccessContext.console(), false, newRequestId());
+                definition, parameters, AccessContext.console(), false, newRequestId(), null);
         try {
             documentationService.syncResponseFields(projectCode, apiId,
                     response.getColumns(), response.getColumnTypes());
@@ -72,23 +73,49 @@ public class DataServiceInvoker {
         String requestId = newRequestId();
         DataServiceApiPO definition = apiDao.queryPublishedByPath(path);
         if (definition == null) {
-            throw new DataServiceNotFoundException("数据服务不存在：" + path);
+            DataServiceApiPO existing = apiDao.queryByPath(path);
+            DataServiceNotFoundException exception = new DataServiceNotFoundException(
+                    notFoundMessage(existing, path));
+            if (existing != null) {
+                auditFailure(existing, parameters, requestId, 0L, exception,
+                        AccessContext.publicAccess(), clientIp);
+            }
+            throw exception;
         }
         if (!Boolean.TRUE.equals(definition.getEnabled())) {
-            throw new DataServiceNotFoundException("数据服务未启用：" + path);
+            DataServiceNotFoundException exception =
+                    new DataServiceNotFoundException("数据服务已下线：" + path);
+            auditFailure(definition, parameters, requestId, 0L, exception,
+                    AccessContext.publicAccess(), clientIp);
+            throw exception;
         }
         AccessContext access;
         try {
             access = authorizer.authorize(definition, rawApiKey, clientIp);
         } catch (DataServiceForbiddenException exception) {
-            auditFailure(definition, parameters, requestId, 0L, exception, AccessContext.publicAccess());
+            auditFailure(definition, parameters, requestId, 0L, exception,
+                    AccessContext.publicAccess(), clientIp);
             throw exception;
         } catch (DataServiceUnauthorizedException | DataServiceRateLimitException
-                 | DataServiceCoordinationException exception) {
-            auditFailure(definition, parameters, requestId, 0L, exception, AccessContext.rejectedApiKey());
+                | DataServiceCoordinationException exception) {
+            auditFailure(definition, parameters, requestId, 0L, exception,
+                    AccessContext.rejectedApiKey(), clientIp);
             throw exception;
         }
-        return execute(definition, parameters, access, true, requestId);
+        return execute(definition, parameters, access, true, requestId, clientIp);
+    }
+
+    private String notFoundMessage(DataServiceApiPO existing, String path) {
+        if (existing == null) {
+            return "数据服务不存在：" + path;
+        }
+        if (existing.getPublishedVersionId() == null) {
+            return "数据服务尚未发布：" + path;
+        }
+        if (!Boolean.TRUE.equals(existing.getEnabled())) {
+            return "数据服务已下线：" + path;
+        }
+        return "数据服务不存在：" + path;
     }
 
     public DataServiceApiPO requireApi(long projectCode, long apiId) {
@@ -100,7 +127,8 @@ public class DataServiceInvoker {
     }
 
     private DataServiceQueryResponse execute(DataServiceApiPO definition, Map<String, String> parameters,
-                                             AccessContext access, boolean resilient, String requestId) {
+                                             AccessContext access, boolean resilient, String requestId,
+                                             String clientIp) {
         long started = System.nanoTime();
         try {
             DataServiceFilterConfig filterConfig = filterProcessor.parse(definition.getFilterConfigJson());
@@ -129,32 +157,35 @@ public class DataServiceInvoker {
             response = filterProcessor.applyResponse(filterConfig, response, maskPolicies);
             response.setRequestId(requestId);
             auditSuccess(definition, parameters, requestId, response.getDurationMs(),
-                    response.getRowCount(), access);
+                    response.getRowCount(), access, clientIp);
             return response;
         } catch (RuntimeException exception) {
-            auditFailure(definition, parameters, requestId, elapsedMs(started), exception, access);
+            auditFailure(definition, parameters, requestId, elapsedMs(started), exception, access,
+                    clientIp);
             throw exception;
         }
     }
 
     private void auditSuccess(DataServiceApiPO definition, Map<String, String> parameters,
-                              String requestId, long durationMs, int rowCount, AccessContext access) {
-        record(definition, parameters, requestId, true, durationMs, rowCount, null, access, 200, null);
+                              String requestId, long durationMs, int rowCount, AccessContext access,
+                              String clientIp) {
+        record(definition, parameters, requestId, true, durationMs, rowCount, null, access, 200, null,
+                clientIp);
     }
 
     private void auditFailure(DataServiceApiPO definition, Map<String, String> parameters,
                               String requestId, long durationMs, RuntimeException exception,
-                              AccessContext access) {
+                              AccessContext access, String clientIp) {
         record(definition, parameters, requestId, false, durationMs, 0, safeMessage(exception),
-                access, httpStatus(exception), errorCode(exception));
+                access, httpStatus(exception), errorCode(exception), clientIp);
     }
 
     private void record(DataServiceApiPO definition, Map<String, String> parameters, String requestId,
                         boolean success, long durationMs, int rowCount, String errorMessage,
-                        AccessContext access, Integer httpStatus, String errorCode) {
+                        AccessContext access, Integer httpStatus, String errorCode, String clientIp) {
         try {
             recorder.record(definition, parameters, requestId, success, durationMs, rowCount,
-                    errorMessage, access, httpStatus, errorCode);
+                    errorMessage, access, httpStatus, errorCode, clientIp);
         } catch (RuntimeException auditFailure) {
             LOG.warn("Data Service invocation audit failed: apiId={}, success={}, cause={}",
                     definition.getId(), success, safeMessage(auditFailure));
@@ -208,7 +239,8 @@ public class DataServiceInvoker {
     }
 
     private Map<Long, DataServiceMaskPolicyPO> resolveMaskPolicies(
-            Long projectCode, DataServiceFilterConfig filterConfig) {
+                                                                   Long projectCode,
+                                                                   DataServiceFilterConfig filterConfig) {
         if (projectCode == null || filterConfig == null || filterConfig.getResponse() == null
                 || filterConfig.getResponse().getMasks() == null) {
             return Collections.emptyMap();

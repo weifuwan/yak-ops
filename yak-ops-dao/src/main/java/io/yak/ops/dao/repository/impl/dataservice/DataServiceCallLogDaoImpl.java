@@ -23,7 +23,8 @@ import lombok.NonNull;
 
 @Repository
 public class DataServiceCallLogDaoImpl extends BaseDao<DataServiceCallLogPO, DataServiceCallLogMapper>
-        implements DataServiceCallLogDao {
+        implements
+            DataServiceCallLogDao {
 
     private final DataServiceCallLogHourlyMapper hourlyMapper;
 
@@ -96,6 +97,14 @@ public class DataServiceCallLogDaoImpl extends BaseDao<DataServiceCallLogPO, Dat
         return mybatisMapper.selectCount(new QueryWrapper<DataServiceCallLogPO>()
                 .eq("project_code", projectCode).eq("api_id", apiId).eq("success", false)
                 .ge("create_time", since).ne("caller_type", "CONSOLE"));
+    }
+
+    @Override
+    public long countServerFailuresByApiSince(long projectCode, long apiId, Date since) {
+        return mybatisMapper.selectCount(new QueryWrapper<DataServiceCallLogPO>()
+                .eq("project_code", projectCode).eq("api_id", apiId).eq("success", false)
+                .ge("create_time", since).ne("caller_type", "CONSOLE")
+                .and(w -> w.ge("http_status", 500).or().isNull("http_status")));
     }
 
     @Override

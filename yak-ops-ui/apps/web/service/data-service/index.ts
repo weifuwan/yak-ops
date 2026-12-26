@@ -442,3 +442,6 @@ export const getDataServiceAlertUnreadCount = (
 
 export const acknowledgeDataServiceAlertEvent = (eventId: number): Promise<boolean> =>
   HttpUtils.putData<boolean>(apiUrl(`/alert-events/${eventId}/acknowledge`), {});
+
+export const acknowledgeAllDataServiceAlertEvents = (apiId?: number): Promise<number> =>
+  HttpUtils.putData<number>(apiUrl(`/alert-events/acknowledge-all${qp({ apiId })}`), {});

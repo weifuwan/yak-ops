@@ -27,6 +27,10 @@ public class DataServiceOverviewVO {
 
     private Long failureCalls;
 
+    private Long clientErrorCalls;
+
+    private Long serverFailureCalls;
+
     private Double successRate;
 
     private Long averageDurationMs;

@@ -15,6 +15,8 @@ public class DataServiceAlertRulePO {
 
     public static final String METRIC_FAILURE_RATE = "FAILURE_RATE";
 
+    public static final String METRIC_SERVER_ERROR_RATE = "SERVER_ERROR_RATE";
+
     public static final String METRIC_AVG_DURATION_MS = "AVG_DURATION_MS";
 
     @TableId(value = "id", type = IdType.AUTO)

@@ -7,12 +7,12 @@ import io.yak.ops.dao.repository.dataservice.DataServiceCallLogDao;
 import io.yak.ops.dataservice.access.AccessContext;
 import io.yak.ops.dataservice.service.DataServiceAlertService;
 
+import java.util.Date;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
-import java.util.Date;
-import java.util.Map;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +29,8 @@ public class DataServiceInvocationRecorder {
 
     public void record(DataServiceApiPO definition, Map<String, String> parameters,
                        String requestId, boolean success, long durationMs, int rowCount,
-                       String errorMessage, AccessContext access, Integer httpStatus, String errorCode) {
+                       String errorMessage, AccessContext access, Integer httpStatus, String errorCode,
+                       String clientIp) {
         AccessContext caller = access == null ? AccessContext.publicAccess() : access;
         Map<String, String> safe = sanitizer.sanitize(parameters);
         DataServiceCallLogPO log = new DataServiceCallLogPO();
@@ -43,6 +44,7 @@ public class DataServiceInvocationRecorder {
         log.setApiKeyName(caller.getApiKeyName());
         log.setApiKeyPrefix(caller.getApiKeyPrefix());
         log.setConsumerId(caller.getConsumerId());
+        log.setClientIp(limit(clientIp, 64));
         log.setParamsJson(limit(JSONUtils.toJsonString(safe), 4000));
         log.setSuccess(success);
         log.setHttpStatus(httpStatus);

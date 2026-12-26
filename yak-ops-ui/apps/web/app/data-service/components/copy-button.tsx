@@ -1,6 +1,6 @@
 import { Button, toast } from "@yak-ops/yak-ui";
-import { Copy } from "lucide-react";
-import type { MouseEvent } from "react";
+import { Check, Copy } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { copyTextToClipboard } from "@/utils/clipboard";
 
@@ -23,11 +23,24 @@ export function CopyButton({
   title?: string;
   className?: string;
 }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
   const copy = async (event: MouseEvent) => {
     event.stopPropagation();
     try {
       await copyTextToClipboard(text);
       toast.success(successMessage);
+      setCopied(true);
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 1500);
     } catch {
       toast.error("复制失败，请检查浏览器剪贴板权限");
     }
@@ -38,13 +51,13 @@ export function CopyButton({
       size={size}
       variant={variant}
       isIconOnly={isIconOnly}
-      title={title ?? label}
+      title={copied ? "已复制" : (title ?? label)}
       aria-label={title ?? label}
       className={className}
       onClick={(event) => void copy(event)}
     >
-      <Copy size={13} />
-      {isIconOnly ? null : label}
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+      {isIconOnly ? null : copied ? "已复制" : label}
     </Button>
   );
 }

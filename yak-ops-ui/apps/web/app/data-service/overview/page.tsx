@@ -163,6 +163,19 @@ export function DataServiceOverviewPage() {
       align: "right",
       render: (_v, r) => `${formatCount(r.averageDurationMs)} ms`,
     },
+    {
+      key: "logs",
+      title: "调用记录",
+      width: 100,
+      render: (_v, r) => (
+        <Link
+          to={`/data-service/logs?apiId=${r.apiId}`}
+          className="text-xs text-[var(--yak-color-primary)] hover:underline"
+        >
+          查看日志
+        </Link>
+      ),
+    },
   ];
 
   const trendColumns: TableColumns<DataServiceOverviewTrendPoint> = [
@@ -310,15 +323,17 @@ export function DataServiceOverviewPage() {
             概览加载失败
           </div>
         ) : null}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Metric label="API 总数" value={formatCount(data?.apiTotal)} />
           <Metric
             label="运行中 / 停用"
             value={`${formatCount(data?.runningApis)} / ${formatCount(data?.stoppedApis)}`}
           />
           <Metric label="总调用" value={formatCount(data?.totalCalls)} />
-          <Metric label="成功率" value={formatPercent(data?.successRate)} />
+          <Metric label="成功率" value={hasCalls ? formatPercent(data?.successRate) : "—"} />
           <Metric label="失败调用" value={formatCount(data?.failureCalls)} />
+          <Metric label="调用方错误（4xx）" value={formatCount(data?.clientErrorCalls)} />
+          <Metric label="服务端失败（5xx）" value={formatCount(data?.serverFailureCalls)} />
           <Metric label="平均耗时" value={`${formatCount(data?.averageDurationMs)} ms`} />
           <Metric label="返回总行数" value={formatCount(data?.totalRows)} />
           <Metric label="时间范围" value={RANGE_ITEMS[activeRange]} />
@@ -370,8 +385,18 @@ export function DataServiceOverviewPage() {
           />
         </SectionCard>
         <SectionCard title="近期失败">
-          <div className="mb-2">
-            <Badge tone="danger">{formatCount(data?.failureCalls)} 次失败</Badge>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="danger">{formatCount(data?.failureCalls)} 次失败</Badge>
+              <Badge tone="warning">4xx {formatCount(data?.clientErrorCalls)}</Badge>
+              <Badge tone="danger">5xx {formatCount(data?.serverFailureCalls)}</Badge>
+            </div>
+            <Link
+              to="/data-service/logs?result=FAILURE"
+              className="text-xs text-[var(--yak-color-primary)] hover:underline"
+            >
+              查看全部失败调用
+            </Link>
           </div>
           <Table
             columns={failureColumns}

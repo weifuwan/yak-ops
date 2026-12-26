@@ -11,13 +11,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 public interface DataServiceAlertEventDao extends IDao<DataServiceAlertEventPO> {
 
     IPage<DataServiceAlertEventPO> queryPage(Page<DataServiceAlertEventPO> page, long projectCode,
-                                              Long apiId, Boolean acknowledged);
+                                             Long apiId, Boolean acknowledged);
 
     long countUnread(long projectCode, Long apiId);
 
     DataServiceAlertEventPO queryByIdAndProject(long id, long projectCode);
 
     int acknowledge(long id, long projectCode, Date now);
+
+    int acknowledgeAll(long projectCode, Long apiId, Date now);
 
     int updateWebhookResult(long id, String status, String error);
 

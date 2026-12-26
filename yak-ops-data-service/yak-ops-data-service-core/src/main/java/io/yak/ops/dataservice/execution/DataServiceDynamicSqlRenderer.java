@@ -76,7 +76,8 @@ public final class DataServiceDynamicSqlRenderer {
             return "";
         }
         Map<String, Object> values = parameters == null
-                ? new LinkedHashMap<String, Object>() : parameters;
+                ? new LinkedHashMap<String, Object>()
+                : parameters;
         List<Node> nodes = parseNodes(template, new Cursor(0), null);
         RenderContext context = new RenderContext(values, new AtomicInteger());
         StringBuilder output = new StringBuilder(template.length());
@@ -111,7 +112,12 @@ public final class DataServiceDynamicSqlRenderer {
             }
             if (tag.closing) {
                 if (stopTags == null || !stopTags.contains(tag.name)) {
-                    throw new IllegalArgumentException("动态 SQL 存在未匹配的结束标签：</" + tag.name + ">");
+                    String message = "动态 SQL 存在未匹配的结束标签：</" + tag.name + ">（第 "
+                            + lineNumber(template, lt) + " 行）";
+                    if (stopTags != null && !stopTags.isEmpty()) {
+                        message += "；当前未闭合的标签：<" + stopTags.iterator().next() + ">";
+                    }
+                    throw new IllegalArgumentException(message);
                 }
                 cursor.index = tag.end;
                 return nodes;
@@ -123,9 +129,21 @@ public final class DataServiceDynamicSqlRenderer {
             nodes.add(new TextNode(text.toString()));
         }
         if (stopTags != null) {
-            throw new IllegalArgumentException("动态 SQL 标签未闭合：" + stopTags);
+            throw new IllegalArgumentException("动态 SQL 的 <" + stopTags.iterator().next()
+                    + "> 标签未闭合（第 " + lineNumber(template, cursor.index) + " 行）");
         }
         return nodes;
+    }
+
+    private static int lineNumber(String text, int position) {
+        int line = 1;
+        int limit = Math.min(Math.max(0, position), text.length());
+        for (int i = 0; i < limit; i++) {
+            if (text.charAt(i) == '\n') {
+                line++;
+            }
+        }
+        return line;
     }
 
     private static Node parseElement(String template, Cursor cursor, Tag opening) {
@@ -373,7 +391,8 @@ public final class DataServiceDynamicSqlRenderer {
                 }
                 output.append(text, last, matcher.start());
                 Object value = matcher.group(2) == null
-                        ? binding.value : property(binding.value, matcher.group(2));
+                        ? binding.value
+                        : property(binding.value, matcher.group(2));
                 String parameterName = "__dyn_" + context.sequence.incrementAndGet();
                 context.values.put(parameterName, value);
                 output.append(':').append(parameterName);
@@ -832,7 +851,8 @@ public final class DataServiceDynamicSqlRenderer {
 
         private String stripOuterParentheses(String text) {
             String result = text;
-            while (result.startsWith("(") && result.endsWith(")") && balanced(result.substring(1, result.length() - 1))) {
+            while (result.startsWith("(") && result.endsWith(")")
+                    && balanced(result.substring(1, result.length() - 1))) {
                 result = result.substring(1, result.length() - 1).trim();
             }
             return result;
@@ -896,7 +916,7 @@ public final class DataServiceDynamicSqlRenderer {
                         && text.regionMatches(true, i, word, 0, word.length())
                         && (i == 0 || !isIdentifierChar(text.charAt(i - 1)))
                         && (i + word.length() == text.length()
-                        || !isIdentifierChar(text.charAt(i + word.length())))) {
+                                || !isIdentifierChar(text.charAt(i + word.length())))) {
                     return i;
                 }
             }

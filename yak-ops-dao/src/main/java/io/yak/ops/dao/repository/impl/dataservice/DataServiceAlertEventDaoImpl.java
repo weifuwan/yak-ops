@@ -5,9 +5,9 @@ import io.yak.ops.dao.mapper.DataServiceAlertEventMapper;
 import io.yak.ops.dao.repository.BaseDao;
 import io.yak.ops.dao.repository.dataservice.DataServiceAlertEventDao;
 
-import org.springframework.stereotype.Repository;
-
 import java.util.Date;
+
+import org.springframework.stereotype.Repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -18,7 +18,8 @@ import lombok.NonNull;
 
 @Repository
 public class DataServiceAlertEventDaoImpl extends BaseDao<DataServiceAlertEventPO, DataServiceAlertEventMapper>
-        implements DataServiceAlertEventDao {
+        implements
+            DataServiceAlertEventDao {
 
     public DataServiceAlertEventDaoImpl(@NonNull DataServiceAlertEventMapper mapper) {
         super(mapper);
@@ -26,7 +27,7 @@ public class DataServiceAlertEventDaoImpl extends BaseDao<DataServiceAlertEventP
 
     @Override
     public IPage<DataServiceAlertEventPO> queryPage(Page<DataServiceAlertEventPO> page, long projectCode,
-                                                     Long apiId, Boolean acknowledged) {
+                                                    Long apiId, Boolean acknowledged) {
         QueryWrapper<DataServiceAlertEventPO> wrapper = new QueryWrapper<DataServiceAlertEventPO>()
                 .eq("project_code", projectCode);
         if (apiId != null) {
@@ -60,6 +61,18 @@ public class DataServiceAlertEventDaoImpl extends BaseDao<DataServiceAlertEventP
                 .eq("id", id).eq("project_code", projectCode).eq("acknowledged", false)
                 .set("acknowledged", true)
                 .set("acknowledged_at", now));
+    }
+
+    @Override
+    public int acknowledgeAll(long projectCode, Long apiId, Date now) {
+        UpdateWrapper<DataServiceAlertEventPO> wrapper = new UpdateWrapper<DataServiceAlertEventPO>()
+                .eq("project_code", projectCode).eq("acknowledged", false)
+                .set("acknowledged", true)
+                .set("acknowledged_at", now);
+        if (apiId != null) {
+            wrapper.eq("api_id", apiId);
+        }
+        return mybatisMapper.update(null, wrapper);
     }
 
     @Override

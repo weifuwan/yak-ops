@@ -61,6 +61,7 @@ public class DataServiceRuntimeOperatorImpl implements IDataServiceRuntimeOperat
             data.setRowCount(result.getRowCount());
             data.setDurationMs(result.getDurationMs());
             data.setTotalNum(result.getTotalNum());
+            data.setTotalNumCapped(result.isTotalNumCapped());
             data.setPageNum(result.getPageNum());
             data.setPageSize(result.getPageSize());
             data.setRequestId(result.getRequestId());

@@ -335,6 +335,7 @@ export interface DataServiceDocumentation {
   schemaStale: boolean;
   parameters: DataServiceParameterDoc[];
   responseFields: DataServiceResponseFieldDoc[];
+  filterConfig?: DataServiceFilterConfig | null;
   updateTime?: string | null;
 }
 
@@ -351,6 +352,7 @@ export interface DataServiceQueryResult {
   rowCount: number;
   durationMs: number;
   totalNum?: number | null;
+  totalNumCapped?: boolean | null;
   pageNum?: number | null;
   pageSize?: number | null;
   requestId?: string | null;
@@ -368,6 +370,7 @@ export interface DataServiceInvocationRecord {
   apiKeyName?: string | null;
   apiKeyPrefix?: string | null;
   consumerId?: number | null;
+  clientIp?: string | null;
   paramsJson?: string | null;
   success: boolean;
   httpStatus?: number | null;
@@ -441,6 +444,8 @@ export interface DataServiceOverview {
   totalCalls: number;
   successCalls: number;
   failureCalls: number;
+  clientErrorCalls?: number | null;
+  serverFailureCalls?: number | null;
   successRate: number;
   averageDurationMs: number;
   totalRows: number;
@@ -451,7 +456,7 @@ export interface DataServiceOverview {
   errorDistribution: DataServiceErrorStat[];
 }
 
-export type DataServiceAlertMetric = "FAILURE_RATE" | "AVG_DURATION_MS";
+export type DataServiceAlertMetric = "FAILURE_RATE" | "SERVER_ERROR_RATE" | "AVG_DURATION_MS";
 
 export interface DataServiceAlertRulePayload {
   name: string;

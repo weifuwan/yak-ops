@@ -17,10 +17,6 @@ import io.yak.ops.dataservice.execution.DataServiceAlertNotifier;
 import io.yak.ops.dataservice.service.DataServiceAlertService;
 
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -31,6 +27,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -152,6 +153,15 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int acknowledgeAll(long projectCode, Long apiId) {
+        if (apiId != null) {
+            requireApi(projectCode, apiId);
+        }
+        return alertEventDao.acknowledgeAll(projectCode, apiId, new Date());
+    }
+
+    @Override
     public void evaluate(DataServiceApiPO definition) {
         List<DataServiceAlertRulePO> rules =
                 alertRuleDao.queryEnabledByApi(definition.getProjectCode(), definition.getId());
@@ -171,9 +181,11 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
 
     private void evaluateRule(DataServiceApiPO definition, DataServiceAlertRulePO rule, Date now) {
         int windowMinutes = rule.getWindowMinutes() == null || rule.getWindowMinutes() <= 0
-                ? 5 : rule.getWindowMinutes();
+                ? 5
+                : rule.getWindowMinutes();
         int minSamples = rule.getMinSamples() == null || rule.getMinSamples() <= 0
-                ? 5 : rule.getMinSamples();
+                ? 5
+                : rule.getMinSamples();
         Date since = new Date(now.getTime() - windowMinutes * 60_000L);
         long total = callLogDao.countByApiSince(
                 definition.getProjectCode(), definition.getId(), since);
@@ -182,16 +194,25 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
         }
         BigDecimal observed;
         boolean triggered;
-        boolean failureRate;
-        if (DataServiceAlertRulePO.METRIC_FAILURE_RATE.equalsIgnoreCase(rule.getMetric())) {
-            failureRate = true;
-            long failures = callLogDao.countFailuresByApiSince(
-                    definition.getProjectCode(), definition.getId(), since);
+        String metricLabel;
+        String unit;
+        if (DataServiceAlertRulePO.METRIC_FAILURE_RATE.equalsIgnoreCase(rule.getMetric())
+                || DataServiceAlertRulePO.METRIC_SERVER_ERROR_RATE.equalsIgnoreCase(rule.getMetric())) {
+            boolean serverOnly = DataServiceAlertRulePO.METRIC_SERVER_ERROR_RATE
+                    .equalsIgnoreCase(rule.getMetric());
+            metricLabel = serverOnly ? "服务端错误率" : "失败率";
+            unit = "%";
+            long failures = serverOnly
+                    ? callLogDao.countServerFailuresByApiSince(
+                            definition.getProjectCode(), definition.getId(), since)
+                    : callLogDao.countFailuresByApiSince(
+                            definition.getProjectCode(), definition.getId(), since);
             observed = BigDecimal.valueOf(failures).multiply(HUNDRED)
                     .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
             triggered = observed.compareTo(rule.getThresholdValue()) >= 0;
         } else if (DataServiceAlertRulePO.METRIC_AVG_DURATION_MS.equalsIgnoreCase(rule.getMetric())) {
-            failureRate = false;
+            metricLabel = "平均耗时";
+            unit = " ms";
             Double average = callLogDao.averageDurationMsSince(
                     definition.getProjectCode(), definition.getId(), since);
             if (average == null) {
@@ -206,15 +227,14 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
             return;
         }
         int cooldownSeconds = rule.getCooldownSeconds() == null || rule.getCooldownSeconds() < 0
-                ? 0 : rule.getCooldownSeconds();
+                ? 0
+                : rule.getCooldownSeconds();
         Date cooldownCutoff = new Date(now.getTime() - cooldownSeconds * 1000L);
         if (alertRuleDao.markTriggeredIfReady(rule.getId(), now, cooldownCutoff) == 0) {
             return;
         }
-        String metricLabel = failureRate ? "失败率" : "平均耗时";
-        String unit = failureRate ? "%" : " ms";
         String message = String.format(Locale.ROOT,
-                "服务「%s」近 %d 分钟%s %s%s 超过阈值 %s%s（样本 %d 次）",
+                "服务「%s」近 %d 分钟%s %s%s 达到阈值 %s%s（样本 %d 次）",
                 definition.getName(), windowMinutes, metricLabel,
                 observed.toPlainString(), unit, rule.getThresholdValue().toPlainString(), unit, total);
         DataServiceAlertEventPO event = new DataServiceAlertEventPO();
@@ -259,6 +279,7 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
         String metric = StringUtils.defaultIfBlank(request.getMetric(), DataServiceAlertRulePO.METRIC_FAILURE_RATE)
                 .trim().toUpperCase(Locale.ROOT);
         if (!DataServiceAlertRulePO.METRIC_FAILURE_RATE.equals(metric)
+                && !DataServiceAlertRulePO.METRIC_SERVER_ERROR_RATE.equals(metric)
                 && !DataServiceAlertRulePO.METRIC_AVG_DURATION_MS.equals(metric)) {
             throw new IllegalArgumentException("不支持的告警指标：" + metric);
         }
@@ -266,7 +287,8 @@ public class DataServiceAlertServiceImpl extends BaseServiceImpl implements Data
         if (threshold == null) {
             throw new IllegalArgumentException("告警阈值不能为空");
         }
-        if (DataServiceAlertRulePO.METRIC_FAILURE_RATE.equals(metric)) {
+        if (DataServiceAlertRulePO.METRIC_FAILURE_RATE.equals(metric)
+                || DataServiceAlertRulePO.METRIC_SERVER_ERROR_RATE.equals(metric)) {
             if (threshold.compareTo(BigDecimal.ZERO) <= 0 || threshold.compareTo(HUNDRED) > 0) {
                 throw new IllegalArgumentException("失败率阈值必须在 0~100 之间");
             }

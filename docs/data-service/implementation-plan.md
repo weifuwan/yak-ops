@@ -1458,3 +1458,42 @@ public class DataServiceInvocationController {
     名称展示摘要。
 - **测试**：新增策略单元测试、核心集成测试（默认策略初始化、引用保护、非法策略校验）及 HTTP E2E
   （策略引用与策略更新实时生效）。
+
+## 21. 后续迭代实现记录（体验走查优化）
+
+针对 `docs/data-service/data-service-ux-review-2026-12-25.md` 的 P1 与高价值 P2 项完成以下优化：
+
+- **错误提示体系**：
+  - `ApiExceptionHandler` 对 `IllegalArgumentException` 直接返回原始业务消息，不再包装
+    `request parameter … is not valid`；`DataServiceNotFoundException` 保持业务消息；
+  - 管理面测试调用失败不再附加 `data service runtime error:` 前缀；
+  - 前端业务错误不再统一追加「请稍后重试」，仅服务端内部错误保留该提示；
+  - 前端前置校验自定义脱敏正则、IP/CIDR、Key 限流与过滤器表达式，减少无效请求。
+- **高危操作与状态约束**：
+  - 下线 API、停用/轮换/删除 API Key、删除 IP 规则统一增加二次确认，明确「旧 Secret 立即失效」等后果；
+  - 运行中 API 禁止删除，需先下线，与编辑门禁保持一致；
+  - 脱敏策略删除保留确认。
+- **数据契约准确性**：
+  - 分页响应新增 `totalNumCapped`，当 `totalNum` 受 `maxRows` 截断时为 `true`，调试页展示「上限内共 N 行」；
+  - 文档与 OpenAPI 增加过滤器摘要、`x-yak-request-transforms`、`x-yak-response-exclude-fields`、
+    `x-yak-response-masks` 以及响应字段 `x-yak-masked` / `x-yak-mask-policy` 标注；
+  - 调用方 Key 创建默认继承调用方默认限流（留空传 `null` 由后端回退）；
+  - 调用日志新增来源 IP（`client_ip`）；
+  - 运行概览拆分调用方错误（4xx）与服务端失败（5xx），告警新增 `SERVER_ERROR_RATE` 指标，
+    触发文案改为「达到阈值」；
+  - 查询结果统一将日期/时间类型转换为 `java.util.Date`，避免 DATE 与 DATETIME 序列化格式不一致。
+- **工作流与可达性**：
+  - API 详情页新增吸顶锚点导航，可快速跳转服务配置、版本发布、接口文档、访问控制、运行监控、告警与
+    调用记录；
+  - 编辑器与接口文档增加 dirty 标记、离开确认与刷新拦截；文档保存按钮仅在存在修改时可点；
+  - 文档参数编辑改为带列头的紧凑布局，分页参数单独展示；OpenAPI 增加复制按钮；
+  - 调试页预填合同默认值与分页默认值、布尔参数使用下拉、错误参数高亮、响应支持复制/下载 JSON、
+    展示管理员调试跳过鉴权提示与空态新建 CTA；
+  - 调用记录筛选同步到 URL，详情页跳转携带 `apiId`，支持近 7 天/30 天快捷日期、详情展示来源 IP、
+    Request ID 快捷复制；概览热点 API 与近期失败增加日志下钻链接；
+  - 向导数据库改为可搜索下拉并隐藏系统库；过滤器表达式校验与内置函数提示、动态 SQL 标签报错补充
+    未闭合标签与行号；
+  - 运行时缓存/熔断关闭时置灰对应参数；无调用数据时成功率展示「—」；
+  - 告警事件支持「全部标记已读」；
+  - 数据服务导航分组为「服务开发 / 消费与授权 / 服务运维」，并将「API 集市」更名为「API 管理」、
+    「API 调用」更名为「调用方管理」。

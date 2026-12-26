@@ -303,7 +303,7 @@ export function DataServiceConsumerDetailPage() {
       <div className="flex flex-col gap-3 p-6">
         <div className="text-sm text-red-600">调用方 ID 无效</div>
         <Button size="sm" variant="secondary" onClick={() => navigate("/data-service/access")}>
-          返回 API 调用
+          返回调用方管理
         </Button>
       </div>
     );
@@ -317,7 +317,7 @@ export function DataServiceConsumerDetailPage() {
       <div className="flex flex-col gap-3 p-6">
         <div className="text-sm text-red-600">调用方加载失败</div>
         <Button size="sm" variant="secondary" onClick={() => navigate("/data-service/access")}>
-          返回 API 调用
+          返回调用方管理
         </Button>
       </div>
     );
@@ -346,7 +346,7 @@ export function DataServiceConsumerDetailPage() {
               variant="secondary"
               onClick={() => navigate(`/data-service/access?consumerId=${consumer.id}`)}
             >
-              返回调用方列表
+              管理 Key 与授权
             </Button>
             <Button
               size="sm"
@@ -360,13 +360,6 @@ export function DataServiceConsumerDetailPage() {
             >
               <RefreshCw size={14} />
               刷新
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => navigate(`/data-service/access?consumerId=${consumer.id}`)}
-            >
-              管理 Key 与授权
             </Button>
           </>
         }
@@ -449,7 +442,7 @@ export function DataServiceConsumerDetailPage() {
             <div className="rounded-lg border border-[var(--yak-components-panel-border)] p-4">
               <div className="text-xs text-black/45">成功率</div>
               <div className="mt-1 text-2xl font-semibold tabular-nums">
-                {formatPercent(usage?.successRate)}
+                {hasCalls ? formatPercent(usage?.successRate) : "—"}
               </div>
             </div>
             <div className="rounded-lg border border-[var(--yak-components-panel-border)] p-4">

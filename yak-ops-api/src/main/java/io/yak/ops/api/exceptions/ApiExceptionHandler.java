@@ -31,21 +31,22 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DataServiceNotFoundException.class)
     public ResponseEntity<Result<Object>> dataServiceNotFoundExceptionHandler(
-            DataServiceNotFoundException e, HandlerMethod hm) {
+                                                                              DataServiceNotFoundException e,
+                                                                              HandlerMethod hm) {
         log.warn("{} Data service not found: {}", hm.getShortLogMessage(), e.getMessage());
         return ResponseEntity.status(resolveResponseStatus(hm))
-                .body(Result.<Object>errorWithArgs(Status.DATA_SERVICE_NOT_FOUND, e.getMessage()));
+                .body(new Result<>(Status.DATA_SERVICE_NOT_FOUND.getCode(), e.getMessage()));
     }
 
     /**
      * Converts argument validation failures from independent business modules
-     * into the platform's standard request-parameter response.
+     * into the platform's standard request-parameter response while preserving the original message.
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Result<Object>> argumentExceptionHandler(IllegalArgumentException e, HandlerMethod hm) {
         log.warn("{} Invalid request: {}", hm.getShortLogMessage(), e.getMessage());
         return ResponseEntity.status(resolveResponseStatus(hm))
-                .body(Result.<Object>errorWithArgs(Status.REQUEST_PARAMS_NOT_VALID_ERROR, e.getMessage()));
+                .body(new Result<>(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(Throwable.class)

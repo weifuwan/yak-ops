@@ -1,5 +1,6 @@
 package io.yak.ops.dataservice.api.vo;
 
+import io.yak.ops.dataservice.api.dto.DataServiceFilterConfig;
 import io.yak.ops.dataservice.api.dto.ParameterDoc;
 import io.yak.ops.dataservice.api.dto.ResponseFieldDoc;
 
@@ -29,6 +30,8 @@ public class DataServiceDocumentationVO {
     private List<ParameterDoc> parameters = new ArrayList<>();
 
     private List<ResponseFieldDoc> responseFields = new ArrayList<>();
+
+    private DataServiceFilterConfig filterConfig;
 
     private Date updateTime;
 }

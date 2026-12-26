@@ -35,6 +35,8 @@ public class DataServiceCallLogPO {
 
     private Long consumerId;
 
+    private String clientIp;
+
     private String paramsJson;
 
     private Boolean success;

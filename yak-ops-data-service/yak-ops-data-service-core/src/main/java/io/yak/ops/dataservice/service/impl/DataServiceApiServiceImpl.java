@@ -24,8 +24,6 @@ import io.yak.ops.dataservice.service.DataServiceVersionService;
 import io.yak.ops.dataservice.support.DataServicePaths;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +33,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -214,7 +215,10 @@ public class DataServiceApiServiceImpl extends BaseServiceImpl implements DataSe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteApi(long projectCode, long id) {
-        requireApi(projectCode, id);
+        DataServiceApiPO existing = requireApi(projectCode, id);
+        if (Boolean.TRUE.equals(existing.getEnabled())) {
+            throw new IllegalArgumentException("请先下线数据服务后再删除");
+        }
         apiKeyDao.deleteByApiId(id);
         ipAccessDao.deleteByApiId(id);
         documentationDao.deleteByApiId(id);

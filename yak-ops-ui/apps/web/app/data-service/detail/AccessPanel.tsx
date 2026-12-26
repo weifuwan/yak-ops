@@ -31,10 +31,12 @@ import {
   type DataServiceApi,
   type DataServiceAuthMode,
   type DataServiceIpAccessMode,
+  type DataServiceIpAccessRule,
+  type DataServiceKey,
 } from "@/service/data-service";
 
 import { CopyButton } from "../components/copy-button";
-import { keyExpiryText, keyLastUsedText } from "../shared";
+import { isValidIpOrCidr, keyExpiryText, keyLastUsedText } from "../shared";
 
 const AUTH_MODES: Record<string, string> = { NONE: "无需鉴权", API_KEY: "API Key" };
 const IP_MODES: Record<string, string> = {
@@ -52,6 +54,11 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
   const [ruleType, setRuleType] = useState("ALLOWLIST");
   const [networkCidr, setNetworkCidr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingKeyAction, setPendingKeyAction] = useState<{
+    kind: "toggle" | "rotate" | "delete";
+    key: DataServiceKey;
+  }>();
+  const [pendingRule, setPendingRule] = useState<DataServiceIpAccessRule>();
 
   const keysKey = ["data-service", scope, "keys", api.id] as const;
   const ipKey = ["data-service", scope, "ip-access", api.id] as const;
@@ -72,11 +79,19 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
       toast.error("请输入 Key 名称");
       return;
     }
+    const rateText = keyRate.trim();
+    if (
+      rateText &&
+      (!/^\d+$/.test(rateText) || Number(rateText) < 1 || Number(rateText) > 100000)
+    ) {
+      toast.error("每分钟调用限制必须在 1~100000 之间");
+      return;
+    }
     setBusy(true);
     try {
       const result = await createDataServiceKey(api.id, {
         name: keyName.trim(),
-        rateLimitPerMinute: Number(keyRate) || 60,
+        rateLimitPerMinute: rateText ? Number(rateText) : undefined,
       });
       setKeyName("");
       setCreated(result);
@@ -103,6 +118,10 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
       toast.error("请输入 IP 或 CIDR");
       return;
     }
+    if (!isValidIpOrCidr(networkCidr)) {
+      toast.error("IP 或 CIDR 格式无效");
+      return;
+    }
     setBusy(true);
     try {
       await createDataServiceIpAccessRule(api.id, {
@@ -111,6 +130,41 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
         enabled: true,
       });
       setNetworkCidr("");
+      await queryClient.invalidateQueries({ queryKey: ipKey });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmKeyAction = async () => {
+    if (!pendingKeyAction) return;
+    const { kind, key } = pendingKeyAction;
+    setBusy(true);
+    try {
+      if (kind === "toggle") {
+        await setDataServiceKeyEnabled(api.id, key.id, !key.enabled);
+        toast.success(key.enabled ? "Key 已停用" : "Key 已启用");
+      } else if (kind === "rotate") {
+        setCreated(await rotateDataServiceKey(api.id, key.id));
+        toast.success("Key 已轮换，旧 Secret 立即失效");
+      } else {
+        await deleteDataServiceKey(api.id, key.id);
+        toast.success("Key 已删除");
+      }
+      setPendingKeyAction(undefined);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDeleteRule = async () => {
+    if (!pendingRule) return;
+    setBusy(true);
+    try {
+      await deleteDataServiceIpAccessRule(api.id, pendingRule.id);
+      toast.success("IP 规则已删除");
+      setPendingRule(undefined);
       await queryClient.invalidateQueries({ queryKey: ipKey });
     } finally {
       setBusy(false);
@@ -204,30 +258,21 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={async () => {
-                        await setDataServiceKeyEnabled(api.id, key.id, !key.enabled);
-                        await refresh();
-                      }}
+                      onClick={() => setPendingKeyAction({ kind: "toggle", key })}
                     >
                       {key.enabled ? "停用" : "启用"}
                     </Button>
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={async () => {
-                        setCreated(await rotateDataServiceKey(api.id, key.id));
-                        await refresh();
-                      }}
+                      onClick={() => setPendingKeyAction({ kind: "rotate", key })}
                     >
                       轮换
                     </Button>
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={async () => {
-                        await deleteDataServiceKey(api.id, key.id);
-                        await refresh();
-                      }}
+                      onClick={() => setPendingKeyAction({ kind: "delete", key })}
                     >
                       删除
                     </Button>
@@ -321,14 +366,7 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
                       <span className="text-black/45">到期：{keyExpiryText(rule.expiresAt)}</span>
                     ) : null}
                   </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={async () => {
-                      await deleteDataServiceIpAccessRule(api.id, rule.id);
-                      await queryClient.invalidateQueries({ queryKey: ipKey });
-                    }}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => setPendingRule(rule)}>
                     删除
                   </Button>
                 </div>
@@ -363,6 +401,72 @@ export function AccessPanel({ api, scope }: { api: DataServiceApi; scope: string
             variant="primary"
           />
         </div>
+      </Modal>
+      <Modal
+        open={Boolean(pendingKeyAction)}
+        onClose={() => setPendingKeyAction(undefined)}
+        title={
+          pendingKeyAction?.kind === "rotate"
+            ? "轮换 API Key"
+            : pendingKeyAction?.kind === "delete"
+              ? "删除 API Key"
+              : pendingKeyAction?.key.enabled
+                ? "停用 API Key"
+                : "启用 API Key"
+        }
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setPendingKeyAction(undefined)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant={
+                pendingKeyAction?.kind === "toggle" && !pendingKeyAction.key.enabled
+                  ? "primary"
+                  : "danger"
+              }
+              isPending={busy}
+              onClick={() => void confirmKeyAction()}
+            >
+              确认
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">
+          {pendingKeyAction?.kind === "rotate"
+            ? `轮换「${pendingKeyAction.key.name}」后旧 Secret 立即失效，调用方需要更新为新 Secret。`
+            : pendingKeyAction?.kind === "delete"
+              ? `删除「${pendingKeyAction?.key.name}」后该 Key 立即失效且不可恢复。`
+              : pendingKeyAction?.key.enabled
+                ? `停用「${pendingKeyAction?.key.name}」后使用该 Key 的调用将立即返回 401。`
+                : `重新启用「${pendingKeyAction?.key.name}」？`}
+        </p>
+      </Modal>
+      <Modal
+        open={Boolean(pendingRule)}
+        onClose={() => setPendingRule(undefined)}
+        title="删除 IP 访问规则"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setPendingRule(undefined)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              isPending={busy}
+              onClick={() => void confirmDeleteRule()}
+            >
+              删除
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">
+          确认删除 IP 规则「{pendingRule?.networkCidr}」？删除后该规则立即失效。
+        </p>
       </Modal>
     </>
   );

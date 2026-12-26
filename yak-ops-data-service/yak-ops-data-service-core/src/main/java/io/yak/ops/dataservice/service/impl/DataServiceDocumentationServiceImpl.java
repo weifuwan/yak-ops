@@ -4,21 +4,23 @@ import io.yak.ops.common.service.BaseServiceImpl;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataServiceApiPO;
 import io.yak.ops.dao.entity.DataServiceDocumentationPO;
+import io.yak.ops.dao.entity.DataServiceMaskPolicyPO;
 import io.yak.ops.dao.repository.dataservice.DataServiceApiDao;
 import io.yak.ops.dao.repository.dataservice.DataServiceDocumentationDao;
+import io.yak.ops.dao.repository.dataservice.DataServiceMaskPolicyDao;
 import io.yak.ops.dataservice.api.dto.DataServiceDocumentationRequest;
+import io.yak.ops.dataservice.api.dto.DataServiceFilterConfig;
 import io.yak.ops.dataservice.api.dto.ParameterDoc;
 import io.yak.ops.dataservice.api.dto.ResponseFieldDoc;
 import io.yak.ops.dataservice.api.vo.DataServiceDocumentationVO;
 import io.yak.ops.dataservice.domain.exception.DataServiceNotFoundException;
 import io.yak.ops.dataservice.execution.DataServiceDynamicSqlRenderer;
+import io.yak.ops.dataservice.execution.DataServiceFilterProcessor;
 import io.yak.ops.dataservice.execution.DataServiceParameterBinder;
 import io.yak.ops.dataservice.execution.DataServiceSqlCompiler;
 import io.yak.ops.dataservice.service.DataServiceDocumentationService;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -34,12 +36,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
-        implements DataServiceDocumentationService {
+        implements
+            DataServiceDocumentationService {
 
     private static final Set<String> PARAMETER_TYPES = new HashSet<>(Arrays.asList(
             "STRING", "INTEGER", "NUMBER", "BOOLEAN", "DATE", "DATETIME"));
@@ -51,6 +57,8 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
     private final DataServiceApiDao apiDao;
     private final DataServiceDocumentationDao documentationDao;
     private final DataServiceSqlCompiler sqlCompiler;
+    private final DataServiceFilterProcessor filterProcessor;
+    private final DataServiceMaskPolicyDao maskPolicyDao;
 
     @Override
     public DataServiceDocumentationVO get(long projectCode, long apiId) {
@@ -58,7 +66,8 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         DataServiceDocumentationPO stored = documentationDao.queryByApiId(apiId);
         List<ParameterDoc> current = currentParameters(api);
         List<ParameterDoc> parameters = mergeParameters(current, stored == null
-                ? Collections.<ParameterDoc>emptyList() : storedParameters(stored));
+                ? Collections.<ParameterDoc>emptyList()
+                : storedParameters(stored));
         DataServiceDocumentationVO vo = new DataServiceDocumentationVO();
         vo.setApiId(api.getId());
         vo.setName(api.getName());
@@ -70,6 +79,7 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
                 && !stored.getSqlHash().equals(sqlHash(api.getSqlText())));
         vo.setParameters(parameters);
         vo.setResponseFields(stored == null ? new ArrayList<>() : storedResponseFields(stored));
+        vo.setFilterConfig(filterProcessor.parseOrEmpty(api.getFilterConfigJson()));
         vo.setUpdateTime(stored == null ? null : stored.getUpdateTime());
         return vo;
     }
@@ -98,7 +108,8 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         DataServiceDocumentationPO stored = documentationDao.queryByApiId(apiId);
         List<ParameterDoc> current = currentParameters(api);
         List<ParameterDoc> parameters = mergeParameters(current, stored == null
-                ? Collections.<ParameterDoc>emptyList() : storedParameters(stored));
+                ? Collections.<ParameterDoc>emptyList()
+                : storedParameters(stored));
         Map<String, ResponseFieldDoc> previous = new LinkedHashMap<>();
         if (stored != null) {
             for (ResponseFieldDoc field : storedResponseFields(stored)) {
@@ -118,8 +129,10 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
                 ResponseFieldDoc old = previous.get(name);
                 String detected = columnTypes == null ? null : columnTypes.get(column);
                 String type = detected != null && RESPONSE_TYPES.contains(detected)
-                        ? detected : (old != null && RESPONSE_TYPES.contains(old.getType())
-                        ? old.getType() : "STRING");
+                        ? detected
+                        : (old != null && RESPONSE_TYPES.contains(old.getType())
+                                ? old.getType()
+                                : "STRING");
                 responseFields.add(new ResponseFieldDoc(
                         name,
                         type,
@@ -135,13 +148,34 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
     @Override
     public Map<String, Object> openApi(long projectCode, long apiId) {
         DataServiceDocumentationVO doc = get(projectCode, apiId);
+        DataServiceFilterConfig filterConfig = doc.getFilterConfig() == null
+                ? new DataServiceFilterConfig()
+                : doc.getFilterConfig();
+        Map<String, DataServiceFilterConfig.RequestFilterRule> requestRules = new LinkedHashMap<>();
+        if (filterConfig.getRequest() != null) {
+            for (DataServiceFilterConfig.RequestFilterRule rule : filterConfig.getRequest()) {
+                if (rule != null && StringUtils.isNotBlank(rule.getTarget())) {
+                    requestRules.put(rule.getTarget().trim(), rule);
+                }
+            }
+        }
+        Map<String, DataServiceFilterConfig.MaskRule> maskRules = new LinkedHashMap<>();
+        if (filterConfig.getResponse() != null && filterConfig.getResponse().getMasks() != null) {
+            for (DataServiceFilterConfig.MaskRule rule : filterConfig.getResponse().getMasks()) {
+                if (rule != null && StringUtils.isNotBlank(rule.getField())) {
+                    maskRules.put(rule.getField().trim(), rule);
+                }
+            }
+        }
+        Map<Long, DataServiceMaskPolicyPO> maskPolicies = loadMaskPolicies(projectCode, maskRules.values());
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("openapi", "3.0.3");
         Map<String, Object> info = new LinkedHashMap<>();
         info.put("title", doc.getName());
         info.put("version", "1.0.0");
         info.put("description", StringUtils.isNotBlank(doc.getDescription())
-                ? doc.getDescription() : "Yak Ops Data Service");
+                ? doc.getDescription()
+                : "Yak Ops Data Service");
         root.put("info", info);
         root.put("x-yak-documented", doc.isDocumented());
         root.put("x-yak-schema-stale", doc.isSchemaStale());
@@ -162,6 +196,13 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
             }
             if (StringUtils.isNotBlank(parameter.getExample())) {
                 parameterSchema.put("example", parameter.getExample());
+            }
+            DataServiceFilterConfig.RequestFilterRule transform = requestRules.get(parameter.getName());
+            if (transform != null) {
+                parameterSchema.put("x-yak-transform", transform.getExpression());
+                if (StringUtils.isNotBlank(transform.getEngine())) {
+                    parameterSchema.put("x-yak-transform-engine", transform.getEngine());
+                }
             }
             boolean body = DataServiceParameterBinder.LOCATION_BODY.equalsIgnoreCase(parameter.getLocation());
             if (body) {
@@ -191,6 +232,40 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         if (StringUtils.isNotBlank(doc.getDescription())) {
             operation.put("description", doc.getDescription());
         }
+        if (!requestRules.isEmpty()) {
+            List<Map<String, Object>> transforms = new ArrayList<>();
+            for (DataServiceFilterConfig.RequestFilterRule rule : requestRules.values()) {
+                Map<String, Object> transform = new LinkedHashMap<>();
+                transform.put("target", rule.getTarget());
+                transform.put("engine", rule.getEngine());
+                transform.put("expression", rule.getExpression());
+                transforms.add(transform);
+            }
+            operation.put("x-yak-request-transforms", transforms);
+        }
+        if (filterConfig.getResponse() != null) {
+            List<String> excludeFields = filterConfig.getResponse().getExcludeFields() == null
+                    ? Collections.<String>emptyList()
+                    : filterConfig.getResponse().getExcludeFields();
+            if (!excludeFields.isEmpty()) {
+                operation.put("x-yak-response-exclude-fields", excludeFields);
+            }
+        }
+        if (!maskRules.isEmpty()) {
+            List<Map<String, Object>> masks = new ArrayList<>();
+            for (DataServiceFilterConfig.MaskRule rule : maskRules.values()) {
+                Map<String, Object> mask = new LinkedHashMap<>();
+                mask.put("field", rule.getField());
+                DataServiceMaskPolicyPO policy = rule.getPolicyId() == null
+                        ? null
+                        : maskPolicies.get(rule.getPolicyId());
+                String maskType = policy != null ? policy.getMaskType() : rule.getType();
+                mask.put("maskType", maskType);
+                mask.put("policy", maskLabel(rule, maskPolicies));
+                masks.add(mask);
+            }
+            operation.put("x-yak-response-masks", masks);
+        }
         operation.put("parameters", parameters);
         if (!bodyProperties.isEmpty()) {
             Map<String, Object> bodySchema = new LinkedHashMap<>();
@@ -213,7 +288,9 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
                     Collections.singletonMap("ApiKeyAuth", Collections.emptyList())));
         }
         operation.put("responses", responses(doc.isSchemaStale()
-                ? Collections.<ResponseFieldDoc>emptyList() : doc.getResponseFields()));
+                ? Collections.<ResponseFieldDoc>emptyList()
+                : doc.getResponseFields(),
+                maskRules, maskPolicies));
         root.put("paths", Collections.singletonMap(doc.getRuntimePath(),
                 Collections.singletonMap("get", operation)));
         if ("API_KEY".equalsIgnoreCase(doc.getAuthMode())) {
@@ -301,16 +378,21 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
             }
             boolean pagination = PAGINATION_NAMES.contains(canonical.getName());
             String type = pagination
-                    ? canonical.getType() : normalizeType(item.getType(), PARAMETER_TYPES, "STRING");
+                    ? canonical.getType()
+                    : normalizeType(item.getType(), PARAMETER_TYPES, "STRING");
             String operator = pagination
-                    ? canonical.getOperator() : normalizeOperator(firstText(item.getOperator(), canonical.getOperator()));
+                    ? canonical.getOperator()
+                    : normalizeOperator(firstText(item.getOperator(), canonical.getOperator()));
             String location = pagination
-                    ? canonical.getLocation() : normalizeLocation(firstText(item.getLocation(), canonical.getLocation()));
+                    ? canonical.getLocation()
+                    : normalizeLocation(firstText(item.getLocation(), canonical.getLocation()));
             result.add(new ParameterDoc(
                     canonical.getName(),
                     type,
-                    pagination ? canonical.getRequired() : (item.getRequired() == null
-                            ? canonical.getRequired() : item.getRequired()),
+                    pagination ? canonical.getRequired()
+                            : (item.getRequired() == null
+                                    ? canonical.getRequired()
+                                    : item.getRequired()),
                     pagination ? canonical.getDefaultValue() : trim(item.getDefaultValue(), 500),
                     operator,
                     location,
@@ -342,13 +424,17 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
             }
             boolean pagination = PAGINATION_NAMES.contains(name);
             String type = pagination
-                    ? canonical.getType() : normalizeType(parameter.getType(), PARAMETER_TYPES, "STRING");
+                    ? canonical.getType()
+                    : normalizeType(parameter.getType(), PARAMETER_TYPES, "STRING");
             String operator = pagination
-                    ? canonical.getOperator() : normalizeOperator(firstText(parameter.getOperator(), canonical.getOperator()));
+                    ? canonical.getOperator()
+                    : normalizeOperator(firstText(parameter.getOperator(), canonical.getOperator()));
             String location = pagination
-                    ? canonical.getLocation() : normalizeLocation(firstText(parameter.getLocation(), canonical.getLocation()));
+                    ? canonical.getLocation()
+                    : normalizeLocation(firstText(parameter.getLocation(), canonical.getLocation()));
             String defaultValue = pagination
-                    ? canonical.getDefaultValue() : trim(parameter.getDefaultValue(), 500);
+                    ? canonical.getDefaultValue()
+                    : trim(parameter.getDefaultValue(), 500);
             if (DataServiceParameterBinder.OPERATOR_LIKE.equals(operator) && !"STRING".equals(type)) {
                 throw new IllegalArgumentException("LIKE 操作符仅支持 STRING 类型参数：" + name);
             }
@@ -426,7 +512,8 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
 
     private String normalizeOperator(String operator) {
         String normalized = StringUtils.isBlank(operator)
-                ? DataServiceParameterBinder.OPERATOR_EQ : operator.trim().toUpperCase(Locale.ROOT);
+                ? DataServiceParameterBinder.OPERATOR_EQ
+                : operator.trim().toUpperCase(Locale.ROOT);
         if (!DataServiceParameterBinder.OPERATORS.contains(normalized)) {
             throw new IllegalArgumentException("不支持的参数操作符：" + normalized);
         }
@@ -435,7 +522,8 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
 
     private String normalizeLocation(String location) {
         String normalized = StringUtils.isBlank(location)
-                ? DataServiceParameterBinder.LOCATION_QUERY : location.trim().toUpperCase(Locale.ROOT);
+                ? DataServiceParameterBinder.LOCATION_QUERY
+                : location.trim().toUpperCase(Locale.ROOT);
         if (!DataServiceParameterBinder.LOCATIONS.contains(normalized)) {
             throw new IllegalArgumentException("不支持的参数位置：" + normalized);
         }
@@ -454,11 +542,29 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         return result.length() <= maxLength ? result : result.substring(0, maxLength);
     }
 
-    private Map<String, Object> responses(List<ResponseFieldDoc> fields) {
+    private Map<String, Object> responses(List<ResponseFieldDoc> fields,
+                                          Map<String, DataServiceFilterConfig.MaskRule> maskRules,
+                                          Map<Long, DataServiceMaskPolicyPO> maskPolicies) {
         Map<String, Object> rowProperties = new LinkedHashMap<>();
         for (ResponseFieldDoc field : fields) {
             Map<String, Object> fieldSchema = schema(field.getType(), Boolean.TRUE.equals(field.getNullable()));
-            if (StringUtils.isNotBlank(field.getDescription())) {
+            DataServiceFilterConfig.MaskRule mask = maskRules.get(field.getName());
+            if (mask != null) {
+                String label = maskLabel(mask, maskPolicies);
+                DataServiceMaskPolicyPO policy = mask.getPolicyId() == null
+                        ? null
+                        : maskPolicies.get(mask.getPolicyId());
+                String maskType = policy != null ? policy.getMaskType() : mask.getType();
+                fieldSchema.put("x-yak-masked", true);
+                fieldSchema.put("x-yak-mask-policy", label);
+                if (StringUtils.isNotBlank(maskType)) {
+                    fieldSchema.put("x-yak-mask-type", maskType);
+                }
+                String description = field.getDescription();
+                fieldSchema.put("description", StringUtils.isBlank(description)
+                        ? "脱敏：" + label
+                        : description + "（脱敏：" + label + "）");
+            } else if (StringUtils.isNotBlank(field.getDescription())) {
                 fieldSchema.put("description", field.getDescription());
             }
             if (StringUtils.isNotBlank(field.getExample())) {
@@ -488,6 +594,10 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         durationMs.put("type", "integer");
         durationMs.put("format", "int64");
         dataProperties.put("durationMs", durationMs);
+        dataProperties.put("totalNum", Collections.singletonMap("type", "integer"));
+        dataProperties.put("totalNumCapped", Collections.singletonMap("type", "boolean"));
+        dataProperties.put("pageNum", Collections.singletonMap("type", "integer"));
+        dataProperties.put("pageSize", Collections.singletonMap("type", "integer"));
         Map<String, Object> dataSchema = new LinkedHashMap<>();
         dataSchema.put("type", "object");
         dataSchema.put("properties", dataProperties);
@@ -514,8 +624,47 @@ public class DataServiceDocumentationServiceImpl extends BaseServiceImpl
         responses.put("401", Collections.singletonMap("description", "Missing or invalid API Key"));
         responses.put("403", Collections.singletonMap("description", "Source IP rejected by IP access policy"));
         responses.put("429", Collections.singletonMap("description", "Rate limit exceeded"));
-        responses.put("503", Collections.singletonMap("description", "Runtime protection or shared coordination unavailable"));
+        responses.put("503",
+                Collections.singletonMap("description", "Runtime protection or shared coordination unavailable"));
         return responses;
+    }
+
+    private Map<Long, DataServiceMaskPolicyPO> loadMaskPolicies(
+                                                                long projectCode,
+                                                                java.util.Collection<DataServiceFilterConfig.MaskRule> rules) {
+        boolean needed = false;
+        for (DataServiceFilterConfig.MaskRule rule : rules) {
+            if (rule.getPolicyId() != null) {
+                needed = true;
+                break;
+            }
+        }
+        if (!needed) {
+            return Collections.emptyMap();
+        }
+        List<DataServiceMaskPolicyPO> rows = maskPolicyDao.queryByProject(projectCode);
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, DataServiceMaskPolicyPO> result = new LinkedHashMap<>();
+        for (DataServiceMaskPolicyPO row : rows) {
+            if (row != null && row.getId() != null) {
+                result.put(row.getId(), row);
+            }
+        }
+        return result;
+    }
+
+    private String maskLabel(DataServiceFilterConfig.MaskRule rule,
+                             Map<Long, DataServiceMaskPolicyPO> policies) {
+        if (rule.getPolicyId() != null) {
+            DataServiceMaskPolicyPO policy = policies.get(rule.getPolicyId());
+            if (policy != null) {
+                return StringUtils.defaultIfBlank(policy.getName(),
+                        StringUtils.defaultIfBlank(policy.getMaskType(), "CUSTOM"));
+            }
+        }
+        return StringUtils.defaultIfBlank(rule.getType(), "CUSTOM");
     }
 
     private Map<String, Object> schema(String type, boolean nullable) {

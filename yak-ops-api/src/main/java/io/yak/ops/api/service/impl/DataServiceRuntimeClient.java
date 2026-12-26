@@ -17,10 +17,11 @@ import io.yak.ops.registry.api.RegistryClient;
 import io.yak.ops.registry.api.enums.RegistryNodeType;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+
+import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
@@ -53,9 +54,12 @@ public class DataServiceRuntimeClient {
         } catch (Exception exception) {
             throw new ServiceException(Status.DATA_SERVICE_RUNTIME_ERROR, exception.getMessage());
         }
-        if (response == null || !response.isSuccess()) {
-            throw new ServiceException(Status.DATA_SERVICE_RUNTIME_ERROR,
-                    response == null ? "empty response" : response.getMessage());
+        if (response == null) {
+            throw new ServiceException(Status.DATA_SERVICE_RUNTIME_ERROR, "empty response");
+        }
+        if (!response.isSuccess()) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(),
+                    response.getMessage());
         }
         return toQueryResponse(response.getData());
     }
@@ -109,6 +113,7 @@ public class DataServiceRuntimeClient {
         response.setRowCount(source.getRowCount());
         response.setDurationMs(source.getDurationMs());
         response.setTotalNum(source.getTotalNum());
+        response.setTotalNumCapped(source.isTotalNumCapped());
         response.setPageNum(source.getPageNum());
         response.setPageSize(source.getPageSize());
         response.setRequestId(source.getRequestId());

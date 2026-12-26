@@ -92,16 +92,11 @@ export const DATA_INTEGRATION_NAVIGATION: ProductNavigationItem[] = [
 export const DATA_SERVICE_NAVIGATION: ProductNavigationItem[] = [
   {
     id: "data-service-api",
-    label: "API 集市",
+    label: "API 管理",
     path: "/data-service",
     icon: LayoutDashboard,
+    groupLabel: "服务开发",
     end: true,
-  },
-  {
-    id: "data-service-access",
-    label: "API 调用",
-    path: "/data-service/access",
-    icon: KeyRound,
   },
   {
     id: "data-service-debug",
@@ -110,22 +105,30 @@ export const DATA_SERVICE_NAVIGATION: ProductNavigationItem[] = [
     icon: Wrench,
   },
   {
+    id: "data-service-mask-policies",
+    label: "脱敏策略",
+    path: "/data-service/mask-policies",
+    icon: ShieldCheck,
+  },
+  {
+    id: "data-service-access",
+    label: "调用方管理",
+    path: "/data-service/access",
+    icon: KeyRound,
+    groupLabel: "消费与授权",
+  },
+  {
     id: "data-service-overview",
     label: "运行概览",
     path: "/data-service/overview",
     icon: Activity,
+    groupLabel: "服务运维",
   },
   {
     id: "data-service-logs",
     label: "调用记录",
     path: "/data-service/logs",
     icon: FileText,
-  },
-  {
-    id: "data-service-mask-policies",
-    label: "脱敏策略",
-    path: "/data-service/mask-policies",
-    icon: ShieldCheck,
   },
   {
     id: "data-service-alerts",
@@ -456,7 +459,7 @@ const DATA_SERVICE_PRODUCT: GlobalProductMenuItem = {
 
 const DATA_SERVICE_ACCESS_SHORTCUT: GlobalProductMenuItem = {
   id: "data-service-access",
-  label: "API 调用",
+  label: "调用方管理",
   icon: KeyRound,
   path: "/data-service/access",
 };

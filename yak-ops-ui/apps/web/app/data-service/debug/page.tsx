@@ -19,7 +19,7 @@ import {
   type TableColumns,
 } from "@yak-ops/yak-ui";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
@@ -28,6 +28,7 @@ import {
   listDataServices,
   testDataService,
   type DataServiceApi,
+  type DataServiceParameterDoc,
   type DataServiceQueryResult,
 } from "@/service/data-service";
 
@@ -41,6 +42,7 @@ const RESULT_VIEWS = [
 
 export function DataServiceDebugPage() {
   const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
@@ -82,8 +84,41 @@ export function DataServiceDebugPage() {
     setResult(undefined);
     setErrorMessage(undefined);
     setResultView("table");
-    setParameters(Object.fromEntries(selected.parameterNames.map((name) => [name, ""])));
-  }, [selected]);
+    const initial: Record<string, string> = Object.fromEntries(
+      selected.parameterNames.map((name) => [name, ""]),
+    );
+    if (selected.paginationEnabled) {
+      initial.pageNum = "1";
+      initial.pageSize = "20";
+      initial.returnTotalNum = "true";
+    }
+    setParameters(initial);
+  }, [selected?.id]);
+
+  useEffect(() => {
+    const documented = documentationQuery.data?.parameters ?? [];
+    if (!selected || documented.length === 0) return;
+    setParameters((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const parameter of documented) {
+        if ((next[parameter.name] ?? "") === "" && parameter.defaultValue) {
+          next[parameter.name] = parameter.defaultValue;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [documentationQuery.data, selected?.id]);
+
+  const errorParam = useMemo(() => {
+    if (!errorMessage || !selected) return undefined;
+    const names = [
+      ...selected.parameterNames,
+      ...(selected.paginationEnabled ? ["pageNum", "pageSize", "returnTotalNum"] : []),
+    ];
+    return names.find((name) => errorMessage.includes(name));
+  }, [errorMessage, selected]);
 
   const selectApi = (value: string) => {
     setApiId(value);
@@ -112,6 +147,72 @@ export function DataServiceDebugPage() {
   const curlCommand = selected
     ? `${buildCurlCommand(requestUrl, [], selected.authMode, false)}`
     : "";
+
+  const downloadResult = () => {
+    if (!result) return;
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `data-service-result-${result.requestId || "test"}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderParameterInput = (name: string, meta?: DataServiceParameterDoc) => {
+    if (meta?.type === "BOOLEAN") {
+      return (
+        <Select
+          size="small"
+          items={{ __EMPTY__: "不传（使用默认）", true: "true", false: "false" }}
+          value={(parameters[name] ?? "") === "" ? "__EMPTY__" : parameters[name]}
+          onValueChange={(value) =>
+            setParameters((current) => ({
+              ...current,
+              [name]: value === "__EMPTY__" ? "" : String(value),
+            }))
+          }
+        >
+          <SelectTrigger variant="outlined">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__EMPTY__">
+              <SelectItemText>不传（使用默认）</SelectItemText>
+              <SelectItemIndicator />
+            </SelectItem>
+            <SelectItem value="true">
+              <SelectItemText>true</SelectItemText>
+              <SelectItemIndicator />
+            </SelectItem>
+            <SelectItem value="false">
+              <SelectItemText>false</SelectItemText>
+              <SelectItemIndicator />
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      );
+    }
+    return (
+      <Input
+        size="small"
+        variant="outlined"
+        value={parameters[name] ?? ""}
+        placeholder={
+          meta?.defaultValue
+            ? `默认 ${meta.defaultValue}`
+            : meta?.example
+              ? `示例 ${meta.example}`
+              : undefined
+        }
+        onChange={(event) =>
+          setParameters((current) => ({ ...current, [name]: event.target.value }))
+        }
+      />
+    );
+  };
 
   const run = async () => {
     if (!selected) {
@@ -187,20 +288,41 @@ export function DataServiceDebugPage() {
                 </Select>
               </div>
               {selected ? (
-                <Badge tone={selected.enabled ? "success" : "neutral"}>
-                  {selected.enabled ? "运行中" : "已停用"}
+                <Badge
+                  tone={
+                    selected.enabled
+                      ? "success"
+                      : selected.publishedVersionNo
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {selected.enabled
+                    ? "运行中"
+                    : selected.publishedVersionNo
+                      ? "已下线"
+                      : "草稿未发布"}
                 </Badge>
               ) : null}
             </div>
             {selected ? (
               <>
+                {selected.authMode === "API_KEY" ? (
+                  <Alert>
+                    <span>管理员调试会跳过 API Key 与 IP 访问限制，以控制台身份执行。</span>
+                  </Alert>
+                ) : null}
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {selected.parameterNames.map((name) => {
                     const meta = parameterMeta.get(name);
                     return (
                       <label key={name} className="flex flex-col gap-1 text-xs">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono">{name}</span>
+                          <span
+                            className={errorParam === name ? "font-mono text-red-600" : "font-mono"}
+                          >
+                            {name}
+                          </span>
                           {meta?.required ? <span className="text-red-500">*</span> : null}
                           {meta?.type ? <Badge tone="neutral">{meta.type}</Badge> : null}
                           {meta?.operator && meta.operator !== "EQ" ? (
@@ -212,28 +334,20 @@ export function DataServiceDebugPage() {
                             <span className="text-[10px] text-black/45">Body</span>
                           ) : null}
                         </span>
-                        <Input
-                          size="small"
-                          variant="outlined"
-                          value={parameters[name] ?? ""}
-                          placeholder={
-                            meta?.defaultValue
-                              ? `默认 ${meta.defaultValue}`
-                              : meta?.example
-                                ? `示例 ${meta.example}`
-                                : undefined
-                          }
-                          onChange={(event) =>
-                            setParameters((current) => ({ ...current, [name]: event.target.value }))
-                          }
-                        />
+                        {renderParameterInput(name, meta)}
                       </label>
                     );
                   })}
                   {selected.paginationEnabled ? (
                     <>
                       <label className="flex flex-col gap-1 text-xs">
-                        <span>pageNum</span>
+                        <span
+                          className={
+                            errorParam === "pageNum" ? "font-mono text-red-600" : "font-mono"
+                          }
+                        >
+                          pageNum
+                        </span>
                         <Input
                           size="small"
                           variant="outlined"
@@ -248,7 +362,13 @@ export function DataServiceDebugPage() {
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-xs">
-                        <span>pageSize</span>
+                        <span
+                          className={
+                            errorParam === "pageSize" ? "font-mono text-red-600" : "font-mono"
+                          }
+                        >
+                          pageSize
+                        </span>
                         <Input
                           size="small"
                           variant="outlined"
@@ -263,19 +383,46 @@ export function DataServiceDebugPage() {
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-xs">
-                        <span>returnTotalNum</span>
-                        <Input
+                        <span
+                          className={
+                            errorParam === "returnTotalNum" ? "font-mono text-red-600" : "font-mono"
+                          }
+                        >
+                          returnTotalNum
+                        </span>
+                        <Select
                           size="small"
-                          variant="outlined"
-                          value={parameters.returnTotalNum ?? ""}
-                          placeholder="true / false"
-                          onChange={(event) =>
+                          items={{ __EMPTY__: "不传（默认 true）", true: "true", false: "false" }}
+                          value={
+                            (parameters.returnTotalNum ?? "") === ""
+                              ? "__EMPTY__"
+                              : parameters.returnTotalNum
+                          }
+                          onValueChange={(value) =>
                             setParameters((current) => ({
                               ...current,
-                              returnTotalNum: event.target.value,
+                              returnTotalNum: value === "__EMPTY__" ? "" : String(value),
                             }))
                           }
-                        />
+                        >
+                          <SelectTrigger variant="outlined">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__EMPTY__">
+                              <SelectItemText>不传（默认 true）</SelectItemText>
+                              <SelectItemIndicator />
+                            </SelectItem>
+                            <SelectItem value="true">
+                              <SelectItemText>true</SelectItemText>
+                              <SelectItemIndicator />
+                            </SelectItem>
+                            <SelectItem value="false">
+                              <SelectItemText>false</SelectItemText>
+                              <SelectItemIndicator />
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                       </label>
                     </>
                   ) : null}
@@ -311,6 +458,13 @@ export function DataServiceDebugPage() {
                   </Button>
                 </div>
               </>
+            ) : !apisQuery.isPending && apis.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-black/5 bg-black/[0.02] px-3 py-2">
+                <span className="text-xs text-black/55">还没有可调试的 API</span>
+                <Button size="sm" variant="secondary" onClick={() => navigate("/data-service/new")}>
+                  新建 API
+                </Button>
+              </div>
             ) : (
               <div className="text-xs text-black/45">请选择一个已创建的 API</div>
             )}
@@ -318,31 +472,61 @@ export function DataServiceDebugPage() {
         </SectionCard>
         {errorMessage ? (
           <Alert>
-            <span>测试调用失败：{errorMessage}</span>
+            <div className="flex flex-col gap-1">
+              <span>测试调用失败：{errorMessage}</span>
+              {errorParam ? <span>请检查参数：{errorParam}</span> : null}
+            </div>
           </Alert>
         ) : null}
         {result ? (
           <SectionCard title="响应结果">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Badge tone="success">HTTP 200</Badge>
                 <Badge tone="neutral">{formatCount(result.rowCount)} 行</Badge>
                 <Badge tone="neutral">{formatCount(result.durationMs)} ms</Badge>
                 {result.pageNum != null ? (
                   <Badge tone="neutral">第 {result.pageNum} 页</Badge>
                 ) : null}
                 {result.totalNum != null ? (
-                  <Badge tone="neutral">共 {formatCount(result.totalNum)} 行</Badge>
+                  <Badge tone="neutral">
+                    {result.totalNumCapped ? "上限内共 " : "共 "}
+                    {formatCount(result.totalNum)} 行
+                  </Badge>
                 ) : null}
-                {result.truncated ? <Badge tone="warning">结果已按最大返回行数截断</Badge> : null}
+                {result.truncated ? (
+                  <Badge tone="warning">
+                    {result.totalNumCapped ? "已按最大返回行数截断" : "结果已截断"}
+                  </Badge>
+                ) : null}
                 {result.requestId ? (
-                  <Badge tone="neutral">Request ID {result.requestId}</Badge>
+                  <span className="flex items-center gap-1">
+                    <Badge tone="neutral">Request ID {result.requestId}</Badge>
+                    <CopyButton
+                      text={result.requestId}
+                      isIconOnly
+                      title="复制 Request ID"
+                      successMessage="Request ID 已复制"
+                      variant="tertiary"
+                    />
+                  </span>
                 ) : null}
               </div>
-              <Segmented
-                value={resultView}
-                options={RESULT_VIEWS}
-                onValueChange={(value) => setResultView(value as "table" | "json")}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton
+                  text={JSON.stringify(result, null, 2)}
+                  label="复制 JSON"
+                  successMessage="响应 JSON 已复制"
+                />
+                <Button size="sm" variant="secondary" onClick={downloadResult}>
+                  下载 JSON
+                </Button>
+                <Segmented
+                  value={resultView}
+                  options={RESULT_VIEWS}
+                  onValueChange={(value) => setResultView(value as "table" | "json")}
+                />
+              </div>
             </div>
             {resultView === "json" ? (
               <pre className="max-h-[480px] overflow-auto rounded bg-black/5 p-3 text-xs">
