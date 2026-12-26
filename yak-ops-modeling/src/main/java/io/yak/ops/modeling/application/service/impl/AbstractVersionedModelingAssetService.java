@@ -8,6 +8,7 @@ import io.yak.ops.dao.entity.VersionManagementPO;
 import io.yak.ops.modeling.api.dto.pagination.ModelingQueryDTO;
 import io.yak.ops.modeling.api.vo.ModelingAssetVersionVO;
 import io.yak.ops.modeling.api.vo.ModelingBaseVO;
+import io.yak.ops.modeling.application.service.VersionedModelingAssetService;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -20,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** Shared submit, version history and rollback behavior for versioned modeling assets. */
 public abstract class AbstractVersionedModelingAssetService<
         PO extends ModelingBasePO, D extends ModelingQueryDTO, V extends ModelingBaseVO>
-        extends AbstractModelingAssetService<PO, D, V> {
+        extends AbstractModelingAssetService<PO, D, V>
+        implements VersionedModelingAssetService<D, V> {
 
     @Resource
     protected ObjectMapper objectMapper;
@@ -70,6 +72,7 @@ public abstract class AbstractVersionedModelingAssetService<
         return current;
     }
 
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public V submit(String id, String operator) {
         PO current = validatedEntity(id);
@@ -86,6 +89,7 @@ public abstract class AbstractVersionedModelingAssetService<
         return getById(id);
     }
 
+    @Override
     public List<ModelingAssetVersionVO> listVersions(String id) {
         List<VersionManagementPO> records = modelingAssetDao.queryList(
                 "version-management",
@@ -102,6 +106,7 @@ public abstract class AbstractVersionedModelingAssetService<
         return result;
     }
 
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public V rollback(String id, Integer versionNumber, String operator) {
         VersionManagementPO version = modelingAssetDao.queryOne(
