@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge,
   Button,
+  Card,
   Input,
-  SectionCard,
+  PageHeader,
+  Segmented,
   Select,
   SelectContent,
   SelectItem,
@@ -12,40 +13,27 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
-  Table,
-  type TableColumns,
+  Tabs,
+  TabsList,
+  TabsTab,
 } from "@yak-ops/yak-ui";
-import { RefreshCw } from "lucide-react";
+import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { listDataSources } from "@/service/datasource";
-import {
-  getQualityOverview,
-  type DataQualityExecution,
-  type DataQualityOverviewConfigGap,
-  type DataQualityOverviewProblemOwner,
-  type DataQualityOverviewProblemTable,
-} from "@/service/data-quality";
-import { DimensionBar, formatRate, MetricCard } from "../components/quality-metrics";
-import { QualityTrendChart } from "../components/quality-trend-chart";
-import { QualityPageShell } from "../components/quality-page-shell";
+import { getQualityOverview } from "@/service/data-quality";
 import { QualityLoadError } from "../components/quality-page-state";
-import {
-  executionStatusLabel,
-  executionStatusTone,
-  formatDateTime,
-  resultLabel,
-  resultTone,
-  TRIGGER_TYPE_LABELS_APP,
-} from "../presentation";
 import { qualityKeys, useQualityScope } from "../query-keys";
+import { OverviewHighlights, ExecutionAnalysis } from "./overview-charts";
+import { OverviewTables } from "./overview-tables";
 
-type RangePreset = "today" | "yesterday" | "7d" | "custom";
+type RangePreset = "today" | "yesterday" | "beforeYesterday" | "7d" | "custom";
 
 const RANGE_OPTIONS: Array<[RangePreset, string]> = [
   ["today", "今日"],
   ["yesterday", "昨日"],
+  ["beforeYesterday", "前日"],
   ["7d", "近 7 天"],
   ["custom", "自定义"],
 ];
@@ -60,10 +48,10 @@ function presetRange(preset: RangePreset) {
   const today = new Date();
   const end = localDateString(today);
   if (preset === "today") return { startDate: end, endDate: end };
-  if (preset === "yesterday") {
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const value = localDateString(yesterday);
+  if (preset === "yesterday" || preset === "beforeYesterday") {
+    const previous = new Date(today);
+    previous.setDate(previous.getDate() - (preset === "yesterday" ? 1 : 2));
+    const value = localDateString(previous);
     return { startDate: value, endDate: value };
   }
   const start = new Date(today);
@@ -84,7 +72,7 @@ export function DataQualityOverviewPage() {
     datasourceIdText && Number.isSafeInteger(datasourceId) && datasourceId > 0
       ? datasourceId
       : undefined;
-  const defaultRange = useMemo(() => presetRange(range === "custom" ? "7d" : range), [range]);
+  const defaultRange = presetRange(range);
   const startDate =
     range === "custom" ? search.get("startDate") || defaultRange.startDate : defaultRange.startDate;
   const endDate =
@@ -142,466 +130,242 @@ export function DataQualityOverviewPage() {
   });
   const data = query.data;
 
-  const topProblemTableColumns: TableColumns<DataQualityOverviewProblemTable> = [
+  const hideGuide = search.get("guide") === "hidden";
+  const sourceValue = selectedDatasourceId ? String(selectedDatasourceId) : "ALL";
+  const tablePath = (query = "") => {
+    const params = new URLSearchParams(query);
+    if (selectedDatasourceId) params.set("datasourceId", String(selectedDatasourceId));
+    return "/data-quality/tables" + (params.size ? "?" + params.toString() : "");
+  };
+  const steps = [
+    { title: "选择数据表", text: "选择已发布的模型表", action: "选择表", to: tablePath() },
     {
-      key: "table",
-      title: "模型表",
-      minWidth: 200,
-      render: (_value, record) => (
-        <div className="min-w-0">
-          <Link
-            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId ?? "")}?tab=rules`}
-            className="block truncate text-[13px] font-medium text-[var(--yak-color-primary)] hover:underline"
-          >
-            {record.tableName || record.dimensionTableId}
-          </Link>
-          <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
-            {[record.tableCnName, record.datasourceName, record.databaseName]
-              .filter(Boolean)
-              .join(" / ") || "—"}
-          </div>
-        </div>
-      ),
+      title: "添加质量规则",
+      text: "选择模板，设置校验阈值",
+      action: "配置规则",
+      to: tablePath("intent=create-rule"),
     },
     {
-      key: "problemRuleCount",
-      title: "问题规则数",
-      width: 110,
-      align: "right",
-      render: (_value, record) => String(record.problemRuleCount ?? 0),
+      title: "新建质量监控",
+      text: "关联规则，设置监控触发方式",
+      action: "配置监控",
+      to: tablePath("monitorMissingOnly=true"),
     },
     {
-      key: "strongProblemRuleCount",
-      title: "强规则问题数",
-      width: 120,
-      align: "right",
-      render: (_value, record) => String(record.strongProblemRuleCount ?? 0),
+      title: "设置告警订阅",
+      text: "在监控中选择告警策略和接收组",
+      action: "管理监控",
+      to: "/data-quality/monitors",
     },
   ];
-
-  const topProblemOwnerColumns: TableColumns<DataQualityOverviewProblemOwner> = [
-    { key: "ownerName", title: "责任人", dataIndex: "ownerName", minWidth: 120, ellipsis: true },
-    {
-      key: "problemRuleCount",
-      title: "问题规则数",
-      width: 110,
-      align: "right",
-      render: (_value, record) => String(record.problemRuleCount ?? 0),
-    },
-    {
-      key: "blockRuleCount",
-      title: "阻塞规则数",
-      width: 110,
-      align: "right",
-      render: (_value, record) => String(record.blockRuleCount ?? 0),
-    },
-    {
-      key: "checkedRuleCount",
-      title: "已检测规则数",
-      width: 120,
-      align: "right",
-      render: (_value, record) => String(record.checkedRuleCount ?? 0),
-    },
-    {
-      key: "problemTableCount",
-      title: "问题表数",
-      width: 100,
-      align: "right",
-      render: (_value, record) => String(record.problemTableCount ?? 0),
-    },
-  ];
-
-  const configGapColumns: TableColumns<DataQualityOverviewConfigGap> = [
-    {
-      key: "table",
-      title: "模型表",
-      minWidth: 220,
-      render: (_value, record) => (
-        <div className="min-w-0">
-          <Link
-            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId ?? "")}?tab=rules`}
-            className="block truncate text-[13px] font-medium text-[var(--yak-color-primary)] hover:underline"
-          >
-            {record.tableName || record.dimensionTableId}
-          </Link>
-          <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
-            {[record.datasourceName, record.databaseName].filter(Boolean).join(" / ") || "—"}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "owner",
-      title: "责任人",
-      dataIndex: "tableOwner",
-      width: 120,
-      ellipsis: true,
-      render: (value) => (value ? String(value) : "—"),
-    },
-    {
-      key: "rules",
-      title: "启用 / 总规则",
-      width: 120,
-      render: (_value, record) => `${record.enabledRuleCount ?? 0} / ${record.ruleCount ?? 0}`,
-    },
-    {
-      key: "monitorMissing",
-      title: "监控配置",
-      width: 110,
-      render: (_value, record) =>
-        record.monitorMissing ? <Badge tone="warning">未配置监控</Badge> : "—",
-    },
-    {
-      key: "alertMissing",
-      title: "告警订阅",
-      width: 110,
-      render: (_value, record) =>
-        (record.alertMissingMonitorCount ?? 0) > 0 ? (
-          <Badge tone="warning">缺失 {record.alertMissingMonitorCount}</Badge>
-        ) : (
-          "—"
-        ),
-    },
-  ];
-
-  const recentColumns: TableColumns<DataQualityExecution> = [
-    {
-      key: "monitorName",
-      title: "质量监控",
-      minWidth: 170,
-      render: (_value, record) => (
-        <Link
-          to={`/data-quality/executions/${encodeURIComponent(record.executionNo)}`}
-          className="font-medium text-[var(--yak-color-primary)] hover:underline"
-        >
-          {record.monitorName}
-        </Link>
-      ),
-    },
-    {
-      key: "table",
-      title: "模型表",
-      minWidth: 180,
-      render: (_value, record) => (
-        <div className="min-w-0">
-          <div className="truncate text-xs">{record.tableName}</div>
-          <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
-            {record.tableCnName || record.datasourceName || "—"}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "checkResult",
-      title: "校验结果",
-      width: 110,
-      render: (_value, record) => (
-        <Badge tone={resultTone(record.checkResult)}>{resultLabel(record.checkResult)}</Badge>
-      ),
-    },
-    {
-      key: "executionStatus",
-      title: "执行状态",
-      width: 100,
-      render: (_value, record) => (
-        <Badge tone={executionStatusTone(record.executionStatus)}>
-          {executionStatusLabel(record.executionStatus)}
-        </Badge>
-      ),
-    },
-    {
-      key: "triggerType",
-      title: "触发方式",
-      width: 120,
-      render: (_value, record) => TRIGGER_TYPE_LABELS_APP[record.triggerType],
-    },
-    {
-      key: "startedAt",
-      title: "运行时间",
-      width: 170,
-      render: (_value, record) => formatDateTime(record.startedAt ?? record.queuedAt),
-    },
-  ];
-
-  const configPercent =
-    data && data.publishedTableCount > 0
-      ? `${((data.configuredTableCount / data.publishedTableCount) * 100).toFixed(1)}%`
-      : "—";
-
   return (
-    <QualityPageShell
-      title="质量概览"
-      extra={
-        <Button
-          size="sm"
-          variant="secondary"
-          isPending={query.isFetching}
-          isDisabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw size={14} className={query.isFetching ? "animate-spin" : undefined} />
-          刷新
-        </Button>
-      }
-    >
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="w-[170px]">
-          <Select<string>
-            size="small"
-            items={{
-              ALL: "全部数据源",
-              ...Object.fromEntries(dataSources.map((item) => [String(item.id), item.name])),
-            }}
-            value={selectedDatasourceId ? String(selectedDatasourceId) : "ALL"}
-            onValueChange={(value) =>
-              updateSearch({ datasourceId: value === "ALL" ? undefined : value })
-            }
-          >
-            <SelectTrigger variant="outlined">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">
-                <SelectItemText>全部数据源</SelectItemText>
-                <SelectItemIndicator />
-              </SelectItem>
-              {dataSources.map((item) => (
-                <SelectItem key={item.id} value={String(item.id)}>
-                  <SelectItemText>{item.name}</SelectItemText>
-                  <SelectItemIndicator />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div className="@container min-h-full bg-[var(--yak-color-surface)] text-[var(--yak-components-panel-text)]">
+      <div className="border-b border-[var(--yak-color-border)] bg-[var(--yak-components-panel-bg)] px-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3 pb-1">
+          <div>
+            <PageHeader title="质量概览" className="py-0" />
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Segmented<RangePreset>
+              aria-label="业务日期"
+              className="max-w-full overflow-x-auto whitespace-nowrap bg-[var(--yak-color-surface-muted)]"
+              value={range}
+              options={RANGE_OPTIONS.map(([value, label]) => ({ value, label }))}
+              onValueChange={(value) =>
+                updateSearch({
+                  range: value === "7d" ? undefined : value,
+                  startDate: value === "custom" ? startDate : undefined,
+                  endDate: value === "custom" ? endDate : undefined,
+                })
+              }
+            />
+            {range === "custom" ? (
+              <div className="flex flex-wrap items-center gap-1 text-xs">
+                <Input
+                  size="small"
+                  variant="outlined"
+                  type="date"
+                  className="w-36"
+                  aria-label="开始业务日期"
+                  value={startDate}
+                  onChange={(event) => {
+                    if (event.target.value)
+                      updateSearch({
+                        startDate: event.target.value,
+                        endDate: event.target.value > endDate ? event.target.value : endDate,
+                      });
+                  }}
+                />
+                至
+                <Input
+                  size="small"
+                  variant="outlined"
+                  type="date"
+                  className="w-36"
+                  aria-label="结束业务日期"
+                  value={endDate}
+                  onChange={(event) => {
+                    if (event.target.value)
+                      updateSearch({
+                        endDate: event.target.value,
+                        startDate: event.target.value < startDate ? event.target.value : startDate,
+                      });
+                  }}
+                />
+              </div>
+            ) : (
+              <span className="text-xs text-[var(--yak-color-text-secondary)]">
+                {startDate === endDate ? startDate : `${startDate} 至 ${endDate}`}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {RANGE_OPTIONS.map(([value, label]) => (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-1">
+          <div className="min-w-0">
+            {dataSources.length <= 5 ? (
+              <Tabs
+                value={sourceValue}
+                onValueChange={(id) => updateSearch({ datasourceId: String(id) })}
+              >
+                <TabsList aria-label="数据源" className="flex-wrap gap-x-5 gap-y-1 border-none">
+                  <TabsTab value="ALL" className="pb-1">
+                    全部
+                  </TabsTab>
+                  {dataSources.map((item) => (
+                    <TabsTab
+                      key={item.id}
+                      title={item.name}
+                      value={String(item.id)}
+                      className="max-w-40 truncate pb-1"
+                    >
+                      {item.name}
+                    </TabsTab>
+                  ))}
+                </TabsList>
+              </Tabs>
+            ) : (
+              <div className="w-52">
+                <Select<string>
+                  size="small"
+                  items={{
+                    ALL: "全部数据源",
+                    ...Object.fromEntries(dataSources.map((item) => [String(item.id), item.name])),
+                  }}
+                  value={sourceValue}
+                  onValueChange={(id) => updateSearch({ datasourceId: id })}
+                >
+                  <SelectTrigger variant="outlined" aria-label="数据源">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">
+                      <SelectItemText>全部数据源</SelectItemText>
+                      <SelectItemIndicator />
+                    </SelectItem>
+                    {dataSources.map((item) => (
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        <SelectItemText>{item.name}</SelectItemText>
+                        <SelectItemIndicator />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              key={value}
+              variant="ghost"
               size="sm"
-              variant={range === value ? "primary" : "secondary"}
+              onClick={() => updateSearch({ guide: hideGuide ? undefined : "hidden" })}
+            >
+              {hideGuide ? <Eye size={14} /> : <EyeOff size={14} />}
+              {hideGuide ? "显示引导" : "隐藏引导"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={query.isFetching || !scope}
               onClick={() => {
-                if (value === "custom") {
-                  updateSearch({
-                    range: value,
-                    startDate: defaultRange.startDate,
-                    endDate: defaultRange.endDate,
-                  });
-                } else {
-                  updateSearch({
-                    range: value === "7d" ? undefined : value,
-                    startDate: undefined,
-                    endDate: undefined,
-                  });
-                }
+                void query.refetch();
+                void dataSourcesQuery.refetch();
               }}
             >
-              {label}
+              <RefreshCw
+                size={14}
+                className={query.isFetching ? "motion-safe:animate-spin" : undefined}
+              />
+              刷新
             </Button>
-          ))}
-        </div>
-        {range === "custom" ? (
-          <div className="flex items-center gap-1 text-xs text-[var(--yak-components-muted-text)]">
-            <Input
-              size="small"
-              variant="outlined"
-              type="date"
-              className="w-[140px]"
-              value={startDate}
-              onChange={(event) => updateSearch({ startDate: event.target.value || undefined })}
-            />
-            <span>~</span>
-            <Input
-              size="small"
-              variant="outlined"
-              type="date"
-              className="w-[140px]"
-              value={endDate}
-              onChange={(event) => updateSearch({ endDate: event.target.value || undefined })}
-            />
           </div>
-        ) : null}
-        <span className="text-xs text-[var(--yak-components-muted-text)]">
-          统计业务日期：{startDate} ~ {endDate}
-        </span>
+        </div>
       </div>
-
-      {query.isError ? (
-        <div className="mt-3 min-h-0 flex-1 overflow-auto">
+      <div className="space-y-4 p-4">
+        {dataSourcesQuery.isError && (
+          <QualityLoadError
+            message="数据源列表加载失败"
+            onRetry={() => void dataSourcesQuery.refetch()}
+          />
+        )}
+        {!hideGuide && (
+          <Card className="rounded-sm p-4">
+            <h2 className="mb-3 text-sm font-semibold">新建质量监控</h2>
+            <ol className="grid gap-4 @min-[540px]:grid-cols-2 @min-[980px]:grid-cols-4">
+              {steps.map((step, index) => (
+                <li className="flex gap-3" key={step.title}>
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--yak-color-primary)]/10 text-xs font-medium text-[var(--yak-color-primary)]">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 text-xs">
+                    <div className="flex items-center gap-4 font-semibold leading-6">
+                      {step.title}
+                      {index < 3 && (
+                        <span
+                          aria-hidden="true"
+                          className="hidden h-px flex-1 bg-[var(--yak-color-border)] @min-[980px]:block"
+                        />
+                      )}
+                    </div>
+                    <p className="mt-1 mb-2 text-[var(--yak-color-text-secondary)]">{step.text}</p>
+                    <Link className="text-[var(--yak-color-primary)] hover:underline" to={step.to}>
+                      {step.action}
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
+        {query.isError ? (
           <QualityLoadError
             message={query.error instanceof Error ? query.error.message : "质量概览加载失败"}
             onRetry={() => void query.refetch()}
           />
-        </div>
-      ) : query.isPending || !data ? (
-        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} className="h-24 rounded-md" />
-          ))}
-        </div>
-      ) : (
-        <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              label="模型表通过率"
-              value={formatRate(data.passRate)}
-              hint={`已检测 ${data.checkedTableCount} 张 · 问题模型 ${data.problemTableCount} 张`}
-              tone={
-                data.passRate === null || data.passRate === undefined
-                  ? undefined
-                  : data.passRate >= 0.9
-                    ? "success"
-                    : data.passRate >= 0.6
-                      ? "warning"
-                      : "danger"
-              }
-            />
-            <MetricCard
-              label="规则配置覆盖率"
-              value={configPercent}
-              hint={`已配置 ${data.configuredTableCount} / 已发布 ${data.publishedTableCount} · 已启用规则模型 ${data.enabledRuleTableCount} · 未配置 ${data.unconfiguredTableCount}`}
-            />
-            <Link
-              to="/data-quality/executions?view=rule&problemOnly=true&severity=STRONG"
-              className="block rounded-md transition-colors hover:bg-[var(--yak-color-hover)]"
-            >
-              <MetricCard
-                label="强规则问题"
-                value={data.strongProblemCount}
-                hint={`红色 ${data.strongRedRuleCount} · 橙色 ${data.strongOrangeRuleCount} · 校验失败 ${data.strongCheckFailedRuleCount}`}
-                tone={data.strongProblemCount > 0 ? "danger" : "success"}
-              />
-            </Link>
-            <Link
-              to="/data-quality/executions?view=rule&problemOnly=true&severity=WEAK"
-              className="block rounded-md transition-colors hover:bg-[var(--yak-color-hover)]"
-            >
-              <MetricCard
-                label="弱规则问题"
-                value={data.weakProblemCount}
-                hint={`红色 ${data.weakRedRuleCount} · 橙色 ${data.weakOrangeRuleCount} · 校验失败 ${data.weakCheckFailedRuleCount}`}
-                tone={data.weakProblemCount > 0 ? "warning" : "success"}
-              />
-            </Link>
+        ) : query.isPending || !data ? (
+          <div className="grid gap-4 @min-[1040px]:grid-cols-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-72 rounded-sm" />
+            ))}
           </div>
-
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-            <SectionCard title="质量维度通过率">
-              {data.dimensions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-[var(--yak-components-muted-text)]">
-                  当前时间窗口暂无规则执行结果
-                </div>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {data.dimensions.map((item) => (
-                    <DimensionBar
-                      key={item.qualityDimension ?? "unknown"}
-                      label={item.qualityDimensionLabel ?? item.qualityDimension ?? "未分类"}
-                      passed={item.passedCount}
-                      detected={item.detectedCount}
-                      passRate={item.passRate}
-                    />
-                  ))}
-                </div>
-              )}
-            </SectionCard>
-            <SectionCard title="规则结果趋势（按业务日期）">
-              <QualityTrendChart points={data.trend} />
-            </SectionCard>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <SectionCard title="TOP 问题模型">
-              <div className="mb-2 flex justify-end">
-                <Link
-                  to="/data-quality/executions?view=rule&problemOnly=true"
-                  className="text-xs text-[var(--yak-color-primary)] hover:underline"
-                >
-                  查看更多
-                </Link>
-              </div>
-              <Table<DataQualityOverviewProblemTable>
-                columns={topProblemTableColumns}
-                dataSource={data.topProblemTables}
-                rowKey={(record) => record.dimensionTableId ?? record.tableName ?? ""}
-                size="small"
-                pagination={false}
-                emptyText="暂无问题模型"
+        ) : (
+          <>
+            <div className="grid gap-4 @min-[1040px]:grid-cols-2">
+              <OverviewHighlights
+                tablesUrl={tablePath()}
+                data={data}
+                tables={search.get("focus") !== "rule"}
+                onChange={(value) => updateSearch({ focus: value === "rule" ? value : undefined })}
               />
-            </SectionCard>
-            <SectionCard title="TOP 问题责任人">
-              <Table<DataQualityOverviewProblemOwner>
-                columns={topProblemOwnerColumns}
-                dataSource={data.topProblemOwners}
-                rowKey="ownerName"
-                size="small"
-                pagination={false}
-                emptyText="暂无问题责任人"
-              />
-            </SectionCard>
-          </div>
-
-          <SectionCard title="质量配置分析">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <Link
-                to="/data-quality/tables?unconfiguredOnly=true"
-                className="rounded-md border border-[var(--yak-components-panel-border)] px-4 py-3 transition-colors hover:bg-[var(--yak-color-hover)]"
-              >
-                <div className="text-xs text-[var(--yak-components-muted-text)]">
-                  未配置规则模型
-                </div>
-                <div className="mt-1 text-xl font-semibold">{data.unconfiguredTableCount}</div>
-              </Link>
-              <Link
-                to="/data-quality/tables?unenabledRuleOnly=true"
-                className="rounded-md border border-[var(--yak-components-panel-border)] px-4 py-3 transition-colors hover:bg-[var(--yak-color-hover)]"
-              >
-                <div className="text-xs text-[var(--yak-components-muted-text)]">
-                  未启用规则模型
-                </div>
-                <div className="mt-1 text-xl font-semibold">{data.unenabledRuleTableCount}</div>
-              </Link>
-              <Link
-                to="/data-quality/tables?monitorMissingOnly=true"
-                className="rounded-md border border-[var(--yak-components-panel-border)] px-4 py-3 transition-colors hover:bg-[var(--yak-color-hover)]"
-              >
-                <div className="text-xs text-[var(--yak-components-muted-text)]">
-                  未配置监控模型
-                </div>
-                <div className="mt-1 text-xl font-semibold">{data.monitorMissingTableCount}</div>
-              </Link>
-              <Link
-                to="/data-quality/monitors"
-                className="rounded-md border border-[var(--yak-components-panel-border)] px-4 py-3 transition-colors hover:bg-[var(--yak-color-hover)]"
-              >
-                <div className="text-xs text-[var(--yak-components-muted-text)]">告警缺失监控</div>
-                <div className="mt-1 text-xl font-semibold">{data.alertMissingMonitorCount}</div>
-              </Link>
-            </div>
-            <div className="mt-3">
-              <Table<DataQualityOverviewConfigGap>
-                columns={configGapColumns}
-                dataSource={data.configGaps}
-                rowKey="dimensionTableId"
-                size="small"
-                pagination={false}
-                emptyText="当前配置完整，暂无待治理模型"
+              <ExecutionAnalysis
+                data={data}
+                rules={search.get("trend") === "rules"}
+                onChange={(value) => updateSearch({ trend: value === "rules" ? value : undefined })}
               />
             </div>
-          </SectionCard>
-
-          <SectionCard title="最近运行">
-            <Table<DataQualityExecution>
-              columns={recentColumns}
-              dataSource={data.recentExecutions}
-              rowKey="id"
-              size="small"
-              pagination={false}
-              emptyText="暂无运行记录"
-            />
-          </SectionCard>
-        </div>
-      )}
-    </QualityPageShell>
+            <OverviewTables data={data} tablePath={tablePath} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 package io.yak.ops.api.vo;
 
 import io.yak.ops.common.enums.DataQualityCheckResult;
+import io.yak.ops.common.enums.DataQualityExecutionStatus;
 import io.yak.ops.common.enums.DataQualityQualityDimension;
 import io.yak.ops.common.enums.DataQualityRuleScope;
 import io.yak.ops.common.enums.DataQualitySeverity;
@@ -29,6 +30,8 @@ public class DataQualityOverviewVO {
     private Long enabledRuleTableCount;
     private Long checkedTableCount;
     private Long problemTableCount;
+    private Long strongProblemTableCount;
+    private Long weakProblemTableCount;
     private BigDecimal passRate;
     private Long detectedRuleCount;
     private Long passedRuleCount;
@@ -53,6 +56,7 @@ public class DataQualityOverviewVO {
     private List<DataQualityExecutionVO> recentProblems = new ArrayList<>();
     private List<DimensionStat> dimensions = new ArrayList<>();
     private List<TrendPoint> trend = new ArrayList<>();
+    private List<ExecutionTrendPoint> executionTrend = new ArrayList<>();
     private List<TopProblemTable> topProblemTables = new ArrayList<>();
     private List<TopProblemOwner> topProblemOwners = new ArrayList<>();
     private List<ProblemRule> problemRules = new ArrayList<>();
@@ -67,6 +71,14 @@ public class DataQualityOverviewVO {
         private Long passedCount;
         private Long problemCount;
         private BigDecimal passRate;
+    }
+
+    @Data
+    public static class ExecutionTrendPoint {
+
+        private String businessDate;
+        private DataQualityExecutionStatus executionStatus;
+        private Long executionCount;
     }
 
     @Data

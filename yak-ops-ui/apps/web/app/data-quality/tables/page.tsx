@@ -30,6 +30,8 @@ export function DataQualityTablesPage() {
   const monitorMissingOnly = search.get("monitorMissingOnly") === "true";
   const mine = search.get("mine") === "true";
   const createRuleIntent = search.get("intent") === "create-rule";
+  const source = Number(search.get("datasourceId"));
+  const datasourceId = Number.isSafeInteger(source) && source > 0 ? source : undefined;
   const owner = mine ? currentUser?.userName : undefined;
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export function DataQualityTablesPage() {
     (
       patch: Partial<{
         page: number;
+        datasourceId: number;
         keyword: string;
         unconfiguredOnly: boolean;
         unenabledRuleOnly: boolean;
@@ -76,6 +79,7 @@ export function DataQualityTablesPage() {
     queryKey: [
       ...qualityKeys.tables(scope),
       pageNo,
+      datasourceId,
       keyword,
       unconfiguredOnly,
       unenabledRuleOnly,
@@ -87,6 +91,7 @@ export function DataQualityTablesPage() {
         {
           pageNo,
           pageSize: PAGE_SIZE,
+          datasourceId,
           keyword: keyword || undefined,
           owner,
           unconfiguredOnly: unconfiguredOnly || undefined,
@@ -209,6 +214,16 @@ export function DataQualityTablesPage() {
       }
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {datasourceId && (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label="清除数据源筛选"
+            onClick={() => updateSearch({ datasourceId: undefined })}
+          >
+            {records[0]?.datasourceName || `数据源 #${datasourceId}`} ×
+          </Button>
+        )}
         <div className="w-[220px]">
           <Input
             size="small"

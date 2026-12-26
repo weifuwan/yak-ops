@@ -8,6 +8,7 @@ import io.yak.ops.dao.BaseDaoTest;
 import io.yak.ops.dao.model.QualityConfigGapRow;
 import io.yak.ops.dao.model.QualityConfigSummaryRow;
 import io.yak.ops.dao.model.QualityDimensionStatRow;
+import io.yak.ops.dao.model.QualityExecutionTrendRow;
 import io.yak.ops.dao.model.QualityOverviewSummaryRow;
 import io.yak.ops.dao.model.QualityProblemOwnerRow;
 import io.yak.ops.dao.model.QualityProblemRuleRow;
@@ -113,6 +114,8 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
         assertNotNull(summary);
         assertEquals(2L, summary.getCheckedTableCount());
         assertEquals(2L, summary.getProblemTableCount());
+        assertEquals(0L, summary.getStrongProblemTableCount());
+        assertEquals(2L, summary.getWeakProblemTableCount());
         assertEquals(3L, summary.getDetectedRuleCount());
         assertEquals(1L, summary.getPassedRuleCount());
         assertEquals(1L, summary.getRedRuleCount());
@@ -128,6 +131,13 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
         QualityDimensionStatRow completeness = dimensions.stream()
                 .filter(item -> "COMPLETENESS".equals(item.getQualityDimension())).findFirst().orElseThrow();
         assertEquals(1L, completeness.getPassedCount());
+
+        List<QualityExecutionTrendRow> executions = qualityAnalyticsDao.queryExecutionTrendStats(
+                PROJECT_CODE, 100, "a-table", end, end);
+        assertEquals(1, executions.size());
+        assertEquals("SUCCESS", executions.get(0).getExecutionStatus().name());
+        assertEquals(1L, executions.get(0).getExecutionCount());
+        assertTrue(qualityAnalyticsDao.queryExecutionTrendStats(PROJECT_CODE, 999, null, start, end).isEmpty());
 
         List<QualityTrendRow> trend = qualityAnalyticsDao.queryTrendStats(
                 PROJECT_CODE, 100, null, start, end);

@@ -8,6 +8,8 @@ public class QualityOverviewSummaryRow {
 
     private Long checkedTableCount;
     private Long problemTableCount;
+    private Long strongProblemTableCount;
+    private Long weakProblemTableCount;
     private Long detectedRuleCount;
     private Long passedRuleCount;
     private Long orangeRuleCount;

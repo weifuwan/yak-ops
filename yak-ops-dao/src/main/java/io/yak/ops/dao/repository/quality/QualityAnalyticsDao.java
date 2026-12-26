@@ -3,6 +3,7 @@ package io.yak.ops.dao.repository.quality;
 import io.yak.ops.dao.model.QualityConfigGapRow;
 import io.yak.ops.dao.model.QualityConfigSummaryRow;
 import io.yak.ops.dao.model.QualityDimensionStatRow;
+import io.yak.ops.dao.model.QualityExecutionTrendRow;
 import io.yak.ops.dao.model.QualityOverviewSummaryRow;
 import io.yak.ops.dao.model.QualityProblemOwnerRow;
 import io.yak.ops.dao.model.QualityProblemRuleRow;
@@ -26,6 +27,10 @@ public interface QualityAnalyticsDao {
     List<QualityTrendRow> queryTrendStats(long projectCode, Integer datasourceId,
                                           String dimensionTableId, LocalDate startDate,
                                           LocalDate endDate);
+
+    List<QualityExecutionTrendRow> queryExecutionTrendStats(long projectCode, Integer datasourceId,
+                                                            String dimensionTableId, LocalDate startDate,
+                                                            LocalDate endDate);
 
     List<QualityProblemTableRow> queryTopProblemTables(long projectCode, Integer datasourceId,
                                                        String dimensionTableId, LocalDate startDate,

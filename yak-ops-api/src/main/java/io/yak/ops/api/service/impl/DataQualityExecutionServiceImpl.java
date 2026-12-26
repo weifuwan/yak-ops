@@ -29,6 +29,7 @@ import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.model.QualityConfigGapRow;
 import io.yak.ops.dao.model.QualityConfigSummaryRow;
 import io.yak.ops.dao.model.QualityDimensionStatRow;
+import io.yak.ops.dao.model.QualityExecutionTrendRow;
 import io.yak.ops.dao.model.QualityOverviewSummaryRow;
 import io.yak.ops.dao.model.QualityProblemOwnerRow;
 import io.yak.ops.dao.model.QualityProblemRuleRow;
@@ -304,6 +305,8 @@ public class DataQualityExecutionServiceImpl implements DataQualityExecutionServ
         long problemTables = summary == null ? 0L : longValue(summary.getProblemTableCount());
         overview.setCheckedTableCount(checkedTables);
         overview.setProblemTableCount(problemTables);
+        overview.setStrongProblemTableCount(summary == null ? 0L : longValue(summary.getStrongProblemTableCount()));
+        overview.setWeakProblemTableCount(summary == null ? 0L : longValue(summary.getWeakProblemTableCount()));
         overview.setPassRate(ratio(Math.max(0L, checkedTables - problemTables), checkedTables));
         overview.setDetectedRuleCount(summary == null ? 0L : longValue(summary.getDetectedRuleCount()));
         overview.setPassedRuleCount(summary == null ? 0L : longValue(summary.getPassedRuleCount()));
@@ -335,6 +338,14 @@ public class DataQualityExecutionServiceImpl implements DataQualityExecutionServ
             stat.setProblemCount(longValue(row.getProblemCount()));
             stat.setPassRate(ratio(longValue(row.getPassedCount()), longValue(row.getDetectedCount())));
             overview.getDimensions().add(stat);
+        }
+        for (QualityExecutionTrendRow row : qualityAnalyticsDao.queryExecutionTrendStats(
+                projectCode, datasourceId, normalizedDimensionTableId, start, end)) {
+            DataQualityOverviewVO.ExecutionTrendPoint point = new DataQualityOverviewVO.ExecutionTrendPoint();
+            point.setBusinessDate(formatBusinessDate(row.getBusinessDate()));
+            point.setExecutionStatus(row.getExecutionStatus());
+            point.setExecutionCount(longValue(row.getExecutionCount()));
+            overview.getExecutionTrend().add(point);
         }
         for (QualityTrendRow row : qualityAnalyticsDao.queryTrendStats(
                 projectCode, datasourceId, normalizedDimensionTableId, start, end)) {

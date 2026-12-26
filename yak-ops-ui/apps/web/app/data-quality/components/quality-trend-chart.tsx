@@ -8,7 +8,7 @@ import type { DataQualityOverviewTrendPoint } from "@/service/data-quality";
 
 useECharts([BarChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
-function QualityTrendCanvas({
+export function QualityTrendCanvas({
   option,
   className,
   ariaLabel,

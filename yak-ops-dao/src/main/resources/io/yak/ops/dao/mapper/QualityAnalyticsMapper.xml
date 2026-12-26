@@ -58,6 +58,10 @@
                COUNT(DISTINCT CASE
                        WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED') THEN lr.dimension_table_id
                    END) AS problem_table_count,
+               COUNT(DISTINCT CASE WHEN lr.severity = 'STRONG' AND lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+                   THEN lr.dimension_table_id END) AS strong_problem_table_count,
+               COUNT(DISTINCT CASE WHEN lr.severity = 'WEAK' AND lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+                   THEN lr.dimension_table_id END) AS weak_problem_table_count,
                COUNT(*) AS detected_rule_count,
                COALESCE(SUM(CASE WHEN lr.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_rule_count,
                COALESCE(SUM(CASE WHEN lr.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0) AS orange_rule_count,
@@ -93,6 +97,21 @@
         WHERE lr.quality_dimension IS NOT NULL AND lr.quality_dimension &lt;&gt; ''
         GROUP BY lr.quality_dimension
         ORDER BY lr.quality_dimension
+    </select>
+
+    <select id="queryExecutionTrendStats" resultType="io.yak.ops.dao.model.QualityExecutionTrendRow">
+        SELECT e.business_date, e.execution_status, COUNT(*) AS execution_count
+        FROM t_yak_ops_quality_execution e
+        WHERE e.project_code = #{projectCode}
+          AND e.business_date BETWEEN #{startDate} AND #{endDate}
+          <if test="datasourceId != null">
+              AND e.datasource_id = #{datasourceId}
+          </if>
+          <if test="dimensionTableId != null and dimensionTableId != ''">
+              AND e.dimension_table_id = #{dimensionTableId}
+          </if>
+        GROUP BY e.business_date, e.execution_status
+        ORDER BY e.business_date, e.execution_status
     </select>
 
     <select id="queryTrendStats" resultType="io.yak.ops.dao.model.QualityTrendRow">

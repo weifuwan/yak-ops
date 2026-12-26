@@ -3,6 +3,7 @@ package io.yak.ops.dao.mapper;
 import io.yak.ops.dao.model.QualityConfigGapRow;
 import io.yak.ops.dao.model.QualityConfigSummaryRow;
 import io.yak.ops.dao.model.QualityDimensionStatRow;
+import io.yak.ops.dao.model.QualityExecutionTrendRow;
 import io.yak.ops.dao.model.QualityOverviewSummaryRow;
 import io.yak.ops.dao.model.QualityProblemOwnerRow;
 import io.yak.ops.dao.model.QualityProblemRuleRow;
@@ -36,6 +37,12 @@ public interface QualityAnalyticsMapper {
                                           @Param("dimensionTableId") String dimensionTableId,
                                           @Param("startDate") LocalDate startDate,
                                           @Param("endDate") LocalDate endDate);
+
+    List<QualityExecutionTrendRow> queryExecutionTrendStats(@Param("projectCode") long projectCode,
+                                                            @Param("datasourceId") Integer datasourceId,
+                                                            @Param("dimensionTableId") String dimensionTableId,
+                                                            @Param("startDate") LocalDate startDate,
+                                                            @Param("endDate") LocalDate endDate);
 
     List<QualityProblemTableRow> queryTopProblemTables(@Param("projectCode") long projectCode,
                                                        @Param("datasourceId") Integer datasourceId,

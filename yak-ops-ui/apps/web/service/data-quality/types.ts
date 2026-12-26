@@ -555,6 +555,8 @@ export interface DataQualityOverview {
   enabledRuleTableCount: number;
   checkedTableCount: number;
   problemTableCount: number;
+  strongProblemTableCount: number;
+  weakProblemTableCount: number;
   passRate?: number | null;
   detectedRuleCount: number;
   passedRuleCount: number;
@@ -577,6 +579,11 @@ export interface DataQualityOverview {
   recentProblems: DataQualityExecution[];
   dimensions: DataQualityOverviewDimensionStat[];
   trend: DataQualityOverviewTrendPoint[];
+  executionTrend: {
+    businessDate: string;
+    executionStatus: DataQualityExecutionStatus;
+    executionCount: number;
+  }[];
   topProblemTables: DataQualityOverviewProblemTable[];
   topProblemOwners: DataQualityOverviewProblemOwner[];
   problemRules: DataQualityOverviewProblemRule[];

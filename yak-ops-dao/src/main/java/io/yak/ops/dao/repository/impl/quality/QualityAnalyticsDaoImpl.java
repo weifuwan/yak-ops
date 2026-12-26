@@ -4,6 +4,7 @@ import io.yak.ops.dao.mapper.QualityAnalyticsMapper;
 import io.yak.ops.dao.model.QualityConfigGapRow;
 import io.yak.ops.dao.model.QualityConfigSummaryRow;
 import io.yak.ops.dao.model.QualityDimensionStatRow;
+import io.yak.ops.dao.model.QualityExecutionTrendRow;
 import io.yak.ops.dao.model.QualityOverviewSummaryRow;
 import io.yak.ops.dao.model.QualityProblemOwnerRow;
 import io.yak.ops.dao.model.QualityProblemRuleRow;
@@ -48,6 +49,14 @@ public class QualityAnalyticsDaoImpl implements QualityAnalyticsDao {
                                                  String dimensionTableId, LocalDate startDate,
                                                  LocalDate endDate) {
         return mybatisMapper.queryTrendStats(projectCode, datasourceId, dimensionTableId,
+                startDate, endDate);
+    }
+
+    @Override
+    public List<QualityExecutionTrendRow> queryExecutionTrendStats(long projectCode, Integer datasourceId,
+                                                                   String dimensionTableId, LocalDate startDate,
+                                                                   LocalDate endDate) {
+        return mybatisMapper.queryExecutionTrendStats(projectCode, datasourceId, dimensionTableId,
                 startDate, endDate);
     }
 
