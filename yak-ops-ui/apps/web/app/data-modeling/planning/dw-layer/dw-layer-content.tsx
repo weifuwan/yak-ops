@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers3, LoaderCircle, Plus } from "lucide-react";
@@ -179,7 +180,7 @@ export function DataModelingDwLayerPage({ projectCode }: DataModelingDwLayerPage
             title="数仓分层"
             description={
               <span className="text-xs leading-5">
-                按数据处理链路组织标准数仓分层，统一管理各层的模型类型与负责人。
+                按数据处理链路组织标准数仓分层，统一管理各层的模型类型。
               </span>
             }
             bordered
@@ -188,10 +189,10 @@ export function DataModelingDwLayerPage({ projectCode }: DataModelingDwLayerPage
 
           <main className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4 max-md:px-4">
             <div className="mb-4 flex min-h-8 flex-wrap items-center gap-3">
-              <Button size="sm" variant="primary" onClick={openCreate}>
+              <SpaceAdmin><Button size="sm" variant="primary" onClick={openCreate}>
                 <Plus size={14} />
                 新建分层
-              </Button>
+              </Button></SpaceAdmin>
               <RadioGroup
                 aria-label="数仓分层展示方式"
                 value={viewMode}

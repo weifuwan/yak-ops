@@ -5,8 +5,6 @@ export interface DataDomainRecord extends ModelingRecord {
   enShortName?: string;
   enName?: string;
   cnName?: string;
-  reviewer?: string;
-  director?: string;
   remark?: string;
   flag?: number | string;
   createBy?: string;
@@ -22,7 +20,6 @@ export interface BusinessProcessRecord extends ModelingRecord {
   cnName?: string;
   dataDomainId?: string;
   dataDomainCnName?: string;
-  director?: string;
   remark?: string;
   flag?: number | string;
   createBy?: string;

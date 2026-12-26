@@ -76,7 +76,6 @@ export const COMPOSITE_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "enShortName", label: "英文缩写", section: "基本信息", required: true },
     { key: "cnName", label: "中文名称", section: "基本信息", required: true },
     { key: "enName", label: "英文名称", section: "基本信息" },
-    { key: "director", label: "负责人", section: "基本信息", required: true },
     { key: "remark", label: "描述", section: "基本信息", multiline: true },
   ],
   columns: [

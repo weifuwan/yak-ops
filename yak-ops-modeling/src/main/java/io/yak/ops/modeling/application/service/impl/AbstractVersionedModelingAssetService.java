@@ -56,20 +56,32 @@ public abstract class AbstractVersionedModelingAssetService<
                         .eq("version_type", versionType()));
     }
 
-    @Transactional(rollbackFor = Exception.class)
-    public V submit(String id, String operator) {
+    @Override
+    public V validateSubmission(String id) {
+        return toView(validatedEntity(id));
+    }
+
+    private PO validatedEntity(String id) {
         PO current = requireEntity(id);
         D dto = newDto();
         BeanUtils.copyProperties(current, dto);
         validate(dto);
         beforeSubmit(dto, current);
+        return current;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public V submit(String id, String operator) {
+        PO current = validatedEntity(id);
         BeanWrapperImpl bean = new BeanWrapperImpl(current);
         if (bean.isWritableProperty("submit")) {
             bean.setPropertyValue("submit", Boolean.TRUE);
         }
         current.initUpdate();
         current.setUpdateBy(resolveOperator(operator));
-        modelingAssetDao.updateById(resourceKey(), current);
+        if (modelingAssetDao.updateById(resourceKey(), current) <= 0) {
+            throw new IllegalStateException("指标提交失败");
+        }
         saveVersion(current);
         return getById(id);
     }
@@ -111,7 +123,7 @@ public abstract class AbstractVersionedModelingAssetService<
             snapshot.initUpdate();
             snapshot.setUpdateBy(resolveOperator(operator));
             restoreSnapshot(snapshot, id);
-            saveVersion(snapshot);
+
             return getById(id);
         } catch (IllegalArgumentException ex) {
             throw ex;
@@ -137,7 +149,9 @@ public abstract class AbstractVersionedModelingAssetService<
             version.setVersionData(objectMapper.writeValueAsString(entity));
             version.setProjectCode(null);
             version.initInsert();
-            modelingAssetDao.insert("version-management", version);
+            if (modelingAssetDao.insert("version-management", version) <= 0) {
+                throw new IllegalStateException("指标版本保存失败");
+            }
         } catch (Exception ex) {
             throw new IllegalStateException("保存指标版本失败", ex);
         }
@@ -152,11 +166,12 @@ public abstract class AbstractVersionedModelingAssetService<
                     continue;
                 }
                 String name = field.getName();
-                if ("id".equals(name) || "projectCode".equals(name)) {
+                if ("id".equals(name) || "projectCode".equals(name) || "director".equals(name)
+                        || "createBy".equals(name) || "createTime".equals(name)) {
                     continue;
                 }
                 field.setAccessible(true);
-                wrapper.set(toSnakeCase(name), field.get(snapshot));
+                wrapper.set(toSnakeCase(name), "submit".equals(name) ? Boolean.FALSE : field.get(snapshot));
             }
             if (current == ModelingBasePO.class) {
                 break;

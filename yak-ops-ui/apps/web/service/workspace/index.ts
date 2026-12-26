@@ -22,6 +22,8 @@ interface BackendProject {
 }
 
 interface BackendUser {
+  projectPerm?: number;
+  userType?: string;
   id: number;
   userName: string;
 }
@@ -77,7 +79,7 @@ export const getWorkspaceMembers = async (workspaceId: string): Promise<Workspac
   const users = await HttpUtils.getData<BackendUser[]>(
     PROJECT_API + "/authed-user?projectCode=" + encodeURIComponent(workspaceId),
   );
-  return users.map((user) => ({ userId: String(user.id), userName: user.userName }));
+  return users.map((user) => ({ userId: String(user.id), userName: user.userName, projectPerm: user.projectPerm, userType: user.userType }));
 };
 
 export const listAssignableUsers = async (): Promise<WorkspaceUserRecord[]> => {

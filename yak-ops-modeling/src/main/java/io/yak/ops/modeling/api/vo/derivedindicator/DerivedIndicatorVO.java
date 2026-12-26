@@ -2,13 +2,15 @@ package io.yak.ops.modeling.api.vo.derivedindicator;
 
 import io.yak.ops.dao.entity.enums.DwTypeEnum;
 import io.yak.ops.modeling.api.vo.ModelingBaseVO;
+import io.yak.ops.modeling.api.vo.ReviewableAsset;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /** Typed response model for DerivedIndicator. */
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class DerivedIndicatorVO extends ModelingBaseVO {
+public class DerivedIndicatorVO extends ModelingBaseVO implements ReviewableAsset {
+    private String reviewState;
 
     private String timePeriodId;
     private String modifierId;

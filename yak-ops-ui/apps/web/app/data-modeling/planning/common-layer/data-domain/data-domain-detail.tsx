@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Plus, SquarePen, Trash2 } from "lucide-react";
@@ -49,21 +50,19 @@ function BasicInfoSection({ record, onEdit }: { record: DataDomainRecord; onEdit
     <section className="bg-white pb-2">
       <div className="flex items-center justify-between p-4">
         <SectionTitle>基本信息</SectionTitle>
-        <Button size="sm" variant="ghost" className="h-6 min-w-8 px-0 text-xs text-[#1677ff] hover:bg-transparent" onClick={onEdit}>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="h-6 min-w-8 px-0 text-xs text-[#1677ff] hover:bg-transparent" onClick={onEdit}>
           编辑
-        </Button>
+        </Button></SpaceAdmin>
       </div>
       <div className="mb-1 grid grid-cols-1 gap-x-8 gap-y-2 px-6 pb-2 sm:grid-cols-2 xl:grid-cols-4">
         <DescriptionItem label="英文缩写" value={record.enShortName} />
         <DescriptionItem label="英文名称" value={record.enName} />
         <DescriptionItem label="中文名称" value={record.cnName} />
-        <DescriptionItem label="负责人" value={record.director} />
         <DescriptionItem label="备注" value={record.remark} className="col-span-full" multiline />
         <DescriptionItem label="创建人" value={record.createBy} />
         <DescriptionItem label="创建时间" value={record.createTime} className="sm:col-span-1 xl:col-span-3" />
         <DescriptionItem label="修改人" value={record.updateBy} />
         <DescriptionItem label="修改时间" value={record.updateTime} className="sm:col-span-1 xl:col-span-3" />
-        <DescriptionItem label="模型评审人" value={record.reviewer} className="col-span-full" />
       </div>
     </section>
   );
@@ -181,7 +180,6 @@ function BusinessProcessSection({ projectCode, domain }: { projectCode: string; 
     { key: "cnName", title: "中文名", dataIndex: "cnName", width: 150 },
     { key: "enName", title: "英文名", dataIndex: "enName", width: 180 },
     { key: "dataDomainCnName", title: "数据域", dataIndex: "dataDomainCnName", width: 140 },
-    { key: "director", title: "负责人", dataIndex: "director", width: 120 },
     { key: "remark", title: "备注" },
     {
       key: "actions", title: "操作", width: 150, align: "center",
@@ -191,15 +189,15 @@ function BusinessProcessSection({ projectCode, domain }: { projectCode: string; 
             <Eye size={12} />查看
           </Button>
           <span className="h-3 w-px bg-[#e4e7ec]" />
-          <Button size="sm" variant="ghost" className="px-1 text-xs font-normal text-[var(--yak-color-primary)]" isDisabled={Boolean(openingId)} onClick={() => void openEdit(record)}>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs font-normal text-[var(--yak-color-primary)]" isDisabled={Boolean(openingId)} onClick={() => void openEdit(record)}>
             {openingId === record.id ? "加载中" : <><SquarePen size={12} />编辑</>}
-          </Button>
+          </Button></SpaceAdmin>
           {!isSystemBusinessProcess(record) ? (
             <>
               <span className="h-3 w-px bg-[#e4e7ec]" />
-              <Button size="sm" variant="ghost" className="px-1 text-xs font-normal text-[#d92d20]" onClick={() => setPendingDelete(record)}>
+              <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs font-normal text-[#d92d20]" onClick={() => setPendingDelete(record)}>
                 <Trash2 size={12} />删除
-              </Button>
+              </Button></SpaceAdmin>
             </>
           ) : null}
         </div>
@@ -212,9 +210,9 @@ function BusinessProcessSection({ projectCode, domain }: { projectCode: string; 
       <section className="mt-4 bg-white pb-4 pt-4">
         <div className="px-4 pb-3"><SectionTitle>业务过程管理</SectionTitle></div>
         <div className="px-4">
-          <Button size="sm" variant="primary" className="mb-3" onClick={openCreate}>
+          <SpaceAdmin><Button size="sm" variant="primary" className="mb-3" onClick={openCreate}>
             <Plus size={14} />新增业务过程
-          </Button>
+          </Button></SpaceAdmin>
           {processQuery.isError ? (
             <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
               <span>业务过程加载失败</span>

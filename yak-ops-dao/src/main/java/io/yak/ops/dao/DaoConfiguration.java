@@ -45,6 +45,8 @@ public class DaoConfiguration {
             "t_yak_ops_dimension_table",
             "t_yak_ops_dimension_table_fields",
             "t_yak_ops_dimension_table_publish",
+            "t_yak_ops_model_review",
+            "t_yak_ops_model_editor",
             "t_yak_ops_standard_directory",
             "t_yak_ops_field_standard",
             "t_yak_ops_code_standard",

@@ -82,7 +82,9 @@ export function MemberDialog({ workspace, onClose }: Props) {
     {
       key: "role", title: "授权", width: 140,
       render: (_value, member) =>
-        member.userId === workspace.ownerId ? "所有者" : "项目访问权限",
+        member.userId === workspace.ownerId ? "空间所有者" :
+          member.userType === "ADMIN_USER" ? "系统管理员" :
+          member.projectPerm === 7 ? "可写成员" : "只读成员",
     },
     {
       key: "actions", title: "操作", width: 110,
@@ -98,7 +100,7 @@ export function MemberDialog({ workspace, onClose }: Props) {
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-4">
           <span className="text-xs text-[var(--yak-components-muted-text)]">
-            成员权限由现有 Project 授权体系管理。撤销授权仅系统管理员可操作。
+            空间所有者和系统管理员可审核、发布模型。可写成员可建表和协作。
           </span>
           {canAdd ? (
             <Button size="sm" variant="primary" onClick={() => setAdding(true)}>

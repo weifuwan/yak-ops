@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { Eye, Plus, SquarePen, Trash2 } from "lucide-react";
 import { Button, Table, type TableColumns } from "@yak-ops/yak-ui";
 
@@ -10,16 +11,12 @@ interface Props {
   filters: BusinessProcessFilters;
   domainOptions: BusinessProcessSelectOption[];
   creatorOptions: string[];
-  directorOptions: string[];
   domainsLoading: boolean;
   domainsError: boolean;
   creatorsLoading: boolean;
   creatorsError: boolean;
-  directorsLoading: boolean;
-  directorsError: boolean;
   onRetryDomains: () => void;
   onRetryCreators: () => void;
-  onRetryDirectors: () => void;
   onFilterChange: (key: keyof BusinessProcessFilters, value: string) => void;
   onSearch: () => void;
   onReset: () => void;
@@ -41,16 +38,12 @@ export function BusinessProcessList({
   filters,
   domainOptions,
   creatorOptions,
-  directorOptions,
   domainsLoading,
   domainsError,
   creatorsLoading,
   creatorsError,
-  directorsLoading,
-  directorsError,
   onRetryDomains,
   onRetryCreators,
-  onRetryDirectors,
   onFilterChange,
   onSearch,
   onReset,
@@ -80,7 +73,6 @@ export function BusinessProcessList({
     { key: "cnName", title: "中文名", dataIndex: "cnName", width: 150 },
     { key: "enName", title: "英文名", dataIndex: "enName", width: 180 },
     { key: "dataDomainCnName", title: "数据域", dataIndex: "dataDomainCnName", width: 140 },
-    { key: "director", title: "负责人", dataIndex: "director", width: 120 },
     { key: "remark", title: "备注" },
     {
       key: "actions", title: "操作", width: 200, align: "center",
@@ -90,16 +82,16 @@ export function BusinessProcessList({
             <Eye size={12} />查看
           </Button>
           <span className="h-3 w-px shrink-0 bg-[#e4e7ec]" />
-          <Button size="sm" variant="ghost" className="shrink-0 px-1 text-xs font-normal text-[var(--yak-color-primary)]"
+          <SpaceAdmin><Button size="sm" variant="ghost" className="shrink-0 px-1 text-xs font-normal text-[var(--yak-color-primary)]"
             isDisabled={Boolean(openingId)} onClick={() => onEdit(record)}>
             {openingId === record.id ? "加载中" : <><SquarePen size={12} />编辑</>}
-          </Button>
+          </Button></SpaceAdmin>
           {!isSystemBusinessProcess(record) ? (
             <>
               <span className="h-3 w-px shrink-0 bg-[#e4e7ec]" />
-              <Button size="sm" variant="ghost" className="shrink-0 px-1 text-xs font-normal text-[#d92d20]" onClick={() => onDelete(record)}>
+              <SpaceAdmin><Button size="sm" variant="ghost" className="shrink-0 px-1 text-xs font-normal text-[#d92d20]" onClick={() => onDelete(record)}>
                 <Trash2 size={12} />删除
-              </Button>
+              </Button></SpaceAdmin>
             </>
           ) : null}
         </div>
@@ -120,22 +112,18 @@ export function BusinessProcessList({
           filters={filters}
           domainOptions={domainOptions}
           creatorOptions={creatorOptions}
-          directorOptions={directorOptions}
           domainsLoading={domainsLoading}
           domainsError={domainsError}
           creatorsLoading={creatorsLoading}
           creatorsError={creatorsError}
-          directorsLoading={directorsLoading}
-          directorsError={directorsError}
           onRetryDomains={onRetryDomains}
           onRetryCreators={onRetryCreators}
-          onRetryDirectors={onRetryDirectors}
           onChange={onFilterChange}
           onSearch={onSearch}
           onReset={onReset}
         />
         <section className="bg-white px-4 pb-4">
-          <Button size="sm" variant="primary" className="mb-3" onClick={onCreate}><Plus size={14} />新建业务过程</Button>
+          <SpaceAdmin><Button size="sm" variant="primary" className="mb-3" onClick={onCreate}><Plus size={14} />新建业务过程</Button></SpaceAdmin>
           {error ? (
             <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
               <span>业务过程加载失败</span><Button size="sm" variant="secondary" onClick={onRetry}>重试</Button>

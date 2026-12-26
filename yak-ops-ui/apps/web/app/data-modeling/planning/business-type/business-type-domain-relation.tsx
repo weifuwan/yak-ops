@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
@@ -68,14 +69,14 @@ export function BusinessTypeDomainRelation({ projectCode, businessTypeId }: { pr
     { key: "enShortName", title: "英文缩写", dataIndex: "enShortName", width: 140 },
     { key: "remark", title: "备注" },
     { key: "actions", title: "操作", width: 88, align: "center", render: (_v, record) => (
-      <Button size="sm" variant="ghost" className="text-xs text-[var(--yak-components-muted-text)] hover:text-[#d92d20]"
-        onClick={() => record.id && void removeDomain(record.id)}>删除</Button>
+      <SpaceAdmin><Button size="sm" variant="ghost" className="text-xs text-[var(--yak-components-muted-text)] hover:text-[#d92d20]"
+        onClick={() => record.id && void removeDomain(record.id)}>删除</Button></SpaceAdmin>
     )},
   ];
   return (
     <section className={CARD}>
       <h3 className={TITLE}><span className="h-4 w-1 rounded-full bg-[var(--yak-color-primary)]" />关联数据域</h3>
-      <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">可选数据域：</div>
+      <SpaceAdmin><div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">可选数据域：</div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Popover open={pickerOpen} onOpenChange={(open) => {
           setPickerOpen(open);
@@ -114,7 +115,7 @@ export function BusinessTypeDomainRelation({ projectCode, businessTypeId }: { pr
         </Popover>
         <Button size="sm" variant="ghost" className="text-xs text-[var(--yak-color-primary)]"
           isDisabled={saving} onClick={() => void loadAll()}>一键加载全部数据域</Button>
-      </div>
+      </div></SpaceAdmin>
       <div className="mb-2 text-xs text-[var(--yak-components-muted-text)]">已选数据域：</div>
       <Table<DataDomainRecord> columns={columns} dataSource={related} rowKey={(record) => record.id || JSON.stringify(record)}
         loading={relatedQuery.isPending || relatedQuery.isFetching} bordered size="small" emptyText="暂无关联数据域" />

@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@yak-ops/yak-ui";
 
@@ -48,15 +49,14 @@ function BasicInfoSection({
     <section className="bg-white pb-2">
       <div className="flex items-center justify-between p-4">
         <SectionTitle>基本信息</SectionTitle>
-        <Button size="sm" variant="ghost" className="h-6 min-w-8 px-0 text-xs text-[#1677ff] hover:bg-transparent" onClick={onEdit}>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="h-6 min-w-8 px-0 text-xs text-[#1677ff] hover:bg-transparent" onClick={onEdit}>
           编辑
-        </Button>
+        </Button></SpaceAdmin>
       </div>
       <div className="mb-1 grid grid-cols-1 gap-x-8 gap-y-2 px-6 pb-2 sm:grid-cols-2 xl:grid-cols-4">
         <DescriptionItem label="英文缩写" value={record.enShortName} />
         <DescriptionItem label="英文名称" value={record.enName} />
         <DescriptionItem label="中文名称" value={record.cnName} className="xl:col-span-2" />
-        <DescriptionItem label="负责人" value={record.director} className="xl:col-span-2" />
         <DescriptionItem label="数据域" value={record.dataDomainCnName} className="xl:col-span-2" />
         <DescriptionItem label="备注" value={record.remark} className="col-span-full" multiline />
         <DescriptionItem label="创建人" value={record.createBy} />

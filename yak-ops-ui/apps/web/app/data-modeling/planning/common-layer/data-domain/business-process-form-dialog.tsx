@@ -24,7 +24,6 @@ export function BusinessProcessFormDialog({ open, domain, editing, saving, onClo
       enShortName: editing.enShortName || "",
       enName: editing.enName || "",
       cnName: editing.cnName || "",
-      director: editing.director || "",
       remark: editing.remark || "",
     } : EMPTY_BUSINESS_PROCESS_FORM);
     setError("");
@@ -51,14 +50,11 @@ export function BusinessProcessFormDialog({ open, domain, editing, saving, onClo
     if (chineseName.length > 64 || !/^[a-zA-Z0-9\u4e00-\u9fa5](?:[_&a-zA-Z0-9\u4e00-\u9fa5]*)$/.test(chineseName)) {
       return setError("中文名格式不正确，请检查特殊字符");
     }
-    if (!values.director.trim()) return setError("请输入负责人");
-    if (values.director.trim().length > 32) return setError("负责人不能超过 32 个字符");
     if (values.remark.length > 2048) return setError("备注不能超过 2048 个字符");
     onSubmit({
       enShortName: shortName,
       enName: englishName,
       cnName: chineseName,
-      director: values.director.trim(),
       remark: values.remark.trim(),
     });
   };
@@ -88,11 +84,6 @@ export function BusinessProcessFormDialog({ open, domain, editing, saving, onClo
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
           <FieldLabel required className="pt-1.5 text-xs">所属数据域</FieldLabel>
           <Input size="small" variant="outlined" value={(domain.cnName || "-") + "（" + (domain.enShortName || "-") + "）"} disabled />
-        </Field>
-        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel required className="pt-1.5 text-xs">负责人</FieldLabel>
-          <Input size="small" variant="outlined" maxLength={32} value={values.director} placeholder="请输入负责人"
-            onChange={(event) => update("director", event.target.value)} />
         </Field>
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
           <FieldLabel className="pt-1.5 text-xs">备注</FieldLabel>

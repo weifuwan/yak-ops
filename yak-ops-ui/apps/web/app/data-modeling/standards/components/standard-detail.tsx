@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { ChevronRight, FileText, FolderOpen, Layers, LoaderCircle, Pencil, Plus } from "lucide-react";
 import { Button, Input, Table, type TableColumns } from "@yak-ops/yak-ui";
 
@@ -76,19 +77,19 @@ export function DirectoryStandardsDetail({
         <div className="flex shrink-0 items-center gap-2">
           {selectedIsDirectory && selectedNode.type === "FOLDER" ? (
             <>
-              {module === "FIELD" ? <Button size="sm" variant="secondary" onClick={() => onCreateStandardSet(selectedNode.id)}>新建标准集</Button> : null}
-              <Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}>
+              {module === "FIELD" ? <SpaceAdmin><Button size="sm" variant="secondary" onClick={() => onCreateStandardSet(selectedNode.id)}>新建标准集</Button></SpaceAdmin> : null}
+              <SpaceAdmin><Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}>
                 <Plus size={13} />新建{module === "FIELD" ? "字段标准" : module === "CODE" ? "标准代码" : "度量单位"}
-              </Button>
+              </Button></SpaceAdmin>
             </>
           ) : null}
           {selectedIsDirectory && selectedNode.type === "STANDARD_SET" ? (
-            <Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}><Plus size={13} />新建字段标准</Button>
+            <SpaceAdmin><Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}><Plus size={13} />新建字段标准</Button></SpaceAdmin>
           ) : null}
-          <Button size="sm" variant="ghost" className="text-xs"
+          <SpaceAdmin><Button size="sm" variant="ghost" className="text-xs"
             onClick={() => selectedIsDirectory ? onEditDirectory(selectedNode.id) : onEditRecord(selectedNode.id)}>
             <Pencil size={13} />编辑
-          </Button>
+          </Button></SpaceAdmin>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto bg-[#f6f6f6] p-4">
@@ -110,7 +111,7 @@ export function DirectoryStandardsDetail({
               <section className={STANDARD_DETAIL_CARD_CLASS}>
                 <div className="mb-3 flex items-center justify-between">
                   <SectionTitle>子目录</SectionTitle>
-                  <Button size="sm" variant="secondary" onClick={() => onCreateDirectory(selectedNode.id)}><Plus size={13} />新建子目录</Button>
+                  <SpaceAdmin><Button size="sm" variant="secondary" onClick={() => onCreateDirectory(selectedNode.id)}><Plus size={13} />新建子目录</Button></SpaceAdmin>
                 </div>
                 <Table<StandardDirectoryRecord> columns={directoryColumns} dataSource={directoryItems}
                   rowKey={(item) => item.id || ""} loading={directoryLoading} bordered size="small" emptyText="暂无子目录"
@@ -126,7 +127,7 @@ export function DirectoryStandardsDetail({
                 <div className="flex items-center gap-2">
                   <Input size="small" variant="outlined" value={recordKeyword}
                     placeholder={"搜索" + title} onChange={(event) => onRecordKeywordChange(event.target.value)} />
-                  <Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}><Plus size={13} />新增</Button>
+                  <SpaceAdmin><Button size="sm" variant="primary" onClick={() => onCreateRecord(selectedNode.id)}><Plus size={13} />新增</Button></SpaceAdmin>
                 </div>
               </div>
               <Table<StandardRecord> columns={recordColumns} dataSource={recordItems}

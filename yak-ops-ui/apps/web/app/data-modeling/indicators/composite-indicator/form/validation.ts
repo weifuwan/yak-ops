@@ -7,7 +7,6 @@ export function validateCompositeIndicator(
   }
   if (!String(values.enShortName || "").trim()) return "请输入英文缩写";
   if (!String(values.cnName || "").trim()) return "请输入中文名称";
-  if (!String(values.director || "").trim()) return "请输入负责人";
 
   const computeMode = String(values.computeMode || "").trim();
   if (computeMode === "0") {

@@ -58,6 +58,11 @@ class InitializeH2SchemaTest {
                     "SELECT ordinal, field_scale, datetime_precision, default_value, primary_flag, can_null "
                             + "FROM t_yak_ops_dimension_table_fields WHERE 1 = 0").close();
             statement.executeQuery(
+                    "SELECT owner_id, review_state, revision, target_source, approved_version "
+                            + "FROM t_yak_ops_model_review WHERE 1 = 0").close();
+            statement.executeQuery(
+                    "SELECT review_id, user_id, membership_id FROM t_yak_ops_model_editor WHERE 1 = 0").close();
+            statement.executeQuery(
                     "SELECT table_model, publish_mode, publish_remark, key_fields, ddl_content, physical_schema "
                             + "FROM t_yak_ops_dimension_table_publish WHERE 1 = 0").close();
         }

@@ -8,7 +8,6 @@ export interface DwLayerRecord extends ModelingRecord {
   dwType?: string | { code?: string; value?: string; name?: string };
   dwTypeName?: string;
   dwModelType?: string | { code?: string; value?: string; name?: string };
-  director?: string;
   remark?: string;
   createBy?: string;
   createTime?: string;
@@ -22,7 +21,6 @@ export interface DwLayerFormValues {
   cnName: string;
   dwType: string;
   dwModelType: string;
-  director: string;
   remark: string;
 }
 
@@ -95,7 +93,6 @@ export function toDwLayerFormValues(record?: DwLayerRecord): DwLayerFormValues {
     cnName: record?.cnName || "",
     dwType: getEnumCode(record?.dwType),
     dwModelType: getEnumCode(record?.dwModelType),
-    director: record?.director || "",
     remark: record?.remark || "",
   };
 }

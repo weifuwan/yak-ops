@@ -1,3 +1,6 @@
+import { useReview } from "@/app/data-modeling/components/review/use-review";
+import { ReviewActions } from "@/app/data-modeling/components/review/review-dialog";
+import { indicatorTypes } from "@/service/data-modeling/review";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, toast } from "@yak-ops/yak-ui";
@@ -51,6 +54,7 @@ export function IndicatorEditor({
   const [versionOpen, setVersionOpen] = useState(false);
   const [versionPanelWidth, setVersionPanelWidth] = useState(340);
   const recordId = tab.recordId || (tab.record?.id ? String(tab.record.id) : "");
+  const review = useReview({ projectCode, id: recordId, type: indicatorTypes[definition.key] });
 
   useEffect(() => {
     setValues(tab.draftValues || initialFormValues(definition.key, tab.record, definition.fields));
@@ -77,7 +81,7 @@ export function IndicatorEditor({
   const changeValue = (key: string, value: string) => changeValues({ [key]: value });
 
   const save = async () => {
-    if (saving) return;
+    if (!review.edit || saving) return;
     const missing = definition.fields.find((field) => field.required && !String(values[field.key] || "").trim());
     if (missing) {
       setError("请填写" + missing.label);
@@ -114,6 +118,7 @@ export function IndicatorEditor({
       setDirty(false);
       setError("");
       setNoticeDismissed(false);
+      void review.refresh();
       toast.success(definition.title + "已保存");
       await queryClient.invalidateQueries({ queryKey: ["modeling", "indicator-versions", projectCode, definition.key] });
     } catch {
@@ -124,7 +129,7 @@ export function IndicatorEditor({
   };
 
   const submit = async () => {
-    if (!recordId || dirty || submitting) return;
+    if (!review.edit || !recordId || dirty || submitting) return;
     const validationMessage = validateBeforeSubmit?.(values, optionsByResource);
     if (validationMessage) {
       setError(validationMessage);
@@ -135,7 +140,8 @@ export function IndicatorEditor({
       const submitted = await getIndicatorApi(definition.key).submit(projectCode, recordId);
       onSaved(tab.kind, tab.key, submitted);
       setNoticeDismissed(false);
-      toast.success("已提交，版本快照已保存");
+      await review.refresh();
+      toast.success(review.admin ? "已生成审核版本" : "已提交，等待管理员审核");
       await queryClient.invalidateQueries({ queryKey: ["modeling", "indicator-versions", projectCode, definition.key, recordId] });
     } catch {
       toast.warning("提交失败，请检查指标信息是否完整");
@@ -145,44 +151,50 @@ export function IndicatorEditor({
   };
 
   const rollback = async (version: ModelingVersionRecord) => {
-    if (!recordId) return;
+    if (!review.edit || !recordId) return;
     try {
       const restored = await getIndicatorApi(definition.key).rollback(projectCode, recordId, version.versionNumber);
+      void review.refresh();
       onSaved(tab.kind, tab.key, restored);
       setValues(Object.fromEntries(definition.fields.map((field) => [field.key, readFormValue(restored, field.key)])));
       setDirty(false);
       setNoticeDismissed(false);
       setVersionOpen(false);
-      toast.success("已回滚到 V" + version.versionNumber);
+      toast.success("已恢复为草稿，来源 V" + version.versionNumber);
     } catch {
       toast.warning("版本回滚失败，请刷新后重试");
     }
   };
 
   const currentVersion = tab.record?.currentVersion ? "V" + String(tab.record.currentVersion) : "暂无";
-  const isSubmitted = tab.record?.submit === true || tab.record?.submit === "true";
-  const showNotice = dirty || Boolean(recordId && !isSubmitted);
+  const isSubmitted = review.data?.state === "APPROVED" || review.data?.state === "PUBLISHED";
+  const showNotice = dirty || Boolean(recordId && !isSubmitted && review.edit);
   const noticeMessage = dirty
     ? "当前存在未保存的变更，请及时保存。"
-    : "当前存在未提交的内容，保存后可点击上方“提交”生成最新版本。";
+    : "保存后可提交。成员提交后，由空间管理员审核。";
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 bg-white">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--yak-components-panel-border)] px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="primary" isDisabled={!dirty || saving} isPending={saving} onClick={() => void save()}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="primary" isDisabled={!review.edit || !dirty || saving} isPending={saving} onClick={() => void save()}>
               <Save size={13} />保存
             </Button>
-            <Button size="sm" variant="secondary" isDisabled={!recordId || dirty || isSubmitted || submitting} isPending={submitting} onClick={() => void submit()}>
-              <Send size={13} />提交
+            <Button size="sm" variant="secondary" isDisabled={!review.edit || !recordId || dirty || isSubmitted || submitting} isPending={submitting} onClick={() => void submit()}>
+              <Send size={13} />{review.admin ? "提交版本" : "提交审核"}
             </Button>
+            <ReviewActions ctx={review} dirty={dirty} onChanged={() => {
+              void getIndicatorApi(definition.key).getById<ModelingRecord>(projectCode, recordId)
+                .then((record) => onSaved(tab.kind, tab.key, record))
+                .catch(() => toast.warning("请重新打开指标以查看最新信息"));
+            }} />
           </div>
           <div className="flex items-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
             <span className={isSubmitted ? "size-1.5 rounded-full bg-[var(--yak-color-success)]" : "size-1.5 rounded-full bg-[var(--yak-components-muted-text)]"} />
             <span>当前版本：{currentVersion}</span>
             <span className="mx-1 h-3 w-px bg-[var(--yak-components-control-border)]" />
-            <span>{isSubmitted ? "已提交" : recordId ? "草稿 / 待提交" : "新建草稿"}</span>
+            {!recordId && <span>新建草稿</span>}
           </div>
         </div>
 
@@ -201,7 +213,7 @@ export function IndicatorEditor({
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--yak-color-hover)] p-4">
-          <div className="w-full space-y-4">
+          <div ref={(node) => { if (node) node.inert = !review.edit; }} className="w-full space-y-4">
             <IndicatorFormRenderer
               projectCode={projectCode}
               definition={definition}
@@ -228,7 +240,7 @@ export function IndicatorEditor({
             loading={versionQuery.isFetching}
             onResize={setVersionPanelWidth}
             onClose={() => setVersionOpen(false)}
-            onRollback={(version) => void rollback(version)}
+            onRollback={review.edit ? (version) => void rollback(version) : undefined}
           />
         ) : null}
         <IndicatorPanelRail

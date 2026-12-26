@@ -270,7 +270,7 @@ public class BusinessProcessServiceImpl extends BaseServiceImpl implements Busin
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
         dto.setDataDomainId(StringUtils.trim(dto.getDataDomainId()));
-        dto.setDirector(StringUtils.trim(dto.getDirector()));
+        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())
@@ -289,9 +289,6 @@ public class BusinessProcessServiceImpl extends BaseServiceImpl implements Busin
         }
         if (dataDomainDao.queryById(dto.getDataDomainId()) == null) {
             throw new IllegalArgumentException("所选数据域不存在或不属于当前项目");
-        }
-        if (StringUtils.isBlank(dto.getDirector()) || dto.getDirector().length() > 32) {
-            throw new IllegalArgumentException("业务过程负责人不能为空且不能超过32个字符");
         }
         if (dto.getRemark() != null && dto.getRemark().length() > 2048) {
             throw new IllegalArgumentException("备注不能超过2048个字符");

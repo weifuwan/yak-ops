@@ -1,5 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
+import io.yak.ops.api.service.ModelAsset;
+import io.yak.ops.api.service.ModelReviewService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -36,12 +38,15 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class ModifierController extends BaseController {
 
     @Resource
+    private ModelReviewService reviews;
+
+    @Resource
     private ModifierService modifierService;
 
     @PostMapping("/page")
     public Result<PageInfo<ModifierVO>> page(@RequestBody ModifierDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(PageInfo.of(modifierService.page(query)));
+        return Result.success(reviews.page(ModelAsset.MODIFIER, modifierService.page(query)));
     }
 
     @GetMapping("/list")
@@ -55,40 +60,47 @@ public class ModifierController extends BaseController {
     }
 
     @PostMapping
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_CREATE)
     public Result<String> create(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody ModifierDTO dto) {
-        return Result.success(modifierService.create(dto, loginUser.getUserName()));
+        return Result.success(reviews.create(loginUser, ModelAsset.MODIFIER, dto, () -> modifierService.create(dto, loginUser.getUserName()), id -> id));
     }
 
     @PutMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<ModifierVO> update(
                                      @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                      @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                      @PathVariable("id") String id,
                                      @RequestBody ModifierDTO dto) {
-        return Result.success(modifierService.update(id, dto, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.MODIFIER, id, dto,
+                () -> modifierService.update(id, dto, loginUser.getUserName())));
     }
 
     @DeleteMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_DELETE)
     public Result<String> delete(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(modifierService.delete(id));
+        return Result.success(reviews.delete(loginUser, ModelAsset.MODIFIER, java.util.Collections.singletonList(id),
+                () -> modifierService.delete(id)));
     }
 
     @PostMapping("/{id}/submit")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<ModifierVO> submit(
                                      @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                      @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                      @PathVariable("id") String id) {
-        return Result.success(modifierService.submit(id, loginUser.getUserName()));
+        return Result.success(reviews.submit(loginUser, ModelAsset.MODIFIER, id,
+                () -> modifierService.submit(id, loginUser.getUserName()), () -> modifierService.validateSubmission(id)));
     }
 
     @GetMapping("/{id}/versions")
@@ -97,13 +109,15 @@ public class ModifierController extends BaseController {
     }
 
     @PostMapping("/{id}/rollback")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<ModifierVO> rollback(
                                        @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                        @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                        @PathVariable("id") String id,
                                        @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(modifierService.rollback(id, versionNumber, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.MODIFIER, id, null,
+                () -> modifierService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 
 }

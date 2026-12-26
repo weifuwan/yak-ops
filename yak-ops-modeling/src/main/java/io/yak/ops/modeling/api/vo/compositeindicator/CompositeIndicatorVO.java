@@ -1,6 +1,7 @@
 package io.yak.ops.modeling.api.vo.compositeindicator;
 
 import io.yak.ops.modeling.api.vo.ModelingBaseVO;
+import io.yak.ops.modeling.api.vo.ReviewableAsset;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import io.yak.ops.dao.entity.enums.DwTypeEnum;
@@ -8,7 +9,8 @@ import io.yak.ops.dao.entity.enums.DwTypeEnum;
 /** Typed response model for CompositeIndicator. */
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class CompositeIndicatorVO extends ModelingBaseVO {
+public class CompositeIndicatorVO extends ModelingBaseVO implements ReviewableAsset {
+    private String reviewState;
 
     private DwTypeEnum dwType;
     private String martId;

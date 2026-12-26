@@ -1,5 +1,5 @@
 -- Yak Ops modeling schema reset (H2).
--- WARNING: destructive. Drops the 26 logical modeling tables (current and legacy names)
+-- WARNING: destructive. Drops the 28 logical modeling tables (current and legacy names)
 -- and all modeling data belonging to every Yak Ops project.
 -- Base tables such as t_yak_ops_project, users, roles and permissions are not touched.
 -- Legacy t_cockpit_ names are included so startup compatibility logic cannot rename old data back.
@@ -54,3 +54,5 @@ DROP TABLE IF EXISTS t_yak_ops_indicator_modifier;
 DROP TABLE IF EXISTS t_yak_ops_time_period_category;
 DROP TABLE IF EXISTS t_yak_ops_time_period;
 DROP TABLE IF EXISTS t_yak_ops_version_management;
+DROP TABLE IF EXISTS t_yak_ops_model_editor;
+DROP TABLE IF EXISTS t_yak_ops_model_review;

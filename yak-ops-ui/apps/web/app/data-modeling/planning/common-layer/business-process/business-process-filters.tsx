@@ -10,16 +10,12 @@ interface Props {
   filters: BusinessProcessFilters;
   domainOptions: BusinessProcessSelectOption[];
   creatorOptions: string[];
-  directorOptions: string[];
   domainsLoading: boolean;
   domainsError: boolean;
   creatorsLoading: boolean;
   creatorsError: boolean;
-  directorsLoading: boolean;
-  directorsError: boolean;
   onRetryDomains: () => void;
   onRetryCreators: () => void;
-  onRetryDirectors: () => void;
   onChange: (key: keyof BusinessProcessFilters, value: string) => void;
   onSearch: () => void;
   onReset: () => void;
@@ -92,22 +88,17 @@ export function BusinessProcessFiltersPanel({
   filters,
   domainOptions,
   creatorOptions,
-  directorOptions,
   domainsLoading,
   domainsError,
   creatorsLoading,
   creatorsError,
-  directorsLoading,
-  directorsError,
   onRetryDomains,
   onRetryCreators,
-  onRetryDirectors,
   onChange,
   onSearch,
   onReset,
 }: Props) {
   const creatorSelectOptions = creatorOptions.map((value) => ({ value, label: value }));
-  const directorSelectOptions = directorOptions.map((value) => ({ value, label: value }));
 
   return (
     <section className="bg-white pb-4 pt-4">
@@ -149,18 +140,6 @@ export function BusinessProcessFiltersPanel({
               fallbackLabel="已选创建人（用户不可用）"
               onChange={(value) => onChange("createBy", value)}
               onRetry={onRetryCreators}
-            />
-          </div>
-          <div className={FIELD_CLASS}>
-            <span className="text-right text-xs text-[var(--yak-components-muted-text)]">负责人：</span>
-            <FilterSelect
-              value={filters.director}
-              options={directorSelectOptions}
-              loading={directorsLoading}
-              error={directorsError}
-              fallbackLabel="已选负责人（名称暂不可用）"
-              onChange={(value) => onChange("director", value)}
-              onRetry={onRetryDirectors}
             />
           </div>
         </div>

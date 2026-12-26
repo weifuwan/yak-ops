@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { ChevronLeft, ChevronRight, FileText, Plus, RefreshCw, Search, X } from "lucide-react";
 import { Button, Input, Skeleton } from "@yak-ops/yak-ui";
 
@@ -38,9 +39,9 @@ export function DictionaryListPanel({
       <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3">
         <span className="truncate text-sm font-semibold text-[var(--yak-components-panel-text)]">命名词典</span>
         <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title="新建命名词典" onClick={onCreate}>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title="新建命名词典" onClick={onCreate}>
             <Plus size={14} />
-          </Button>
+          </Button></SpaceAdmin>
           <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title="刷新" isDisabled={refreshing} onClick={onRefresh}>
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </Button>

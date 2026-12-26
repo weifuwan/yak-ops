@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Button, Input } from "@yak-ops/yak-ui";
@@ -103,10 +104,10 @@ export function BusinessTypeTree({
       <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3">
         <span className="truncate text-sm font-semibold text-[var(--yak-components-panel-text)]">业务分类</span>
         <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
+          <SpaceAdmin><Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
             title="新建一级业务分类" onClick={onCreateRoot}>
             <Plus size={14} />
-          </Button>
+          </Button></SpaceAdmin>
           <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
             title="刷新" isDisabled={refreshing} onClick={onRefresh}>
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
@@ -150,7 +151,7 @@ export function BusinessTypeTree({
         ))}
       </div>
       {contextMenu ? (
-        <div className="fixed z-[70] min-w-40 rounded-lg border border-[var(--yak-components-panel-border)] bg-white p-1 shadow-[var(--yak-components-panel-shadow)]"
+        <SpaceAdmin><div className="fixed z-[70] min-w-40 rounded-lg border border-[var(--yak-components-panel-border)] bg-white p-1 shadow-[var(--yak-components-panel-shadow)]"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(event) => event.stopPropagation()}>
           <button type="button"
@@ -162,7 +163,7 @@ export function BusinessTypeTree({
           <button type="button"
             className="flex h-8 w-full cursor-pointer items-center gap-2 rounded px-2.5 text-left text-xs text-[#d92d20] hover:bg-[var(--yak-color-hover)]"
             onClick={() => runContextAction("delete")}><Trash2 size={13} />删除</button>
-        </div>
+        </div></SpaceAdmin>
       ) : null}
     </aside>
   );

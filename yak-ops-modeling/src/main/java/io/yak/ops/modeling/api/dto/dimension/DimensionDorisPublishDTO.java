@@ -10,6 +10,10 @@ import lombok.Data;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class DimensionDorisPublishDTO {
     private Integer datasourceId;
+    private Integer versionNumber;
+    private String reviewRevision;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String approvedDatabase;
     private DorisDataModelEnum tableModel;
     /** Legacy input retained for older clients; the backend now selects the strategy. */
     @Deprecated

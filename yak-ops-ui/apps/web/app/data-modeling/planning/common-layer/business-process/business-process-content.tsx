@@ -57,12 +57,6 @@ export function DataModelingBusinessProcessPage({ projectCode }: Props) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const directorOptionsQuery = useQuery({
-    queryKey: planningQueryKeys.businessProcessFilterOptions(projectCode),
-    queryFn: () => businessProcessApi.all<BusinessProcessRecord>(projectCode),
-    enabled: Boolean(projectCode),
-  });
-
   const detailQuery = useQuery({
     queryKey: businessProcessQueryKeys.detail(projectCode, selectedId),
     queryFn: () => businessProcessApi.getById<BusinessProcessRecord>(projectCode, selectedId),
@@ -83,12 +77,6 @@ export function DataModelingBusinessProcessPage({ projectCode }: Props) {
       .map((user) => String(user.userName || "").trim())
       .filter(Boolean),
   )).sort((a, b) => a.localeCompare(b)), [creatorOptionsQuery.data]);
-
-  const directorOptions = useMemo(() => Array.from(new Set(
-    (directorOptionsQuery.data || [])
-      .map((item) => String(item.director || "").trim())
-      .filter(Boolean),
-  )).sort((a, b) => a.localeCompare(b)), [directorOptionsQuery.data]);
 
   const updateFilter = (key: keyof BusinessProcessFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -216,16 +204,12 @@ export function DataModelingBusinessProcessPage({ projectCode }: Props) {
           filters={filters}
           domainOptions={domainOptions}
           creatorOptions={creatorOptions}
-          directorOptions={directorOptions}
           domainsLoading={domainQuery.isPending}
           domainsError={domainQuery.isError && !domainQuery.data}
           creatorsLoading={creatorOptionsQuery.isPending}
           creatorsError={creatorOptionsQuery.isError && !creatorOptionsQuery.data}
-          directorsLoading={directorOptionsQuery.isPending}
-          directorsError={directorOptionsQuery.isError && !directorOptionsQuery.data}
           onRetryDomains={() => void domainQuery.refetch()}
           onRetryCreators={() => void creatorOptionsQuery.refetch()}
-          onRetryDirectors={() => void directorOptionsQuery.refetch()}
           onFilterChange={updateFilter}
           onSearch={search}
           onReset={reset}

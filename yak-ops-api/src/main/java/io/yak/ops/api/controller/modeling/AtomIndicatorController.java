@@ -1,5 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
+import io.yak.ops.api.service.ModelAsset;
+import io.yak.ops.api.service.ModelReviewService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -36,12 +38,15 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class AtomIndicatorController extends BaseController {
 
     @Resource
+    private ModelReviewService reviews;
+
+    @Resource
     private AtomIndicatorService atomIndicatorService;
 
     @PostMapping("/page")
     public Result<PageInfo<AtomIndicatorVO>> page(@RequestBody AtomIndicatorDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(PageInfo.of(atomIndicatorService.page(query)));
+        return Result.success(reviews.page(ModelAsset.ATOM, atomIndicatorService.page(query)));
     }
 
     @GetMapping("/list")
@@ -55,40 +60,47 @@ public class AtomIndicatorController extends BaseController {
     }
 
     @PostMapping
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_CREATE)
     public Result<String> create(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody AtomIndicatorDTO dto) {
-        return Result.success(atomIndicatorService.create(dto, loginUser.getUserName()));
+        return Result.success(reviews.create(loginUser, ModelAsset.ATOM, dto, () -> atomIndicatorService.create(dto, loginUser.getUserName()), id -> id));
     }
 
     @PutMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<AtomIndicatorVO> update(
                                           @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                           @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                           @PathVariable("id") String id,
                                           @RequestBody AtomIndicatorDTO dto) {
-        return Result.success(atomIndicatorService.update(id, dto, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.ATOM, id, dto,
+                () -> atomIndicatorService.update(id, dto, loginUser.getUserName())));
     }
 
     @DeleteMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_DELETE)
     public Result<String> delete(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(atomIndicatorService.delete(id));
+        return Result.success(reviews.delete(loginUser, ModelAsset.ATOM, java.util.Collections.singletonList(id),
+                () -> atomIndicatorService.delete(id)));
     }
 
     @PostMapping("/{id}/submit")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<AtomIndicatorVO> submit(
                                           @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                           @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                           @PathVariable("id") String id) {
-        return Result.success(atomIndicatorService.submit(id, loginUser.getUserName()));
+        return Result.success(reviews.submit(loginUser, ModelAsset.ATOM, id,
+                () -> atomIndicatorService.submit(id, loginUser.getUserName()), () -> atomIndicatorService.validateSubmission(id)));
     }
 
     @GetMapping("/{id}/versions")
@@ -97,13 +109,15 @@ public class AtomIndicatorController extends BaseController {
     }
 
     @PostMapping("/{id}/rollback")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<AtomIndicatorVO> rollback(
                                             @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                             @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                             @PathVariable("id") String id,
                                             @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(atomIndicatorService.rollback(id, versionNumber, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.ATOM, id, null,
+                () -> atomIndicatorService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 
 }

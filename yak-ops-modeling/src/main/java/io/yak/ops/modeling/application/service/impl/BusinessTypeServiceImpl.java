@@ -317,8 +317,8 @@ public class BusinessTypeServiceImpl extends BaseServiceImpl implements Business
         }
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setBusinessName(StringUtils.trim(dto.getBusinessName()));
-        dto.setReviewer(StringUtils.trim(dto.getReviewer()));
-        dto.setDirector(StringUtils.trim(dto.getDirector()));
+        dto.setReviewer(null);
+        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())
@@ -328,12 +328,6 @@ public class BusinessTypeServiceImpl extends BaseServiceImpl implements Business
         }
         if (StringUtils.isBlank(dto.getBusinessName()) || dto.getBusinessName().length() > 64) {
             throw new IllegalArgumentException("业务分类中文名不能为空且不能超过64个字符");
-        }
-        if (StringUtils.isBlank(dto.getDirector()) || dto.getDirector().length() > 32) {
-            throw new IllegalArgumentException("业务分类负责人不能为空且不能超过32个字符");
-        }
-        if (dto.getReviewer() != null && dto.getReviewer().length() > 32) {
-            throw new IllegalArgumentException("模型评审人不能超过32个字符");
         }
         if (dto.getRemark() != null && dto.getRemark().length() > 2048) {
             throw new IllegalArgumentException("备注不能超过2048个字符");

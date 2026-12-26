@@ -30,7 +30,6 @@ export const ATOM_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "busTypeId", label: "业务分类", section: "基本信息", optionsSource: "businessType", optionLabelField: "businessName" },
     { key: "domainId", label: "数据域", section: "基本信息" },
     { key: "busProcessId", label: "业务过程", section: "基本信息", required: true },
-    { key: "director", label: "负责人", section: "基本信息", required: true },
     { key: "remark", label: "描述", section: "基本信息", multiline: true },
     { key: "calculateFunction", label: "计算函数", section: "计算逻辑", options: CALCULATE_FUNCTION_OPTIONS },
     { key: "decimalNumber", label: "小数位数", section: "计算逻辑", placeholder: "例如 0、2、4" },

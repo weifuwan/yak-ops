@@ -4,7 +4,6 @@ export interface SubjectDomainRecord extends ModelingRecord {
   id?: string;
   enShortName?: string;
   domainName?: string;
-  director?: string;
   dataMartId?: string;
   dataMartName?: string;
   parentId?: string | null;
@@ -27,7 +26,6 @@ export interface SubjectDomainTreeNode {
 export interface SubjectDomainFormValues {
   enShortName: string;
   domainName: string;
-  director: string;
   dataMartId: string;
   remark: string;
 }
@@ -35,7 +33,6 @@ export interface SubjectDomainFormValues {
 export const EMPTY_SUBJECT_DOMAIN_FORM: SubjectDomainFormValues = {
   enShortName: "",
   domainName: "",
-  director: "",
   dataMartId: "",
   remark: "",
 };

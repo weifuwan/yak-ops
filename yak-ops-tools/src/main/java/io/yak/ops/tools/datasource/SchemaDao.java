@@ -56,6 +56,8 @@ public class SchemaDao {
             "t_yak_ops_dimension_table",
             "t_yak_ops_dimension_table_fields",
             "t_yak_ops_dimension_table_publish",
+            "t_yak_ops_model_review",
+            "t_yak_ops_model_editor",
             "t_yak_ops_standard_directory",
             "t_yak_ops_field_standard",
             "t_yak_ops_code_standard",
@@ -214,6 +216,11 @@ public class SchemaDao {
             requireColumns(metadata, connection, "t_yak_ops_dimension_table_publish",
                     "physical_config", "physical_schema", "table_model", "publish_mode",
                     "publish_remark", "key_fields", "ddl_content");
+            requireColumns(metadata, connection, "t_yak_ops_model_review",
+                    "asset_type", "asset_id", "owner_id", "review_state", "revision", "requester_id",
+                    "reviewer_id", "review_note", "target_source", "target_database", "target_model",
+                    "target_replicas", "approved_version", "asset_name");
+            requireColumns(metadata, connection, "t_yak_ops_model_editor", "review_id", "user_id", "membership_id");
             requireColumns(metadata, connection, "t_yak_ops_indicator_modifier", "dw_type");
             requireColumns(metadata, connection, "t_yak_ops_indicator_atom", "dw_type");
             requireColumns(metadata, connection, "t_yak_ops_indicator_derivative", "dw_type");

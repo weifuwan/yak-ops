@@ -4,7 +4,6 @@ export interface BusinessProcessFilters {
   cnName: string;
   dataDomainId: string;
   createBy: string;
-  director: string;
 }
 
 export interface BusinessProcessSelectOption {
@@ -17,7 +16,6 @@ export interface BusinessProcessFormValues {
   enName: string;
   cnName: string;
   dataDomainId: string;
-  director: string;
   remark: string;
 }
 
@@ -29,7 +27,6 @@ export const EMPTY_FILTERS: BusinessProcessFilters = {
   cnName: "",
   dataDomainId: "",
   createBy: "",
-  director: "",
 };
 
 export const EMPTY_FORM: BusinessProcessFormValues = {
@@ -37,7 +34,6 @@ export const EMPTY_FORM: BusinessProcessFormValues = {
   enName: "",
   cnName: "",
   dataDomainId: "",
-  director: "",
   remark: "",
 };
 

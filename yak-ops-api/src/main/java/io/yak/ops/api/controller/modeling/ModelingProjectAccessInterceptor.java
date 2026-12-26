@@ -1,6 +1,10 @@
 package io.yak.ops.api.controller.modeling;
 
+import io.yak.ops.api.service.ModelReviewService;
 import io.yak.ops.api.service.ProjectService;
+import io.yak.ops.api.enums.Status;
+import io.yak.ops.api.exceptions.ServiceException;
+import org.springframework.web.method.HandlerMethod;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.context.ProjectCodeContext;
 import io.yak.ops.dao.entity.User;
@@ -21,9 +25,12 @@ import org.springframework.web.servlet.HandlerMapping;
 @Component
 public class ModelingProjectAccessInterceptor implements HandlerInterceptor {
 
+    private final ModelReviewService reviews;
+
     private final ProjectService projectService;
 
-    public ModelingProjectAccessInterceptor(ProjectService projectService) {
+    public ModelingProjectAccessInterceptor(ProjectService projectService, ModelReviewService reviews) {
+        this.reviews = reviews;
         this.projectService = projectService;
     }
 
@@ -54,7 +61,7 @@ public class ModelingProjectAccessInterceptor implements HandlerInterceptor {
 
         User loginUser = (User) userAttribute;
         String method = request.getMethod();
-        String requestPath = request.getRequestURI();
+        String requestPath = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         boolean readOnlyPost = "POST".equalsIgnoreCase(method)
                 && (requestPath.endsWith("/page")
                         || requestPath.endsWith("/tree")
@@ -68,12 +75,24 @@ public class ModelingProjectAccessInterceptor implements HandlerInterceptor {
 
         if (writeOperation) {
             projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
+            if (requestPath.contains("/modeling/") && !allowsMemberWrite(handler)
+                    && !reviews.access(loginUser, projectCode).get("admin")) {
+                throw new ServiceException(Status.USER_NO_OPERATION_PERM);
+            }
         } else {
             projectService.checkProjectAndAuthThrowException(loginUser, projectCode, null);
         }
 
         ProjectCodeContext.setProjectCode(projectCode);
         return true;
+    }
+
+    private boolean allowsMemberWrite(Object handler) {
+        if (!(handler instanceof HandlerMethod)) {
+            return false;
+        }
+        HandlerMethod method = (HandlerMethod) handler;
+        return method.hasMethodAnnotation(ModelAssetWrite.class);
     }
 
     @Override

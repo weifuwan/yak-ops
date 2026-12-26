@@ -20,7 +20,6 @@ export const DERIVATIVE_INDICATOR_DEFINITION: IndicatorDefinition = {
     { key: "enShortName", label: "英文缩写", section: "基本信息", required: true },
     { key: "cnName", label: "中文名称", section: "基本信息", required: true },
     { key: "enName", label: "英文名称", section: "基本信息" },
-    { key: "director", label: "负责人", section: "基本信息" },
     { key: "remark", label: "描述", section: "基本信息", multiline: true },
     { key: "dwType", label: "数仓分层", section: "数仓归属", options: [
       { value: "PUBLIC_LAYER", label: "公共层" },
