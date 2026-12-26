@@ -62,6 +62,11 @@
                 name like concat('%', #{searchVal}, '%') OR description like concat('%', #{searchVal}, '%')
                 )
         </if>
+        AND NOT EXISTS (
+            SELECT 1 FROM t_yak_ops_quality_monitor qm
+            WHERE qm.project_code = #{projectCode}
+              AND qm.workflow_definition_code = t_yak_ops_workflow_definition.code
+        )
         order by update_time desc, id asc
     </select>
     <select id="filterWorkflowDefinition"
@@ -103,6 +108,13 @@
             <foreach collection="codes" index="index" item="i" open="(" separator="," close=")">
                 #{i}
             </foreach>
+        </if>
+        <if test="codes == null or codes.size() == 0">
+            and not exists (
+                select 1 from t_yak_ops_quality_monitor qm
+                where qm.project_code = #{projectCode}
+                  and qm.workflow_definition_code = t_yak_ops_workflow_definition.code
+            )
         </if>
     </select>
     <select id="queryDefinitionListByIdList" resultType="io.yak.ops.dao.entity.WorkflowDefinition">

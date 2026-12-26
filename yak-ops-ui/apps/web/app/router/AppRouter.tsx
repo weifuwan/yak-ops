@@ -35,6 +35,16 @@ import { DataSyncTaskEditorPage } from "@/app/data-sync/editor/page";
 import { scopePaths } from "@/app/data-sync/routes";
 import { DataSyncTaskDetailPage } from "@/app/data-sync/detail";
 import { DataSyncInstanceRedirect } from "./data-sync-instance-redirect";
+import { DataQualityOverviewPage } from "@/app/data-quality/overview/page";
+import { DataQualityTablesPage } from "@/app/data-quality/tables/page";
+import { DataQualityMonitorListPage } from "@/app/data-quality/monitors/list/page";
+import { DataQualityMonitorEditorPage } from "@/app/data-quality/monitors/editor/page";
+import { DataQualityExecutionListPage } from "@/app/data-quality/executions/list/page";
+import { DataQualityExecutionDetailPage } from "@/app/data-quality/executions/detail/page";
+import { DataQualityTemplatesPage } from "@/app/data-quality/templates/page";
+import { DataQualityRuleBatchPage } from "@/app/data-quality/rules/batch/page";
+import { DataQualityRuleListPage } from "@/app/data-quality/rules/page";
+import { DataQualityTableDetailPage } from "@/app/data-quality/tables/detail/page";
 import { OperationsOverviewPage } from "@/app/operations/overview/page";
 import { SystemMonitorPage } from "@/app/operations/system-monitor/page";
 import { OperationsAlertsPage } from "@/app/operations/alerts/page";
@@ -58,6 +68,8 @@ import {
   DATA_INTEGRATION_PRODUCT_LABEL,
   DATA_MODELING_MODULE_NAVIGATION,
   DATA_MODELING_PRODUCT_LABEL,
+  DATA_QUALITY_NAVIGATION,
+  DATA_QUALITY_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   MANAGEMENT_PRODUCT_LABEL,
   OPERATIONS_NAVIGATION,
@@ -84,6 +96,7 @@ const AUTHENTICATED_PATHS = new Set([
   "/data-source",
   "/data-sync",
   "/data-sync/new",
+  "/data-quality",
   "/operations",
   "/operations/offline-tasks",
   "/operations/realtime-tasks",
@@ -99,6 +112,7 @@ const isAuthenticatedPath = (pathname: string) =>
   pathname.startsWith("/data-agent/") ||
   pathname.startsWith("/kimball/") ||
   pathname.startsWith("/data-sync/") ||
+  pathname.startsWith("/data-quality/") ||
   pathname.startsWith("/operations/") ||
   pathname.startsWith("/resources/");
 
@@ -188,6 +202,37 @@ export default function AppRouter() {
             <Route path="/data-sync/:id/detail" element={<DataSyncTaskDetailPage />} />
           </Route>
 
+          <Route
+            element={
+              <AppLayout
+                productLabel={DATA_QUALITY_PRODUCT_LABEL}
+                productPath="/data-quality"
+                navigation={DATA_QUALITY_NAVIGATION}
+              />
+            }
+          >
+            <Route path="/data-quality" element={<DataQualityOverviewPage />} />
+            <Route path="/data-quality/rules" element={<DataQualityRuleListPage />} />
+            <Route path="/data-quality/rules/batch" element={<DataQualityRuleBatchPage />} />
+            <Route path="/data-quality/tables" element={<DataQualityTablesPage />} />
+            <Route
+              path="/data-quality/tables/:dimensionTableId"
+              element={<DataQualityTableDetailPage />}
+            />
+            <Route path="/data-quality/monitors" element={<DataQualityMonitorListPage />} />
+            <Route path="/data-quality/monitors/new" element={<DataQualityMonitorEditorPage />} />
+            <Route
+              path="/data-quality/monitors/:id/edit"
+              element={<DataQualityMonitorEditorPage />}
+            />
+            <Route path="/data-quality/executions" element={<DataQualityExecutionListPage />} />
+            <Route
+              path="/data-quality/executions/:executionNo"
+              element={<DataQualityExecutionDetailPage />}
+            />
+            <Route path="/data-quality/templates" element={<DataQualityTemplatesPage />} />
+          </Route>
+
           <Route path="/data-development" element={<DataDevelopmentPage />} />
           <Route path="/data-agent" element={<DataAgentPage />} />
           <Route path="/data-agent/new" element={<DataAgentPage />} />
@@ -208,18 +253,9 @@ export default function AppRouter() {
               path="/kimball/planning"
               element={<Navigate replace to="/kimball/planning/business-type" />}
             />
-            <Route
-              path="/kimball/planning/business-type"
-              element={<BusinessTypePage />}
-            />
-            <Route
-              path="/kimball/planning/dw-layer"
-              element={<DwLayerPage />}
-            />
-            <Route
-              path="/kimball/planning/common-layer/data-domain"
-              element={<DataDomainPage />}
-            />
+            <Route path="/kimball/planning/business-type" element={<BusinessTypePage />} />
+            <Route path="/kimball/planning/dw-layer" element={<DwLayerPage />} />
+            <Route path="/kimball/planning/common-layer/data-domain" element={<DataDomainPage />} />
             <Route
               path="/kimball/planning/common-layer/business-process"
               element={<BusinessProcessPage />}
@@ -237,12 +273,7 @@ export default function AppRouter() {
               path="/kimball/models"
               element={<Navigate replace to="/kimball/models/positive" />}
             />
-            <Route
-              path="/kimball/models/positive"
-              element={
-                <DimensionModelingPage />
-              }
-            />
+            <Route path="/kimball/models/positive" element={<DimensionModelingPage />} />
             <Route
               path="/kimball/models/reverse"
               element={<Navigate replace to="/kimball/models/positive" />}
@@ -252,22 +283,10 @@ export default function AppRouter() {
               path="/kimball/standards"
               element={<Navigate replace to="/kimball/standards/fields" />}
             />
-            <Route
-              path="/kimball/standards/fields"
-              element={<FieldStandardPage />}
-            />
-            <Route
-              path="/kimball/standards/codes"
-              element={<CodeStandardPage />}
-            />
-            <Route
-              path="/kimball/standards/units"
-              element={<UnitStandardPage />}
-            />
-            <Route
-              path="/kimball/standards/dictionary"
-              element={<NamingDictionaryPage />}
-            />
+            <Route path="/kimball/standards/fields" element={<FieldStandardPage />} />
+            <Route path="/kimball/standards/codes" element={<CodeStandardPage />} />
+            <Route path="/kimball/standards/units" element={<UnitStandardPage />} />
+            <Route path="/kimball/standards/dictionary" element={<NamingDictionaryPage />} />
 
             <Route path="/kimball/indicators" element={<IndicatorsIndexPage />} />
             <Route path="/kimball/indicators/*" element={<IndicatorsIndexPage />} />
@@ -282,21 +301,36 @@ export default function AppRouter() {
               />
             }
           >
-            <Route
-              path="/operations"
-              element={<Navigate replace to="/operations/overview" />}
-            />
+            <Route path="/operations" element={<Navigate replace to="/operations/overview" />} />
             <Route path="/operations/overview" element={<OperationsOverviewPage />} />
             <Route path="/operations/system-monitor" element={<SystemMonitorPage />} />
             <Route path="/operations/alerts" element={<OperationsAlertsPage />} />
-            <Route path="/operations/workflows/instances" element={<WorkflowInstancesOperationsPage />} />
-            <Route path="/operations/workflows/schedules" element={<WorkflowSchedulesOperationsPage />} />
+            <Route
+              path="/operations/workflows/instances"
+              element={<WorkflowInstancesOperationsPage />}
+            />
+            <Route
+              path="/operations/workflows/schedules"
+              element={<WorkflowSchedulesOperationsPage />}
+            />
             <Route path="/operations/offline/tasks" element={<OfflineTasksOperationsPage />} />
-            <Route path="/operations/offline/instances" element={<OfflineInstancesOperationsPage />} />
+            <Route
+              path="/operations/offline/instances"
+              element={<OfflineInstancesOperationsPage />}
+            />
             <Route path="/operations/realtime/tasks" element={<RealtimeTasksOperationsPage />} />
-            <Route path="/operations/realtime/instances" element={<RealtimeInstancesOperationsPage />} />
-            <Route path="/operations/offline-tasks" element={<Navigate replace to="/operations/offline/tasks" />} />
-            <Route path="/operations/realtime-tasks" element={<Navigate replace to="/operations/realtime/tasks" />} />
+            <Route
+              path="/operations/realtime/instances"
+              element={<RealtimeInstancesOperationsPage />}
+            />
+            <Route
+              path="/operations/offline-tasks"
+              element={<Navigate replace to="/operations/offline/tasks" />}
+            />
+            <Route
+              path="/operations/realtime-tasks"
+              element={<Navigate replace to="/operations/realtime/tasks" />}
+            />
             <Route
               path="/operations/offline-tasks/instances/:id"
               element={<DataSyncInstanceRedirect />}
@@ -328,10 +362,7 @@ export default function AppRouter() {
           <Route path="*" element={<Navigate replace to={DEFAULT_AUTHENTICATED_PATH} />} />
         </Route>
 
-        <Route
-          path="/data-agent/particle-preview"
-          element={<ParticlePreviewPage />}
-        />
+        <Route path="/data-agent/particle-preview" element={<ParticlePreviewPage />} />
 
         <Route
           element={

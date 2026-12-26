@@ -34,12 +34,29 @@ class DimensionDorisPublishDaoImplTest extends BaseDaoTest {
                         + "id varchar(32) NOT NULL PRIMARY KEY, "
                         + "project_code bigint NOT NULL, "
                         + "table_id varchar(32) NOT NULL, "
+                        + "version_id varchar(32) NULL, "
+                        + "version_number integer NULL, "
                         + "datasource_id integer NOT NULL, "
+                        + "datasource_name varchar(255) NULL, "
+                        + "table_model varchar(32) NULL, "
+                        + "publish_mode varchar(32) NULL, "
+                        + "publish_remark text NULL, "
+                        + "key_fields text NULL, "
                         + "target_database varchar(255) NOT NULL, "
                         + "target_table varchar(255) NOT NULL, "
                         + "ddl_content text NULL, "
+                        + "ddl_hash varchar(64) NULL, "
+                        + "physical_config text NULL, "
+                        + "physical_schema text NULL, "
                         + "status varchar(32) NOT NULL, "
-                        + "create_time timestamp NULL)");
+                        + "error_message text NULL, "
+                        + "execution_duration_ms bigint NULL, "
+                        + "started_at timestamp NULL, "
+                        + "finished_at timestamp NULL, "
+                        + "create_by varchar(100) NULL, "
+                        + "create_time timestamp NULL, "
+                        + "update_by varchar(100) NULL, "
+                        + "update_time timestamp NULL)");
         jdbcTemplate.update(
                 "DELETE FROM t_yak_ops_dimension_table_publish WHERE table_id = ?",
                 TABLE_ID);

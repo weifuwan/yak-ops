@@ -5,6 +5,7 @@ import {
   Building2,
   Boxes,
   Database,
+  FileText,
   GitBranch,
   FolderOpen,
   LayoutDashboard,
@@ -14,6 +15,7 @@ import {
   Server,
   Settings,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Table2,
   Users,
@@ -64,6 +66,7 @@ type AllProductGroup = {
 export const DATA_INTEGRATION_PRODUCT_LABEL = "数据集成";
 export const DATA_DEVELOPMENT_PRODUCT_LABEL = "数据开发";
 export const DATA_MODELING_PRODUCT_LABEL = "数据建模";
+export const DATA_QUALITY_PRODUCT_LABEL = "数据质量";
 export const OPERATIONS_PRODUCT_LABEL = "运维中心";
 export const MANAGEMENT_PRODUCT_LABEL = "管理中心";
 export const RESOURCE_MANAGEMENT_PRODUCT_LABEL = "资源管理";
@@ -83,6 +86,46 @@ export const DATA_INTEGRATION_NAVIGATION: ProductNavigationItem[] = [
     label: "数据同步",
     path: "/data-sync",
     icon: ArrowRightLeft,
+  },
+];
+
+export const DATA_QUALITY_NAVIGATION: ProductNavigationItem[] = [
+  {
+    id: "quality-overview",
+    label: "质量概览",
+    path: "/data-quality",
+    icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    id: "quality-rules",
+    label: "规则列表",
+    path: "/data-quality/rules",
+    icon: ListOrdered,
+  },
+  {
+    id: "quality-templates",
+    label: "规则模板库",
+    path: "/data-quality/templates",
+    icon: FileText,
+  },
+  {
+    id: "quality-tables",
+    label: "按表配置",
+    path: "/data-quality/tables",
+    icon: Table2,
+  },
+  {
+    id: "quality-monitors",
+    label: "质量监控",
+    path: "/data-quality/monitors",
+    icon: ShieldCheck,
+  },
+  {
+    id: "quality-executions",
+    label: "运行记录",
+    path: "/data-quality/executions",
+    icon: Activity,
   },
 ];
 
@@ -405,6 +448,13 @@ const DATA_MODELING_PRODUCT: GlobalProductMenuItem = {
   path: "/kimball",
 };
 
+const DATA_QUALITY_PRODUCT: GlobalProductMenuItem = {
+  id: "data-quality",
+  label: DATA_QUALITY_PRODUCT_LABEL,
+  icon: ShieldCheck,
+  path: "/data-quality",
+};
+
 const RESOURCE_MANAGEMENT_PRODUCT: GlobalProductMenuItem = {
   id: "resource-management",
   label: RESOURCE_MANAGEMENT_PRODUCT_LABEL,
@@ -482,6 +532,48 @@ const DIMENSION_MODELING_SHORTCUT: GlobalProductMenuItem = {
   path: "/kimball/models/positive",
 };
 
+const DATA_QUALITY_OVERVIEW_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-overview",
+  label: "质量概览",
+  icon: LayoutDashboard,
+  path: "/data-quality",
+};
+
+const DATA_QUALITY_RULES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-rules",
+  label: "规则列表",
+  icon: ListOrdered,
+  path: "/data-quality/rules",
+};
+
+const DATA_QUALITY_TABLES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-tables",
+  label: "按表配置",
+  icon: Table2,
+  path: "/data-quality/tables",
+};
+
+const DATA_QUALITY_MONITORS_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-monitors",
+  label: "质量监控",
+  icon: ShieldCheck,
+  path: "/data-quality/monitors",
+};
+
+const DATA_QUALITY_EXECUTIONS_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-executions",
+  label: "运行记录",
+  icon: Activity,
+  path: "/data-quality/executions",
+};
+
+const DATA_QUALITY_TEMPLATES_SHORTCUT: GlobalProductMenuItem = {
+  id: "data-quality-templates",
+  label: "规则模板库",
+  icon: FileText,
+  path: "/data-quality/templates",
+};
+
 const RESOURCE_FILES_SHORTCUT: GlobalProductMenuItem = {
   id: "resource-files",
   label: "资源文件",
@@ -544,6 +636,7 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_INTEGRATION_PRODUCT,
   DATA_DEVELOPMENT_PRODUCT,
   DATA_MODELING_PRODUCT,
+  DATA_QUALITY_PRODUCT,
   RESOURCE_MANAGEMENT_PRODUCT,
   OPERATIONS_PRODUCT,
   MANAGEMENT_PRODUCT,
@@ -555,6 +648,12 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_STANDARD_SHORTCUT,
   DATA_INDICATORS_SHORTCUT,
   DIMENSION_MODELING_SHORTCUT,
+  DATA_QUALITY_OVERVIEW_SHORTCUT,
+  DATA_QUALITY_RULES_SHORTCUT,
+  DATA_QUALITY_TABLES_SHORTCUT,
+  DATA_QUALITY_MONITORS_SHORTCUT,
+  DATA_QUALITY_EXECUTIONS_SHORTCUT,
+  DATA_QUALITY_TEMPLATES_SHORTCUT,
   RESOURCE_FILES_SHORTCUT,
   OPERATIONS_OVERVIEW_SHORTCUT,
   WORKFLOW_INSTANCES_SHORTCUT,
@@ -596,6 +695,19 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     ],
   },
   {
+    id: "data-quality",
+    label: DATA_QUALITY_PRODUCT_LABEL,
+    path: DATA_QUALITY_PRODUCT.path,
+    products: [
+      DATA_QUALITY_OVERVIEW_SHORTCUT,
+      DATA_QUALITY_RULES_SHORTCUT,
+      DATA_QUALITY_TABLES_SHORTCUT,
+      DATA_QUALITY_MONITORS_SHORTCUT,
+      DATA_QUALITY_EXECUTIONS_SHORTCUT,
+      DATA_QUALITY_TEMPLATES_SHORTCUT,
+    ],
+  },
+  {
     id: "resource-management",
     label: RESOURCE_MANAGEMENT_PRODUCT_LABEL,
     path: RESOURCE_MANAGEMENT_PRODUCT.path,
@@ -616,10 +728,6 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     id: "management",
     label: MANAGEMENT_PRODUCT_LABEL,
     path: MANAGEMENT_PRODUCT.path,
-    products: [
-      USER_MANAGEMENT_SHORTCUT,
-      TENANT_MANAGEMENT_SHORTCUT,
-      TOKEN_MANAGEMENT_SHORTCUT,
-    ],
+    products: [USER_MANAGEMENT_SHORTCUT, TENANT_MANAGEMENT_SHORTCUT, TOKEN_MANAGEMENT_SHORTCUT],
   },
 ];

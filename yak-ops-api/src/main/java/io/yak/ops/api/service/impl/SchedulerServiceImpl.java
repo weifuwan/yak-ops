@@ -22,12 +22,14 @@ import io.yak.ops.common.enums.WarningType;
 import io.yak.ops.common.utils.DateUtils;
 import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.Project;
+import io.yak.ops.dao.entity.QualityMonitorPO;
 import io.yak.ops.dao.entity.Schedule;
 import io.yak.ops.dao.entity.User;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.repository.ProjectDao;
 import io.yak.ops.dao.repository.ScheduleDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.scheduler.api.SchedulerApi;
 import io.yak.ops.service.cron.CronUtils;
 import io.yak.ops.service.exceptions.CronParseException;
@@ -72,6 +74,9 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
     @Autowired
     private WorkflowDefinitionDao workflowDefinitionDao;
+
+    @Autowired
+    private QualityMonitorDao qualityMonitorDao;
 
     @Autowired
     private SchedulerApi schedulerApi;
@@ -452,6 +457,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
         Schedule schedule = scheduleDao.queryById(schedulerId);
         checkScheduleBelongsToProject(schedule, projectCode);
+        rejectQualityManagedSchedule(schedule, projectCode);
         doOnlineScheduler(schedule);
     }
 
@@ -490,7 +496,19 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
         Schedule schedule = scheduleDao.queryById(schedulerId);
         checkScheduleBelongsToProject(schedule, projectCode);
+        rejectQualityManagedSchedule(schedule, projectCode);
         doOfflineScheduler(schedule);
+    }
+
+    private void rejectQualityManagedSchedule(Schedule schedule, long projectCode) {
+        if (schedule == null) {
+            return;
+        }
+        QualityMonitorPO monitor = qualityMonitorDao.queryByWorkflowDefinitionCode(
+                projectCode, schedule.getWorkflowDefinitionCode());
+        if (monitor != null) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, "dataQualityMonitor");
+        }
     }
 
     @Transactional

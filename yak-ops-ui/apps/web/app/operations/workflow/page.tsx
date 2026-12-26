@@ -25,10 +25,13 @@ import {
 } from "@yak-ops/yak-ui";
 
 import { ExecutionStatusIndicator } from "@/app/components/execution-status-indicator";
+import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { listDataSyncWorkflowNames } from "@/service/data-sync";
+import { listAllQualityMonitors, type DataQualityMonitor } from "@/service/data-quality";
 import { listWorkflowDefinitionNames } from "@/service/workflow/definition";
 import { stopWorkflowInstance } from "@/service/workflow/execution";
+import { isQualityMonitorWorkflowName, workflowTaskTypeLabel } from "@/service/workflow/task-type";
 import {
   getWorkflowInstanceTasks,
   listWorkflowInstances,
@@ -55,6 +58,26 @@ const BUSINESS_ITEMS: Record<string, string> = {
   DATA_SYNC_OFFLINE: "离线同步",
   DATA_SYNC_REALTIME: "实时同步",
 };
+
+function useQualityMonitorMap(scope: string) {
+  const { currentUser } = useAuth();
+  const query = useQuery({
+    queryKey: ["operations", "quality-monitor-map", currentUser?.id ?? "", scope],
+    queryFn: ({ signal }) => listAllQualityMonitors({}, signal),
+    enabled: Boolean(scope),
+    staleTime: 30_000,
+  });
+  const monitorByWorkflow = useMemo(
+    () =>
+      new Map<string, DataQualityMonitor>(
+        (query.data ?? []).map(
+          (monitor) => [String(monitor.workflowDefinitionCode), monitor] as const,
+        ),
+      ),
+    [query.data],
+  );
+  return { query, monitorByWorkflow };
+}
 
 function SelectField({
   value,
@@ -178,8 +201,7 @@ export function WorkflowInstancesOperationsPage() {
         startDate: dateRange ? `${dateRange.start.toString()} 00:00:00` : undefined,
         endDate: dateRange ? `${dateRange.end.toString()} 23:59:59` : undefined,
         stateType: state === "ALL" ? undefined : state,
-        businessType:
-          businessType === "ALL" ? undefined : (businessType as WorkflowBusinessType),
+        businessType: businessType === "ALL" ? undefined : (businessType as WorkflowBusinessType),
       }),
     enabled: Boolean(scope),
     refetchInterval: autoRefresh ? refreshSeconds * 1000 : false,
@@ -204,12 +226,12 @@ export function WorkflowInstancesOperationsPage() {
     enabled: Boolean(scope),
     staleTime: 30_000,
   });
+  const { query: qualityMonitorsQuery, monitorByWorkflow: qualityMonitorsByWorkflow } =
+    useQualityMonitorMap(scope);
 
   const workflowNames = useMemo(
     () =>
-      new Map(
-        (definitionsQuery.data ?? []).map((item) => [String(item.code), item.name] as const),
-      ),
+      new Map((definitionsQuery.data ?? []).map((item) => [String(item.code), item.name] as const)),
     [definitionsQuery.data],
   );
   const syncWorkflowMeta = useMemo(() => {
@@ -238,24 +260,38 @@ export function WorkflowInstancesOperationsPage() {
     enabled: Boolean(scope && selected?.id),
   });
 
+  const isHiddenQualityInstance = (record: WorkflowInstanceSummary) =>
+    !qualityMonitorsByWorkflow.has(String(record.workflowDefinitionCode)) &&
+    isQualityMonitorWorkflowName(record.name);
   const displayName = (record: WorkflowInstanceSummary) => {
+    const qualityMonitor = qualityMonitorsByWorkflow.get(String(record.workflowDefinitionCode));
+    if (qualityMonitor) return qualityMonitor.monitorName;
+    if (isHiddenQualityInstance(record)) return "数据质量监控任务";
     const sync = syncWorkflowMeta.get(String(record.workflowDefinitionCode));
     if (sync?.name) return sync.name;
-    return workflowNames.get(String(record.workflowDefinitionCode)) || record.name || `工作流 #${record.workflowDefinitionCode}`;
+    return (
+      workflowNames.get(String(record.workflowDefinitionCode)) ||
+      record.name ||
+      `工作流 #${record.workflowDefinitionCode}`
+    );
   };
   const businessTypeOf = (record: WorkflowInstanceSummary): WorkflowBusinessType =>
     record.businessType ??
     syncWorkflowMeta.get(String(record.workflowDefinitionCode))?.type ??
     "WORKFLOW";
   const businessLabel = (record: WorkflowInstanceSummary) =>
-    BUSINESS_ITEMS[businessTypeOf(record)] ?? "工作流";
+    qualityMonitorsByWorkflow.has(String(record.workflowDefinitionCode)) ||
+    isHiddenQualityInstance(record)
+      ? "数据质量"
+      : (BUSINESS_ITEMS[businessTypeOf(record)] ?? "工作流");
   const taskTarget = (record: WorkflowInstanceSummary) => {
+    const qualityMonitor = qualityMonitorsByWorkflow.get(String(record.workflowDefinitionCode));
+    if (qualityMonitor) return `/data-quality/monitors/${qualityMonitor.id}/edit`;
+    if (isHiddenQualityInstance(record)) return null;
     const type = businessTypeOf(record);
     if (type === "DATA_SYNC_REALTIME" || type === "DATA_SYNC_OFFLINE") {
       const path =
-        type === "DATA_SYNC_REALTIME"
-          ? "/operations/realtime/tasks"
-          : "/operations/offline/tasks";
+        type === "DATA_SYNC_REALTIME" ? "/operations/realtime/tasks" : "/operations/offline/tasks";
       return `${path}?keyword=${encodeURIComponent(displayName(record))}`;
     }
     return `/data-development?workflowCode=${record.workflowDefinitionCode}`;
@@ -266,29 +302,39 @@ export function WorkflowInstancesOperationsPage() {
       key: "name",
       title: "工作流 / 实例",
       minWidth: 250,
-      render: (_value, record) => (
-        <div className="flex min-w-0 flex-col gap-1">
-          <Link
-            to={taskTarget(record)}
-            className="truncate text-sm font-medium text-[var(--yak-color-primary)] hover:underline"
-            title={displayName(record)}
-          >
-            {displayName(record)}
-          </Link>
-          <div className="truncate text-xs leading-4 text-[var(--yak-components-muted-text)]">
-            实例 #{record.id}
+      render: (_value, record) => {
+        const target = taskTarget(record);
+        return (
+          <div className="flex min-w-0 flex-col gap-1">
+            {target ? (
+              <Link
+                to={target}
+                className="truncate text-sm font-medium text-[var(--yak-color-primary)] hover:underline"
+                title={displayName(record)}
+              >
+                {displayName(record)}
+              </Link>
+            ) : (
+              <span
+                className="truncate text-sm font-medium text-[var(--yak-components-panel-text)]"
+                title={displayName(record)}
+              >
+                {displayName(record)}
+              </span>
+            )}
+            <div className="truncate text-xs leading-4 text-[var(--yak-components-muted-text)]">
+              实例 #{record.id}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     { key: "business", title: "业务类型", width: 110, render: (_v, r) => businessLabel(r) },
     {
       key: "state",
       title: "实例状态",
       width: 110,
-      render: (_v, r) => (
-        <ExecutionStatusIndicator status={r.state} />
-      ),
+      render: (_v, r) => <ExecutionStatusIndicator status={r.state} />,
     },
     {
       key: "commandType",
@@ -302,9 +348,7 @@ export function WorkflowInstancesOperationsPage() {
       key: "executorName",
       title: "执行人",
       width: 120,
-      render: (_v, r) => (
-        <span className="whitespace-nowrap text-xs">{r.executorName || "-"}</span>
-      ),
+      render: (_v, r) => <span className="whitespace-nowrap text-xs">{r.executorName || "-"}</span>,
     },
     {
       key: "duration",
@@ -365,16 +409,30 @@ export function WorkflowInstancesOperationsPage() {
 
   const taskColumns: TableColumns<WorkflowInstanceTask> = [
     { key: "name", title: "节点名称", minWidth: 180, dataIndex: "name" },
-    { key: "taskType", title: "类型", width: 110, dataIndex: "taskType" },
+    {
+      key: "taskType",
+      title: "类型",
+      width: 110,
+      render: (_v, r) => workflowTaskTypeLabel(r.taskType),
+    },
     {
       key: "state",
       title: "状态",
       width: 110,
-      render: (_v, r) => (
-        <ExecutionStatusIndicator status={r.state} />
-      ),
+      render: (_v, r) => <ExecutionStatusIndicator status={r.state} />,
     },
-    { key: "duration", title: "耗时", width: 100, render: (_v, r) => r.duration || durationText(r.startTime, r.endTime, ACTIVE_WORKFLOW_STATES.has(r.state) && r.state !== "PAUSE") },
+    {
+      key: "duration",
+      title: "耗时",
+      width: 100,
+      render: (_v, r) =>
+        r.duration ||
+        durationText(
+          r.startTime,
+          r.endTime,
+          ACTIVE_WORKFLOW_STATES.has(r.state) && r.state !== "PAUSE",
+        ),
+    },
     { key: "startTime", title: "开始时间", width: 170, render: (_v, r) => r.startTime || "-" },
     { key: "endTime", title: "结束时间", width: 170, render: (_v, r) => r.endTime || "-" },
   ];
@@ -382,8 +440,20 @@ export function WorkflowInstancesOperationsPage() {
   return (
     <OperationsPageShell
       title="工作流实例"
-      extra={<Button size="sm" variant="secondary" onClick={() => void query.refetch()}>刷新</Button>}
+      extra={
+        <Button size="sm" variant="secondary" onClick={() => void query.refetch()}>
+          刷新
+        </Button>
+      }
     >
+      {qualityMonitorsQuery.isError ? (
+        <div className="mb-2 flex items-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
+          <span>质量监控名称加载失败，数据质量实例暂显示为“数据质量监控任务”。</span>
+          <Button size="sm" variant="secondary" onClick={() => void qualityMonitorsQuery.refetch()}>
+            重试
+          </Button>
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <SelectField
@@ -482,7 +552,12 @@ export function WorkflowInstancesOperationsPage() {
           emptyText={query.isError ? "工作流实例加载失败" : "暂无工作流实例"}
           pagination={
             (query.data?.total ?? 0) > 0
-              ? { current: pageNo, pageSize: PAGE_SIZE, total: query.data?.total ?? 0, onChange: setPageNo }
+              ? {
+                  current: pageNo,
+                  pageSize: PAGE_SIZE,
+                  total: query.data?.total ?? 0,
+                  onChange: setPageNo,
+                }
               : false
           }
         />
@@ -494,7 +569,11 @@ export function WorkflowInstancesOperationsPage() {
         width={920}
         title={selected ? `${displayName(selected)} · 实例 #${selected.id}` : "实例详情"}
         onClose={() => setSelected(undefined)}
-        footer={<Button size="sm" variant="secondary" onClick={() => setSelected(undefined)}>关闭</Button>}
+        footer={
+          <Button size="sm" variant="secondary" onClick={() => setSelected(undefined)}>
+            关闭
+          </Button>
+        }
       >
         <Table<WorkflowInstanceTask>
           className="[&_td]:!text-xs"
@@ -524,6 +603,8 @@ export function WorkflowSchedulesOperationsPage() {
     queryFn: ({ signal }) => listWorkflowSchedules(pageNo, PAGE_SIZE, keyword, signal),
     enabled: Boolean(scope),
   });
+  const { query: qualityMonitorsQuery, monitorByWorkflow: qualityMonitorsByWorkflow } =
+    useQualityMonitorMap(scope);
   const stateMutation = useMutation({
     mutationFn: ({ id, online }: { id: number; online: boolean }) =>
       online ? publishWorkflowSchedule(id) : offlineWorkflowSchedule(id),
@@ -539,47 +620,106 @@ export function WorkflowSchedulesOperationsPage() {
       key: "workflow",
       title: "工作流",
       minWidth: 230,
-      render: (_v, r) => (
-        <div>
-          <div className="font-medium">{r.workflowDefinitionName || `工作流 #${r.workflowDefinitionCode}`}</div>
-          <div className="mt-0.5 text-xs text-[var(--yak-components-muted-text)]">定义 #{r.workflowDefinitionCode}</div>
-        </div>
-      ),
+      render: (_v, r) => {
+        const monitor = qualityMonitorsByWorkflow.get(String(r.workflowDefinitionCode));
+        const hiddenQuality =
+          Boolean(monitor) || isQualityMonitorWorkflowName(r.workflowDefinitionName);
+        return (
+          <div>
+            <div className="font-medium">
+              {monitor ? (
+                <Link
+                  to={`/data-quality/monitors/${monitor.id}/edit`}
+                  className="text-[var(--yak-color-primary)] hover:underline"
+                >
+                  {monitor.monitorName}
+                </Link>
+              ) : hiddenQuality ? (
+                "数据质量监控任务"
+              ) : (
+                r.workflowDefinitionName || `工作流 #${r.workflowDefinitionCode}`
+              )}
+            </div>
+            <div className="mt-0.5 text-xs text-[var(--yak-components-muted-text)]">
+              {hiddenQuality
+                ? `质量监控调度 · 定义 #${r.workflowDefinitionCode}`
+                : `定义 #${r.workflowDefinitionCode}`}
+            </div>
+          </div>
+        );
+      },
     },
-    { key: "releaseState", title: "调度状态", width: 100, render: (_v, r) => r.releaseState === "ONLINE" ? "已上线" : "已下线" },
+    {
+      key: "releaseState",
+      title: "调度状态",
+      width: 100,
+      render: (_v, r) => (r.releaseState === "ONLINE" ? "已上线" : "已下线"),
+    },
     { key: "crontab", title: "Cron 表达式", minWidth: 190, dataIndex: "crontab" },
     { key: "timezoneId", title: "时区", width: 170, render: (_v, r) => r.timezoneId || "-" },
     { key: "startTime", title: "生效开始", width: 175, render: (_v, r) => r.startTime || "-" },
     { key: "endTime", title: "生效结束", width: 175, render: (_v, r) => r.endTime || "-" },
-    { key: "workerGroup", title: "Worker Group", width: 140, render: (_v, r) => r.workerGroup || "default" },
-    { key: "failureStrategy", title: "失败策略", width: 100, render: (_v, r) => r.failureStrategy || "END" },
+    {
+      key: "workerGroup",
+      title: "Worker Group",
+      width: 140,
+      render: (_v, r) => r.workerGroup || "default",
+    },
+    {
+      key: "failureStrategy",
+      title: "失败策略",
+      width: 100,
+      render: (_v, r) => r.failureStrategy || "END",
+    },
     {
       key: "actions",
       title: "操作",
       width: 110,
       fixed: "right",
       align: "center",
-      render: (_v, r) => (
-        <OperationsTableActions
-          actions={[
-            {
-              key: "release-state",
-              label: r.releaseState === "ONLINE" ? "下线" : "上线",
-              loading: stateMutation.isPending,
-              onClick: () =>
-                stateMutation.mutate({ id: r.id, online: r.releaseState !== "ONLINE" }),
-            },
-          ]}
-        />
-      ),
+      render: (_v, r) => {
+        const hiddenQuality =
+          qualityMonitorsByWorkflow.has(String(r.workflowDefinitionCode)) ||
+          isQualityMonitorWorkflowName(r.workflowDefinitionName);
+        if (hiddenQuality) {
+          return (
+            <span className="text-xs text-[var(--yak-components-muted-text)]">由质量监控管理</span>
+          );
+        }
+        return (
+          <OperationsTableActions
+            actions={[
+              {
+                key: "release-state",
+                label: r.releaseState === "ONLINE" ? "下线" : "上线",
+                loading: stateMutation.isPending,
+                onClick: () =>
+                  stateMutation.mutate({ id: r.id, online: r.releaseState !== "ONLINE" }),
+              },
+            ]}
+          />
+        );
+      },
     },
   ];
 
   return (
     <OperationsPageShell
       title="周期调度"
-      extra={<Button size="sm" variant="secondary" onClick={() => void query.refetch()}>刷新</Button>}
+      extra={
+        <Button size="sm" variant="secondary" onClick={() => void query.refetch()}>
+          刷新
+        </Button>
+      }
     >
+      {qualityMonitorsQuery.isError ? (
+        <div className="mb-2 flex items-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
+          <span>质量监控名称加载失败，数据质量调度暂显示为“数据质量监控任务”。</span>
+          <Button size="sm" variant="secondary" onClick={() => void qualityMonitorsQuery.refetch()}>
+            重试
+          </Button>
+        </div>
+      ) : null}
       <div className="mb-4 flex items-center gap-2">
         <Input
           size="small"
@@ -595,7 +735,14 @@ export function WorkflowSchedulesOperationsPage() {
             }
           }}
         />
-        <Button size="sm" variant="secondary" onClick={() => { setKeyword(keywordInput.trim()); setPageNo(1); }}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setKeyword(keywordInput.trim());
+            setPageNo(1);
+          }}
+        >
           搜索
         </Button>
       </div>
@@ -612,7 +759,12 @@ export function WorkflowSchedulesOperationsPage() {
           emptyText={query.isError ? "调度列表加载失败" : "暂无周期调度"}
           pagination={
             (query.data?.total ?? 0) > 0
-              ? { current: pageNo, pageSize: PAGE_SIZE, total: query.data?.total ?? 0, onChange: setPageNo }
+              ? {
+                  current: pageNo,
+                  pageSize: PAGE_SIZE,
+                  total: query.data?.total ?? 0,
+                  onChange: setPageNo,
+                }
               : false
           }
         />

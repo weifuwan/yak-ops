@@ -7,6 +7,7 @@ import io.yak.ops.server.master.engine.task.lifecycle.TaskLifecycleEventType;
 import io.yak.ops.server.master.engine.task.lifecycle.event.TaskFailedLifecycleEvent;
 import io.yak.ops.server.master.engine.task.statemachine.ITaskStateAction;
 import io.yak.ops.server.master.engine.workflow.execution.IWorkflowExecution;
+import io.yak.ops.service.dataquality.DataQualityExecutionReportService;
 import io.yak.ops.task.executor.eventbus.ITaskExecutorLifecycleEventReporter;
 import io.yak.ops.task.executor.events.TaskExecutorLifecycleEventType;
 
@@ -16,9 +17,12 @@ import org.springframework.stereotype.Component;
 public class TaskFailedLifecycleEventHandler extends AbstractTaskLifecycleEventHandler<TaskFailedLifecycleEvent> {
 
     private final TaskExecutorClient taskExecutorClient;
+    private final DataQualityExecutionReportService dataQualityExecutionReportService;
 
-    public TaskFailedLifecycleEventHandler(final TaskExecutorClient taskExecutorClient) {
+    public TaskFailedLifecycleEventHandler(final TaskExecutorClient taskExecutorClient,
+                                           final DataQualityExecutionReportService dataQualityExecutionReportService) {
         this.taskExecutorClient = taskExecutorClient;
+        this.dataQualityExecutionReportService = dataQualityExecutionReportService;
     }
 
     @Override
@@ -27,11 +31,20 @@ public class TaskFailedLifecycleEventHandler extends AbstractTaskLifecycleEventH
                        final ITaskExecution taskExecution,
                        final TaskFailedLifecycleEvent event) {
         taskStateAction.onFailedEvent(workflowExecution, taskExecution, event);
+        reconcileDataQualityExecution(taskExecution);
         taskExecutorClient.ackTaskExecutorLifecycleEvent(
                 taskExecution,
                 new ITaskExecutorLifecycleEventReporter.TaskExecutorLifecycleEventAck(
                         taskExecution.getId(),
                         TaskExecutorLifecycleEventType.FAILED));
+    }
+
+    private void reconcileDataQualityExecution(final ITaskExecution taskExecution) {
+        if (!"DATA_QUALITY".equals(taskExecution.getTaskInstance().getTaskType())) {
+            return;
+        }
+        dataQualityExecutionReportService.finalizeUnreported(
+                taskExecution.getId(), "DATA_QUALITY task failed before reporting final results");
     }
 
     @Override

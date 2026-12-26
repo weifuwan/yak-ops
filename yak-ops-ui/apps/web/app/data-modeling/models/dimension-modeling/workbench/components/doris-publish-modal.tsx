@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   Dialog,
   DialogContent,
@@ -127,9 +128,13 @@ export function DorisPublishModal({
   const [replicationNum, setReplicationNum] = useState("1");
   const [busy, setBusy] = useState(false);
   const [confirmDestructiveOpen, setConfirmDestructiveOpen] = useState(false);
+  const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) setConfirmDestructiveOpen(false);
+    if (!open) {
+      setConfirmDestructiveOpen(false);
+      setPublishSuccess(null);
+    }
   }, [open, tableId]);
 
   const physicalFields = useMemo(() => fields.filter((field) => field.id), [fields]);
@@ -147,6 +152,10 @@ export function DorisPublishModal({
     ].join(":")).join("|"),
     [physicalFields],
   );
+
+  useEffect(() => {
+    setPublishSuccess(null);
+  }, [datasourceId, tableModel, replicationMode, replicationNum, fieldSignature]);
 
   const dorisSources = useMemo(
     () => (datasourceQuery.data?.totalList || []).filter((source) => source.dbType === "DORIS"),
@@ -224,6 +233,7 @@ export function DorisPublishModal({
     };
 
     setBusy(true);
+    setPublishSuccess(null);
     try {
       const result = await dimensionModelingApi.publishDoris(projectCode, tableId, payload);
       setConfirmDestructiveOpen(false);
@@ -236,8 +246,10 @@ export function DorisPublishModal({
         } catch {
           // The publish record is already persisted.
         }
-        toast.success(result.noChanges ? "物理结构已是最新" : "发布成功");
-        onOpenChange(false);
+        const message = result.noChanges ? "物理结构已是最新" : "发布成功";
+        setPublishSuccess(message);
+        toast.success(message);
+        void previewQuery.refetch();
       } else if (result.status === "VERIFY_FAILED") {
         toast.warning("DDL 已执行，结构校验未通过。请查看发布记录。");
         void previewQuery.refetch();
@@ -314,6 +326,18 @@ export function DorisPublishModal({
         }
       >
         <div className="space-y-4">
+          {publishSuccess ? (
+            <Alert className="flex flex-wrap items-center justify-between gap-3">
+              <span>{publishSuccess}，可立即为该维度表配置数据质量监控。</span>
+              <Link
+                to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(tableId)}`}
+                onClick={() => onOpenChange(false)}
+                className="inline-flex h-7 items-center rounded border border-[var(--yak-components-control-border)] px-3 text-xs text-[var(--yak-components-panel-text)] hover:bg-[var(--yak-color-hover)]"
+              >
+                配置数据质量
+              </Link>
+            </Alert>
+          ) : null}
           <section className="space-y-3">
             <Field className={HORIZONTAL_FIELD_CLASS}>
               <FieldLabel required className="pt-1 text-xs">Doris 表类型</FieldLabel>

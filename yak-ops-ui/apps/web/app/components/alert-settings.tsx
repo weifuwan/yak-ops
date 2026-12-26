@@ -49,7 +49,9 @@ export function WorkflowAlertSettings({
     enabled: Boolean(currentUser?.id),
   });
   const groups = alertResourcesQuery.data?.groups ?? [];
-  const channelIds = new Set((alertResourcesQuery.data?.channels ?? []).map((channel) => channel.id));
+  const channelIds = new Set(
+    (alertResourcesQuery.data?.channels ?? []).map((channel) => channel.id),
+  );
   const alertEnabled = value.warningType !== "NONE";
   const usableGroups = groups.filter((group) =>
     parseAlertInstanceIds(group.alertInstanceIds).some((channelId) => channelIds.has(channelId)),
@@ -136,7 +138,9 @@ export function WorkflowAlertSettings({
                 alertResourcesQuery.isFetching ||
                 usableGroups.length === 0
               }
-              items={Object.fromEntries(usableGroups.map((group) => [String(group.id), group.groupName]))}
+              items={Object.fromEntries(
+                usableGroups.map((group) => [String(group.id), group.groupName]),
+              )}
               value={effectiveGroupId ? String(effectiveGroupId) : null}
               onValueChange={(next) => {
                 if (next) {

@@ -1,16 +1,21 @@
 package io.yak.ops.server.master.runner;
 
+import io.yak.ops.common.utils.JSONUtils;
 import io.yak.ops.dao.entity.DataSource;
 import io.yak.ops.dao.entity.Environment;
 import io.yak.ops.dao.entity.Project;
+import io.yak.ops.dao.entity.QualityExecutionPO;
 import io.yak.ops.dao.entity.TaskDefinition;
 import io.yak.ops.dao.entity.TaskInstance;
 import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.entity.WorkflowInstance;
 import io.yak.ops.dao.repository.IEnvironmentDao;
+import io.yak.ops.dao.repository.quality.QualityExecutionDao;
 import io.yak.ops.dao.utils.EnvironmentUtils;
 import io.yak.ops.plugin.task.api.TaskExecutionContext;
 import io.yak.ops.plugin.task.api.TaskPluginManager;
+import io.yak.ops.plugin.task.api.enums.DataType;
+import io.yak.ops.plugin.task.api.enums.Direct;
 import io.yak.ops.plugin.task.api.model.Property;
 import io.yak.ops.plugin.task.api.parameters.AbstractParameters;
 import io.yak.ops.plugin.task.api.parameters.resource.AbstractResourceParameters;
@@ -23,12 +28,15 @@ import io.yak.ops.server.master.engine.graph.IWorkflowExecutionGraph;
 import io.yak.ops.server.master.engine.task.execution.ITaskExecution;
 import io.yak.ops.server.master.engine.task.execution.TaskExecutionContextBuilder;
 import io.yak.ops.server.master.engine.task.execution.TaskExecutionContextCreateRequest;
+import io.yak.ops.service.dataquality.DataQualityMonitorExecutionService;
 import io.yak.ops.service.expand.CuringParamsService;
 import io.yak.ops.service.process.ProcessService;
 
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +45,8 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,6 +66,12 @@ public class TaskExecutionContextFactory {
     @Autowired
     private IEnvironmentDao environmentDao;
 
+    @Autowired
+    private QualityExecutionDao qualityExecutionDao;
+
+    @Autowired
+    private DataQualityMonitorExecutionService qualityMonitorExecutionService;
+
     public TaskExecutionContext createTaskExecutionContext(TaskExecutionContextCreateRequest request) {
         final TaskInstance taskInstance = request.getTaskInstance();
         final WorkflowInstance workflowInstance = request.getWorkflowInstance();
@@ -66,22 +82,96 @@ public class TaskExecutionContextFactory {
                 generateTaskInstanceVarPool(workflowInstance, request.getTaskDefinition(),
                         request.getWorkflowExecutionGraph());
         taskInstance.setVarPool(VarPoolUtils.serializeVarPool(varPools));
+        final Map<String, Property> rawPrepareParams =
+                getPrepareParams(taskInstance, workflowInstance, workflowDefinition, project);
+        final Map<String, Property> prepareParams =
+                rawPrepareParams == null ? new HashMap<>() : new HashMap<>(rawPrepareParams);
+        final String effectiveTaskParams = resolveTaskParams(taskInstance, workflowInstance,
+                workflowDefinition, prepareParams);
 
-        return TaskExecutionContextBuilder.get()
+        TaskExecutionContext context = TaskExecutionContextBuilder.get()
                 .buildWorkflowInstanceHost(masterConfig.getMasterAddress())
                 .buildTaskInstanceRelatedInfo(taskInstance)
                 .buildEnvironmentConfig(getEnvironmentConfigFromDB(taskInstance).orElse(null))
                 .buildTaskDefinitionRelatedInfo(request.getTaskDefinition())
                 .buildProcessInstanceRelatedInfo(request.getWorkflowInstance())
-                .buildResourceParameters(getResourceParameters(taskInstance))
+                .buildResourceParameters(getResourceParameters(taskInstance, effectiveTaskParams))
                 // todo: use TaskRuntimeParameters to replace Map<String, Property> in TaskExecutionContext
-                .buildPrepareParams(getPrepareParams(taskInstance, workflowInstance, workflowDefinition, project))
+                .buildPrepareParams(prepareParams)
                 .create();
+        context.setTaskParams(effectiveTaskParams);
+        return context;
     }
 
-    private ResourceParametersHelper getResourceParameters(final TaskInstance taskInstance) {
+    private String resolveTaskParams(final TaskInstance taskInstance, final WorkflowInstance workflowInstance,
+                                     final WorkflowDefinition workflowDefinition,
+                                     final Map<String, Property> prepareParams) {
+        if (!"DATA_QUALITY".equals(taskInstance.getTaskType())) {
+            return taskInstance.getTaskParams();
+        }
+        Property executionNo = prepareParams.get("qualityExecutionNo");
+        if (executionNo != null && StringUtils.isNotBlank(executionNo.getValue())) {
+            String snapshot = qualityExecutionDao.queryTaskParamsSnapshotByExecutionNo(
+                    executionNo.getValue().trim(), taskInstance.getProjectCode());
+            return StringUtils.isBlank(snapshot) ? taskInstance.getTaskParams() : snapshot;
+        }
+        Long monitorId = extractMonitorId(taskInstance.getTaskParams());
+        if (monitorId == null || taskInstance.getProjectCode() == null) {
+            return taskInstance.getTaskParams();
+        }
+        Date businessDate = workflowInstance.getScheduleTime() == null
+                ? new Date()
+                : workflowInstance.getScheduleTime();
+        String operatorName = StringUtils.defaultIfBlank(workflowInstance.getExecutorName(), "workflow");
+        QualityExecutionPO execution = qualityMonitorExecutionService.prepareWorkflowTaskExecution(
+                taskInstance.getProjectCode(), monitorId, workflowDefinition.getCode(),
+                taskInstance.getTaskCode(), workflowInstance.getId(), taskInstance.getId(),
+                businessDate, operatorName);
+        prepareParams.put("qualityExecutionNo", new Property("qualityExecutionNo", Direct.IN,
+                DataType.VARCHAR, execution.getExecutionNo()));
+        String snapshot = execution.getTaskParamsSnapshot();
+        return StringUtils.isBlank(snapshot) ? taskInstance.getTaskParams() : snapshot;
+    }
+
+    private Long extractMonitorId(final String taskParams) {
+        if (StringUtils.isBlank(taskParams)) {
+            return null;
+        }
+        try {
+            JsonNode root = JSONUtils.parseObject(taskParams);
+            if (root == null || !root.isObject()) {
+                return null;
+            }
+            JsonNode rules = root.get("rules");
+            if (rules != null && rules.isArray() && rules.size() > 0) {
+                return null;
+            }
+            if (root.hasNonNull("datasource") || root.hasNonNull("table")) {
+                return null;
+            }
+            JsonNode monitorId = root.get("monitorId");
+            if (monitorId == null || monitorId.isNull()) {
+                return null;
+            }
+            if (monitorId.isNumber()) {
+                long value = monitorId.asLong();
+                return value > 0 ? value : null;
+            }
+            String text = monitorId.asText("").trim();
+            if (text.isEmpty()) {
+                return null;
+            }
+            long value = Long.parseLong(text);
+            return value > 0 ? value : null;
+        } catch (RuntimeException exception) {
+            return null;
+        }
+    }
+
+    private ResourceParametersHelper getResourceParameters(final TaskInstance taskInstance,
+                                                           final String taskParams) {
         final ResourceParametersHelper resourceParameters = TaskPluginManager.getTaskChannel(taskInstance.getTaskType())
-                .parseParameters(taskInstance.getTaskParams())
+                .parseParameters(taskParams)
                 .getResources();
         if (resourceParameters != null) {
             // todo: add DataSourceParametersAssembler to assemble DataSourceParameters
