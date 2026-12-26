@@ -351,16 +351,6 @@ export function CompositeIndicatorEditorFields({
                 onChange={(event) => onChange("enName", event.target.value)}
               />
             </FormRow>
-            <FormRow label="负责人" required>
-              <Input
-                size="small"
-                variant="outlined"
-                maxLength={32}
-                value={values.director || ""}
-                placeholder="请输入负责人"
-                onChange={(event) => onChange("director", event.target.value)}
-              />
-            </FormRow>
             <FormRow label="描述">
               <Textarea
                 size="small"

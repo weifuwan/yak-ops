@@ -131,7 +131,7 @@ export function IndicatorList({
             <span className={submitted
               ? "inline-flex rounded bg-[var(--yak-color-hover)] px-2 py-1 text-[11px] text-[var(--yak-components-panel-text)]"
               : "inline-flex rounded bg-[var(--yak-color-hover)] px-2 py-1 text-[11px] text-[var(--yak-components-muted-text)]"}>
-              {submitted ? "已提交" : "草稿"}
+              {record.reviewState === "PENDING" ? "待审核" : submitted ? "已审核" : "草稿"}
             </span>
           );
         }
@@ -197,8 +197,8 @@ export function IndicatorList({
 
   const statusOptions: IndicatorFieldOption[] = [
     { value: "all", label: "全部状态" },
-    { value: "true", label: "已提交" },
-    { value: "false", label: "草稿" },
+    { value: "true", label: "已审核" },
+    { value: "false", label: "未审核" },
   ];
 
   return (

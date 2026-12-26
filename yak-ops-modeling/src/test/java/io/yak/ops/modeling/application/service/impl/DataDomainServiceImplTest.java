@@ -77,7 +77,7 @@ class DataDomainServiceImplTest {
         verify(businessProcessService).create(captor.capture(), eq("alice"));
         assertEquals(id, captor.getValue().getDataDomainId());
         assertEquals(1, captor.getValue().getFlag());
-        assertEquals("owner", captor.getValue().getDirector());
+        org.junit.jupiter.api.Assertions.assertNull(captor.getValue().getDirector());
     }
 
     @Test

@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Layers, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Button, Input, Skeleton } from "@yak-ops/yak-ui";
@@ -222,9 +223,9 @@ export function DirectoryStandardsTree({
       <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3">
         <span className="truncate text-sm font-semibold text-[var(--yak-components-panel-text)]">{title}</span>
         <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title={"新建" + title + "目录"} onClick={onCreateRoot}>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title={"新建" + title + "目录"} onClick={onCreateRoot}>
             <Plus size={14} />
-          </Button>
+          </Button></SpaceAdmin>
           <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0" title="刷新" isDisabled={refreshing} onClick={onRefresh}>
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </Button>
@@ -267,7 +268,7 @@ export function DirectoryStandardsTree({
         )}
       </div>
       {contextMenu ? (
-        <div className="fixed z-[100] min-w-[164px] rounded-md border border-[#e4e7ec] bg-white p-1 shadow-[0_8px_24px_rgba(16,24,40,0.14)]"
+        <SpaceAdmin><div className="fixed z-[100] min-w-[164px] rounded-md border border-[#e4e7ec] bg-white p-1 shadow-[0_8px_24px_rgba(16,24,40,0.14)]"
           style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}>
           {isDirectoryNode(contextMenu.node) ? (
             <>
@@ -296,7 +297,7 @@ export function DirectoryStandardsTree({
                 onClick={() => runContextAction("delete")}><Trash2 size={13} />删除</button>
             </>
           )}
-        </div>
+        </div></SpaceAdmin>
       ) : null}
     </aside>
   );

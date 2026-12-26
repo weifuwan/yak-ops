@@ -208,8 +208,8 @@ public class DataDomainServiceImpl extends BaseServiceImpl implements DataDomain
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
-        dto.setReviewer(StringUtils.trim(dto.getReviewer()));
-        dto.setDirector(StringUtils.trim(dto.getDirector()));
+        dto.setReviewer(null);
+        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())
@@ -222,12 +222,6 @@ public class DataDomainServiceImpl extends BaseServiceImpl implements DataDomain
         }
         if (StringUtils.isBlank(dto.getCnName()) || dto.getCnName().length() > 64) {
             throw new IllegalArgumentException("数据域中文名不能为空且不能超过64个字符");
-        }
-        if (StringUtils.isBlank(dto.getDirector()) || dto.getDirector().length() > 32) {
-            throw new IllegalArgumentException("数据域负责人不能为空且不能超过32个字符");
-        }
-        if (dto.getReviewer() != null && dto.getReviewer().length() > 255) {
-            throw new IllegalArgumentException("模型评审人不能超过255个字符");
         }
         if (dto.getRemark() != null && dto.getRemark().length() > 2048) {
             throw new IllegalArgumentException("备注不能超过2048个字符");

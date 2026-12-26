@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { BookOpen, LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@yak-ops/yak-ui";
 
@@ -56,9 +57,9 @@ export function DictionaryDetailPanel({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {isSystem ? <span className="mr-1 rounded bg-[#f2f4f7] px-2 py-1 text-[10px] text-[#667085]">系统内置</span> : null}
-          <Button size="sm" variant="ghost" className="text-xs" isDisabled={isSystem || opening} onClick={onEdit}><Pencil size={13} />编辑</Button>
-          <Button size="sm" variant="ghost" className="text-xs text-[#d92d20]" isDisabled={isSystem}
-            onClick={() => onDelete(selectedRecord)}><Trash2 size={13} />删除</Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="text-xs" isDisabled={isSystem || opening} onClick={onEdit}><Pencil size={13} />编辑</Button></SpaceAdmin>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="text-xs text-[#d92d20]" isDisabled={isSystem}
+            onClick={() => onDelete(selectedRecord)}><Trash2 size={13} />删除</Button></SpaceAdmin>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto bg-[#f6f6f6] p-4">

@@ -48,7 +48,6 @@ export function BusinessProcessFormDialog({
       enName: editing.enName || "",
       cnName: editing.cnName || "",
       dataDomainId: editing.dataDomainId || "",
-      director: editing.director || "",
       remark: editing.remark || "",
     } : EMPTY_FORM);
     setError("");
@@ -65,7 +64,6 @@ export function BusinessProcessFormDialog({
     const enName = values.enName.trim();
     const cnName = values.cnName.trim();
     const dataDomainId = values.dataDomainId.trim();
-    const director = values.director.trim();
 
     if (!enShortName) return setError("请输入英文缩写");
     if (enShortName.length > 64 || !/^[a-z0-9](?:[a-z0-9_]*[a-z0-9])?$/.test(enShortName)) {
@@ -80,8 +78,6 @@ export function BusinessProcessFormDialog({
       return setError("中文名格式不正确，请检查特殊字符");
     }
     if (!dataDomainId) return setError("请选择所属数据域");
-    if (!director) return setError("请输入负责人");
-    if (director.length > 32) return setError("负责人不能超过 32 个字符");
     if (values.remark.length > 2048) return setError("备注不能超过 2048 个字符");
 
     onSubmit({
@@ -89,7 +85,6 @@ export function BusinessProcessFormDialog({
       enName,
       cnName,
       dataDomainId,
-      director,
       remark: values.remark.trim(),
     });
   };
@@ -156,12 +151,6 @@ export function BusinessProcessFormDialog({
             </div>
           ) : null}
         </div>
-        <label className={FIELD_CLASS}>
-          <span className={LABEL_CLASS}><span className="mr-1 text-[#d92d20]">*</span>负责人</span>
-          <Input size="small" variant="outlined" maxLength={32} value={values.director}
-            placeholder="请输入负责人"
-            onChange={(event) => update("director", event.target.value)} />
-        </label>
         <label className={FIELD_CLASS}>
           <span className={LABEL_CLASS}>备注</span>
           <Textarea size="small" variant="outlined" rows={3} maxLength={2048}

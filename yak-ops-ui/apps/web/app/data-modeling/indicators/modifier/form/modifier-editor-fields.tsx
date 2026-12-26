@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { listUsers, type UserRecord } from "@/service/user";
 import {
   Field, FieldLabel, Input, Radio, RadioGroup, Select, SelectContent, SelectItem,
   SelectItemIndicator, SelectItemText, SelectTrigger, SelectValue, Textarea,
@@ -113,31 +112,6 @@ export function ModifierEditorFields({
     queryFn: () => businessTypeApi.allRelatedDomainIds(projectCode),
     enabled: Boolean(projectCode),
   });
-  const ownerOptionsQuery = useQuery<{ records: UserRecord[]; unavailable: boolean }>({
-    queryKey: ["modeling", "modifier-owner-options", projectCode],
-    queryFn: async () => {
-      try {
-        const firstPage = await listUsers({ pageNo: 1, pageSize: 100 });
-        if (firstPage.totalPage <= 1) {
-          return { records: firstPage.records, unavailable: false };
-        }
-        const remainingPages = await Promise.all(
-          Array.from({ length: firstPage.totalPage - 1 }, (_, index) =>
-            listUsers({ pageNo: index + 2, pageSize: 100 }),
-          ),
-        );
-        return {
-          records: [...firstPage.records, ...remainingPages.flatMap((page) => page.records)],
-          unavailable: false,
-        };
-      } catch {
-        // The user-list API is admin-only; manual entry remains available to other roles.
-        return { records: [], unavailable: true };
-      }
-    },
-    enabled: Boolean(projectCode),
-  });
-
   const dimensionFields = dimensionFieldsQuery.data || [];
   const selectedDimensionField = dimensionFields.find((field) => String(field.id || "") === values.dimensionFdId);
   const effectiveCodeId = String(selectedDimensionField?.codeStdId || values.codeId || "");
@@ -175,13 +149,6 @@ export function ModifierEditorFields({
     label: "标准代码",
     optionsSource: "codeStandard",
   }, optionsByResource);
-  const ownerOptions: IndicatorFieldOption[] = (ownerOptionsQuery.data?.records || []).map((user) => ({
-    value: user.userName,
-    label: user.userName,
-  }));
-  if (values.director && !ownerOptions.some((option) => option.value === values.director)) {
-    ownerOptions.unshift({ value: values.director, label: values.director });
-  }
   const dimensionTableOptions: IndicatorFieldOption[] = (dimensionOptionsQuery.data || []).map((option) => ({
     value: String(option.value),
     label: String(option.label),
@@ -286,30 +253,6 @@ export function ModifierEditorFields({
           <Textarea size="small" variant="outlined" rows={3} value={values.businessCaliber || ""} placeholder="请输入业务口径" onValueChange={(value) => onChange("businessCaliber", String(value || ""))} />
         </FormRow>
 
-        <FormRow label="负责人" required>
-          {ownerOptionsQuery.data?.records.length ? (
-            <OptionSelect
-              value={values.director || ""}
-              options={ownerOptions}
-              placeholder="请选择负责人"
-              loading={ownerOptionsQuery.isFetching}
-              onChange={(value) => onChange("director", value)}
-            />
-          ) : (
-            <Input
-              size="small"
-              variant="outlined"
-              value={values.director || ""}
-              placeholder="请输入负责人"
-              onChange={(event) => onChange("director", event.target.value)}
-            />
-          )}
-          {ownerOptionsQuery.isFetching ? (
-            <p className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">正在加载用户列表，可直接输入负责人。</p>
-          ) : ownerOptionsQuery.data?.unavailable ? (
-            <p className="mt-1 text-[11px] text-[var(--yak-components-muted-text)]">当前账号无法读取用户列表，请手动输入负责人。</p>
-          ) : null}
-        </FormRow>
 
         <FormRow label="描述">
           <Textarea size="small" variant="outlined" rows={3} value={values.remark || ""} placeholder="请输入描述" onValueChange={(value) => onChange("remark", String(value || ""))} />

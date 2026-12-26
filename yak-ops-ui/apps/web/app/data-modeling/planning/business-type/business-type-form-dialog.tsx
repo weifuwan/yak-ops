@@ -15,7 +15,7 @@ export function BusinessTypeFormDialog({
   useEffect(() => {
     setValues({
       businessName: record?.businessName || "", enShortName: record?.enShortName || "",
-      reviewer: record?.reviewer || "", director: record?.director || "", remark: record?.remark || "",
+      remark: record?.remark || "",
     });
     setError("");
   }, [record, open]);
@@ -32,13 +32,10 @@ export function BusinessTypeFormDialog({
     if (enShortName.length > 64 || !/^[a-z0-9](?:[a-z0-9_]*[a-z0-9])?$/.test(enShortName)) {
       return setError("英文缩写请使用小写字母、数字和下划线，且不能以下划线开头或结尾");
     }
-    if (!values.director.trim()) return setError("请输入负责人");
-    if (values.director.trim().length > 32) return setError("负责人不能超过 32 个字符");
-    if (values.reviewer.length > 32) return setError("模型评审人不能超过 32 个字符");
     if (values.remark.length > 2048) return setError("备注不能超过 2048 个字符");
     onSubmit({
       businessName: values.businessName.trim(), enShortName,
-      reviewer: values.reviewer.trim(), director: values.director.trim(), remark: values.remark.trim(),
+      remark: values.remark.trim(),
     });
   };
   const field = (label: string, key: keyof BusinessTypeFormValues, required = false, multiline = false) => (
@@ -66,8 +63,6 @@ export function BusinessTypeFormDialog({
         {field("英文缩写", "enShortName", true)}
         <p className="-mt-3 pl-[124px] text-[11px] text-[var(--yak-components-muted-text)]">统一使用小写字母、数字和下划线，不能以下划线开头或结尾。</p>
         {field("中文名", "businessName", true)}
-        {field("模型评审人", "reviewer")}
-        {field("负责人", "director", true)}
         {field("备注", "remark", false, true)}
         {parentId && !record?.id ? <div className="pl-[124px] text-[11px] text-[var(--yak-components-muted-text)]">将作为所选业务分类的子级创建</div> : null}
         {error ? <div role="alert" className="pl-[124px] text-xs text-[#d92d20]">{error}</div> : null}

@@ -2,6 +2,7 @@ import {
   DATA_DEVELOPMENT_PRODUCT_LABEL,
   DATA_INTEGRATION_NAVIGATION,
   DATA_MODELING_MODULE_NAVIGATION,
+  DATA_QUALITY_NAVIGATION,
   DATA_SERVICE_NAVIGATION,
   DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
@@ -49,6 +50,12 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-sync\/[^/]+\/edit$/.test(path)) return "编辑数据同步任务";
   if (/^\/data-sync\/[^/]+\/detail$/.test(path)) return "数据同步任务详情";
 
+  if (/^\/data-quality\/tables\/[^/]+$/.test(path)) return "模型质量详情";
+  if (/^\/data-quality\/reports\/[^/]+$/.test(path)) return "质量报告";
+  if (path === "/data-quality/monitors/new") return "新建质量监控";
+  if (/^\/data-quality\/monitors\/[^/]+\/edit$/.test(path)) return "编辑质量监控";
+  if (/^\/data-quality\/executions\/[^/]+$/.test(path)) return "运行详情";
+
   if (path === "/data-service") return "API 管理";
   if (path === "/data-service/new") return "新建 API";
   if (/^\/data-service\/[^/]+\/edit$/.test(path)) return "编辑 API";
@@ -61,10 +68,10 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (path === "/operations") return "运维概览";
   if (path === "/operations/offline-tasks") return "离线任务";
   if (path === "/operations/realtime-tasks") return "实时任务";
-  if (/^\/operations\/offline-tasks\/instances\//.test(path)) {
+  if (path.startsWith("/operations/offline-tasks/instances/")) {
     return "离线实例详情";
   }
-  if (/^\/operations\/realtime-tasks\/instances\//.test(path)) {
+  if (path.startsWith("/operations/realtime-tasks/instances/")) {
     return "实时实例详情";
   }
   if (path === "/management") return "用户管理";
@@ -81,6 +88,7 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
 
   const navigationGroups = [
     DATA_INTEGRATION_NAVIGATION,
+    DATA_QUALITY_NAVIGATION,
     DATA_SERVICE_NAVIGATION,
     OPERATIONS_NAVIGATION,
     MANAGEMENT_NAVIGATION,

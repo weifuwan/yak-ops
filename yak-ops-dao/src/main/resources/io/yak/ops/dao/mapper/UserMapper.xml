@@ -99,6 +99,7 @@
         <include refid="baseSqlV2">
             <property name="alias" value="u"/>
         </include>
+        , rel.perm as projectPerm
         from t_yak_ops_user u, t_yak_ops_relation_project_user rel
         where u.id = rel.user_id and rel.project_id = #{projectId}
     </select>

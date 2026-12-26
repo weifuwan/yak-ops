@@ -9,7 +9,6 @@ export interface DataMartRecord extends ModelingRecord {
   martTypeName?: string;
   businessTypeId?: string;
   businessTypeName?: string;
-  director?: string;
   remark?: string;
   parentId?: string | null;
   createBy?: string;
@@ -31,7 +30,6 @@ export interface DataMartFormValues {
   martName: string;
   martType: string;
   businessTypeId: string;
-  director: string;
   remark: string;
 }
 
@@ -40,7 +38,6 @@ export const EMPTY_DATA_MART_FORM: DataMartFormValues = {
   martName: "",
   martType: "BUSINESS",
   businessTypeId: "",
-  director: "",
   remark: "",
 };
 

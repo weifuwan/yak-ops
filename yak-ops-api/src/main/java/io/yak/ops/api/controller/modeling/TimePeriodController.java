@@ -1,5 +1,7 @@
 package io.yak.ops.api.controller.modeling;
 
+import io.yak.ops.api.service.ModelAsset;
+import io.yak.ops.api.service.ModelReviewService;
 import io.yak.ops.api.audit.OperatorLog;
 import io.yak.ops.api.audit.enums.AuditType;
 import io.yak.ops.api.controller.BaseController;
@@ -38,12 +40,15 @@ import io.swagger.v3.oas.annotations.Parameter;
 public class TimePeriodController extends BaseController {
 
     @Resource
+    private ModelReviewService reviews;
+
+    @Resource
     private TimePeriodService timePeriodService;
 
     @PostMapping("/page")
     public Result<PageInfo<TimePeriodVO>> page(@RequestBody TimePeriodDTO query) {
         checkPageParams(query.getPageNo(), query.getPageSize());
-        return Result.success(PageInfo.of(timePeriodService.page(query)));
+        return Result.success(reviews.page(ModelAsset.PERIOD, timePeriodService.page(query)));
     }
 
     @GetMapping("/list")
@@ -57,40 +62,47 @@ public class TimePeriodController extends BaseController {
     }
 
     @PostMapping
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_CREATE)
     public Result<String> create(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @RequestBody TimePeriodDTO dto) {
-        return Result.success(timePeriodService.create(dto, loginUser.getUserName()));
+        return Result.success(reviews.create(loginUser, ModelAsset.PERIOD, dto, () -> timePeriodService.create(dto, loginUser.getUserName()), id -> id));
     }
 
     @PutMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<TimePeriodVO> update(
                                        @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                        @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                        @PathVariable("id") String id,
                                        @RequestBody TimePeriodDTO dto) {
-        return Result.success(timePeriodService.update(id, dto, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.PERIOD, id, dto,
+                () -> timePeriodService.update(id, dto, loginUser.getUserName())));
     }
 
     @DeleteMapping("/{id}")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_DELETE)
     public Result<String> delete(
                                  @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                  @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                  @PathVariable("id") String id) {
-        return Result.success(timePeriodService.delete(id));
+        return Result.success(reviews.delete(loginUser, ModelAsset.PERIOD, java.util.Collections.singletonList(id),
+                () -> timePeriodService.delete(id)));
     }
 
     @PostMapping("/{id}/submit")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<TimePeriodVO> submit(
                                        @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                        @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                        @PathVariable("id") String id) {
-        return Result.success(timePeriodService.submit(id, loginUser.getUserName()));
+        return Result.success(reviews.submit(loginUser, ModelAsset.PERIOD, id,
+                () -> timePeriodService.submit(id, loginUser.getUserName()), () -> timePeriodService.validateSubmission(id)));
     }
 
     @GetMapping("/{id}/versions")
@@ -99,13 +111,15 @@ public class TimePeriodController extends BaseController {
     }
 
     @PostMapping("/{id}/rollback")
+    @ModelAssetWrite
     @OperatorLog(auditType = AuditType.MODELING_UPDATE)
     public Result<TimePeriodVO> rollback(
                                          @Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
                                          @Parameter(hidden = true) @PathVariable("projectCode") long projectCode,
                                          @PathVariable("id") String id,
                                          @RequestParam("versionNumber") Integer versionNumber) {
-        return Result.success(timePeriodService.rollback(id, versionNumber, loginUser.getUserName()));
+        return Result.success(reviews.edit(loginUser, ModelAsset.PERIOD, id, null,
+                () -> timePeriodService.rollback(id, versionNumber, loginUser.getUserName())));
     }
 
     @PostMapping("/categories/page")

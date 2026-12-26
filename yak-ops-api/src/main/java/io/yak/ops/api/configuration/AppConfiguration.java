@@ -2,18 +2,18 @@ package io.yak.ops.api.configuration;
 
 import io.yak.ops.api.controller.dataservice.DataServiceVisibilityInterceptor;
 import io.yak.ops.api.controller.modeling.ModelingProjectAccessInterceptor;
+import io.yak.ops.api.filter.SpaFallbackFilter;
 import io.yak.ops.api.interceptor.LocaleChangeInterceptor;
 import io.yak.ops.api.interceptor.LoginHandlerInterceptor;
 import io.yak.ops.api.interceptor.RateLimitInterceptor;
-import io.yak.ops.api.filter.SpaFallbackFilter;
 
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.core.Ordered;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
@@ -121,7 +121,7 @@ public class AppConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(dataServiceVisibilityInterceptor)
                 .addPathPatterns("/projects/*/data-service/**");
         registry.addInterceptor(modelingProjectAccessInterceptor)
-                .addPathPatterns("/projects/*/modeling/**");
+                .addPathPatterns("/projects/*/modeling/**", "/projects/*/data-quality/**");
     }
 
     @Override

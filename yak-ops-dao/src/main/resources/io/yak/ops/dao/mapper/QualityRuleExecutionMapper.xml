@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.yak.ops.dao.mapper.QualityRuleExecutionMapper">
+
+    <select id="queryRuleExecutionPage" resultType="io.yak.ops.dao.model.QualityRuleExecutionRow">
+        SELECT re.id,
+               re.project_code,
+               re.execution_id,
+               re.rule_id,
+               re.rule_name,
+               re.template_code,
+               re.template_name,
+               re.rule_scope,
+               re.quality_dimension,
+               re.severity,
+               re.field_name,
+               re.owner_name,
+               re.thresholds_json,
+               re.threshold_summary,
+               re.check_result,
+               re.issue_disposition,
+               re.handle_status,
+               (SELECT COUNT(*) FROM t_yak_ops_quality_issue_handling h
+                 WHERE h.project_code = re.project_code AND h.rule_execution_id = re.id) AS handling_count,
+               (SELECT h.handler_name FROM t_yak_ops_quality_issue_handling h
+                 WHERE h.project_code = re.project_code AND h.rule_execution_id = re.id
+                 ORDER BY h.handle_time DESC, h.id DESC LIMIT 1) AS latest_handler_name,
+               (SELECT h.handle_time FROM t_yak_ops_quality_issue_handling h
+                 WHERE h.project_code = re.project_code AND h.rule_execution_id = re.id
+                 ORDER BY h.handle_time DESC, h.id DESC LIMIT 1) AS latest_handle_time,
+               (SELECT h.content FROM t_yak_ops_quality_issue_handling h
+                 WHERE h.project_code = re.project_code AND h.rule_execution_id = re.id
+                 ORDER BY h.handle_time DESC, h.id DESC LIMIT 1) AS latest_handling_content,
+               re.metric_value,
+               re.raw_metric_value,
+               re.baseline_value,
+               re.baseline_date,
+               re.baseline_missing,
+               re.compare_metric_value,
+               re.compare_sql,
+               re.result_message,
+               re.executed_sql,
+               re.error_message,
+               re.started_at,
+               re.finished_at,
+               re.duration_ms,
+               re.create_time,
+               e.execution_no,
+               e.monitor_id,
+               e.monitor_name,
+               e.dimension_table_id,
+               e.datasource_id,
+               e.datasource_name,
+               e.database_name,
+               e.table_name,
+               e.table_cn_name,
+               e.table_owner,
+               e.business_date,
+               e.trigger_type,
+               e.source_task_instance_id,
+               e.task_instance_id,
+               e.workflow_instance_id
+        FROM t_yak_ops_quality_rule_execution re
+        JOIN t_yak_ops_quality_execution e
+          ON e.id = re.execution_id AND e.project_code = re.project_code
+        WHERE re.project_code = #{projectCode}
+        <if test="ruleId != null">
+            AND re.rule_id = #{ruleId}
+        </if>
+        <if test="monitorId != null">
+            AND e.monitor_id = #{monitorId}
+        </if>
+        <if test="dimensionTableId != null and dimensionTableId != ''">
+            AND e.dimension_table_id = #{dimensionTableId}
+        </if>
+        <if test="datasourceId != null">
+            AND e.datasource_id = #{datasourceId}
+        </if>
+        <if test="(ruleKeywordLike != null and ruleKeywordLike != '') or ruleKeywordId != null">
+            AND (
+                <if test="ruleKeywordLike != null and ruleKeywordLike != ''">
+                    LOWER(re.rule_name) LIKE #{ruleKeywordLike}
+                </if>
+                <if test="ruleKeywordLike != null and ruleKeywordLike != '' and ruleKeywordId != null">
+                    OR
+                </if>
+                <if test="ruleKeywordId != null">
+                    re.rule_id = #{ruleKeywordId}
+                </if>
+            )
+        </if>
+        <if test="tableKeywordLike != null and tableKeywordLike != ''">
+            AND (LOWER(e.table_name) LIKE #{tableKeywordLike}
+                 OR LOWER(COALESCE(e.table_cn_name, '')) LIKE #{tableKeywordLike})
+        </if>
+        <if test="templateCode != null and templateCode != ''">
+            AND re.template_code = #{templateCode}
+        </if>
+        <if test="qualityDimension != null and qualityDimension != ''">
+            AND re.quality_dimension = #{qualityDimension}
+        </if>
+        <if test="checkResult != null and checkResult != ''">
+            AND re.check_result = #{checkResult}
+        </if>
+        <if test="issueDisposition != null and issueDisposition != ''">
+            AND re.issue_disposition = #{issueDisposition}
+        </if>
+        <if test="handleStatus != null and handleStatus != ''">
+            AND re.handle_status = #{handleStatus}
+        </if>
+        <if test="problemOnly != null and problemOnly">
+            AND re.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
+        </if>
+        <if test="severity != null and severity != ''">
+            AND re.severity = #{severity}
+        </if>
+        <if test="ruleScope != null and ruleScope != ''">
+            AND re.rule_scope = #{ruleScope}
+        </if>
+        <if test="tagId != null">
+            AND (
+                EXISTS (
+                    SELECT 1 FROM t_yak_ops_quality_rule_tag rt
+                    JOIN t_yak_ops_quality_tag t
+                      ON t.id = rt.tag_id AND t.project_code = rt.project_code
+                    WHERE rt.project_code = re.project_code
+                      AND rt.rule_id = re.rule_id
+                      AND t.id = #{tagId}
+                )
+                OR EXISTS (
+                    SELECT 1 FROM t_yak_ops_quality_monitor_tag mt
+                    JOIN t_yak_ops_quality_tag t
+                      ON t.id = mt.tag_id AND t.project_code = mt.project_code
+                    WHERE mt.project_code = e.project_code
+                      AND mt.monitor_id = e.monitor_id
+                      AND t.id = #{tagId}
+                )
+            )
+        </if>
+        <if test="startTime != null">
+            AND COALESCE(re.started_at, e.started_at, e.queued_at) &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND COALESCE(re.started_at, e.started_at, e.queued_at) &lt;= #{endTime}
+        </if>
+        ORDER BY COALESCE(re.finished_at, re.create_time) DESC, re.id DESC
+    </select>
+</mapper>

@@ -45,6 +45,16 @@ import { DataServiceOverviewPage } from "@/app/data-service/overview/page";
 import { DataServiceLogsPage } from "@/app/data-service/logs/page";
 import { DataServiceAlertsPage } from "@/app/data-service/alerts/page";
 import { DataServiceMaskPoliciesPage } from "@/app/data-service/mask-policies/page";
+import { DataQualityOverviewPage } from "@/app/data-quality/overview/page";
+import { DataQualityTablesPage } from "@/app/data-quality/tables/page";
+import { DataQualityMonitorListPage } from "@/app/data-quality/monitors/list/page";
+import { DataQualityMonitorEditorPage } from "@/app/data-quality/monitors/editor/page";
+import { DataQualityExecutionListPage } from "@/app/data-quality/executions/list/page";
+import { DataQualityExecutionDetailPage } from "@/app/data-quality/executions/detail/page";
+import { DataQualityTemplatesPage } from "@/app/data-quality/templates/page";
+import { DataQualityRuleBatchPage } from "@/app/data-quality/rules/batch/page";
+import { DataQualityRuleListPage } from "@/app/data-quality/rules/page";
+import { DataQualityTableDetailPage } from "@/app/data-quality/tables/detail/page";
 import { OperationsOverviewPage } from "@/app/operations/overview/page";
 import { SystemMonitorPage } from "@/app/operations/system-monitor/page";
 import { OperationsAlertsPage } from "@/app/operations/alerts/page";
@@ -68,6 +78,8 @@ import {
   DATA_INTEGRATION_PRODUCT_LABEL,
   DATA_MODELING_MODULE_NAVIGATION,
   DATA_MODELING_PRODUCT_LABEL,
+  DATA_QUALITY_NAVIGATION,
+  DATA_QUALITY_PRODUCT_LABEL,
   DATA_SERVICE_NAVIGATION,
   DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
@@ -96,6 +108,7 @@ const AUTHENTICATED_PATHS = new Set([
   "/data-source",
   "/data-sync",
   "/data-sync/new",
+  "/data-quality",
   "/data-service",
   "/data-service/access",
   "/data-service/mask-policies",
@@ -118,6 +131,7 @@ const isAuthenticatedPath = (pathname: string) =>
   pathname.startsWith("/data-agent/") ||
   pathname.startsWith("/kimball/") ||
   pathname.startsWith("/data-sync/") ||
+  pathname.startsWith("/data-quality/") ||
   pathname.startsWith("/data-service/") ||
   pathname.startsWith("/operations/") ||
   pathname.startsWith("/resources/");
@@ -231,6 +245,45 @@ export default function AppRouter() {
             <Route path="/data-service/mask-policies" element={<DataServiceMaskPoliciesPage />} />
             <Route path="/data-service/:id" element={<DataServiceDetailPage />} />
             <Route path="/data-service/:id/edit" element={<DataServiceEditorPage />} />
+          </Route>
+
+          <Route
+            element={
+              <AppLayout
+                productLabel={DATA_QUALITY_PRODUCT_LABEL}
+                productPath="/data-quality"
+                navigation={DATA_QUALITY_NAVIGATION}
+              />
+            }
+          >
+            <Route path="/data-quality" element={<DataQualityOverviewPage />} />
+            <Route path="/data-quality/rules" element={<DataQualityRuleListPage />} />
+            <Route path="/data-quality/rules/batch" element={<DataQualityRuleBatchPage />} />
+            <Route path="/data-quality/tables" element={<DataQualityTablesPage />} />
+            <Route
+              path="/data-quality/tables/:dimensionTableId"
+              element={<DataQualityTableDetailPage />}
+            />
+            <Route path="/data-quality/monitors" element={<DataQualityMonitorListPage />} />
+            <Route path="/data-quality/monitors/new" element={<DataQualityMonitorEditorPage />} />
+            <Route
+              path="/data-quality/monitors/:id/edit"
+              element={<DataQualityMonitorEditorPage />}
+            />
+            <Route path="/data-quality/executions" element={<DataQualityExecutionListPage />} />
+            <Route
+              path="/data-quality/executions/:executionNo"
+              element={<DataQualityExecutionDetailPage />}
+            />
+            <Route
+              path="/data-quality/reports"
+              element={<DataQualityTablesPage key="reports" reports />}
+            />
+            <Route
+              path="/data-quality/reports/:dimensionTableId"
+              element={<DataQualityTableDetailPage key="reports" reports />}
+            />
+            <Route path="/data-quality/templates" element={<DataQualityTemplatesPage />} />
           </Route>
 
           <Route path="/data-development" element={<DataDevelopmentPage />} />

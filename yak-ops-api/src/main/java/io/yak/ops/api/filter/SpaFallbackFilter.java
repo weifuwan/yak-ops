@@ -30,10 +30,10 @@ public class SpaFallbackFilter extends OncePerRequestFilter {
             "/resources",
             "/data-source",
             "/data-sync",
+            "/data-quality",
             "/data-service",
             "/operations",
-            "/management"
-    );
+            "/management");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {

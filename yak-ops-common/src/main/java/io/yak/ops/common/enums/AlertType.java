@@ -23,6 +23,7 @@ public enum AlertType {
     TASK_SUCCESS(6, "task success"),
     TASK_TIMEOUT(7, "task timeout"),
     TASK_RESULT(8, "task result"),
+    DATA_QUALITY_ALERT(9, "data quality alert"),
     ;
 
     AlertType(int code, String descp) {

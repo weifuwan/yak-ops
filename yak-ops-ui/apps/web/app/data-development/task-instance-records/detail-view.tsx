@@ -3,20 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, FileText, RefreshCw } from "lucide-react";
 import { Button } from "@yak-ops/yak-ui";
 
-import {
-  getTaskInstanceDetail,
-  type TaskInstanceRecord,
-} from "@/service/workflow/task-instances";
-import {
-  downloadTaskInstanceLog,
-  getTaskInstanceLog,
-} from "@/service/workflow/log";
+import { getTaskInstanceDetail, type TaskInstanceRecord } from "@/service/workflow/task-instances";
+import { downloadTaskInstanceLog, getTaskInstanceLog } from "@/service/workflow/log";
+import { workflowTaskTypeLabel } from "@/service/workflow/task-type";
 
-export function TaskInstanceDetailView({
-  record,
-}: {
-  record: TaskInstanceRecord;
-}) {
+export function TaskInstanceDetailView({ record }: { record: TaskInstanceRecord }) {
   const [log, setLog] = useState("");
   const [logLoading, setLogLoading] = useState(false);
 
@@ -53,7 +44,7 @@ export function TaskInstanceDetailView({
     ["执行状态", detail.state],
     ["所属工作流", detail.workflowInstanceName],
     ["工作流实例", "#" + detail.workflowInstanceId],
-    ["节点类型", detail.taskType],
+    ["节点类型", workflowTaskTypeLabel(detail.taskType)],
     ["执行人", detail.executorName],
     ["Worker", detail.host],
     ["Worker Group", detail.workerGroup],
@@ -73,9 +64,7 @@ export function TaskInstanceDetailView({
               <div className="text-sm font-semibold text-[#30343a]">
                 {detail.name || "任务 #" + detail.id}
               </div>
-              <div className="mt-1 text-xs text-[#8a9099]">
-                任务实例 #{detail.id}
-              </div>
+              <div className="mt-1 text-xs text-[#8a9099]">任务实例 #{detail.id}</div>
             </div>
             <Button
               size="sm"
@@ -83,10 +72,7 @@ export function TaskInstanceDetailView({
               onClick={() => void detailQuery.refetch()}
               isDisabled={detailQuery.isFetching}
             >
-              <RefreshCw
-                size={13}
-                className={detailQuery.isFetching ? "animate-spin" : ""}
-              />
+              <RefreshCw size={13} className={detailQuery.isFetching ? "animate-spin" : ""} />
               刷新
             </Button>
           </div>
@@ -98,9 +84,7 @@ export function TaskInstanceDetailView({
                 className="rounded-md border border-[#edf0f3] bg-[#fafbfc] px-3 py-2.5"
               >
                 <div className="text-[10px] text-[#8a9099]">{label}</div>
-                <div className="mt-1 break-all text-xs text-[#30343a]">
-                  {value || "-"}
-                </div>
+                <div className="mt-1 break-all text-xs text-[#30343a]">{value || "-"}</div>
               </div>
             ))}
           </div>

@@ -30,6 +30,10 @@ public class User {
 
     private UserType userType;
 
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Integer projectPerm;
+
     private int tenantId;
 
     private int state;

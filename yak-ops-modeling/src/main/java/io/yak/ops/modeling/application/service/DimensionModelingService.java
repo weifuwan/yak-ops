@@ -22,6 +22,8 @@ public interface DimensionModelingService {
 
     DimensionTableVO updateById(DimensionTableDTO dto, String operator);
 
+    DimensionTableVO validateSubmission(String id);
+
     DimensionTableVO submit(String id);
 
     DimensionTableVO submit(String id, String operator);

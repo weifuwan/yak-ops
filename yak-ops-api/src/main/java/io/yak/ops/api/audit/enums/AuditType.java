@@ -25,6 +25,7 @@ import static io.yak.ops.common.enums.AuditModelType.ALARM_GROUP;
 import static io.yak.ops.common.enums.AuditModelType.ALARM_INSTANCE;
 import static io.yak.ops.common.enums.AuditModelType.CLUSTER;
 import static io.yak.ops.common.enums.AuditModelType.DATASOURCE;
+import static io.yak.ops.common.enums.AuditModelType.DATA_QUALITY;
 import static io.yak.ops.common.enums.AuditModelType.DATA_SERVICE;
 import static io.yak.ops.common.enums.AuditModelType.ENVIRONMENT;
 import static io.yak.ops.common.enums.AuditModelType.FILE;
@@ -58,6 +59,7 @@ import static io.yak.ops.common.enums.AuditOperationType.MODIFY;
 import static io.yak.ops.common.enums.AuditOperationType.OFFLINE;
 import static io.yak.ops.common.enums.AuditOperationType.ONLINE;
 import static io.yak.ops.common.enums.AuditOperationType.RELEASE;
+import static io.yak.ops.common.enums.AuditOperationType.RUN;
 import static io.yak.ops.common.enums.AuditOperationType.START;
 import static io.yak.ops.common.enums.AuditOperationType.SWITCH_VERSION;
 import static io.yak.ops.common.enums.AuditOperationType.UPDATE;
@@ -67,6 +69,10 @@ import io.yak.ops.api.audit.operator.AuditOperator;
 import io.yak.ops.api.audit.operator.impl.AlertGroupAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.AlertInstanceAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.ClusterAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityIssueHandlingAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityMonitorAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityRuleAuditOperatorImpl;
+import io.yak.ops.api.audit.operator.impl.DataQualityTagAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.DatasourceAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.EnvironmentAuditOperatorImpl;
 import io.yak.ops.api.audit.operator.impl.ProjectAuditOperatorImpl;
@@ -145,6 +151,35 @@ public enum AuditType {
     DATA_SYNC_BATCH_DELETE(TASK, BATCH_DELETE, TaskAuditOperatorImpl.class, new String[]{TASK_CODES}, new String[]{}),
     DATA_SYNC_PUBLISH(TASK, ONLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
     DATA_SYNC_UNPUBLISH(TASK, OFFLINE, TaskAuditOperatorImpl.class, new String[]{TASK_CODE}, new String[]{}),
+
+    DATA_QUALITY_MONITOR_CREATE(DATA_QUALITY, CREATE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_MONITOR_UPDATE(DATA_QUALITY, UPDATE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_RUN(DATA_QUALITY, RUN, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_MONITOR_DELETE(DATA_QUALITY, DELETE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_RULE_CREATE(DATA_QUALITY, CREATE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_RULE_UPDATE(DATA_QUALITY, UPDATE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_RULE_DELETE(DATA_QUALITY, DELETE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_RULE_STATUS(DATA_QUALITY, UPDATE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{}, new String[]{}),
+    DATA_QUALITY_RULE_BATCH_GENERATE(DATA_QUALITY, CREATE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{}, new String[]{}),
+    DATA_QUALITY_RULE_TAG_UPDATE(DATA_QUALITY, UPDATE, DataQualityRuleAuditOperatorImpl.class,
+            new String[]{}, new String[]{}),
+    DATA_QUALITY_MONITOR_TAG_UPDATE(DATA_QUALITY, UPDATE, DataQualityMonitorAuditOperatorImpl.class,
+            new String[]{}, new String[]{}),
+    DATA_QUALITY_TAG_CREATE(DATA_QUALITY, CREATE, DataQualityTagAuditOperatorImpl.class,
+            new String[]{}, new String[]{ID}),
+    DATA_QUALITY_TAG_DELETE(DATA_QUALITY, DELETE, DataQualityTagAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
+    DATA_QUALITY_ISSUE_HANDLE(DATA_QUALITY, UPDATE, DataQualityIssueHandlingAuditOperatorImpl.class,
+            new String[]{ID}, new String[]{}),
 
     SCHEDULE_CREATE(SCHEDULE, CREATE, ScheduleAuditOperatorImpl.class,
             new String[]{AuditLogConstants.WORKFLOW_DEFINITION_CODE},

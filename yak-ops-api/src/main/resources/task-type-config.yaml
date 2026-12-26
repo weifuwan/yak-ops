@@ -39,6 +39,7 @@ task:
     - 'SAGEMAKER'
     - 'KUBEFLOW'
   other:
+    - 'DATA_QUALITY'
     - 'ZEPPELIN'
     - 'CHUNJUN'
     - 'LINKIS'

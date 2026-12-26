@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,7 +17,7 @@ const TITLE = "mb-4 flex items-center gap-2 text-sm font-semibold text-[var(--ya
 export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: { projectCode: string; businessTypeId: string }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<DataMartRecord>();
-  const [values, setValues] = useState({ martName: "", enShortName: "", martType: "", director: "", remark: "" });
+  const [values, setValues] = useState({ martName: "", enShortName: "", martType: "", remark: "" });
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DataMartRecord>();
   const queryKey = planningQueryKeys.businessTypeDataMarts(projectCode, businessTypeId);
@@ -36,7 +37,7 @@ export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: 
     const martType = typeof record.martType === "string" ? record.martType : record.martType?.code || "";
     setValues({
       martName: record.martName || "", enShortName: record.enShortName || "",
-      martType, director: record.director || "", remark: record.remark || "",
+      martType, remark: record.remark || "",
     });
   };
   const save = async () => {
@@ -46,7 +47,7 @@ export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: 
       await dataMartApi.update(projectCode, {
         id: editing.id, businessTypeId, ...values,
         martName: values.martName.trim(), enShortName: values.enShortName.trim(),
-        director: values.director.trim(), remark: values.remark.trim(),
+        remark: values.remark.trim(),
       });
       toast.success("数据集市已更新");
       setEditing(undefined);
@@ -70,9 +71,9 @@ export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: 
     { key: "remark", title: "备注" },
     { key: "actions", title: "操作", width: 112, align: "center", render: (_v, record) => (
       <div className="flex items-center justify-center gap-1">
-        <Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => openEdit(record)}>编辑</Button>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => openEdit(record)}>编辑</Button></SpaceAdmin>
         <span className="h-3 w-px bg-[#e4e7ec]" />
-        <Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]" onClick={() => setPendingDelete(record)}>删除</Button>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]" onClick={() => setPendingDelete(record)}>删除</Button></SpaceAdmin>
       </div>
     )},
   ];
@@ -92,7 +93,7 @@ export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: 
         </>}>
         <div className="space-y-3">
           {([
-            ["集市名称", "martName"], ["英文缩写", "enShortName"], ["集市类型", "martType"], ["负责人", "director"],
+            ["集市名称", "martName"], ["英文缩写", "enShortName"], ["集市类型", "martType"],
           ] as const).map(([label, key]) => (
             <label key={key} className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-3">
               <span className="text-right text-xs text-[var(--yak-components-muted-text)]">{label}</span>
@@ -126,7 +127,7 @@ export function BusinessTypeDataMartManagement({ projectCode, businessTypeId }: 
         onClose={() => setPendingDelete(undefined)}
         footer={<>
           <Button size="sm" variant="secondary" onClick={() => setPendingDelete(undefined)}>取消</Button>
-          <Button size="sm" variant="danger" onClick={() => void remove()}>删除</Button>
+          <SpaceAdmin><Button size="sm" variant="danger" onClick={() => void remove()}>删除</Button></SpaceAdmin>
         </>}>
         确定删除“{pendingDelete?.martName || "当前数据集市"}”吗？
       </Modal>

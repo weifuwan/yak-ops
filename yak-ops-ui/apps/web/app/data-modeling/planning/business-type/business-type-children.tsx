@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -31,9 +32,9 @@ export function BusinessTypeChildren({
     { key: "remark", title: "备注" },
     { key: "actions", title: "操作", width: 116, align: "center", render: (_v, record) => (
       <div className="flex items-center justify-center gap-1">
-        <Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => onEdit(record)}>编辑</Button>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => onEdit(record)}>编辑</Button></SpaceAdmin>
         <span className="h-3 w-px bg-[#e4e7ec]" />
-        <Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]" onClick={() => onDelete(record)}>删除</Button>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]" onClick={() => onDelete(record)}>删除</Button></SpaceAdmin>
       </div>
     )},
   ];
@@ -41,7 +42,7 @@ export function BusinessTypeChildren({
     <section className={CARD}>
       <div className="mb-3 flex items-center justify-between">
         <h3 className={TITLE.replace("mb-4 ", "")}><span className="h-4 w-1 rounded-full bg-[var(--yak-color-primary)]" />子业务分类</h3>
-        <Button size="sm" variant="primary" onClick={onAdd}><Plus size={13} />新建子业务分类</Button>
+        <SpaceAdmin><Button size="sm" variant="primary" onClick={onAdd}><Plus size={13} />新建子业务分类</Button></SpaceAdmin>
       </div>
       <Table<BusinessTypeRecord> columns={columns} dataSource={query.data?.totalList || []}
         rowKey={(record) => record.id || JSON.stringify(record)} loading={query.isPending || query.isFetching}

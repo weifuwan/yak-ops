@@ -24,7 +24,6 @@ export const MODIFIER_DEFINITION: IndicatorDefinition = {
       { key: "enName", label: "英文名称", section: "基本信息" },
       { key: "cnName", label: "中文名称", section: "基本信息", required: true },
       { key: "businessCaliber", label: "业务口径", section: "基本信息", required: true, multiline: true },
-      { key: "director", label: "负责人", section: "基本信息", required: true },
       { key: "remark", label: "描述", section: "基本信息", multiline: true },
       { key: "dwType", label: "数仓分类", section: "业务归属", options: MODIFIER_DW_TYPE_OPTIONS },
       { key: "busTypeId", label: "业务分类", section: "业务归属", optionsSource: "businessType", optionLabelField: "businessName" },

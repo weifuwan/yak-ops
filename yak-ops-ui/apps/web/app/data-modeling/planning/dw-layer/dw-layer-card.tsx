@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { SquarePen, Trash2 } from "lucide-react";
 import { Button, Card } from "@yak-ops/yak-ui";
 
@@ -88,18 +89,12 @@ export function DwLayerCard({
           >
             最后更新：{record.updateTime}
           </span>
-          <span
-            className="block truncate"
-            style={{ margin: "4px 0", overflowX: "hidden", color: "#9ca1ba", fontSize: 12, lineHeight: "18px", whiteSpace: "nowrap", textOverflow: "ellipsis" }}
-          >
-            负责人：{record.director}
-          </span>
         </span>
       </button>
 
       <div className="flex h-[44px] shrink-0 items-center border-t border-[#f4f6f9] px-3" style={{ boxSizing: "border-box" }}>
         <div className="flex flex-1 items-center justify-center">
-          <Button
+          <SpaceAdmin><Button
             size="sm"
             variant="ghost"
             isDisabled={opening}
@@ -108,10 +103,10 @@ export function DwLayerCard({
           >
             <SquarePen size={14} strokeWidth={1.8} />
             <span className="text-xs">修改</span>
-          </Button>
+          </Button></SpaceAdmin>
         </div>
         <div className="flex flex-1 items-center justify-center">
-          <Button
+          <SpaceAdmin><Button
             size="sm"
             variant="ghost"
             className="inline-flex h-6 gap-1.5 rounded-none px-1 text-[var(--yak-color-primary)]"
@@ -119,7 +114,7 @@ export function DwLayerCard({
           >
             <Trash2 size={14} strokeWidth={1.8} />
             <span className="text-xs">删除</span>
-          </Button>
+          </Button></SpaceAdmin>
         </div>
       </div>
     </Card>

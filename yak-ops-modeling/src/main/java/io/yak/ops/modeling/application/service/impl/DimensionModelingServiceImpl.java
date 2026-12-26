@@ -181,8 +181,11 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public DimensionTableVO submit(String id, String operator) {
+    public DimensionTableVO validateSubmission(String id) {
+        return toVO(validatedTable(id));
+    }
+
+    private DimensionTablePO validatedTable(String id) {
         DimensionTablePO po = requireTable(id);
         DimensionTableDTO dto = new DimensionTableDTO();
         BeanUtils.copyProperties(po, dto);
@@ -192,6 +195,13 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
         validateBusinessRelations(dto);
         if (po.getTableType() != DimensionTableTypeEnum.DIM) validateFieldsForSubmit(id);
 
+        return po;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public DimensionTableVO submit(String id, String operator) {
+        DimensionTablePO po = validatedTable(id);
         po.setSubmit(Boolean.TRUE);
         po.initUpdate();
         po.setUpdateBy(org.apache.commons.lang3.StringUtils.defaultIfBlank(operator, "sys"));
@@ -348,8 +358,6 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 snapshot.setUpdateBy("sys");
                 restoreSnapshot(snapshot, id);
             }
-            DimensionTablePO restored = dimensionTableDao.queryById(id);
-            saveVersion(restored);
             return toVO(dimensionTableDao.queryById(id));
         } catch (Exception ex) {
             throw new IllegalStateException("维度建模版本回滚失败", ex);
@@ -863,7 +871,9 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
             version.setVersionData(objectMapper.writeValueAsString(snapshot));
             version.setProjectCode(null);
             version.initInsert();
-            versionManagementDao.insert(version);
+            if (versionManagementDao.insert(version) <= 0) {
+                throw new IllegalStateException("版本快照保存失败");
+            }
         } catch (Exception ex) {
             throw new IllegalStateException("保存维度建模版本失败", ex);
         }
@@ -888,9 +898,8 @@ public class DimensionModelingServiceImpl extends BaseServiceImpl implements Dim
                 .set("table_type", po.getTableType())
                 .set("storage_policy", po.getStoragePolicy())
                 .set("life_cycle", po.getLifeCycle())
-                .set("director", po.getDirector())
                 .set("remark", po.getRemark())
-                .set("submit", po.getSubmit())
+                .set("submit", Boolean.FALSE)
                 .set("update_time", po.getUpdateTime())
                 .set("update_by", po.getUpdateBy());
         dimensionTableDao.update(null, wrapper);

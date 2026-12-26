@@ -12,6 +12,7 @@ public enum AuditModelType {
     PROJECT("Project", null),
     DATA_SERVICE("DataService", PROJECT),
     MODELING("DataModeling", PROJECT),
+    DATA_QUALITY("DataQuality", PROJECT),
     WORKFLOW("Workflow", PROJECT),
     WORKFLOW_INSTANCE("WorkflowInstance", WORKFLOW),
     TASK("Task", WORKFLOW),

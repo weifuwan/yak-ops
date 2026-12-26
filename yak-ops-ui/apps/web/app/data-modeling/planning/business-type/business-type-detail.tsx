@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { Pencil } from "lucide-react";
 import { Button } from "@yak-ops/yak-ui";
 
@@ -25,7 +26,6 @@ function BusinessTypeInfo({ record, onEdit }: { record: BusinessTypeRecord; onEd
     ["英文缩写", record.enShortName], ["业务名称", record.businessName],
     ["创建人", record.createBy], ["创建时间", record.createTime],
     ["修改人", record.updateBy], ["修改时间", record.updateTime],
-    ["模型评审人", record.reviewer], ["负责人", record.director],
   ];
   return (
     <section className={CARD}>
@@ -33,9 +33,9 @@ function BusinessTypeInfo({ record, onEdit }: { record: BusinessTypeRecord; onEd
         <h3 className={TITLE.replace("mb-4 ", "")}>
           <span className="h-4 w-1 rounded-full bg-[var(--yak-color-primary)]" />基本信息
         </h3>
-        <Button size="sm" variant="ghost" className="text-xs" onClick={onEdit}>
+        <SpaceAdmin><Button size="sm" variant="ghost" className="text-xs" onClick={onEdit}>
           <Pencil size={13} />编辑
-        </Button>
+        </Button></SpaceAdmin>
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
         {items.map(([label, value]) => (

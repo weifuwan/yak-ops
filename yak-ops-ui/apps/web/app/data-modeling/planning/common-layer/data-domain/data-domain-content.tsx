@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Plus } from "lucide-react";
@@ -177,7 +178,7 @@ export function DataModelingDataDomainPage({ projectCode }: Props) {
                   className="grid gap-5"
                   style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}
                 >
-                  <CreateDomainCard onClick={openCreate} />
+                  <SpaceAdmin><CreateDomainCard onClick={openCreate} /></SpaceAdmin>
                   {records.map((record) => (
                     <DataDomainCard
                       key={record.id}

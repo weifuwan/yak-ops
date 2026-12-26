@@ -209,7 +209,7 @@ public class SubjectDomainServiceImpl extends BaseServiceImpl implements Subject
         }
         dto.setEnShortName(StringUtils.lowerCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setDomainName(StringUtils.trim(dto.getDomainName()));
-        dto.setDirector(StringUtils.trim(dto.getDirector()));
+        dto.setDirector(null);
         dto.setDataMartId(StringUtils.trim(dto.getDataMartId()));
         dto.setParentId(StringUtils.trim(dto.getParentId()));
         dto.setRemark(StringUtils.trim(dto.getRemark()));
@@ -220,9 +220,6 @@ public class SubjectDomainServiceImpl extends BaseServiceImpl implements Subject
         }
         if (StringUtils.isBlank(dto.getDomainName()) || dto.getDomainName().length() > 64) {
             throw new IllegalArgumentException("主题域名称不能为空且不能超过64个字符");
-        }
-        if (StringUtils.isBlank(dto.getDirector()) || dto.getDirector().length() > 32) {
-            throw new IllegalArgumentException("主题域负责人不能为空且不能超过32个字符");
         }
         if (StringUtils.isBlank(dto.getDataMartId())) {
             throw new IllegalArgumentException("所属数据集市不能为空");

@@ -5,6 +5,13 @@ import {
   Building2,
   Boxes,
   Database,
+  ChartColumn,
+  ChartPie,
+  Clock,
+  FileChartColumn,
+  FolderClosed,
+  Grid2X2,
+  MonitorCheck,
   GitBranch,
   FolderOpen,
   FileText,
@@ -14,8 +21,8 @@ import {
   ListOrdered,
   Server,
   Settings,
-  ShieldCheck,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Table2,
   Users,
@@ -67,6 +74,7 @@ export const DATA_INTEGRATION_PRODUCT_LABEL = "数据集成";
 export const DATA_DEVELOPMENT_PRODUCT_LABEL = "数据开发";
 export const DATA_MODELING_PRODUCT_LABEL = "数据建模";
 export const DATA_SERVICE_PRODUCT_LABEL = "数据服务";
+export const DATA_QUALITY_PRODUCT_LABEL = "数据质量";
 export const OPERATIONS_PRODUCT_LABEL = "运维中心";
 export const MANAGEMENT_PRODUCT_LABEL = "管理中心";
 export const RESOURCE_MANAGEMENT_PRODUCT_LABEL = "资源管理";
@@ -137,6 +145,66 @@ export const DATA_SERVICE_NAVIGATION: ProductNavigationItem[] = [
     icon: Bell,
   },
 ];
+
+export const DATA_QUALITY_NAVIGATION = [
+  {
+    id: "quality-overview",
+    groupLabel: "质量概览",
+    label: "质量大盘",
+    path: "/data-quality",
+    icon: ChartPie,
+    end: true,
+  },
+  {
+    id: "quality-rules",
+    groupLabel: "质量资产",
+    label: "规则列表",
+    path: "/data-quality/rules",
+    icon: ListOrdered,
+  },
+  {
+    id: "quality-templates",
+    groupLabel: "质量资产",
+    label: "规则模板库",
+    path: "/data-quality/templates",
+    icon: FolderClosed,
+  },
+  {
+    id: "quality-tables",
+    groupLabel: "质量配置",
+    label: "按表配置",
+    path: "/data-quality/tables",
+    icon: ChartColumn,
+  },
+  {
+    id: "quality-batch",
+    groupLabel: "质量配置",
+    label: "按模板配置",
+    path: "/data-quality/rules/batch",
+    icon: Grid2X2,
+  },
+  {
+    id: "quality-monitors",
+    groupLabel: "质量运维",
+    label: "质量监控",
+    path: "/data-quality/monitors",
+    icon: MonitorCheck,
+  },
+  {
+    id: "quality-executions",
+    groupLabel: "质量运维",
+    label: "运行记录",
+    path: "/data-quality/executions",
+    icon: Clock,
+  },
+  {
+    id: "quality-reports",
+    groupLabel: "质量分析",
+    label: "质量报告",
+    path: "/data-quality/reports",
+    icon: FileChartColumn,
+  },
+] satisfies ProductNavigationItem[];
 
 export const DATA_MODELING_MODULE_NAVIGATION: ProductModuleNavigationItem[] = [
   {
@@ -506,6 +574,13 @@ const DATA_MODELING_PRODUCT: GlobalProductMenuItem = {
   path: "/kimball",
 };
 
+const DATA_QUALITY_PRODUCT: GlobalProductMenuItem = {
+  id: "data-quality",
+  label: DATA_QUALITY_PRODUCT_LABEL,
+  icon: ShieldCheck,
+  path: "/data-quality",
+};
+
 const RESOURCE_MANAGEMENT_PRODUCT: GlobalProductMenuItem = {
   id: "resource-management",
   label: RESOURCE_MANAGEMENT_PRODUCT_LABEL,
@@ -583,6 +658,10 @@ const DIMENSION_MODELING_SHORTCUT: GlobalProductMenuItem = {
   path: "/kimball/models/positive",
 };
 
+const DATA_QUALITY_SHORTCUTS: GlobalProductMenuItem[] = DATA_QUALITY_NAVIGATION.map(
+  ({ id, label, icon, path }) => ({ id: `data-${id}`, label, icon, path }),
+);
+
 const RESOURCE_FILES_SHORTCUT: GlobalProductMenuItem = {
   id: "resource-files",
   label: "资源文件",
@@ -646,6 +725,7 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_DEVELOPMENT_PRODUCT,
   DATA_MODELING_PRODUCT,
   DATA_SERVICE_PRODUCT,
+  DATA_QUALITY_PRODUCT,
   RESOURCE_MANAGEMENT_PRODUCT,
   OPERATIONS_PRODUCT,
   MANAGEMENT_PRODUCT,
@@ -661,6 +741,7 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_SERVICE_DEBUG_SHORTCUT,
   DATA_SERVICE_OVERVIEW_SHORTCUT,
   DATA_SERVICE_LOGS_SHORTCUT,
+  ...DATA_QUALITY_SHORTCUTS,
   RESOURCE_FILES_SHORTCUT,
   OPERATIONS_OVERVIEW_SHORTCUT,
   WORKFLOW_INSTANCES_SHORTCUT,
@@ -700,6 +781,12 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
       DATA_INDICATORS_SHORTCUT,
       DIMENSION_MODELING_SHORTCUT,
     ],
+  },
+  {
+    id: "data-quality",
+    label: DATA_QUALITY_PRODUCT_LABEL,
+    path: DATA_QUALITY_PRODUCT.path,
+    products: DATA_QUALITY_SHORTCUTS,
   },
   {
     id: "data-service",

@@ -230,9 +230,6 @@ export function DerivativeIndicatorEditorFields({
             <FormRow label="英文名称">
               <Input size="small" variant="outlined" maxLength={2048} value={values.enName || ""} placeholder="请输入英文名称" onChange={(event) => onChange("enName", event.target.value)} />
             </FormRow>
-            <FormRow label="负责人">
-              <Input size="small" variant="outlined" maxLength={32} value={values.director || ""} placeholder="请输入负责人" onChange={(event) => onChange("director", event.target.value)} />
-            </FormRow>
             <FormRow label="描述">
               <Textarea size="small" variant="outlined" rows={3} maxLength={2048} value={values.remark || ""} placeholder="请输入描述" onValueChange={(value) => onChange("remark", String(value || ""))} />
             </FormRow>

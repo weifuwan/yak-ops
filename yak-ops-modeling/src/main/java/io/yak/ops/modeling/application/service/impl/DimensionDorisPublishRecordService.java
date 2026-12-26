@@ -3,6 +3,8 @@ package io.yak.ops.modeling.application.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.yak.ops.dao.entity.DimensionDorisPublishPO;
 import io.yak.ops.dao.entity.DimensionTablePO;
+import io.yak.ops.dao.entity.VersionManagementPO;
+import io.yak.ops.dao.repository.modeling.VersionManagementDao;
 import io.yak.ops.dao.entity.enums.DimensionTableTypeEnum;
 import io.yak.ops.dao.entity.enums.DorisPublishStatusEnum;
 import io.yak.ops.dao.repository.modeling.DimensionDorisPublishDao;
@@ -22,6 +24,9 @@ public class DimensionDorisPublishRecordService {
     private DimensionTableDao dimensionTableDao;
 
     @Resource
+    private VersionManagementDao versions;
+
+    @Resource
     private DimensionDorisPublishDao dimensionDorisPublishDao;
 
     @Transactional(rollbackFor = Exception.class)
@@ -38,6 +43,12 @@ public class DimensionDorisPublishRecordService {
         if (lockedTable.getTableType() == null
                 || lockedTable.getTableType() == DimensionTableTypeEnum.DIM) {
             throw new IllegalArgumentException("当前模型不是可发布的 Doris 物理表");
+        }
+        VersionManagementPO current = versions.queryOne(new QueryWrapper<VersionManagementPO>()
+                .eq("source_table_id", tableId).eq("version_type", "DIMENSION_TABLE")
+                .orderByDesc("version_number").last("limit 1"));
+        if (current == null || !current.getId().equals(publish.getVersionId())) {
+            throw new IllegalArgumentException("发布版本已变化，请刷新预览");
         }
         long inProgressCount = dimensionDorisPublishDao.queryCount(
                 new QueryWrapper<DimensionDorisPublishPO>()

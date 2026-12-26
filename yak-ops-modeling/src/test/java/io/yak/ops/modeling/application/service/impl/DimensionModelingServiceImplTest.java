@@ -360,6 +360,7 @@ class DimensionModelingServiceImplTest {
         when(dimensionTableDao.updateById(any())).thenReturn(true);
         when(versionManagementDao.queryOne(any())).thenReturn(null);
 
+        when(versionManagementDao.insert(any())).thenReturn(1);
         DimensionTableVO result = service.submit("dimension-id");
 
         assertEquals("客户维度", result.getCnName());

@@ -12,7 +12,7 @@ const fields: Array<[string, keyof BusinessProcessRecord]> = [
   ["英文名称", "enName"],
   ["中文名称", "cnName"],
   ["所属数据域", "dataDomainCnName"],
-  ["负责人", "director"],
+
   ["创建人", "createBy"],
   ["创建时间", "createTime"],
   ["修改人", "updateBy"],

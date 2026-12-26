@@ -95,6 +95,8 @@ export type DorisFieldTypeOption = {
   maxScale?: number;
 };
 export type DorisPublishRequest = {
+  versionNumber?: number;
+  reviewRevision?: string;
   datasourceId: number;
   tableModel: DorisTableModel;
   replicationNum?: number | null;

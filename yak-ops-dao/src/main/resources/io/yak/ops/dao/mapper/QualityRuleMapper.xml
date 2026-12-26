@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.yak.ops.dao.mapper.QualityRuleMapper">
+
+    <select id="queryRulePage" resultType="io.yak.ops.dao.entity.QualityRulePO">
+        SELECT r.*
+        FROM t_yak_ops_quality_rule r
+        WHERE r.project_code = #{projectCode}
+        <if test="(keywordLike != null and keywordLike != '') or keywordId != null">
+            AND (
+                <if test="keywordLike != null and keywordLike != ''">
+                    LOWER(r.rule_name) LIKE #{keywordLike}
+                </if>
+                <if test="keywordLike != null and keywordLike != '' and keywordId != null">
+                    OR
+                </if>
+                <if test="keywordId != null">
+                    r.id = #{keywordId}
+                </if>
+            )
+        </if>
+        <if test="tableKeywordLike != null and tableKeywordLike != ''">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_dimension_table t
+                WHERE t.id = r.dimension_table_id AND t.project_code = r.project_code
+                  AND (LOWER(t.table_name) LIKE #{tableKeywordLike}
+                       OR LOWER(COALESCE(t.cn_name, '')) LIKE #{tableKeywordLike})
+            )
+        </if>
+        <if test="templateCode != null and templateCode != ''">
+            AND r.template_code = #{templateCode}
+        </if>
+        <if test="ruleScope != null and ruleScope != ''">
+            AND r.rule_scope = #{ruleScope}
+        </if>
+        <if test="severity != null and severity != ''">
+            AND r.severity = #{severity}
+        </if>
+        <if test="qualityDimension != null and qualityDimension != ''">
+            AND r.quality_dimension = #{qualityDimension}
+        </if>
+        <if test="enabled != null">
+            AND r.enabled = #{enabled}
+        </if>
+        <if test="dimensionTableId != null and dimensionTableId != ''">
+            AND r.dimension_table_id = #{dimensionTableId}
+        </if>
+        <if test="datasourceId != null">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_dimension_table_publish p
+                WHERE p.table_id = r.dimension_table_id
+                  AND p.project_code = r.project_code
+                  AND p.status = 'SUCCESS'
+                  AND p.id = (
+                      SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
+                      WHERE p2.table_id = r.dimension_table_id
+                        AND p2.project_code = r.project_code
+                        AND p2.status = 'SUCCESS'
+                      ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
+                  )
+                  AND p.datasource_id = #{datasourceId}
+            )
+        </if>
+        <if test="monitorId != null">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_monitor_rule mr
+                WHERE mr.monitor_id = #{monitorId} AND mr.rule_id = r.id
+                  AND mr.project_code = r.project_code
+            )
+        </if>
+        <if test="linked != null">
+            <choose>
+                <when test="linked">
+                    AND EXISTS (
+                        SELECT 1 FROM t_yak_ops_quality_monitor_rule mr
+                        WHERE mr.rule_id = r.id AND mr.project_code = r.project_code
+                    )
+                </when>
+                <otherwise>
+                    AND NOT EXISTS (
+                        SELECT 1 FROM t_yak_ops_quality_monitor_rule mr
+                        WHERE mr.rule_id = r.id AND mr.project_code = r.project_code
+                    )
+                </otherwise>
+            </choose>
+        </if>
+        <if test="tagId != null">
+            AND EXISTS (
+                SELECT 1 FROM t_yak_ops_quality_rule_tag rt
+                JOIN t_yak_ops_quality_tag t
+                  ON t.id = rt.tag_id AND t.project_code = rt.project_code
+                WHERE rt.project_code = r.project_code
+                  AND rt.rule_id = r.id
+                  AND t.id = #{tagId}
+            )
+        </if>
+        ORDER BY r.update_time DESC, r.id DESC
+    </select>
+</mapper>

@@ -59,7 +59,6 @@ export function DataMartFormDialog({
       martName: editing.martName || "",
       martType: getMartType(editing.martType),
       businessTypeId: editing.businessTypeId || "",
-      director: editing.director || "",
       remark: editing.remark || "",
     } : EMPTY_DATA_MART_FORM);
     setError("");
@@ -73,20 +72,16 @@ export function DataMartFormDialog({
   const submit = () => {
     const enShortName = values.enShortName.trim();
     const martName = values.martName.trim();
-    const director = values.director.trim();
     if (!enShortName) return setError("请输入英文缩写");
     if (enShortName.length > 64) return setError("英文缩写不能超过 64 个字符");
     if (!martName) return setError("请输入集市名称");
     if (martName.length > 64) return setError("集市名称不能超过 64 个字符");
-    if (!director) return setError("请输入负责人");
-    if (director.length > 32) return setError("负责人不能超过 32 个字符");
     if (values.remark.length > 2048) return setError("备注不能超过 2048 个字符");
     onSubmit({
       enShortName,
       martName,
       martType: values.martType,
       businessTypeId: isChild ? (editing?.businessTypeId || "") : values.businessTypeId,
-      director,
       remark: values.remark.trim(),
     });
   };
@@ -159,11 +154,6 @@ export function DataMartFormDialog({
             ) : null}
           </Field>
         ) : null}
-        <Field className={FIELD_CLASS}>
-          <FieldLabel required className="pt-1.5 text-xs">负责人</FieldLabel>
-          <Input size="small" variant="outlined" maxLength={32} value={values.director}
-            placeholder="请输入负责人" onChange={(event) => update("director", event.target.value)} />
-        </Field>
         <Field className={FIELD_CLASS}>
           <FieldLabel className="pt-1.5 text-xs">备注</FieldLabel>
           <Textarea size="small" variant="outlined" rows={3} maxLength={2048} value={values.remark}

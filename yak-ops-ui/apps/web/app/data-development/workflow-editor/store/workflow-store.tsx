@@ -1,11 +1,5 @@
+import { createContext, useContext, useRef, type PropsWithChildren } from "react";
 import {
-  createContext,
-  useContext,
-  useRef,
-  type PropsWithChildren,
-} from "react";
-import {
-  
   Position,
   applyEdgeChanges,
   applyNodeChanges,
@@ -34,10 +28,7 @@ import type {
 import type { WorkflowTaskRecord } from "@/service/workflow/definition";
 import { buildScriptTaskCommentTemplate } from "../adapter/script-comment-template";
 
-type WorkflowHistoryState = Pick<
-  WorkflowEditorState,
-  "nodes" | "edges"
->;
+type WorkflowHistoryState = Pick<WorkflowEditorState, "nodes" | "edges">;
 
 export type WorkflowEditorState = {
   nodes: WorkflowCanvasNode[];
@@ -52,19 +43,11 @@ export type WorkflowEditorState = {
   draftNodeSequence: number;
   draftEdgeSequence: number;
 
-  onNodesChange: (
-    changes: NodeChange[],
-  ) => void;
-  onEdgesChange: (
-    changes: EdgeChange[],
-  ) => void;
-  setInteractionMode: (
-    mode: WorkflowInteractionMode,
-  ) => void;
+  onNodesChange: (changes: NodeChange[]) => void;
+  onEdgesChange: (changes: EdgeChange[]) => void;
+  setInteractionMode: (mode: WorkflowInteractionMode) => void;
   setEdgeStyle: (style: WorkflowEdgeStyle) => void;
-  openSelector: (
-    request: WorkflowSelectorRequest,
-  ) => void;
+  openSelector: (request: WorkflowSelectorRequest) => void;
   closeSelector: () => void;
   openEdgeSelector: (request: WorkflowPopoverSelectorRequest) => void;
   closeEdgeSelector: () => void;
@@ -75,11 +58,7 @@ export type WorkflowEditorState = {
     source?: "sidebar" | "popover" | "drop",
   ) => void;
   cancelNodeCreation: () => void;
-  createNodeFromRequest: (
-    taskCode: number,
-    projectCode: number,
-    name: string,
-  ) => string | null;
+  createNodeFromRequest: (taskCode: number, projectCode: number, name: string) => string | null;
   updateTaskDefinition: (nodeId: string, task: WorkflowTaskRecord) => boolean;
   setSwitchPreview: (
     nodeId: string,
@@ -99,22 +78,8 @@ export type WorkflowStoreApi = StoreApi<WorkflowEditorState> & {
   temporal: StoreApi<TemporalState<WorkflowHistoryState>>;
 };
 
-function edgeId(
-  sequence: number,
-  source: string,
-  target: string,
-  sourceHandle: string,
-) {
-  return (
-    "draft-edge:" +
-    sequence +
-    ":" +
-    source +
-    ":" +
-    sourceHandle +
-    ":" +
-    target
-  );
+function edgeId(sequence: number, source: string, target: string, sourceHandle: string) {
+  return "draft-edge:" + sequence + ":" + source + ":" + sourceHandle + ":" + target;
 }
 
 function createDraftEdge(
@@ -136,13 +101,8 @@ function createDraftEdge(
   };
 }
 
-function getNextDraftNodeName(
-  taskType: string,
-  nodes: WorkflowCanvasNode[],
-): string {
-  const existingNames = new Set(
-    nodes.map((node) => node.data.name.trim()),
-  );
+function getNextDraftNodeName(taskType: string, nodes: WorkflowCanvasNode[]): string {
+  const existingNames = new Set(nodes.map((node) => node.data.name.trim()));
   const baseName = taskType + " 节点";
   let sequence = 1;
 
@@ -153,10 +113,7 @@ function getNextDraftNodeName(
   return baseName + " " + sequence;
 }
 
-function defaultTaskParams(
-  taskType: string,
-  createdBy: string,
-): Record<string, unknown> {
+function defaultTaskParams(taskType: string, createdBy: string): Record<string, unknown> {
   switch (taskType.toUpperCase()) {
     case "GRPC":
       return {
@@ -273,6 +230,12 @@ function defaultTaskParams(
         limit: 0,
         localParams: [],
       };
+    case "DATA_QUALITY":
+      return {
+        monitorId: null,
+        resourceList: [],
+        localParams: [],
+      };
     default:
       return { resourceList: [], localParams: [] };
   }
@@ -332,14 +295,11 @@ function createDraftNode(
   };
 }
 
-function getDefaultPosition(
-  nodes: WorkflowCanvasNode[],
-): XYPosition {
+function getDefaultPosition(nodes: WorkflowCanvasNode[]): XYPosition {
   if (nodes.length === 0) return { x: 120, y: 120 };
 
   const rightMost = nodes.reduce(
-    (current, node) =>
-      node.position.x > current.position.x ? node : current,
+    (current, node) => (node.position.x > current.position.x ? node : current),
     nodes[0],
   );
 
@@ -349,9 +309,7 @@ function getDefaultPosition(
   };
 }
 
-function graphHistorySnapshot(
-  state: WorkflowEditorState,
-): WorkflowHistoryState {
+function graphHistorySnapshot(state: WorkflowEditorState): WorkflowHistoryState {
   return {
     nodes: state.nodes.map((node) => ({
       ...node,
@@ -374,10 +332,7 @@ function graphHistorySnapshot(
   };
 }
 
-function historyEquals(
-  a: WorkflowHistoryState,
-  b: WorkflowHistoryState,
-) {
+function historyEquals(a: WorkflowHistoryState, b: WorkflowHistoryState) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -387,12 +342,7 @@ export function createWorkflowStore(
   createdBy = "当前用户",
 ): WorkflowStoreApi {
   return createStore<WorkflowEditorState>()(
-    temporal<
-      WorkflowEditorState,
-      [],
-      [],
-      WorkflowHistoryState
-    >(
+    temporal<WorkflowEditorState, [], [], WorkflowHistoryState>(
       (set, get) => ({
         nodes: initialGraph.nodes,
         edges: initialGraph.edges,
@@ -407,60 +357,39 @@ export function createWorkflowStore(
         draftEdgeSequence: 0,
 
         onNodesChange: (changes) => {
-          const applicable = changes.filter(
-            (change) => change.type !== "remove",
-          );
+          const applicable = changes.filter((change) => change.type !== "remove");
           if (applicable.length === 0) return;
 
           set((state) => ({
-            nodes: applyNodeChanges(
-              applicable,
-              state.nodes,
-            ),
+            nodes: applyNodeChanges(applicable, state.nodes),
           }));
         },
 
         onEdgesChange: (changes) => {
-          const applicable = changes.filter(
-            (change) => change.type !== "remove",
-          );
+          const applicable = changes.filter((change) => change.type !== "remove");
           if (applicable.length === 0) return;
 
           set((state) => ({
-            edges: applyEdgeChanges(
-              applicable,
-              state.edges,
-            ),
+            edges: applyEdgeChanges(applicable, state.edges),
             previewEdges: state.previewEdges
               ? applyEdgeChanges(applicable, state.previewEdges)
               : null,
           }));
         },
 
-        setInteractionMode: (interactionMode) =>
-          set({ interactionMode }),
+        setInteractionMode: (interactionMode) => set({ interactionMode }),
 
-        setEdgeStyle: (edgeStyle) =>
-          set({ edgeStyle }),
+        setEdgeStyle: (edgeStyle) => set({ edgeStyle }),
 
-        openSelector: (selectorRequest) =>
-          set({ selectorRequest }),
+        openSelector: (selectorRequest) => set({ selectorRequest }),
 
-        closeSelector: () =>
-          set({ selectorRequest: null }),
+        closeSelector: () => set({ selectorRequest: null }),
 
-        openEdgeSelector: (edgeSelectorRequest) =>
-          set({ edgeSelectorRequest }),
+        openEdgeSelector: (edgeSelectorRequest) => set({ edgeSelectorRequest }),
 
-        closeEdgeSelector: () =>
-          set({ edgeSelectorRequest: null }),
+        closeEdgeSelector: () => set({ edgeSelectorRequest: null }),
 
-        requestNodeCreation: (
-          taskType,
-          insertionRequest,
-          position,
-          source = "sidebar",
-        ) => {
+        requestNodeCreation: (taskType, insertionRequest, position, source = "sidebar") => {
           const state = get();
           set((current) => ({
             nodeCreationRequest: {
@@ -469,13 +398,11 @@ export function createWorkflowStore(
               position,
               defaultName: getNextDraftNodeName(taskType, state.nodes),
             },
-            edgeSelectorRequest:
-              source === "popover" ? null : current.edgeSelectorRequest,
+            edgeSelectorRequest: source === "popover" ? null : current.edgeSelectorRequest,
           }));
         },
 
-        cancelNodeCreation: () =>
-          set({ nodeCreationRequest: null }),
+        cancelNodeCreation: () => set({ nodeCreationRequest: null }),
 
         updateTaskDefinition: (nodeId, task) => {
           if (!get().nodes.some((node) => node.id === nodeId)) return false;
@@ -492,7 +419,9 @@ export function createWorkflowStore(
                       task,
                       branchOutputs: [
                         ...getWorkflowBranchOutputs(task.taskType, task.taskParams),
-                        ...((node.data.branchOutputs ?? []).some((output) => output.id === "unassigned")
+                        ...((node.data.branchOutputs ?? []).some(
+                          (output) => output.id === "unassigned",
+                        )
                           ? [{ id: "unassigned", label: "未配置", kind: "unassigned" as const }]
                           : []),
                       ],
@@ -549,8 +478,7 @@ export function createWorkflowStore(
           const normalizedName = name.trim();
           if (!creationRequest || !normalizedName) return null;
 
-          const request =
-            creationRequest.insertionRequest ?? ({ kind: "add" } as const);
+          const request = creationRequest.insertionRequest ?? ({ kind: "add" } as const);
           const sequence = state.draftNodeSequence + 1;
           let position = creationRequest.position ?? getDefaultPosition(state.nodes);
           let edges = state.edges;
@@ -561,12 +489,9 @@ export function createWorkflowStore(
 
           if (
             !creationRequest.position &&
-            (request.kind === "upstream" ||
-              request.kind === "downstream")
+            (request.kind === "upstream" || request.kind === "downstream")
           ) {
-            const anchor = state.nodes.find(
-              (node) => node.id === request.nodeId,
-            );
+            const anchor = state.nodes.find((node) => node.id === request.nodeId);
             if (anchor) {
               position =
                 request.kind === "upstream"
@@ -582,30 +507,14 @@ export function createWorkflowStore(
           }
 
           if (!creationRequest.position && request.kind === "edge") {
-            const edge = state.edges.find(
-              (item) => item.id === request.edgeId,
-            );
-            const source = edge
-              ? state.nodes.find(
-                  (node) => node.id === edge.source,
-                )
-              : undefined;
-            const target = edge
-              ? state.nodes.find(
-                  (node) => node.id === edge.target,
-                )
-              : undefined;
+            const edge = state.edges.find((item) => item.id === request.edgeId);
+            const source = edge ? state.nodes.find((node) => node.id === edge.source) : undefined;
+            const target = edge ? state.nodes.find((node) => node.id === edge.target) : undefined;
 
             if (source && target) {
               position = {
-                x:
-                  (source.position.x +
-                    target.position.x) /
-                  2,
-                y:
-                  (source.position.y +
-                    target.position.y) /
-                  2,
+                x: (source.position.x + target.position.x) / 2,
+                y: (source.position.y + target.position.y) / 2,
               };
             }
           }
@@ -620,19 +529,12 @@ export function createWorkflowStore(
             createdBy,
           );
 
-          if (
-            request.kind === "upstream" ||
-            request.kind === "downstream"
-          ) {
+          if (request.kind === "upstream" || request.kind === "downstream") {
             edgeSequence += 1;
             edges = [
               ...edges,
               request.kind === "upstream"
-                ? createDraftEdge(
-                    edgeSequence,
-                    node.id,
-                    request.nodeId,
-                  )
+                ? createDraftEdge(edgeSequence, node.id, request.nodeId)
                 : createDraftEdge(
                     edgeSequence,
                     request.nodeId,
@@ -643,13 +545,9 @@ export function createWorkflowStore(
           }
 
           if (request.kind === "edge") {
-            const currentEdge = edges.find(
-              (item) => item.id === request.edgeId,
-            );
+            const currentEdge = edges.find((item) => item.id === request.edgeId);
             if (currentEdge) {
-              edges = edges.filter(
-                (item) => item.id !== currentEdge.id,
-              );
+              edges = edges.filter((item) => item.id !== currentEdge.id);
               edgeSequence += 1;
               const before = createDraftEdge(
                 edgeSequence,
@@ -658,11 +556,7 @@ export function createWorkflowStore(
                 currentEdge.sourceHandle ?? "source",
               );
               edgeSequence += 1;
-              const after = createDraftEdge(
-                edgeSequence,
-                node.id,
-                currentEdge.target,
-              );
+              const after = createDraftEdge(edgeSequence, node.id, currentEdge.target);
               edges = [...edges, before, after];
             }
           }
@@ -670,9 +564,7 @@ export function createWorkflowStore(
           const originalEdgeIds = new Set(state.edges.map((edge) => edge.id));
           const nextEdgeIds = new Set(edges.map((edge) => edge.id));
           const removedEdgeIds = new Set(
-            state.edges
-              .filter((edge) => !nextEdgeIds.has(edge.id))
-              .map((edge) => edge.id),
+            state.edges.filter((edge) => !nextEdgeIds.has(edge.id)).map((edge) => edge.id),
           );
           const addedEdges = edges.filter((edge) => !originalEdgeIds.has(edge.id));
           const nextPreviewEdges = state.previewEdges
@@ -683,7 +575,8 @@ export function createWorkflowStore(
                   sourceHandle:
                     request.kind === "edge" &&
                     previewSourceHandle &&
-                    edge.source === state.edges.find((item) => item.id === request.edgeId)?.source &&
+                    edge.source ===
+                      state.edges.find((item) => item.id === request.edgeId)?.source &&
                     edge.target === node.id
                       ? previewSourceHandle
                       : edge.sourceHandle,
@@ -757,24 +650,17 @@ export function createWorkflowStore(
           const deleting = new Set(ids);
 
           set((state) => ({
-            nodes: state.nodes.filter(
-              (node) => !deleting.has(node.id),
-            ),
+            nodes: state.nodes.filter((node) => !deleting.has(node.id)),
             edges: state.edges.filter(
-              (edge) =>
-                !deleting.has(edge.source) &&
-                !deleting.has(edge.target),
+              (edge) => !deleting.has(edge.source) && !deleting.has(edge.target),
             ),
             previewEdges: state.previewEdges
               ? state.previewEdges.filter(
-                  (edge) =>
-                    !deleting.has(edge.source) &&
-                    !deleting.has(edge.target),
+                  (edge) => !deleting.has(edge.source) && !deleting.has(edge.target),
                 )
               : null,
-            previewNodeId: state.previewNodeId && deleting.has(state.previewNodeId)
-              ? null
-              : state.previewNodeId,
+            previewNodeId:
+              state.previewNodeId && deleting.has(state.previewNodeId) ? null : state.previewNodeId,
           }));
         },
 
@@ -782,9 +668,7 @@ export function createWorkflowStore(
           if (ids.length === 0) return;
           const deleting = new Set(ids);
           set((state) => ({
-            edges: state.edges.filter(
-              (edge) => !deleting.has(edge.id),
-            ),
+            edges: state.edges.filter((edge) => !deleting.has(edge.id)),
             previewEdges: state.previewEdges
               ? state.previewEdges.filter((edge) => !deleting.has(edge.id))
               : null,
@@ -801,9 +685,7 @@ export function createWorkflowStore(
           }),
 
         selectTaskCode: (taskCode) => {
-          const node = get().nodes.find(
-            (item) => item.data.taskCode === taskCode,
-          );
+          const node = get().nodes.find((item) => item.data.taskCode === taskCode);
           if (!node) return null;
 
           set((state) => ({
@@ -841,8 +723,7 @@ export function createWorkflowStore(
   ) as WorkflowStoreApi;
 }
 
-const WorkflowStoreContext =
-  createContext<WorkflowStoreApi | null>(null);
+const WorkflowStoreContext = createContext<WorkflowStoreApi | null>(null);
 
 export function WorkflowStoreProvider({
   initialGraph,
@@ -870,16 +751,12 @@ export function WorkflowStoreProvider({
 export function useWorkflowStoreApi() {
   const store = useContext(WorkflowStoreContext);
   if (!store) {
-    throw new Error(
-      "useWorkflowStoreApi must be used within WorkflowStoreProvider",
-    );
+    throw new Error("useWorkflowStoreApi must be used within WorkflowStoreProvider");
   }
   return store;
 }
 
-export function useWorkflowStore<T>(
-  selector: (state: WorkflowEditorState) => T,
-): T {
+export function useWorkflowStore<T>(selector: (state: WorkflowEditorState) => T): T {
   const store = useWorkflowStoreApi();
   return useStore(store, selector);
 }

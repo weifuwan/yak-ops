@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Modal, toast } from "@yak-ops/yak-ui";
@@ -278,7 +279,7 @@ export function DataModelingBusinessTypePage({ projectCode }: Props) {
         onClose={() => setPendingDelete(undefined)}
         footer={<>
           <Button size="sm" variant="secondary" onClick={() => setPendingDelete(undefined)}>取消</Button>
-          <Button size="sm" variant="danger" onClick={() => void removeBusinessType()}>删除</Button>
+          <SpaceAdmin><Button size="sm" variant="danger" onClick={() => void removeBusinessType()}>删除</Button></SpaceAdmin>
         </>}>
         确定删除“{pendingDelete?.businessName || "当前业务分类"}”吗？
       </Modal>

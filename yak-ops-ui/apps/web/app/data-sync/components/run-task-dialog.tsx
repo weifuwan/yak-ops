@@ -1,7 +1,7 @@
 import { Button, Field, FieldLabel, Input, Modal } from "@yak-ops/yak-ui";
 import { useState } from "react";
 
-import { WorkflowAlertSettings } from "@/app/workflow/alert-settings";
+import { WorkflowAlertSettings } from "@/app/components/alert-settings";
 import type { DataSyncTaskRecord } from "@/service/data-sync";
 import type {
   StartWorkflowOptions,

@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@yak-ops/yak-ui";
 
@@ -164,7 +165,7 @@ export function DwLayerDetail({
                 </h2>
               </div>
 
-              <Button
+              <SpaceAdmin><Button
                 size="sm"
                 variant="ghost"
                 className="h-6 px-0 hover:bg-transparent"
@@ -178,7 +179,7 @@ export function DwLayerDetail({
                 onClick={() => onEdit(record)}
               >
                 编辑
-              </Button>
+              </Button></SpaceAdmin>
             </div>
 
             <div
@@ -191,7 +192,6 @@ export function DwLayerDetail({
                 <DescriptionItem label="英文缩写" value={record.enShortName} />
                 <DescriptionItem label="英文名称" value={record.enName} />
                 <DescriptionItem label="中文名称" value={record.cnName} />
-                <DescriptionItem label="负责人" value={record.director} />
 
                 <DescriptionItem
                   label="分层归属"

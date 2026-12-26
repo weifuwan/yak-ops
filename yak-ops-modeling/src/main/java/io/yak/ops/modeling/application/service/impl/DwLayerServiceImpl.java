@@ -270,7 +270,7 @@ public class DwLayerServiceImpl extends BaseServiceImpl implements DwLayerServic
         dto.setEnShortName(StringUtils.upperCase(StringUtils.trimToEmpty(dto.getEnShortName()), Locale.ROOT));
         dto.setEnName(StringUtils.trim(dto.getEnName()));
         dto.setCnName(StringUtils.trim(dto.getCnName()));
-        dto.setDirector(StringUtils.trim(dto.getDirector()));
+        dto.setDirector(null);
         dto.setRemark(StringUtils.trim(dto.getRemark()));
 
         if (StringUtils.isBlank(dto.getEnShortName())) {
@@ -285,9 +285,6 @@ public class DwLayerServiceImpl extends BaseServiceImpl implements DwLayerServic
         }
         if (StringUtils.isBlank(dto.getCnName()) || dto.getCnName().length() > 64) {
             throw new IllegalArgumentException("中文名称不能为空且不能超过64个字符");
-        }
-        if (StringUtils.isBlank(dto.getDirector()) || dto.getDirector().length() > 32) {
-            throw new IllegalArgumentException("负责人不能为空且不能超过32个字符");
         }
         if (dto.getRemark() != null && dto.getRemark().length() > 2048) {
             throw new IllegalArgumentException("备注不能超过2048个字符");

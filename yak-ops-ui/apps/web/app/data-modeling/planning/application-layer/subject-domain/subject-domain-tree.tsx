@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Button, Input } from "@yak-ops/yak-ui";
@@ -122,8 +123,8 @@ export function SubjectDomainTree({
       <div className="flex shrink-0 items-center justify-between px-3 pb-2 pt-3">
         <span className="truncate text-sm font-semibold text-[var(--yak-components-panel-text)]">主题域</span>
         <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
-            title="新建主题域" onClick={onCreateRoot}><Plus size={14} /></Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
+            title="新建主题域" onClick={onCreateRoot}><Plus size={14} /></Button></SpaceAdmin>
           <Button size="sm" variant="ghost" className="!h-7 !w-7 !p-0"
             title="刷新" isDisabled={refreshing} onClick={onRefresh}>
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
@@ -170,7 +171,7 @@ export function SubjectDomainTree({
         )}
       </div>
       {contextMenu ? (
-        <div className="fixed z-[100] min-w-[148px] rounded-md border border-[#e4e7ec] bg-white p-1 shadow-[0_8px_24px_rgba(16,24,40,0.14)]"
+        <SpaceAdmin><div className="fixed z-[100] min-w-[148px] rounded-md border border-[#e4e7ec] bg-white p-1 shadow-[0_8px_24px_rgba(16,24,40,0.14)]"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(event) => event.stopPropagation()}>
           <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-left text-xs text-[#344054] hover:bg-[#f5f7fa]"
@@ -179,7 +180,7 @@ export function SubjectDomainTree({
             onClick={() => runContextAction("edit")}><Pencil size={13} />编辑</button>
           <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-left text-xs text-[#d92d20] hover:bg-[#fef3f2]"
             onClick={() => runContextAction("delete")}><Trash2 size={13} />删除</button>
-        </div>
+        </div></SpaceAdmin>
       ) : null}
     </aside>
   );

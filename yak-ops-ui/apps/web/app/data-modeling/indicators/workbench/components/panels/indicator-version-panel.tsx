@@ -10,7 +10,7 @@ type IndicatorVersionPanelProps = {
   loading: boolean;
   onResize: (width: number) => void;
   onClose: () => void;
-  onRollback: (version: ModelingVersionRecord) => void;
+  onRollback?: (version: ModelingVersionRecord) => void;
 };
 
 export function IndicatorVersionPanel({ width, versions, loading, onResize, onClose, onRollback }: IndicatorVersionPanelProps) {
@@ -30,7 +30,7 @@ export function IndicatorVersionPanel({ width, versions, loading, onResize, onCl
               { key: "versionNumber", title: "版本", width: 56, render: (_value, record) => "V" + record.versionNumber },
               { key: "updateTime", title: "提交时间", width: 118, render: (_value, record) => record.updateTime || "-" },
               { key: "updateBy", title: "提交人", width: 70, render: (_value, record) => record.updateBy || "-" },
-              { key: "actions", title: "操作", width: 56, align: "center", render: (_value, record) => <Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => onRollback(record)}>回滚</Button> },
+              { key: "actions", title: "操作", width: 56, align: "center", render: (_value, record) => <Button size="sm" variant="ghost" className="px-1 text-xs" isDisabled={!onRollback} onClick={() => onRollback?.(record)}>回滚</Button> },
             ]}
             dataSource={versions}
             rowKey={(record) => record.id}

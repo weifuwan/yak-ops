@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, toast } from "@yak-ops/yak-ui";
@@ -111,7 +112,7 @@ export function DorisPublishHistoryPanel({ projectCode, tableId, onClose }: Prop
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="text-xs text-amber-700">DDL 已执行，校验未通过</span>
                   {item.id && item.datasourceId != null ? (
-                    <Button
+                    <SpaceAdmin><Button
                       size="sm"
                       variant="secondary"
                       isDisabled={Boolean(reverifyingId)}
@@ -119,7 +120,7 @@ export function DorisPublishHistoryPanel({ projectCode, tableId, onClose }: Prop
                       onClick={() => void reverify(item)}
                     >
                       重新校验
-                    </Button>
+                    </Button></SpaceAdmin>
                   ) : null}
                 </div>
               ) : null}

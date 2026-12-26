@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Modal, toast, type TableColumns } from "@yak-ops/yak-ui";
@@ -274,10 +275,10 @@ export function DirectoryStandardsPage({ projectCode, module }: Props) {
       key: "actions", title: "操作", width: 112, align: "center",
       render: (_value, item) => (
         <div className="flex items-center justify-center gap-1">
-          <Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => void openEditDirectory(item.id || "")}>编辑</Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => void openEditDirectory(item.id || "")}>编辑</Button></SpaceAdmin>
           <span className="h-3 w-px bg-[#e4e7ec]" />
-          <Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]"
-            onClick={() => setPendingDelete({ id: item.id || "", name: item.dirName || "目录", resource: "standardDirectory", directory: true })}>删除</Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]"
+            onClick={() => setPendingDelete({ id: item.id || "", name: item.dirName || "目录", resource: "standardDirectory", directory: true })}>删除</Button></SpaceAdmin>
         </div>
       ),
     },
@@ -306,10 +307,10 @@ export function DirectoryStandardsPage({ projectCode, module }: Props) {
       key: "actions", title: "操作", width: 112, align: "center",
       render: (_value, item) => (
         <div className="flex items-center justify-center gap-1">
-          <Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => void openEditRecord(item.id || "")}>编辑</Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs" onClick={() => void openEditRecord(item.id || "")}>编辑</Button></SpaceAdmin>
           <span className="h-3 w-px bg-[#e4e7ec]" />
-          <Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]"
-            onClick={() => setPendingDelete({ id: item.id || "", name: item.cnName || title, resource, directory: false })}>删除</Button>
+          <SpaceAdmin><Button size="sm" variant="ghost" className="px-1 text-xs text-[#d92d20]"
+            onClick={() => setPendingDelete({ id: item.id || "", name: item.cnName || title, resource, directory: false })}>删除</Button></SpaceAdmin>
         </div>
       ),
     },

@@ -2,7 +2,7 @@
 
 ## Complete schema
 
-The modeling module has one complete, repeatable schema script for each supported database dialect. Each script defines the same 23 logical tables with aligned table and index definitions:
+The modeling module has one complete, repeatable schema script for each supported database dialect. Each script defines the same 25 logical tables with aligned table and index definitions:
 
 - `modeling_mysql.sql`
 - `modeling_postgresql.sql`
@@ -19,7 +19,7 @@ The scripts are organized in two ordered sections:
 
 All default-data statements are project-scoped and use deterministic IDs with `NOT EXISTS` checks. Re-running a complete schema script does not duplicate those defaults or overwrite an existing data domain. The default data domain is marked `flag = 1`, which protects it from deletion and locks its identifying names. The matching default business process is also marked `flag = 1`, consistent with normal data-domain creation. Data domains for projects created after startup are seeded on the next schema initialization; the warehouse layers also support their existing service-layer lazy initialization.
 
-All 23 current modeling tables use the `t_yak_ops_` prefix and a non-null `project_code`. The MyBatis-Plus tenant interceptor supplies the project code from the authenticated Yak Ops workspace and scopes reads, updates and deletes for the explicit DAO tenant allowlist.
+All 25 current modeling tables use the `t_yak_ops_` prefix and a non-null `project_code`. The MyBatis-Plus tenant interceptor supplies the project code from the authenticated Yak Ops workspace and scopes reads, updates and deletes for the explicit DAO tenant allowlist.
 
 The 2.0.0 baseline defines `en_short_name` for DIM assets and the complete dimension-field metadata (`ordinal`, `field_scale`, `datetime_precision`, `default_value`, `field_precision`, `primary_flag` and `can_null`). New DIM records use `en_short_name`; other model types continue to use `table_name`. Schema initialization creates these definitions only for an empty database. Existing databases are validated without ALTER statements or historical data backfills and must already match the 2.0.0 baseline. Dimension version snapshots use schema version 4 and include only table metadata and ordered logical field definitions. Historical version envelopes that also contain Doris configuration remain readable by the modeling application; rollback restores the logical model only and never restores publish settings.
 
@@ -31,7 +31,7 @@ The complete dialect scripts already include all modifier-scope indexes and the 
 
 ## Full modeling reset and rebuild
 
-The manual reset scripts remove the 23 current logical modeling tables and also drop obsolete Doris configuration tables when present under either their current `t_yak_ops_` names or former `t_cockpit_` names. They do not rename tables, migrate records or reconcile old and new table names.
+The manual reset scripts remove the 25 current logical modeling tables and also drop obsolete Doris configuration tables when present under either their current `t_yak_ops_` names or former `t_cockpit_` names. They do not rename tables, migrate records or reconcile old and new table names.
 
 **Destructive scope:** all modeling records for every project are deleted. Yak Ops base tables—including `t_yak_ops_project`, users, roles, permissions, workflow and datasource tables—are not dropped or modified by these reset scripts.
 
@@ -54,7 +54,7 @@ For PostgreSQL or H2, use the matching `modeling_drop_<dialect>.sql` and `modeli
 
 After rebuilding, verify that:
 
-1. All 23 current modeling tables exist and each has `project_code`; retired Doris config tables are absent.
+1. All 25 current modeling tables exist and each has `project_code`; retired Doris config tables are absent.
 2. The modifier, atomic, derivative and composite indicator tables have `dw_type` and no `dwh_id`; the dimension-model table retains `dwh_id`.
 3. The modifier table has the four project-scoped indexes `idx_yak_indicator_modifier_5` through `idx_yak_indicator_modifier_8`.
 4. Each existing project has the five default warehouse layers, one system-default data domain with its default business process, the five unit-standard directories, and the seeded time-period hierarchy/assets.
@@ -71,6 +71,7 @@ WHERE table_schema = DATABASE()
     't_yak_ops_dw_layer', 't_yak_ops_data_domain', 't_yak_ops_business_process',
     't_yak_ops_data_mart', 't_yak_ops_subject_domain', 't_yak_ops_dimension_table',
     't_yak_ops_dimension_table_fields', 't_yak_ops_dimension_table_publish', 't_yak_ops_standard_directory',
+    't_yak_ops_model_review', 't_yak_ops_model_editor',
     't_yak_ops_field_standard', 't_yak_ops_code_standard', 't_yak_ops_code_detail',
     't_yak_ops_unit_standard', 't_yak_ops_dictionary_standard', 't_yak_ops_indicator_atom',
     't_yak_ops_indicator_derivative', 't_yak_ops_indicator_compose',
@@ -103,8 +104,23 @@ WHERE en_short_name = 'default';
 
 Yak Ops 2.0.0 supports the MySQL, PostgreSQL and H2 baseline scripts. Quartz scheduler tables are included in each core dialect baseline; the schema initializer validates them without starting the Quartz scheduler or JDBC registry. It intentionally does not upgrade historical database schemas. A database with a missing, older or mismatched schema version is rejected before application startup; existing tables are never renamed, altered, merged or dropped by the initializer. Back up historical installations and plan any required data export/import separately before adopting the 2.0.0 baseline.
 
-Every modeling table must contain a non-null `project_code`; the read-only schema preflight verifies that the full set of 23 modeling tables and the current dimension/indicator columns exist. When another modeling table is added, update all three dialect scripts, the DAO tenant allowlist, the schema preflight list, and all three reset scripts together.
+Every modeling table must contain a non-null `project_code`; the read-only schema preflight verifies that the full set of 25 modeling tables and the current dimension/indicator columns exist. When another modeling table is added, update all three dialect scripts, the DAO tenant allowlist, the schema preflight list, and all three reset scripts together.
 
 ## Indicator field references
 
 For existing 2.0.0 databases, back up and apply the matching `upgrade_indicator_field_<dialect>.sql` once before deploying this build. These scripts add nullable reference columns and an index without deleting existing data. For new installations use only the complete baseline script. The startup schema validator remains read-only. Do not run reset scripts to upgrade.
+
+## Model collaboration and approvals
+
+Before upgrading an existing installation, back up the metadata database and run exactly one
+of `upgrade_model_review_mysql.sql`, `upgrade_model_review_postgresql.sql` or
+`upgrade_model_review_h2.sql` according to the metadata database engine. These additive scripts
+create two empty tables. They preserve existing directors, reviewers, versions and physical tables.
+Run the script before replacing the API and UI together. The startup preflight requires both tables.
+For a new installation use the complete baseline only. Never use a reset script for an upgrade.
+
+A legacy asset starts under the workspace owner. Free-text names do not grant access.
+The owner or a system administrator can transfer it to a writable member. The first mutation
+persists that ownership. Rolling back a version restores a draft and keeps the current access list.
+If the application release is rolled back, leave the new tables intact and suspend writes from
+old clients until review state and versions can be reconciled. Older releases lack these checks.

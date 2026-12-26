@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   Dialog,
   DialogContent,
@@ -36,6 +37,9 @@ import { SqlCodeEditor } from "@/app/data-development/task-editor/sql/sql-code-e
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 type Props = {
+  reviewRevision?: string;
+  onApprove?: (request: DorisPublishRequest) => Promise<void>;
+  approvedTarget?: { targetSource?: number; targetModel?: DorisTableModel; targetReplicas?: number };
   projectCode: string;
   tableId: string;
   tableType: string;
@@ -103,6 +107,9 @@ function planLabel(preview?: DorisPublishRecord) {
 }
 
 export function DorisPublishModal({
+  reviewRevision,
+  onApprove,
+  approvedTarget,
   projectCode,
   tableId,
   tableType,
@@ -121,15 +128,20 @@ export function DorisPublishModal({
     enabled,
   });
 
-  const [datasourceId, setDatasourceId] = useState("");
-  const [tableModel, setTableModel] = useState<DorisTableModel>("UNIQUE");
-  const [replicationMode, setReplicationMode] = useState<"AUTO" | "MANUAL">("AUTO");
-  const [replicationNum, setReplicationNum] = useState("1");
+  const bound = Boolean(approvedTarget?.targetSource);
+  const [datasourceId, setDatasourceId] = useState(String(approvedTarget?.targetSource || ""));
+  const [tableModel, setTableModel] = useState<DorisTableModel>(approvedTarget?.targetModel || "UNIQUE");
+  const [replicationMode, setReplicationMode] = useState<"AUTO" | "MANUAL">(approvedTarget?.targetReplicas ? "MANUAL" : "AUTO");
+  const [replicationNum, setReplicationNum] = useState(String(approvedTarget?.targetReplicas || 1));
   const [busy, setBusy] = useState(false);
   const [confirmDestructiveOpen, setConfirmDestructiveOpen] = useState(false);
+  const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) setConfirmDestructiveOpen(false);
+    if (!open) {
+      setConfirmDestructiveOpen(false);
+      setPublishSuccess(null);
+    }
   }, [open, tableId]);
 
   const physicalFields = useMemo(() => fields.filter((field) => field.id), [fields]);
@@ -148,6 +160,10 @@ export function DorisPublishModal({
     [physicalFields],
   );
 
+  useEffect(() => {
+    setPublishSuccess(null);
+  }, [datasourceId, tableModel, replicationMode, replicationNum, fieldSignature]);
+
   const dorisSources = useMemo(
     () => (datasourceQuery.data?.totalList || []).filter((source) => source.dbType === "DORIS"),
     [datasourceQuery.data?.totalList],
@@ -161,13 +177,13 @@ export function DorisPublishModal({
   );
 
   useEffect(() => {
-    if (!open || !datasourceOptions.length) return;
+    if (bound || !open || !datasourceOptions.length) return;
     setDatasourceId((current) =>
       datasourceOptions.some((option) => option.value === current)
         ? current
         : datasourceOptions[0].value,
     );
-  }, [open, datasourceOptions]);
+  }, [bound, open, datasourceOptions]);
 
   const previewQuery = useQuery({
     queryKey: [
@@ -180,8 +196,10 @@ export function DorisPublishModal({
       replicationMode,
       replicationNum,
       fieldSignature,
+      reviewRevision,
     ],
     queryFn: () => dimensionModelingApi.previewDorisDdl(projectCode, tableId, {
+      reviewRevision,
       datasourceId: Number(datasourceId),
       tableModel,
       replicationNum: replicationMode === "MANUAL" ? Number(replicationNum) : null,
@@ -210,7 +228,7 @@ export function DorisPublishModal({
       toast.warning(previewError || "DDL 预览尚未完成");
       return;
     }
-    if (preview.requiresConfirmation && !confirmedDestructive) {
+    if (!onApprove && preview.requiresConfirmation && !confirmedDestructive) {
       setConfirmDestructiveOpen(true);
       return;
     }
@@ -220,11 +238,17 @@ export function DorisPublishModal({
       tableModel,
       replicationNum: replicationMode === "MANUAL" ? Number(replicationNum) : null,
       confirmDestructive: confirmedDestructive,
-      confirmedDdlHash: preview.requiresConfirmation ? preview.ddlHash : undefined,
+      confirmedDdlHash: preview.ddlHash,
+      versionNumber: preview.versionNumber,
     };
 
     setBusy(true);
+    setPublishSuccess(null);
     try {
+      if (onApprove) {
+        await onApprove(payload);
+        return;
+      }
       const result = await dimensionModelingApi.publishDoris(projectCode, tableId, payload);
       setConfirmDestructiveOpen(false);
       await client.invalidateQueries({
@@ -236,8 +260,10 @@ export function DorisPublishModal({
         } catch {
           // The publish record is already persisted.
         }
-        toast.success(result.noChanges ? "物理结构已是最新" : "发布成功");
-        onOpenChange(false);
+        const message = result.noChanges ? "物理结构已是最新" : "发布成功";
+        setPublishSuccess(message);
+        toast.success(message);
+        void previewQuery.refetch();
       } else if (result.status === "VERIFY_FAILED") {
         toast.warning("DDL 已执行，结构校验未通过。请查看发布记录。");
         void previewQuery.refetch();
@@ -285,7 +311,7 @@ export function DorisPublishModal({
         maskClosable={false}
         title={
           <div className="flex min-w-0 items-center gap-2">
-            <span>发布到 Doris</span>
+            <span>{onApprove ? "审核发布目标 · 通过后仍需手动发布" : "发布到 Doris"}</span>
             <span className="truncate text-xs font-normal text-[var(--yak-components-muted-text)]">
               {modelName || tableId}
             </span>
@@ -308,18 +334,31 @@ export function DorisPublishModal({
               onClick={() => void publish()}
             >
               <Send size={14} />
-              发布
+              {onApprove ? "确认审核通过" : "发布"}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          {publishSuccess ? (
+            <Alert className="flex flex-wrap items-center justify-between gap-3">
+              <span>{publishSuccess}，可立即为该维度表配置数据质量监控。</span>
+              <Link
+                to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(tableId)}`}
+                onClick={() => onOpenChange(false)}
+                className="inline-flex h-7 items-center rounded border border-[var(--yak-components-control-border)] px-3 text-xs text-[var(--yak-components-panel-text)] hover:bg-[var(--yak-color-hover)]"
+              >
+                配置数据质量
+              </Link>
+            </Alert>
+          ) : null}
           <section className="space-y-3">
             <Field className={HORIZONTAL_FIELD_CLASS}>
               <FieldLabel required className="pt-1 text-xs">Doris 表类型</FieldLabel>
               <RadioGroup
                 aria-label="Doris 表类型"
                 value={tableModel}
+                disabled={bound}
                 onValueChange={(value) => setTableModel(String(value) as DorisTableModel)}
                 className="flex flex-wrap items-center gap-5 pt-1"
               >
@@ -341,7 +380,7 @@ export function DorisPublishModal({
                   value={datasourceId}
                   options={datasourceOptions}
                   placeholder={datasourceQuery.isPending ? "正在加载..." : "请选择数据源"}
-                  disabled={busy || datasourceQuery.isPending || datasourceQuery.isError}
+                  disabled={bound || busy || datasourceQuery.isPending || datasourceQuery.isError}
                   onChange={setDatasourceId}
                 />
                 {datasourceQuery.isError ? (
@@ -375,6 +414,7 @@ export function DorisPublishModal({
                 <RadioGroup
                   aria-label="Doris 副本策略"
                   value={replicationMode}
+                  disabled={bound}
                   onValueChange={(value) => setReplicationMode(String(value) as "AUTO" | "MANUAL")}
                   className="flex flex-wrap items-center gap-5 pt-1"
                 >
@@ -399,7 +439,7 @@ export function DorisPublishModal({
                       { value: "3", label: "3 个副本" },
                     ]}
                     placeholder="请选择副本数"
-                    disabled={busy}
+                    disabled={bound || busy}
                     onChange={setReplicationNum}
                   />
                 </Field>

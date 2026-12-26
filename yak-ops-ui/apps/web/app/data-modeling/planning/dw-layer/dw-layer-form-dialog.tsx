@@ -38,7 +38,6 @@ const EMPTY_VALUES: DwLayerFormValues = {
   cnName: "",
   dwType: "",
   dwModelType: "",
-  director: "",
   remark: "",
 };
 
@@ -95,14 +94,6 @@ export function DwLayerFormDialog({
       setFormError("中文名称格式不正确，请检查特殊字符");
       return;
     }
-    if (!values.director.trim()) {
-      setFormError("请填写负责人");
-      return;
-    }
-    if (values.director.trim().length > 32) {
-      setFormError("负责人最多输入 32 个字符");
-      return;
-    }
     if (!values.dwType) {
       setFormError("请选择分层归属");
       return;
@@ -122,7 +113,6 @@ export function DwLayerFormDialog({
       cnName: chineseName,
       dwType: values.dwType,
       dwModelType: values.dwModelType,
-      director: values.director.trim(),
       remark: values.remark.trim(),
     });
   };
@@ -182,17 +172,6 @@ export function DwLayerFormDialog({
           />
         </Field>
 
-        <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel required className="pt-1.5 text-xs">负责人</FieldLabel>
-          <Input
-            size="small"
-            variant="outlined"
-            maxLength={32}
-            value={values.director}
-            placeholder="请输入负责人"
-            onChange={(event) => setValue("director", event.target.value)}
-          />
-        </Field>
 
         <Field className="grid grid-cols-[104px_minmax(0,1fr)] items-start !gap-3">
           <FieldLabel required className="pt-1.5 text-xs">分层归属</FieldLabel>

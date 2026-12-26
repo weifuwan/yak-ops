@@ -12,6 +12,7 @@ import {
   Globe,
   Layers,
   Server,
+  ShieldCheck,
   Terminal,
   Workflow,
   Zap,
@@ -49,6 +50,7 @@ const TASK_TYPE_ICON_MAP: Record<string, TaskTypeIconSpec> = {
   SWITCH: { icon: GitBranch, background: TASK_TYPE_ICON_COLORS.green },
 
   // Data integration
+  DATA_QUALITY: { icon: ShieldCheck, background: TASK_TYPE_ICON_COLORS.green },
   DATA_SYNC: { icon: ArrowLeftRight, background: TASK_TYPE_ICON_COLORS.cyan },
   DATAX: { icon: ArrowLeftRight, background: TASK_TYPE_ICON_COLORS.cyan },
   SEATUNNEL: { icon: ArrowLeftRight, background: TASK_TYPE_ICON_COLORS.cyan },
@@ -91,18 +93,11 @@ const TASK_TYPE_ICON_MAP: Record<string, TaskTypeIconSpec> = {
   KUBEFLOW: { icon: Workflow, background: TASK_TYPE_ICON_COLORS.indigo },
 };
 
-export function TaskTypeBadgeIcon({
-  taskType,
-  size = 16,
-}: {
-  taskType: string;
-  size?: number;
-}) {
+export function TaskTypeBadgeIcon({ taskType, size = 16 }: { taskType: string; size?: number }) {
   const normalized = taskType.trim().toUpperCase();
   const spec = TASK_TYPE_ICON_MAP[normalized] ?? DEFAULT_ICON;
   const Icon = spec.icon;
-  const iconSize =
-    size >= 24 ? 16 : size >= 20 ? 14 : Math.max(10, Math.round(size * 0.75));
+  const iconSize = size >= 24 ? 16 : size >= 20 ? 14 : Math.max(10, Math.round(size * 0.75));
   const radius = size >= 24 ? 8 : size >= 20 ? 6 : 5;
 
   return (
@@ -115,9 +110,7 @@ export function TaskTypeBadgeIcon({
         borderRadius: radius,
         backgroundColor: spec.background,
         boxShadow:
-          size >= 24
-            ? "0 2px 5px rgba(16, 24, 40, 0.16)"
-            : "0 1px 2px rgba(16, 24, 40, 0.14)",
+          size >= 24 ? "0 2px 5px rgba(16, 24, 40, 0.16)" : "0 1px 2px rgba(16, 24, 40, 0.14)",
       }}
     >
       {normalized === "SQL" ? (

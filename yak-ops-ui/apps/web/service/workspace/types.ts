@@ -16,6 +16,8 @@ export interface WorkspaceCreatePayload {
 }
 
 export interface WorkspaceMemberRecord {
+  projectPerm?: number;
+  userType?: string;
   userId: string;
   userName: string;
 }

@@ -1,3 +1,4 @@
+import { SpaceAdmin } from "@/app/data-modeling/components/space-admin";
 import { Package, SquarePen, Trash2 } from "lucide-react";
 import { Button, Card } from "@yak-ops/yak-ui";
 
@@ -37,20 +38,19 @@ export function DataDomainCard({ record, opening = false, onOpen, onEdit, onDele
           <span className="block truncate text-sm font-semibold leading-6 text-[#16181d]">{record.enShortName || "-"}</span>
           <span className="line-clamp-2 block min-h-9 overflow-hidden text-xs leading-[18px] text-[rgba(78,83,90,1)]" title={record.remark || ""}>{record.remark || "暂无备注"}</span>
           <span className="mt-1 block truncate text-xs leading-[18px] text-[#9ca1ba]">最后更新：{record.updateTime || "-"}</span>
-          <span className="block truncate text-xs leading-[18px] text-[#9ca1ba]">负责人：{record.director || "-"}</span>
         </span>
       </button>
       <div className="flex h-[44px] shrink-0 items-center border-t border-[#f4f6f9] px-3" style={{ boxSizing: "border-box" }}>
         <div className="flex flex-1 items-center justify-center">
-          <Button size="sm" variant="ghost" isDisabled={opening} className="inline-flex h-6 gap-1.5 rounded-none px-1 text-[var(--yak-color-primary)]" onClick={() => onEdit(record)}>
+          <SpaceAdmin><Button size="sm" variant="ghost" isDisabled={opening} className="inline-flex h-6 gap-1.5 rounded-none px-1 text-[var(--yak-color-primary)]" onClick={() => onEdit(record)}>
             <SquarePen size={14} strokeWidth={1.8} /><span className="text-xs">修改</span>
-          </Button>
+          </Button></SpaceAdmin>
         </div>
         {!system ? (
           <div className="flex flex-1 items-center justify-center">
-            <Button size="sm" variant="ghost" className="inline-flex h-6 gap-1.5 rounded-none px-1 text-[var(--yak-color-primary)]" onClick={() => onDelete(record)}>
+            <SpaceAdmin><Button size="sm" variant="ghost" className="inline-flex h-6 gap-1.5 rounded-none px-1 text-[var(--yak-color-primary)]" onClick={() => onDelete(record)}>
               <Trash2 size={14} strokeWidth={1.8} /><span className="text-xs">删除</span>
-            </Button>
+            </Button></SpaceAdmin>
           </div>
         ) : null}
       </div>

@@ -18,6 +18,7 @@ import io.yak.ops.dao.entity.WorkflowDefinition;
 import io.yak.ops.dao.repository.ProjectDao;
 import io.yak.ops.dao.repository.ScheduleDao;
 import io.yak.ops.dao.repository.WorkflowDefinitionDao;
+import io.yak.ops.dao.repository.quality.QualityMonitorDao;
 import io.yak.ops.scheduler.api.SchedulerApi;
 
 import java.util.Optional;
@@ -51,6 +52,9 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
 
     @Mock
     private WorkflowDefinitionDao workflowDefinitionDao;
+
+    @Mock
+    private QualityMonitorDao qualityMonitorDao;
 
     @Mock
     private ProjectService projectService;
