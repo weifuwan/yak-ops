@@ -6,20 +6,18 @@ import {
   FieldLabel,
   Input,
   Modal,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectItemIndicator,
-  SelectItemText,
-  SelectTrigger,
-  SelectValue,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   Table,
   type TableColumns,
   toast,
 } from "@yak-ops/yak-ui";
-import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   deleteQualityMonitor,
@@ -29,19 +27,20 @@ import {
   updateQualityMonitorTags,
   type DataQualityMonitor,
 } from "@/service/data-quality";
-import { QualityPageShell } from "../../components/quality-page-shell";
+import { QualityListLayout, QualityListToolbar } from "../../components/quality-list-layout";
+import {
+  PAGE_SIZE,
+  QualitySearch,
+  QualityFilter,
+  ResetFilters,
+  useQualityListSearch,
+  useQualityPagination,
+} from "../../components/quality-list-search";
 import { QualityLoadError } from "../../components/quality-page-state";
 import { ConfirmModal } from "../../components/confirm-modal";
 import { TagAssignmentModal, TagBadges, TagManagementModal } from "../../components/quality-tags";
 import { formatDateTime, resultLabel, resultTone } from "../../presentation";
 import { qualityKeys, useQualityScope } from "../../query-keys";
-
-const PAGE_SIZE = 20;
-
-function parsePage(search: URLSearchParams) {
-  const raw = Number(search.get("page"));
-  return Number.isSafeInteger(raw) && raw > 0 ? raw : 1;
-}
 
 function previousDateString() {
   const date = new Date();
@@ -55,19 +54,16 @@ export function DataQualityMonitorListPage() {
   const scope = useQualityScope();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [search, setSearch] = useSearchParams();
-  const [keywordInput, setKeywordInput] = useState(search.get("keyword") ?? "");
-  const [tableKeywordInput, setTableKeywordInput] = useState(search.get("tableKeyword") ?? "");
-  const [ownerInput, setOwnerInput] = useState(search.get("owner") ?? "");
+  const { search, updateSearch, datasourceId, pageNo } = useQualityListSearch();
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DataQualityMonitor>();
   const [runTarget, setRunTarget] = useState<DataQualityMonitor>();
   const [businessDate, setBusinessDate] = useState(previousDateString);
   const [runError, setRunError] = useState<string>();
   const [runningId, setRunningId] = useState<number>();
   const [tagManagerOpen, setTagManagerOpen] = useState(false);
-  const [tagTarget, setTagTarget] = useState<DataQualityMonitor>();
+  const [tagTarget, setTagTarget] = useState<DataQualityMonitor | number[]>();
 
-  const pageNo = parsePage(search);
   const keyword = search.get("keyword")?.trim() ?? "";
   const tableKeyword = search.get("tableKeyword")?.trim() ?? "";
   const owner = search.get("owner")?.trim() ?? "";
@@ -76,42 +72,18 @@ export function DataQualityMonitorListPage() {
   const tagId = Number(tagParam);
   const tagIdFilter = tagParam && Number.isSafeInteger(tagId) && tagId > 0 ? tagId : undefined;
 
-  useEffect(() => {
-    setKeywordInput(keyword);
-    setTableKeywordInput(tableKeyword);
-    setOwnerInput(owner);
-  }, [keyword, tableKeyword, owner]);
-
-  const updateSearch = useCallback(
-    (patch: Record<string, string | number | undefined | null>) => {
-      setSearch(
-        (current) => {
-          const next = new URLSearchParams(current);
-          for (const [key, value] of Object.entries(patch)) {
-            if (value === undefined || value === null || value === "" || value === "ALL")
-              next.delete(key);
-            else next.set(key, String(value));
-          }
-          if (!("page" in patch)) next.delete("page");
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setSearch],
-  );
-
   const tagsQuery = useQuery({
     queryKey: qualityKeys.tags(scope),
     queryFn: ({ signal }) => listQualityTags(signal),
     enabled: Boolean(scope),
     staleTime: 30_000,
   });
-  const tags = useMemo(() => tagsQuery.data ?? [], [tagsQuery.data]);
+  const tags = tagsQuery.data ?? [];
   const query = useQuery({
     queryKey: [
       ...qualityKeys.monitors(scope),
       pageNo,
+      datasourceId,
       keyword,
       tableKeyword,
       owner,
@@ -123,6 +95,7 @@ export function DataQualityMonitorListPage() {
         {
           pageNo,
           pageSize: PAGE_SIZE,
+          datasourceId,
           keyword: keyword || undefined,
           tableKeyword: tableKeyword || undefined,
           owner: owner || undefined,
@@ -132,18 +105,12 @@ export function DataQualityMonitorListPage() {
         signal,
       ),
     enabled: Boolean(scope),
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === scope ? previous : undefined,
   });
-  const records = useMemo(() => query.data?.totalList ?? [], [query.data]);
-  const total = query.data?.total ?? 0;
-
-  useEffect(() => {
-    if (query.isSuccess && records.length === 0 && total > 0 && pageNo > 1) {
-      const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-      if (lastPage !== pageNo) updateSearch({ page: lastPage });
-    }
-  }, [pageNo, query.isSuccess, records.length, total, updateSearch]);
+  const records = query.data?.totalList ?? [];
+  const pagination = useQualityPagination(query.data?.total);
+  const selected = records
+    .filter((record) => selectedIds.includes(record.id))
+    .map((record) => record.id);
 
   const openRunDialog = (monitor: DataQualityMonitor) => {
     setRunError(undefined);
@@ -199,14 +166,23 @@ export function DataQualityMonitorListPage() {
       minWidth: 210,
       render: (_value, record) => (
         <div className="min-w-0">
-          <div className="truncate text-[13px]">
+          <Link
+            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=monitors`}
+            className="block truncate text-xs text-[var(--yak-color-primary)] hover:underline"
+          >
             {record.tableName || record.dimensionTableName || record.dimensionTableId}
-          </div>
+          </Link>
           <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
             {[record.datasourceName, record.databaseName].filter(Boolean).join(" / ") || "—"}
           </div>
         </div>
       ),
+    },
+    {
+      key: "tags",
+      title: "标签",
+      minWidth: 150,
+      render: (_value, record) => <TagBadges tags={record.tags} />,
     },
     {
       key: "rules",
@@ -215,12 +191,6 @@ export function DataQualityMonitorListPage() {
       render: (_value, record) => `${record.enabledRuleCount} / ${record.ruleCount}`,
     },
     { key: "owner", title: "质量监控责任人", dataIndex: "ownerName", width: 140, ellipsis: true },
-    {
-      key: "tags",
-      title: "标签",
-      minWidth: 150,
-      render: (_value, record) => <TagBadges tags={record.tags} />,
-    },
     {
       key: "lastResult",
       title: "最近结果",
@@ -241,157 +211,93 @@ export function DataQualityMonitorListPage() {
     {
       key: "actions",
       title: "操作",
-      width: 230,
+      width: 193,
+      fixed: "right",
       render: (_value, record) => (
-        <div className="flex flex-wrap items-center gap-0.5">
+        <div className="flex items-center gap-3 whitespace-nowrap text-xs text-[var(--yak-color-primary)]">
           {record.lastExecutionNo ? (
             <Link
               to={`/data-quality/executions/${encodeURIComponent(record.lastExecutionNo)}`}
-              className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
+              className="hover:underline"
             >
               最近一次运行记录
             </Link>
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            isPending={runningId === record.id}
-            isDisabled={runningId !== undefined || record.enabledRuleCount === 0}
-            onClick={() => openRunDialog(record)}
-          >
-            测试运行
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setTagTarget(record)}>
-            编辑标签
-          </Button>
-          <Link
-            to={`/data-quality/monitors/${record.id}/edit`}
-            className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
-          >
-            编辑
-          </Link>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-[var(--yak-components-danger-text)]"
-            onClick={() => setDeleteTarget(record)}
-          >
-            删除
-          </Button>
+          ) : (
+            <Link
+              to={`/data-quality/executions?view=monitor&monitorId=${record.id}`}
+              className="hover:underline"
+            >
+              运行记录
+            </Link>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`${record.monitorName} 更多操作`}
+              className="inline-flex cursor-pointer items-center gap-1 border-l border-[var(--yak-components-panel-border)] pl-3 hover:underline"
+            >
+              更多 <ChevronDown size={12} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" className="w-32">
+              <DropdownMenuItem
+                disabled={runningId !== undefined || record.enabledRuleCount === 0}
+                onClick={() => openRunDialog(record)}
+              >
+                测试运行
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate(`/data-quality/monitors/${record.id}/edit`)}
+              >
+                编辑监控
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!tagsQuery.isSuccess}
+                onClick={() => setTagTarget(record)}
+              >
+                编辑标签
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem tone="danger" onClick={() => setDeleteTarget(record)}>
+                删除
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ),
     },
   ];
 
   return (
-    <QualityPageShell
+    <QualityListLayout
       title="质量监控"
+      group="质量运维"
       extra={
-        <div className="flex items-center gap-2">
+        <>
           <Link
-            to="/data-quality/tables"
-            className="inline-flex h-7 items-center rounded border border-[var(--yak-components-control-border)] px-3 text-xs text-[var(--yak-components-panel-text)] hover:bg-[var(--yak-color-hover)]"
+            to={
+              datasourceId
+                ? `/data-quality/tables?datasourceId=${datasourceId}`
+                : "/data-quality/tables"
+            }
+            className="inline-flex h-7 items-center rounded border border-[var(--yak-components-control-border)] px-3 text-xs hover:bg-[var(--yak-color-hover)]"
           >
             按表新建监控
           </Link>
           <Button size="sm" variant="secondary" onClick={() => setTagManagerOpen(true)}>
             标签管理
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw size={14} className={query.isFetching ? "animate-spin" : undefined} />
-            刷新
-          </Button>
-        </div>
+        </>
       }
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="w-[170px]">
-          <Input
-            size="small"
-            variant="outlined"
-            value={keywordInput}
-            placeholder="搜索监控名称"
-            onChange={(event) => setKeywordInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter")
-                updateSearch({ keyword: keywordInput.trim() || undefined });
-            }}
-            onBlur={() => {
-              if (keywordInput.trim() !== keyword) {
-                updateSearch({ keyword: keywordInput.trim() || undefined });
-              }
-            }}
-          />
-        </div>
-        <div className="w-[170px]">
-          <Input
-            size="small"
-            variant="outlined"
-            value={tableKeywordInput}
-            placeholder="搜索模型名"
-            onChange={(event) => setTableKeywordInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                updateSearch({ tableKeyword: tableKeywordInput.trim() || undefined });
-              }
-            }}
-            onBlur={() => {
-              if (tableKeywordInput.trim() !== tableKeyword) {
-                updateSearch({ tableKeyword: tableKeywordInput.trim() || undefined });
-              }
-            }}
-          />
-        </div>
-        <div className="w-[150px]">
-          <Input
-            size="small"
-            variant="outlined"
-            value={ownerInput}
-            placeholder="责任人"
-            onChange={(event) => setOwnerInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") updateSearch({ owner: ownerInput.trim() || undefined });
-            }}
-            onBlur={() => {
-              if (ownerInput.trim() !== owner) {
-                updateSearch({ owner: ownerInput.trim() || undefined });
-              }
-            }}
-          />
-        </div>
-        <div className="w-[150px]">
-          <Select<string>
-            size="small"
-            items={{
-              ALL: "全部标签",
-              ...Object.fromEntries(tags.map((tag) => [String(tag.id), tag.tagName])),
-            }}
-            value={tagParam || "ALL"}
-            onValueChange={(value) => updateSearch({ tag: value === "ALL" ? undefined : value })}
-          >
-            <SelectTrigger variant="outlined">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">
-                <SelectItemText>全部标签</SelectItemText>
-                <SelectItemIndicator />
-              </SelectItem>
-              {tags.map((tag) => (
-                <SelectItem key={tag.id} value={String(tag.id)}>
-                  <SelectItemText>{tag.tagName}</SelectItemText>
-                  <SelectItemIndicator />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {dimensionTableId ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <QualityFilter
+          name="tag"
+          label="全部标签"
+          options={tags.map((tag) => [String(tag.id), tag.tagName])}
+        />
+        <QualitySearch name="tableKeyword" placeholder="搜索模型名" className="w-64" />
+        <QualitySearch name="keyword" placeholder="搜索监控名称" className="w-56" />
+        <QualitySearch name="owner" placeholder="责任人" />
+        {dimensionTableId && (
           <Button
             size="sm"
             variant="ghost"
@@ -399,76 +305,66 @@ export function DataQualityMonitorListPage() {
           >
             清除模型筛选
           </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setSearch({}, { replace: true });
-            setKeywordInput("");
-            setTableKeywordInput("");
-            setOwnerInput("");
-          }}
-        >
-          重置
-        </Button>
-      </div>
-      <div className="mt-3 min-h-0 flex-1 overflow-auto">
-        {query.isError ? (
-          <QualityLoadError
-            message={query.error instanceof Error ? query.error.message : "质量监控加载失败"}
-            onRetry={() => void query.refetch()}
-          />
-        ) : (
-          <Table<DataQualityMonitor>
-            columns={columns}
-            dataSource={records}
-            rowKey="id"
-            size="small"
-            loading={query.isPending || query.isFetching}
-            pagination={false}
-            emptyText="暂无质量监控，请从按表配置选择模型后新建"
-          />
         )}
+        <ResetFilters />
       </div>
-      <div className="flex shrink-0 items-center justify-between pt-3 text-xs text-[var(--yak-components-muted-text)]">
-        <span>共 {total} 个质量监控</span>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={pageNo <= 1}
-            onClick={() => updateSearch({ page: pageNo - 1 > 1 ? pageNo - 1 : undefined })}
-          >
-            上一页
-          </Button>
-          <span>
-            {pageNo} / {Math.max(1, Math.ceil(total / PAGE_SIZE))}
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            isDisabled={pageNo >= Math.max(1, Math.ceil(total / PAGE_SIZE))}
-            onClick={() => updateSearch({ page: pageNo + 1 })}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
+      {tagsQuery.isError && (
+        <QualityLoadError message="监控标签加载失败" onRetry={() => void tagsQuery.refetch()} />
+      )}
+      <QualityListToolbar busy={query.isFetching} onRefresh={() => void query.refetch()} />
+      {query.isError ? (
+        <QualityLoadError
+          message={query.error instanceof Error ? query.error.message : "质量监控加载失败"}
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
+        <Table<DataQualityMonitor>
+          columns={columns}
+          dataSource={records}
+          rowKey="id"
+          size="small"
+          loading={query.isPending || query.isFetching}
+          scroll={{ x: true }}
+          pagination={pagination}
+          rowSelection={{
+            selectedRowKeys: selected,
+            onChange: (_, rows) => setSelectedIds(rows.map((row) => row.id)),
+          }}
+          footer={
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={!selected.length || !tagsQuery.isSuccess}
+              onClick={() => setTagTarget(selected)}
+            >
+              批量编辑标签{selected.length ? `（${selected.length}）` : ""}
+            </Button>
+          }
+          emptyText="暂无质量监控，请从按表配置选择模型后新建"
+        />
+      )}
       {tagManagerOpen ? <TagManagementModal open onClose={() => setTagManagerOpen(false)} /> : null}
       {tagTarget ? (
         <TagAssignmentModal
           open
-          title={`编辑标签：${tagTarget.monitorName}`}
+          mode={Array.isArray(tagTarget) ? "batch" : "replace"}
+          title={
+            Array.isArray(tagTarget)
+              ? `批量编辑标签（${tagTarget.length} 个监控）`
+              : `编辑标签：${tagTarget.monitorName}`
+          }
           tags={tags}
-          initialTagIds={(tagTarget.tags ?? []).map((tag) => tag.id)}
+          initialTagIds={
+            Array.isArray(tagTarget) ? [] : (tagTarget.tags ?? []).map((tag) => tag.id)
+          }
           onClose={() => setTagTarget(undefined)}
           onSubmit={async (addTagIds, removeTagIds) => {
             await updateQualityMonitorTags({
-              ids: [tagTarget.id],
+              ids: Array.isArray(tagTarget) ? tagTarget : [tagTarget.id],
               addTagIds,
               removeTagIds,
             });
+            if (Array.isArray(tagTarget)) setSelectedIds([]);
             toast.success("监控标签已更新");
             await queryClient.invalidateQueries({ queryKey: qualityKeys.all(scope) });
           }}
@@ -550,6 +446,6 @@ export function DataQualityMonitorListPage() {
           }}
         />
       ) : null}
-    </QualityPageShell>
+    </QualityListLayout>
   );
 }
