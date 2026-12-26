@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Repository;
 
@@ -105,6 +106,21 @@ public class QualityRuleDaoImpl extends BaseDao<QualityRulePO, QualityRuleMapper
             wrapper.ne("id", excludeId);
         }
         return mybatisMapper.selectCount(wrapper) > 0;
+    }
+
+    @Override
+    public Map<String, Long> countByTemplateCode(long projectCode) {
+        QueryWrapper<QualityRulePO> query = new QueryWrapper<>();
+        query.select("template_code", "COUNT(*) AS rule_count")
+                .eq("project_code", projectCode)
+                .groupBy("template_code");
+        Map<String, Long> counts = new HashMap<>();
+        for (Map<String, Object> row : mybatisMapper.selectMaps(query)) {
+            Map<String, Object> columns = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            columns.putAll(row);
+            counts.put((String) columns.get("template_code"), ((Number) columns.get("rule_count")).longValue());
+        }
+        return counts;
     }
 
     @Override

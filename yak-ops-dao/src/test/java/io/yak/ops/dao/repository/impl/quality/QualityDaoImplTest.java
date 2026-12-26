@@ -108,6 +108,8 @@ class QualityDaoImplTest extends BaseDaoTest {
         otherProject.setCreateTime(new java.util.Date());
         otherProject.setUpdateTime(new java.util.Date());
         qualityRuleDao.insert(otherProject);
+        assertEquals(Collections.singletonMap("TABLE_ROW_COUNT_FIXED", 1L), qualityRuleDao.countByTemplateCode(1001L));
+        assertTrue(qualityRuleDao.countByTemplateCode(1003L).isEmpty());
 
         IPage<QualityRulePO> rulePage = qualityRuleDao.queryRulePage(
                 new Page<QualityRulePO>(1, 20), 1001L, "%行数%", null, null,

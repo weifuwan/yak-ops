@@ -19,6 +19,7 @@ public class DataQualityRuleTemplateVO {
     private DataQualityQualityDimension qualityDimension;
     private String qualityDimensionLabel;
     private DataQualityRuleScope ruleScope;
+    private long ruleCount;
     private String description;
     private String unit;
     private Boolean supportsHistoricalBaseline;

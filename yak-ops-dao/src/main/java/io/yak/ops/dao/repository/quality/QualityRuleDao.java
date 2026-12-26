@@ -5,6 +5,7 @@ import io.yak.ops.dao.repository.IDao;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -26,6 +27,8 @@ public interface QualityRuleDao extends IDao<QualityRulePO> {
     List<QualityRulePO> queryByMonitorId(long projectCode, long monitorId);
 
     boolean existsRuleName(long projectCode, String dimensionTableId, String ruleName, Long excludeId);
+
+    Map<String, Long> countByTemplateCode(long projectCode);
 
     long countByProjectCode(long projectCode);
 

@@ -94,6 +94,7 @@ export interface DataQualityRuleTemplate {
   qualityDimension: DataQualityQualityDimension;
   qualityDimensionLabel: string;
   ruleScope: DataQualityRuleScope;
+  ruleCount: number;
   description: string;
   unit?: string | null;
   supportsHistoricalBaseline?: boolean | null;
