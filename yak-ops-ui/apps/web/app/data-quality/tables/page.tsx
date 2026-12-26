@@ -18,7 +18,7 @@ function parsePage(search: URLSearchParams) {
   return Number.isSafeInteger(raw) && raw > 0 ? raw : 1;
 }
 
-export function DataQualityTablesPage() {
+export function DataQualityTablesPage({ reports = false }: { reports?: boolean }) {
   const scope = useQualityScope();
   const { currentUser } = useAuth();
   const [search, setSearch] = useSearchParams();
@@ -29,7 +29,7 @@ export function DataQualityTablesPage() {
   const unenabledRuleOnly = search.get("unenabledRuleOnly") === "true";
   const monitorMissingOnly = search.get("monitorMissingOnly") === "true";
   const mine = search.get("mine") === "true";
-  const createRuleIntent = search.get("intent") === "create-rule";
+  const createRuleIntent = !reports && search.get("intent") === "create-rule";
   const source = Number(search.get("datasourceId"));
   const datasourceId = Number.isSafeInteger(source) && source > 0 ? source : undefined;
   const owner = mine ? currentUser?.userName : undefined;
@@ -114,6 +114,11 @@ export function DataQualityTablesPage() {
     }
   }, [pageNo, query.isSuccess, records.length, total, updateSearch]);
 
+  const detailLink = (record: DataQualityTable) => ({
+    pathname: encodeURIComponent(record.dimensionTableId),
+    search: reports ? search.toString() : "",
+  });
+
   const columns: TableColumns<DataQualityTable> = [
     {
       key: "table",
@@ -122,7 +127,7 @@ export function DataQualityTablesPage() {
       render: (_value, record) => (
         <div className="min-w-0">
           <Link
-            to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}`}
+            to={detailLink(record)}
             className="block truncate text-[13px] font-medium text-[var(--yak-color-primary)] hover:underline"
           >
             {record.dimensionTableName ?? record.dimensionTableId}
@@ -169,38 +174,46 @@ export function DataQualityTablesPage() {
     {
       key: "actions",
       title: "操作",
-      width: 190,
-      render: (_value, record) => (
-        <div className="flex items-center gap-1">
-          {createRuleIntent ? (
+      width: reports ? 110 : 190,
+      render: (_value, record) =>
+        reports ? (
+          <Link
+            to={detailLink(record)}
+            className="text-xs text-[var(--yak-color-primary)] hover:underline"
+          >
+            查看报告
+          </Link>
+        ) : (
+          <div className="flex items-center gap-1">
+            {createRuleIntent ? (
+              <Link
+                to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules&create=1`}
+                className="inline-flex h-7 items-center rounded bg-[var(--yak-color-primary)] px-2 text-xs text-white hover:opacity-90"
+              >
+                新建规则
+              </Link>
+            ) : (
+              <Link
+                to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules`}
+                className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
+              >
+                规则管理
+              </Link>
+            )}
             <Link
-              to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules&create=1`}
-              className="inline-flex h-7 items-center rounded bg-[var(--yak-color-primary)] px-2 text-xs text-white hover:opacity-90"
-            >
-              新建规则
-            </Link>
-          ) : (
-            <Link
-              to={`/data-quality/tables/${encodeURIComponent(record.dimensionTableId)}?tab=rules`}
+              to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(record.dimensionTableId)}`}
               className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
             >
-              规则管理
+              新建监控
             </Link>
-          )}
-          <Link
-            to={`/data-quality/monitors/new?dimensionTableId=${encodeURIComponent(record.dimensionTableId)}`}
-            className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-color-primary)] hover:bg-[var(--yak-color-hover)]"
-          >
-            新建监控
-          </Link>
-        </div>
-      ),
+          </div>
+        ),
     },
   ];
 
   return (
     <QualityPageShell
-      title="按表配置"
+      title={reports ? "质量报告" : "按表配置"}
       extra={
         <Button
           size="sm"

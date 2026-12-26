@@ -230,6 +230,14 @@ export default function AppRouter() {
               path="/data-quality/executions/:executionNo"
               element={<DataQualityExecutionDetailPage />}
             />
+            <Route
+              path="/data-quality/reports"
+              element={<DataQualityTablesPage key="reports" reports />}
+            />
+            <Route
+              path="/data-quality/reports/:dimensionTableId"
+              element={<DataQualityTableDetailPage key="reports" reports />}
+            />
             <Route path="/data-quality/templates" element={<DataQualityTemplatesPage />} />
           </Route>
 

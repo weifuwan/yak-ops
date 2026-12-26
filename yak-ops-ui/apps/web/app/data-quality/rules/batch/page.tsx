@@ -416,7 +416,7 @@ export function DataQualityRuleBatchPage() {
   const ready = templatesQuery.isSuccess && tablesQuery.isSuccess;
   return (
     <QualityPageShell
-      title="按模板批量配置规则"
+      title="按模板配置"
       description="基于表级模板为多个已发布模型批量生成质量规则"
       extra={
         <Link

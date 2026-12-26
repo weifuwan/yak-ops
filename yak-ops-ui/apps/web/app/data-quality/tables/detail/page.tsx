@@ -74,13 +74,19 @@ function reportDateRange(range: ReportRange) {
   return { startDate: value, endDate: value };
 }
 
-export function DataQualityTableDetailPage() {
+export function DataQualityTableDetailPage({ reports = false }: { reports?: boolean }) {
   const { dimensionTableId } = useParams();
   const navigate = useNavigate();
   const scope = useQualityScope();
   const queryClient = useQueryClient();
   const [search, setSearch] = useSearchParams();
-  const tabParam = search.get("tab");
+  const listSearch = new URLSearchParams(search);
+  listSearch.delete("reportRange");
+  const listLink = reports
+    ? { pathname: "/data-quality/reports", search: listSearch.toString() }
+    : "/data-quality/tables";
+  const pageTitle = reports ? "质量报告" : "模型质量详情";
+  const tabParam = reports ? "report" : search.get("tab");
   const tab: TableTab =
     tabParam === "monitors" ? "monitors" : tabParam === "report" ? "report" : "rules";
   const reportRangeParam = search.get("reportRange");
@@ -91,7 +97,7 @@ export function DataQualityTableDetailPage() {
   const linked = linkedParam === "true" ? true : linkedParam === "false" ? false : undefined;
   const [editor, setEditor] = useState<
     { mode: "create" | "edit"; rule?: DataQualityRule } | undefined
-  >(() => (search.get("create") === "1" ? { mode: "create" } : undefined));
+  >(() => (!reports && search.get("create") === "1" ? { mode: "create" } : undefined));
   const [deleteRuleTarget, setDeleteRuleTarget] = useState<DataQualityRule>();
   const [deleteMonitorTarget, setDeleteMonitorTarget] = useState<DataQualityMonitor>();
   const [runningMonitorId, setRunningMonitorId] = useState<number>();
@@ -113,7 +119,7 @@ export function DataQualityTableDetailPage() {
         },
         signal,
       ),
-    enabled: Boolean(scope && dimensionTableId),
+    enabled: Boolean(scope && dimensionTableId && tab === "rules"),
   });
   const monitorsQuery = useQuery({
     queryKey: [...qualityKeys.monitors(scope), "table", dimensionTableId ?? ""],
@@ -143,18 +149,18 @@ export function DataQualityTableDetailPage() {
 
   if (!dimensionTableId) {
     return (
-      <QualityPageShell title="模型质量详情">
+      <QualityPageShell title={pageTitle}>
         <QualityLoadError
           message="模型编号无效"
           actionLabel="返回列表"
-          onRetry={() => navigate("/data-quality/tables")}
+          onRetry={() => navigate(listLink)}
         />
       </QualityPageShell>
     );
   }
   if (tableQuery.isError) {
     return (
-      <QualityPageShell title="模型质量详情">
+      <QualityPageShell title={pageTitle}>
         <QualityLoadError
           message={tableQuery.error instanceof Error ? tableQuery.error.message : "模型加载失败"}
           onRetry={() => void tableQuery.refetch()}
@@ -164,7 +170,7 @@ export function DataQualityTableDetailPage() {
   }
   if (tableQuery.isPending || !tableQuery.data) {
     return (
-      <QualityPageShell title="模型质量详情">
+      <QualityPageShell title={pageTitle}>
         <div className="space-y-3">
           <Skeleton className="h-24 rounded-md" />
           <Skeleton className="h-56 rounded-md" />
@@ -172,6 +178,9 @@ export function DataQualityTableDetailPage() {
       </QualityPageShell>
     );
   }
+  const activeQuery =
+    tab === "report" ? reportQuery : tab === "monitors" ? monitorsQuery : rulesQuery;
+  const refreshing = tableQuery.isFetching || activeQuery.isFetching;
   const table = tableQuery.data;
   const rules = rulesQuery.data?.totalList ?? [];
   const monitors = monitorsQuery.data?.totalList ?? [];
@@ -448,7 +457,7 @@ export function DataQualityTableDetailPage() {
       extra={
         <div className="flex items-center gap-2">
           <Link
-            to="/data-quality/tables"
+            to={listLink}
             className="inline-flex h-7 items-center rounded px-2 text-xs text-[var(--yak-components-muted-text)] hover:bg-[var(--yak-color-hover)]"
           >
             返回列表
@@ -456,20 +465,13 @@ export function DataQualityTableDetailPage() {
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={tableQuery.isFetching || rulesQuery.isFetching}
+            isDisabled={refreshing}
             onClick={() => {
               void tableQuery.refetch();
-              void rulesQuery.refetch();
-              void monitorsQuery.refetch();
-              if (tab === "report") void reportQuery.refetch();
+              void activeQuery.refetch();
             }}
           >
-            <RefreshCw
-              size={14}
-              className={
-                tableQuery.isFetching || rulesQuery.isFetching ? "animate-spin" : undefined
-              }
-            />
+            <RefreshCw size={14} className={refreshing ? "animate-spin" : undefined} />
             刷新
           </Button>
         </div>
@@ -488,6 +490,13 @@ export function DataQualityTableDetailPage() {
         value={tab}
         onValueChange={(value) => {
           const next = new URLSearchParams(search);
+          if (reports) {
+            if (value !== "report") {
+              const path = `/data-quality/tables/${encodeURIComponent(dimensionTableId)}`;
+              navigate(value === "monitors" ? `${path}?tab=monitors` : path);
+            }
+            return;
+          }
           if (value === "monitors") next.set("tab", "monitors");
           else if (value === "report") next.set("tab", "report");
           else next.delete("tab");
@@ -597,7 +606,7 @@ export function DataQualityTableDetailPage() {
                 variant={reportRange === value ? "primary" : "secondary"}
                 onClick={() => {
                   const next = new URLSearchParams(search);
-                  next.set("tab", "report");
+                  if (!reports) next.set("tab", "report");
                   if (value === "yesterday") next.delete("reportRange");
                   else next.set("reportRange", value);
                   setSearch(next, { replace: true });

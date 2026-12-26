@@ -2,6 +2,7 @@ import {
   DATA_DEVELOPMENT_PRODUCT_LABEL,
   DATA_INTEGRATION_NAVIGATION,
   DATA_MODELING_MODULE_NAVIGATION,
+  DATA_QUALITY_NAVIGATION,
   MANAGEMENT_NAVIGATION,
   OPERATIONS_NAVIGATION,
   RESOURCE_MANAGEMENT_NAVIGATION,
@@ -49,14 +50,10 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-sync\/[^/]+\/edit$/.test(path)) return "编辑数据同步任务";
   if (/^\/data-sync\/[^/]+\/detail$/.test(path)) return "数据同步任务详情";
 
-  if (path === "/data-quality/rules") return "规则列表";
-  if (path === "/data-quality/templates") return "规则模板库";
-  if (path === "/data-quality/tables") return "按表配置";
   if (/^\/data-quality\/tables\/[^/]+$/.test(path)) return "模型质量详情";
-  if (path === "/data-quality/monitors") return "质量监控";
+  if (/^\/data-quality\/reports\/[^/]+$/.test(path)) return "质量报告";
   if (path === "/data-quality/monitors/new") return "新建质量监控";
   if (/^\/data-quality\/monitors\/[^/]+\/edit$/.test(path)) return "编辑质量监控";
-  if (path === "/data-quality/executions") return "运行记录";
   if (/^\/data-quality\/executions\/[^/]+$/.test(path)) return "运行详情";
 
   if (path === "/operations") return "运维概览";
@@ -85,6 +82,7 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
 
   const navigationGroups = [
     DATA_INTEGRATION_NAVIGATION,
+    DATA_QUALITY_NAVIGATION,
     OPERATIONS_NAVIGATION,
     MANAGEMENT_NAVIGATION,
     RESOURCE_MANAGEMENT_NAVIGATION,

@@ -5,7 +5,13 @@ import {
   Building2,
   Boxes,
   Database,
-  FileText,
+  ChartColumn,
+  ChartPie,
+  Clock,
+  FileChartColumn,
+  FolderClosed,
+  Grid2X2,
+  MonitorCheck,
   GitBranch,
   FolderOpen,
   LayoutDashboard,
@@ -89,45 +95,65 @@ export const DATA_INTEGRATION_NAVIGATION: ProductNavigationItem[] = [
   },
 ];
 
-export const DATA_QUALITY_NAVIGATION: ProductNavigationItem[] = [
+export const DATA_QUALITY_NAVIGATION = [
   {
     id: "quality-overview",
-    label: "质量概览",
+    groupLabel: "质量概览",
+    label: "质量大盘",
     path: "/data-quality",
-    icon: LayoutDashboard,
+    icon: ChartPie,
     end: true,
   },
   {
     id: "quality-rules",
+    groupLabel: "质量资产",
     label: "规则列表",
     path: "/data-quality/rules",
     icon: ListOrdered,
   },
   {
     id: "quality-templates",
+    groupLabel: "质量资产",
     label: "规则模板库",
     path: "/data-quality/templates",
-    icon: FileText,
+    icon: FolderClosed,
   },
   {
     id: "quality-tables",
+    groupLabel: "质量配置",
     label: "按表配置",
     path: "/data-quality/tables",
-    icon: Table2,
+    icon: ChartColumn,
+  },
+  {
+    id: "quality-batch",
+    groupLabel: "质量配置",
+    label: "按模板配置",
+    path: "/data-quality/rules/batch",
+    icon: Grid2X2,
   },
   {
     id: "quality-monitors",
+    groupLabel: "质量运维",
     label: "质量监控",
     path: "/data-quality/monitors",
-    icon: ShieldCheck,
+    icon: MonitorCheck,
   },
   {
     id: "quality-executions",
+    groupLabel: "质量运维",
     label: "运行记录",
     path: "/data-quality/executions",
-    icon: Activity,
+    icon: Clock,
   },
-];
+  {
+    id: "quality-reports",
+    groupLabel: "质量分析",
+    label: "质量报告",
+    path: "/data-quality/reports",
+    icon: FileChartColumn,
+  },
+] satisfies ProductNavigationItem[];
 
 export const DATA_MODELING_MODULE_NAVIGATION: ProductModuleNavigationItem[] = [
   {
@@ -532,47 +558,9 @@ const DIMENSION_MODELING_SHORTCUT: GlobalProductMenuItem = {
   path: "/kimball/models/positive",
 };
 
-const DATA_QUALITY_OVERVIEW_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-overview",
-  label: "质量概览",
-  icon: LayoutDashboard,
-  path: "/data-quality",
-};
-
-const DATA_QUALITY_RULES_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-rules",
-  label: "规则列表",
-  icon: ListOrdered,
-  path: "/data-quality/rules",
-};
-
-const DATA_QUALITY_TABLES_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-tables",
-  label: "按表配置",
-  icon: Table2,
-  path: "/data-quality/tables",
-};
-
-const DATA_QUALITY_MONITORS_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-monitors",
-  label: "质量监控",
-  icon: ShieldCheck,
-  path: "/data-quality/monitors",
-};
-
-const DATA_QUALITY_EXECUTIONS_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-executions",
-  label: "运行记录",
-  icon: Activity,
-  path: "/data-quality/executions",
-};
-
-const DATA_QUALITY_TEMPLATES_SHORTCUT: GlobalProductMenuItem = {
-  id: "data-quality-templates",
-  label: "规则模板库",
-  icon: FileText,
-  path: "/data-quality/templates",
-};
+const DATA_QUALITY_SHORTCUTS: GlobalProductMenuItem[] = DATA_QUALITY_NAVIGATION.map(
+  ({ id, label, icon, path }) => ({ id: `data-${id}`, label, icon, path }),
+);
 
 const RESOURCE_FILES_SHORTCUT: GlobalProductMenuItem = {
   id: "resource-files",
@@ -648,12 +636,7 @@ export const GLOBAL_PRODUCT_MENU: GlobalProductMenuItem[] = [
   DATA_STANDARD_SHORTCUT,
   DATA_INDICATORS_SHORTCUT,
   DIMENSION_MODELING_SHORTCUT,
-  DATA_QUALITY_OVERVIEW_SHORTCUT,
-  DATA_QUALITY_RULES_SHORTCUT,
-  DATA_QUALITY_TABLES_SHORTCUT,
-  DATA_QUALITY_MONITORS_SHORTCUT,
-  DATA_QUALITY_EXECUTIONS_SHORTCUT,
-  DATA_QUALITY_TEMPLATES_SHORTCUT,
+  ...DATA_QUALITY_SHORTCUTS,
   RESOURCE_FILES_SHORTCUT,
   OPERATIONS_OVERVIEW_SHORTCUT,
   WORKFLOW_INSTANCES_SHORTCUT,
@@ -698,14 +681,7 @@ export const ALL_PRODUCT_GROUPS: AllProductGroup[] = [
     id: "data-quality",
     label: DATA_QUALITY_PRODUCT_LABEL,
     path: DATA_QUALITY_PRODUCT.path,
-    products: [
-      DATA_QUALITY_OVERVIEW_SHORTCUT,
-      DATA_QUALITY_RULES_SHORTCUT,
-      DATA_QUALITY_TABLES_SHORTCUT,
-      DATA_QUALITY_MONITORS_SHORTCUT,
-      DATA_QUALITY_EXECUTIONS_SHORTCUT,
-      DATA_QUALITY_TEMPLATES_SHORTCUT,
-    ],
+    products: DATA_QUALITY_SHORTCUTS,
   },
   {
     id: "resource-management",

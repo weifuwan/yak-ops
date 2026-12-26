@@ -163,7 +163,7 @@ export function DataQualityOverviewPage() {
       <div className="border-b border-[var(--yak-color-border)] bg-[var(--yak-components-panel-bg)] px-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3 pb-1">
           <div>
-            <PageHeader title="质量概览" className="py-0" />
+            <PageHeader title="质量大盘" className="py-0" />
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Segmented<RangePreset>
@@ -338,7 +338,7 @@ export function DataQualityOverviewPage() {
         )}
         {query.isError ? (
           <QualityLoadError
-            message={query.error instanceof Error ? query.error.message : "质量概览加载失败"}
+            message={query.error instanceof Error ? query.error.message : "质量大盘加载失败"}
             onRetry={() => void query.refetch()}
           />
         ) : query.isPending || !data ? (

@@ -68,9 +68,11 @@ export default function ProductSidebar({ productLabel, navigation }: ProductSide
 
   return (
     <aside className="flex w-48 shrink-0 flex-col border-r border-[#e6e8eb] bg-[#FAFAFA]">
-      <div className="px-3 pb-2 pt-4 text-[11px] font-medium text-[#8b929e]">
-        {productLabel}
-      </div>
+      {!navigation[0]?.groupLabel && (
+        <div className="px-3 pb-2 pt-4 text-[11px] font-medium text-[#8b929e]">
+          {productLabel}
+        </div>
+      )}
       <NavigationMenu
         ariaLabel={productLabel}
         items={menuItems}
