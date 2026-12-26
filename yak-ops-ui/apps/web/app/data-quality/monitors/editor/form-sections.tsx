@@ -1,148 +1,22 @@
-import {
-  Badge,
-  Checkbox,
-  Field,
-  FieldLabel,
-  Input,
-  SectionCard,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectItemIndicator,
-  SelectItemText,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-  Table,
-  Textarea,
-  type TableColumns,
-} from "@yak-ops/yak-ui";
-import { Plus, Trash2 } from "lucide-react";
-
+import { Badge, Button, Empty, Input, Modal, Table, type TableColumns } from "@yak-ops/yak-ui";
+import { Database, FileCheck2, Plus } from "lucide-react";
+import { useState } from "react";
 import type {
   DataQualityMonitorCompareDataset,
   DataQualityRule,
   DataQualityTable,
 } from "@/service/data-quality";
+import { QualitySelect } from "../../components/quality-list-search";
 import { ThresholdSummary } from "../../components/threshold-summary";
 import {
-  POLICY_COMBO_LABELS,
-  POLICY_COMBO_OPTIONS,
+  QUALITY_DIMENSION_LABELS,
   RULE_SCOPE_LABELS,
   SEVERITY_LABELS,
   severityTone,
 } from "../../presentation";
+import { EditorField } from "./components/editor-field";
 
-export function BasicSection({
-  monitorName,
-  description,
-  owner,
-  whereClause,
-  workerGroup,
-  table,
-  error,
-  onChange,
-}: {
-  monitorName: string;
-  description: string;
-  owner: string;
-  whereClause: string;
-  workerGroup: string;
-  table?: DataQualityTable;
-  error?: string;
-  onChange: (patch: {
-    monitorName?: string;
-    description?: string;
-    owner?: string;
-    whereClause?: string;
-    workerGroup?: string;
-  }) => void;
-}) {
-  return (
-    <SectionCard title="基本配置">
-      {error ? (
-        <div className="mb-3 text-xs text-[var(--yak-components-danger-text)]">{error}</div>
-      ) : null}
-      <div className="space-y-3">
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel required>质量监控名称</FieldLabel>
-          <Input
-            size="small"
-            variant="outlined"
-            value={monitorName}
-            maxLength={100}
-            placeholder="请输入质量监控名称"
-            onChange={(event) => onChange({ monitorName: event.target.value })}
-          />
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>质量监控责任人</FieldLabel>
-          <Input
-            size="small"
-            variant="outlined"
-            value={owner}
-            maxLength={128}
-            placeholder="默认当前用户"
-            onChange={(event) => onChange({ owner: event.target.value })}
-          />
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>监控对象</FieldLabel>
-          <div className="text-xs">
-            <span className="font-medium">{table?.dimensionTableName ?? "—"}</span>
-            {table?.tableCnName ? (
-              <span className="ml-2 text-[var(--yak-components-muted-text)]">
-                {table.tableCnName}
-              </span>
-            ) : null}
-          </div>
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel className="pt-1.5">数据范围</FieldLabel>
-          <div className="min-w-0">
-            <Textarea
-              size="small"
-              variant="outlined"
-              rows={2}
-              value={whereClause}
-              placeholder="可选，安全的 WHERE 条件片段；留空表示全表"
-              onValueChange={(value) => onChange({ whereClause: String(value) })}
-            />
-            <div className="mt-1 text-xs text-[var(--yak-components-muted-text)]">
-              {
-                "支持业务日期变量：${bizdate}、${bizdate-1}、${bizdate:yyyy-MM-dd}；支持格式 yyyyMMdd、yyyy-MM、yyyy-MM-dd、yyyy/MM/dd。"
-              }
-            </div>
-          </div>
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel className="pt-1.5">描述</FieldLabel>
-          <Textarea
-            size="small"
-            variant="outlined"
-            rows={2}
-            value={description}
-            maxLength={500}
-            placeholder="可选"
-            onValueChange={(value) => onChange({ description: String(value) })}
-          />
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>Worker 分组</FieldLabel>
-          <Input
-            size="small"
-            variant="outlined"
-            value={workerGroup}
-            maxLength={255}
-            placeholder="default"
-            onChange={(event) => onChange({ workerGroup: event.target.value })}
-          />
-        </Field>
-      </div>
-    </SectionCard>
-  );
-}
-
+const link = "cursor-pointer text-[var(--yak-color-primary)] hover:underline";
 export function RulesSection({
   rules,
   onRemove,
@@ -150,21 +24,25 @@ export function RulesSection({
   onAddExisting,
 }: {
   rules: DataQualityRule[];
-  onRemove: (ruleId: number) => void;
+  onRemove: (ids: number[]) => void;
   onNewRule: () => void;
   onAddExisting: () => void;
 }) {
+  const [checked, setChecked] = useState<number[]>([]);
+  function remove(ids: number[]) {
+    onRemove(ids);
+    setChecked((current) => current.filter((id) => !ids.includes(id)));
+  }
   const columns: TableColumns<DataQualityRule> = [
     {
-      key: "ruleName",
-      title: "规则名称",
-      minWidth: 200,
-      render: (_value, record) => (
-        <div className="min-w-0">
-          <div className="truncate text-[13px] font-medium">{record.ruleName}</div>
-          <div className="truncate text-xs text-[var(--yak-components-muted-text)]">
-            {record.id} · {RULE_SCOPE_LABELS[record.ruleScope]}
-            {record.fieldName ? ` · ${record.fieldName}` : ""}
+      key: "name",
+      title: "ID / 规则名称",
+      minWidth: 195,
+      render: (_, r) => (
+        <div>
+          <div className="text-[var(--yak-components-muted-text)]">{r.id}</div>
+          <div className="truncate font-medium" title={r.ruleName}>
+            {r.ruleName}
           </div>
         </div>
       ),
@@ -172,343 +50,288 @@ export function RulesSection({
     {
       key: "severity",
       title: "重要程度",
-      width: 96,
-      render: (_value, record) => (
-        <Badge tone={severityTone(record.severity)}>{SEVERITY_LABELS[record.severity]}</Badge>
+      width: 94,
+      render: (_, r) => (
+        <Badge tone={severityTone(r.severity)}>{SEVERITY_LABELS[r.severity]}</Badge>
       ),
     },
-    { key: "template", title: "规则模板", dataIndex: "templateName", width: 150, ellipsis: true },
+    {
+      key: "scope",
+      title: "关联范围",
+      width: 110,
+      render: (_, r) => (
+        <span title={r.fieldName ?? undefined}>
+          {RULE_SCOPE_LABELS[r.ruleScope]}
+          {r.fieldName && (
+            <span className="block truncate text-[var(--yak-components-muted-text)]">
+              {r.fieldName}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    { key: "template", title: "规则模板", dataIndex: "templateName", width: 160, ellipsis: true },
     {
       key: "threshold",
       title: "监控阈值",
-      minWidth: 180,
-      render: (_value, record) => (
-        <ThresholdSummary
-          templateName={record.templateName}
-          summary={record.thresholdSummary}
-          thresholds={record.thresholds}
-        />
-      ),
+      minWidth: 168,
+      render: (_, r) => <ThresholdSummary thresholds={r.thresholds} summary={r.thresholdSummary} />,
+    },
+    {
+      key: "dimension",
+      title: "维度",
+      width: 84,
+      render: (_, r) => r.qualityDimensionLabel || QUALITY_DIMENSION_LABELS[r.qualityDimension],
     },
     {
       key: "enabled",
       title: "启用状态",
-      width: 88,
-      render: (_value, record) => (
-        <Badge tone={record.enabled ? "success" : "neutral"}>
-          {record.enabled ? "已启用" : "已停用"}
-        </Badge>
+      width: 90,
+      render: (_, r) => (
+        <Badge tone={r.enabled ? "success" : "neutral"}>{r.enabled ? "已启用" : "已停用"}</Badge>
       ),
     },
     {
       key: "actions",
       title: "操作",
-      width: 76,
-      render: (_value, record) => (
-        <button
-          type="button"
-          className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs text-[var(--yak-components-danger-text)] hover:bg-[var(--yak-color-hover)]"
-          onClick={() => onRemove(record.id)}
-        >
-          <Trash2 size={13} />
+      width: 74,
+      fixed: "right",
+      render: (_, r) => (
+        <button type="button" className={link} onClick={() => remove([r.id])}>
           移除
         </button>
       ),
     },
   ];
   return (
-    <SectionCard title="选择质量规则">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="inline-flex h-7 items-center gap-1 rounded bg-[var(--yak-color-primary)] px-3 text-xs text-white hover:opacity-90"
-          onClick={onNewRule}
-        >
+    <EditorField label="选择质量规则" align="start" required>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" onClick={onNewRule}>
           <Plus size={13} />
           新建规则
-        </button>
-        <button
-          type="button"
-          className="inline-flex h-7 items-center rounded border border-[var(--yak-components-control-border)] px-3 text-xs hover:bg-[var(--yak-color-hover)]"
-          onClick={onAddExisting}
-        >
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onAddExisting}>
           添加已有规则
-        </button>
-        <span className="text-xs text-[var(--yak-components-muted-text)]">
-          已选择 {rules.length} 条规则
+        </Button>
+        <span className="ml-2">
+          已选择 <strong>{rules.length}</strong> 条
         </span>
+        {checked.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => remove(checked)}>
+            批量移除（{checked.length}）
+          </Button>
+        )}
       </div>
-      <Table<DataQualityRule>
+      <Table
         columns={columns}
         dataSource={rules}
         rowKey="id"
         size="small"
         pagination={false}
-        emptyText="请选择或新建质量规则"
+        rowSelection={{
+          selectedRowKeys: checked,
+          onChange: (keys) => setChecked(keys.map(Number)),
+        }}
+        emptyText={
+          <Empty
+            icon={<FileCheck2 size={42} strokeWidth={1.2} />}
+            description="暂无规则，请新建或添加已有规则"
+          />
+        }
       />
-    </SectionCard>
+    </EditorField>
   );
 }
 
+type Dataset = DataQualityMonitorCompareDataset;
 export function CompareDatasetsSection({
   datasets,
   tables,
   loading,
+  failed,
+  onRetry,
   onChange,
 }: {
-  datasets: DataQualityMonitorCompareDataset[];
+  datasets: Dataset[];
   tables: DataQualityTable[];
-  loading?: boolean;
-  onChange: (next: DataQualityMonitorCompareDataset[]) => void;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  onChange: (next: Dataset[]) => void;
 }) {
-  const update = (index: number, patch: Partial<DataQualityMonitorCompareDataset>) => {
-    onChange(
-      datasets.map((dataset, current) => (current === index ? { ...dataset, ...patch } : dataset)),
-    );
-  };
+  const [draft, setDraft] = useState<Dataset>();
+  const [index, setIndex] = useState(-1);
+  const [error, setError] = useState("");
+  const byId = new Map(tables.map((t) => [t.dimensionTableId, t]));
+  function open(i: number) {
+    setIndex(i);
+    setDraft(datasets[i] ?? { compareName: "", dimensionTableId: "", filterCondition: "" });
+    setError("");
+  }
+  function confirm() {
+    if (!draft) return;
+    if (!byId.has(draft.dimensionTableId)) return setError("请从当前数据源选择已发布的表");
+    const name = draft.compareName.trim();
+    if (!name) return setError("请填写自定义名称");
+    if (
+      datasets.some(
+        (d, i) => i !== index && d.compareName.trim().toLowerCase() === name.toLowerCase(),
+      )
+    )
+      return setError("自定义名称已存在，请换一个名称");
+    const item = {
+      ...draft,
+      compareName: name,
+      filterCondition: draft.filterCondition?.trim() || null,
+    };
+    onChange(index < 0 ? [...datasets, item] : datasets.map((d, i) => (i === index ? item : d)));
+    setDraft(undefined);
+  }
+  const columns: TableColumns<Dataset> = [
+    {
+      key: "table",
+      title: "表名",
+      minWidth: 160,
+      render: (_, r) =>
+        byId.get(r.dimensionTableId)?.dimensionTableName ||
+        byId.get(r.dimensionTableId)?.targetTable ||
+        r.dimensionTableId,
+    },
+    { key: "name", title: "自定义名称", dataIndex: "compareName", width: 176, ellipsis: true },
+    {
+      key: "source",
+      title: "数据源",
+      width: 155,
+      render: (_, r) => byId.get(r.dimensionTableId)?.datasourceName || "—",
+    },
+    {
+      key: "filter",
+      title: "过滤条件",
+      minWidth: 180,
+      render: (_, r) => (
+        <span className="font-mono whitespace-normal break-all">{r.filterCondition || "全表"}</span>
+      ),
+    },
+    {
+      key: "actions",
+      title: "操作",
+      width: 106,
+      fixed: "right",
+      render: (_, r) => (
+        <div className="flex gap-3">
+          <button type="button" className={link} onClick={() => open(datasets.indexOf(r))}>
+            编辑
+          </button>
+          <button
+            type="button"
+            className={link}
+            onClick={() => onChange(datasets.filter((d) => d !== r))}
+          >
+            移除
+          </button>
+        </div>
+      ),
+    },
+  ];
   return (
-    <SectionCard title="对比数据集">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="inline-flex h-7 items-center gap-1 rounded border border-[var(--yak-components-control-border)] px-3 text-xs hover:bg-[var(--yak-color-hover)]"
-          disabled={loading}
-          onClick={() =>
-            onChange([
-              ...datasets,
-              { compareName: "", dimensionTableId: "", filterCondition: null },
-            ])
-          }
+    <EditorField label="对比数据集" align="start">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <Button
+          variant="secondary"
+          size="sm"
+          isDisabled={loading || failed}
+          onClick={() => open(-1)}
         >
           <Plus size={13} />
           添加对比数据集
-        </button>
-        <span className="text-xs text-[var(--yak-components-muted-text)]">
-          用于表行数对比校验；只能选择与目标模型同一数据源的已发布模型
+        </Button>
+        <span>
+          已添加 <strong>{datasets.length}</strong> 个
         </span>
+        {failed && (
+          <button className={link} type="button" onClick={onRetry}>
+            已发布表加载失败，重试
+          </button>
+        )}
       </div>
-      {datasets.length === 0 ? (
-        <div className="rounded-md border border-dashed border-[var(--yak-components-panel-border)] p-4 text-center text-xs text-[var(--yak-components-muted-text)]">
-          暂未配置对比数据集
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {datasets.map((dataset, index) => (
-            <div
-              key={index}
-              className="grid items-start gap-2 rounded-md border border-[var(--yak-components-panel-border)] p-3 md:grid-cols-[minmax(140px,0.8fr)_minmax(200px,1.2fr)_minmax(180px,1fr)_auto]"
-            >
-              <Field className="!gap-1">
-                <FieldLabel required>数据集名称</FieldLabel>
-                <Input
-                  size="small"
-                  variant="outlined"
-                  value={dataset.compareName}
-                  maxLength={100}
-                  placeholder="如：上期结果表"
-                  onChange={(event) => update(index, { compareName: event.target.value })}
-                />
-              </Field>
-              <Field className="!gap-1">
-                <FieldLabel required>已发布模型</FieldLabel>
-                <Select<string>
-                  size="small"
-                  items={{
-                    "": "请选择已发布模型",
-                    ...Object.fromEntries(
-                      tables.map((item) => [
-                        item.dimensionTableId,
-                        `${item.dimensionTableName || item.dimensionTableId}（${item.targetTable}）`,
-                      ]),
-                    ),
-                  }}
-                  value={dataset.dimensionTableId}
-                  onValueChange={(value) => {
-                    update(index, { dimensionTableId: value ?? "" });
-                  }}
-                >
-                  <SelectTrigger variant="outlined">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">
-                      <SelectItemText>请选择已发布模型</SelectItemText>
-                      <SelectItemIndicator />
-                    </SelectItem>
-                    {tables.map((item) => (
-                      <SelectItem key={item.dimensionTableId} value={item.dimensionTableId}>
-                        <SelectItemText>
-                          {item.dimensionTableName || item.dimensionTableId}（{item.targetTable}）
-                        </SelectItemText>
-                        <SelectItemIndicator />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field className="!gap-1">
-                <FieldLabel>数据范围</FieldLabel>
-                <Input
-                  size="small"
-                  variant="outlined"
-                  value={dataset.filterCondition ?? ""}
-                  placeholder="可选，安全的 WHERE 条件片段；留空表示全表"
-                  onChange={(event) => update(index, { filterCondition: event.target.value })}
-                />
-              </Field>
-              <button
-                type="button"
-                className="mt-[22px] inline-flex h-7 items-center gap-1 rounded px-2 text-xs text-[var(--yak-components-danger-text)] hover:bg-[var(--yak-color-hover)]"
-                onClick={() => onChange(datasets.filter((_item, current) => current !== index))}
-              >
-                <Trash2 size={13} />
-                移除
-              </button>
-            </div>
-          ))}
-          <div className="text-xs text-[var(--yak-components-muted-text)]">
-            数据范围支持业务日期变量：${"${bizdate}"}、${"${bizdate-1}"}、${"${bizdate:yyyy-MM-dd}"}
-            。
+      <Table
+        columns={columns}
+        dataSource={datasets}
+        rowKey="compareName"
+        size="small"
+        pagination={false}
+        loading={loading}
+        emptyText={
+          <Empty icon={<Database size={42} strokeWidth={1.2} />} description="暂无对比数据集" />
+        }
+      />
+      {draft && (
+        <Modal
+          open
+          title={index < 0 ? "添加对比数据集" : "编辑对比数据集"}
+          width={620}
+          onClose={() => setDraft(undefined)}
+          footer={
+            <>
+              <Button size="sm" variant="secondary" onClick={() => setDraft(undefined)}>
+                取消
+              </Button>
+              <Button size="sm" variant="primary" onClick={confirm}>
+                确定
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <p className="text-[var(--yak-components-muted-text)]">
+              仅可选择同一 Doris 数据源下已发布的表。对比规则通过自定义名称引用数据集。
+            </p>
+            <EditorField label="表名" required>
+              <QualitySelect
+                label="对比表"
+                className="w-full"
+                value={draft.dimensionTableId}
+                options={[
+                  ["", "请选择已发布的表"],
+                  ...tables.map(
+                    (t) =>
+                      [
+                        t.dimensionTableId,
+                        [t.databaseName, t.targetTable].filter(Boolean).join(".") +
+                          (t.tableCnName ? `（${t.tableCnName}）` : ""),
+                      ] as const,
+                  ),
+                ]}
+                onChange={(id) => setDraft({ ...draft, dimensionTableId: id })}
+              />
+            </EditorField>
+            <EditorField label="自定义名称" required>
+              <Input
+                size="small"
+                variant="outlined"
+                maxLength={100}
+                value={draft.compareName}
+                onChange={(e) => setDraft({ ...draft, compareName: e.target.value })}
+                placeholder="例如，昨日订单"
+              />
+            </EditorField>
+            <EditorField label="过滤条件">
+              <Input
+                size="small"
+                variant="outlined"
+                value={draft.filterCondition ?? ""}
+                onChange={(e) => setDraft({ ...draft, filterCondition: e.target.value })}
+                placeholder="填写 WHERE 条件，留空表示全表"
+              />
+            </EditorField>
+            {error && (
+              <div role="alert" className="text-[var(--yak-components-danger-text)]">
+                {error}
+              </div>
+            )}
           </div>
-        </div>
+        </Modal>
       )}
-    </SectionCard>
-  );
-}
-
-export function PolicySection({
-  blockEnforcementEnabled,
-  blockPolicy,
-  alertPolicy,
-  alertGroupId,
-  alertGroups,
-  onChange,
-}: {
-  blockEnforcementEnabled: boolean;
-  blockPolicy: string[];
-  alertPolicy: string[];
-  alertGroupId?: number | null;
-  alertGroups: Array<{ id: number; name: string }>;
-  onChange: (patch: {
-    blockEnforcementEnabled?: boolean;
-    blockPolicy?: string[];
-    alertPolicy?: string[];
-    alertGroupId?: number | null;
-  }) => void;
-}) {
-  const blockValue = blockPolicy[0] ?? "NONE";
-  const alertSet = new Set(alertPolicy);
-  return (
-    <SectionCard title="质量问题处理策略">
-      <div className="space-y-3">
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>阻塞</FieldLabel>
-          <div className="w-[260px]">
-            <Select<string>
-              size="small"
-              items={{
-                NONE: "不阻塞",
-                ...Object.fromEntries(POLICY_COMBO_OPTIONS),
-              }}
-              value={blockValue}
-              onValueChange={(value) => {
-                if (!value) return;
-                onChange({ blockPolicy: value === "NONE" ? [] : [value] });
-              }}
-            >
-              <SelectTrigger variant="outlined">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="NONE">
-                  <SelectItemText>不阻塞</SelectItemText>
-                  <SelectItemIndicator />
-                </SelectItem>
-                {POLICY_COMBO_OPTIONS.map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    <SelectItemText>{label}</SelectItemText>
-                    <SelectItemIndicator />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>启用真实阻塞</FieldLabel>
-          <div className="flex items-center gap-2">
-            <Switch
-              size="small"
-              checked={blockEnforcementEnabled}
-              onCheckedChange={(checked) => onChange({ blockEnforcementEnabled: checked === true })}
-            />
-            <span className="text-xs text-[var(--yak-components-muted-text)]">
-              {blockEnforcementEnabled ? "已启用" : "未启用"}
-            </span>
-          </div>
-        </Field>
-        <div className="text-xs text-[var(--yak-components-muted-text)] md:pl-[132px]">
-          {blockEnforcementEnabled
-            ? "通过工作流中的数据质量节点执行该监控时，命中阻塞策略将使节点失败并阻断下游任务。"
-            : "当前仅记录问题处置状态，不阻断下游；启用后需在工作流中配置数据质量节点执行该监控。"}
-        </div>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-start !gap-3">
-          <FieldLabel className="pt-1">告警</FieldLabel>
-          <div className="grid gap-1.5 pt-1 md:grid-cols-2 xl:grid-cols-3">
-            {POLICY_COMBO_OPTIONS.map(([value]) => (
-              <label key={value} className="flex items-center gap-2 text-xs">
-                <Checkbox
-                  checked={alertSet.has(value)}
-                  onCheckedChange={(checked) => {
-                    const next = new Set(alertSet);
-                    if (checked === true) next.add(value);
-                    else next.delete(value);
-                    onChange({
-                      alertPolicy: POLICY_COMBO_OPTIONS.map(([item]) => item).filter((item) =>
-                        next.has(item),
-                      ),
-                    });
-                  }}
-                />
-                <span>{POLICY_COMBO_LABELS[value]}</span>
-              </label>
-            ))}
-          </div>
-        </Field>
-        <Field className="grid grid-cols-[120px_minmax(0,1fr)] items-center !gap-3">
-          <FieldLabel>通知组</FieldLabel>
-          <div className="w-[260px]">
-            <Select<string>
-              size="small"
-              items={{
-                NONE: "不通知",
-                ...Object.fromEntries(alertGroups.map((group) => [String(group.id), group.name])),
-              }}
-              value={alertGroupId ? String(alertGroupId) : "NONE"}
-              onValueChange={(value) => {
-                if (!value) return;
-                onChange({ alertGroupId: value === "NONE" ? null : Number(value) });
-              }}
-            >
-              <SelectTrigger variant="outlined">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="NONE">
-                  <SelectItemText>不通知</SelectItemText>
-                  <SelectItemIndicator />
-                </SelectItem>
-                {alertGroups.map((group) => (
-                  <SelectItem key={group.id} value={String(group.id)}>
-                    <SelectItemText>{group.name}</SelectItemText>
-                    <SelectItemIndicator />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Field>
-      </div>
-    </SectionCard>
+    </EditorField>
   );
 }

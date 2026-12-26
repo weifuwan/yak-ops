@@ -82,11 +82,13 @@ export function SqlCodeEditor({
   readOnly,
   onChange,
   resizable,
+  placeholder,
 }: {
   value: string;
   readOnly: boolean;
   onChange: (value: string) => void;
   resizable?: SqlCodeEditorResizeOptions;
+  placeholder?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -150,8 +152,8 @@ export function SqlCodeEditor({
   }, [value]);
 
   useEffect(() => {
-    editorRef.current?.updateOptions({ readOnly });
-  }, [readOnly]);
+    editorRef.current?.updateOptions({ readOnly, placeholder });
+  }, [readOnly, placeholder]);
 
   if (!resizable) {
     return <div ref={containerRef} className="nokey h-full min-h-[280px] min-w-0 w-full" />;

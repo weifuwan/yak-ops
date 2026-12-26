@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge, Input, Modal, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { useMemo, useState } from "react";
 
-import { listQualityRules, type DataQualityRule } from "@/service/data-quality";
+import { listAllQualityRules, type DataQualityRule } from "@/service/data-quality";
 import { ThresholdSummary } from "../../components/threshold-summary";
 import { RULE_SCOPE_LABELS, SEVERITY_LABELS, severityTone } from "../../presentation";
 import { qualityKeys, useQualityScope } from "../../query-keys";
@@ -25,14 +25,13 @@ export function AddRulesModal({
   const [selectedKeys, setSelectedKeys] = useState<Array<string | number | bigint>>([]);
   const query = useQuery({
     queryKey: [...qualityKeys.rules(scope), "candidates", dimensionTableId],
-    queryFn: ({ signal }) =>
-      listQualityRules({ pageNo: 1, pageSize: 100, dimensionTableId }, signal),
+    queryFn: ({ signal }) => listAllQualityRules({ dimensionTableId }, signal),
     enabled: open && Boolean(scope && dimensionTableId),
   });
   const candidates = useMemo(() => {
     const selected = new Set(selectedIds);
     const normalized = keyword.trim().toLowerCase();
-    return (query.data?.totalList ?? []).filter(
+    return (query.data ?? []).filter(
       (rule) =>
         !selected.has(rule.id) && (!normalized || rule.ruleName.toLowerCase().includes(normalized)),
     );
@@ -117,7 +116,7 @@ export function AddRulesModal({
               disabled={selectedKeys.length === 0}
               onClick={() => {
                 const ids = new Set(selectedKeys.map(Number));
-                onConfirm(candidates.filter((rule) => ids.has(rule.id)));
+                onConfirm((query.data ?? []).filter((rule) => ids.has(rule.id)));
                 setSelectedKeys([]);
                 setKeyword("");
                 onClose();

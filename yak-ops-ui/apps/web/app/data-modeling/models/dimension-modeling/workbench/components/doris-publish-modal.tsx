@@ -33,7 +33,7 @@ import {
   type DorisTableModel,
 } from "@/service/data-modeling/models/dimension-modeling";
 import { listDataSources } from "@/service/datasource";
-import { SqlCodeEditor } from "@/app/data-development/task-editor/sql/sql-code-editor";
+import { SqlCodeEditor } from "@/app/components/sql-code-editor";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 type Props = {

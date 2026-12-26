@@ -121,16 +121,11 @@ export function DataQualityMonitorEditorPage() {
   }
   const monitor = validId ? monitorQuery.data : undefined;
   return (
-    <QualityPageShell
-      title={validId ? "编辑质量监控" : "新建质量监控"}
-      description="配置质量规则与问题处理策略"
-    >
-      <MonitorEditorForm
-        key={monitor?.id ?? `new:${tableId}:${ruleId}`}
-        initialRule={withRule ? ruleQuery.data : undefined}
-        monitor={monitor}
-        table={tableQuery.data}
-      />
-    </QualityPageShell>
+    <MonitorEditorForm
+      key={`${scope}:${monitor?.id ?? "new"}:${tableId}:${ruleId}`}
+      initialRule={withRule ? ruleQuery.data : undefined}
+      monitor={monitor}
+      table={tableQuery.data}
+    />
   );
 }

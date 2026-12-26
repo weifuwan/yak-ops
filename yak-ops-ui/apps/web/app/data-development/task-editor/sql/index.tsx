@@ -52,7 +52,7 @@ import {
   toSqlTaskDbType,
   validateSqlTaskForm,
 } from "./adapter";
-import { SqlCodeEditor } from "./sql-code-editor";
+import { SqlCodeEditor } from "@/app/components/sql-code-editor";
 import type { SqlTaskEditorProps, SqlTaskForm, SqlTaskUpdateField } from "./types";
 
 function SqlField({

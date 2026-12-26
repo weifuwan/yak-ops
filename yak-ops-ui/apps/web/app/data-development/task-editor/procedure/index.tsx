@@ -22,7 +22,7 @@ import {
   useTaskGroups,
   type TaskCommonSettings,
 } from "../task-common-settings-section";
-import { SqlCodeEditor } from "../sql/sql-code-editor";
+import { SqlCodeEditor } from "@/app/components/sql-code-editor";
 import {
   buildProcedureTaskParams,
   normalizeProcedureDbType,
