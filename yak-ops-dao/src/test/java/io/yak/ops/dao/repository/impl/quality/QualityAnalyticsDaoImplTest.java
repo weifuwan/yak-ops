@@ -15,6 +15,7 @@ import io.yak.ops.dao.model.QualityProblemRuleRow;
 import io.yak.ops.dao.model.QualityProblemTableRow;
 import io.yak.ops.dao.model.QualityTrendRow;
 import io.yak.ops.dao.repository.quality.QualityAnalyticsDao;
+import io.yak.ops.spi.enums.DbType;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -62,6 +63,10 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
         jdbcTemplate.update("INSERT INTO t_yak_ops_alertgroup (id, alert_instance_ids, group_name) "
                 + "VALUES (?, ?, ?)", 9005, "1", "analytics-alert-group");
 
+        jdbcTemplate.update("INSERT INTO t_yak_ops_datasource "
+                + "(id, project_code, name, type, user_id, connection_params, create_time) "
+                + "VALUES (100, ?, 'Doris', ?, 1, '{}', CURRENT_TIMESTAMP)",
+                PROJECT_CODE, DbType.DORIS.getCode());
         insertTable("a-table", "dim_order", "订单模型", "alice", true);
         insertTable("b-table", "dim_user", "用户模型", "bob", true);
         insertTable("c-table", "dim_empty", "未配置模型", "carol", true);

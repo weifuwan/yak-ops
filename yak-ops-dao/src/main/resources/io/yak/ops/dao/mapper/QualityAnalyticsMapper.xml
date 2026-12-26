@@ -212,7 +212,7 @@
                t.cn_name AS table_cn_name,
                t.director AS table_owner,
                p.datasource_id AS datasource_id,
-               p.datasource_name AS datasource_name,
+               ds.name AS datasource_name,
                p.target_database AS database_name,
                (SELECT COUNT(*)
                   FROM t_yak_ops_quality_rule r
@@ -222,15 +222,8 @@
                  WHERE r.project_code = t.project_code AND r.dimension_table_id = t.id
                    AND r.enabled = TRUE) AS enabled_rule_count
         FROM t_yak_ops_dimension_table t
-        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
-            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
-            WHERE p2.table_id = t.id
-              AND p2.project_code = t.project_code
-              AND p2.status = 'SUCCESS'
-            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
-        )
+        <include refid="io.yak.ops.dao.mapper.QualityMetadataMapper.publishedDorisJoin"/>
         WHERE t.project_code = #{projectCode}
-          AND t.submit = TRUE
           <if test="datasourceId != null">
               AND p.datasource_id = #{datasourceId}
           </if>
@@ -269,14 +262,8 @@
         SELECT COUNT(*)
         FROM t_yak_ops_quality_monitor m
         JOIN t_yak_ops_dimension_table t
-          ON t.id = m.dimension_table_id AND t.project_code = m.project_code AND t.submit = TRUE
-        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
-            SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
-            WHERE p2.table_id = t.id
-              AND p2.project_code = t.project_code
-              AND p2.status = 'SUCCESS'
-            ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
-        )
+          ON t.id = m.dimension_table_id AND t.project_code = m.project_code
+        <include refid="io.yak.ops.dao.mapper.QualityMetadataMapper.publishedDorisJoin"/>
         WHERE m.project_code = #{projectCode}
           AND m.alert_policy_json IS NOT NULL
           AND TRIM(m.alert_policy_json) NOT IN ('', '[]')

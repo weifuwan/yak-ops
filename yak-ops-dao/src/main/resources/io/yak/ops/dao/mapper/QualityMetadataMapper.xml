@@ -13,7 +13,7 @@
         p.id AS publish_id,
         p.version_number AS publish_version_number,
         p.datasource_id AS datasource_id,
-        p.datasource_name AS datasource_name,
+        ds.name AS datasource_name,
         p.target_database AS database_name,
         p.target_table AS target_table,
         p.create_time AS publish_time,
@@ -31,25 +31,37 @@
           WHERE m.project_code = t.project_code AND m.dimension_table_id = t.id) AS monitor_count
     </sql>
 
-    <sql id="latestPublishJoin">
-        JOIN t_yak_ops_dimension_table_publish p ON p.id = (
+    <sql id="publishedDorisJoin">
+        <bind name="dorisType" value="@io.yak.ops.spi.enums.DbType@DORIS.code"/>
+        JOIN t_yak_ops_dimension_table_publish p ON t.submit = TRUE AND p.id = (
             SELECT p2.id FROM t_yak_ops_dimension_table_publish p2
             WHERE p2.table_id = t.id
               AND p2.project_code = t.project_code
               AND p2.status = 'SUCCESS'
             ORDER BY p2.create_time DESC, p2.id DESC LIMIT 1
         )
+        JOIN t_yak_ops_datasource ds
+          ON ds.id = p.datasource_id AND ds.project_code = t.project_code
+         AND ds.type = #{dorisType}
     </sql>
+
+    <select id="queryPublishedDataSources" resultType="io.yak.ops.dao.entity.DataSource">
+        SELECT DISTINCT ds.id, ds.name
+        FROM t_yak_ops_dimension_table t
+        <include refid="publishedDorisJoin"/>
+        WHERE t.project_code = #{projectCode}
+        ORDER BY ds.name, ds.id
+    </select>
 
     <select id="queryPublishedTables" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
         SELECT <include refid="publishedTableColumns"/>
         FROM t_yak_ops_dimension_table t
-        <include refid="latestPublishJoin"/>
+        <include refid="publishedDorisJoin"/>
         WHERE t.project_code = #{projectCode}
-          AND t.submit = TRUE
         <if test="keywordLike != null and keywordLike != ''">
             AND (LOWER(t.table_name) LIKE #{keywordLike}
-                 OR LOWER(COALESCE(t.cn_name, '')) LIKE #{keywordLike})
+                 OR LOWER(COALESCE(t.cn_name, '')) LIKE #{keywordLike}
+                 OR LOWER(p.target_table) LIKE #{keywordLike})
         </if>
         <if test="datasourceId != null">
             AND p.datasource_id = #{datasourceId}
@@ -96,19 +108,17 @@
     <select id="queryPublishedTable" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
         SELECT <include refid="publishedTableColumns"/>
         FROM t_yak_ops_dimension_table t
-        <include refid="latestPublishJoin"/>
+        <include refid="publishedDorisJoin"/>
         WHERE t.project_code = #{projectCode}
           AND t.id = #{dimensionTableId}
-          AND t.submit = TRUE
         LIMIT 1
     </select>
 
     <select id="queryPublishedTablesByIds" resultType="io.yak.ops.dao.model.PublishedQualityTableRow">
         SELECT <include refid="publishedTableColumns"/>
         FROM t_yak_ops_dimension_table t
-        <include refid="latestPublishJoin"/>
+        <include refid="publishedDorisJoin"/>
         WHERE t.project_code = #{projectCode}
-          AND t.submit = TRUE
           AND t.id IN
           <foreach collection="dimensionTableIds" item="id" open="(" separator="," close=")">
               #{id}

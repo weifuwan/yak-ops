@@ -28,6 +28,7 @@ import io.yak.ops.api.vo.DataQualityRuleVO;
 import io.yak.ops.api.vo.DataQualityRunRecordVO;
 import io.yak.ops.api.vo.DataQualityTableVO;
 import io.yak.ops.api.vo.DataQualityTagVO;
+import io.yak.ops.api.vo.DataSourceSimpleInfoVO;
 import io.yak.ops.common.constants.Constants;
 import io.yak.ops.common.enums.DataQualityCheckResult;
 import io.yak.ops.common.enums.DataQualityExecutionStatus;
@@ -97,6 +98,14 @@ public class DataQualityController extends BaseController {
                                   @PathVariable long id) {
         tagService.deleteTag(user, projectCode, id);
         return Result.success();
+    }
+
+    @Operation(summary = "查询已成功发布模型表的 Doris 数据源")
+    @GetMapping("/datasources")
+    public Result<List<DataSourceSimpleInfoVO>> listPublishedDataSources(
+                                                                        @RequestAttribute(Constants.SESSION_USER) User user,
+                                                                        @PathVariable long projectCode) {
+        return Result.success(metadataService.listPublishedDataSources(user, projectCode));
     }
 
     @GetMapping("/tables")

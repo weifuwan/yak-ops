@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { DataQualityOverview, DataQualityExecutionStatus } from "@/service/data-quality";
+import type { QualityListPath } from "../published-sources";
 import { formatRate } from "../components/quality-metrics";
 import { QualityTrendCanvas, QualityTrendChart } from "../components/quality-trend-chart";
 import { executionStatusLabel, QUALITY_DIMENSION_OPTIONS } from "../presentation";
@@ -163,16 +164,16 @@ function FocusMetric({
 
 export function OverviewHighlights({
   data,
-  tablesUrl,
+  listPath,
   tables,
   onChange,
 }: {
   data: DataQualityOverview;
   tables: boolean;
-  tablesUrl: string;
+  listPath: QualityListPath;
   onChange: (value: string) => void;
 }) {
-  const problems = "/data-quality/executions?view=rule&problemOnly=true";
+  const problems = listPath("executions", "view=rule&problemOnly=true");
   return (
     <>
       <PassRates data={data} />
@@ -193,7 +194,11 @@ export function OverviewHighlights({
       >
         <div className="grid flex-1 gap-3 @min-[340px]:grid-cols-2">
           {tables ? (
-            <FocusMetric label="已配置规则表数" value={data.configuredTableCount} to={tablesUrl}>
+            <FocusMetric
+              label="已配置规则表数"
+              value={data.configuredTableCount}
+              to={listPath("tables")}
+            >
               <span>已发布 {data.publishedTableCount}</span>
               <span>已启用 {data.enabledRuleTableCount}</span>
             </FocusMetric>
@@ -276,11 +281,13 @@ const statuses: { status: DataQualityExecutionStatus; color: string }[] = [
 ];
 
 export function ExecutionAnalysis({
+  recordsUrl,
   data,
   rules,
   onChange,
 }: {
   data: DataQualityOverview;
+  recordsUrl: string;
   rules: boolean;
   onChange: (value: string) => void;
 }) {
@@ -356,10 +363,7 @@ export function ExecutionAnalysis({
       <DashboardPanel
         title="实例运行状态"
         extra={
-          <Link
-            className="text-xs text-[var(--yak-color-primary)] hover:underline"
-            to="/data-quality/executions?view=monitor"
-          >
+          <Link className="text-xs text-[var(--yak-color-primary)] hover:underline" to={recordsUrl}>
             运行记录
           </Link>
         }
