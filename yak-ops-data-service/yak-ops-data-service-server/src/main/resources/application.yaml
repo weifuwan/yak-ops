@@ -1,0 +1,128 @@
+spring:
+  application:
+    name: data-service-server
+  profiles:
+    active: ${DATABASE:mysql}
+  jackson:
+    time-zone: UTC
+    date-format: "yyyy-MM-dd HH:mm:ss"
+  banner:
+    charset: UTF-8
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      connection-test-query: select 1
+      pool-name: YakOpsDataService
+      maximum-pool-size: ${DATA_SERVICE_DB_POOL_SIZE:20}
+  sql:
+    init:
+      mode: never
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration
+  mvc:
+    pathmatch:
+      matching-strategy: ANT_PATH_MATCHER
+
+mybatis-plus:
+  mapper-locations: classpath*:io/yak/ops/dao/mapper/*Mapper.xml
+  type-aliases-package: io.yak.ops.dao.entity
+  configuration:
+    cache-enabled: false
+    call-setters-on-nulls: true
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: NULL
+  global-config:
+    db-config:
+      id-type: auto
+    banner: false
+
+server:
+  port: ${SERVER_PORT:12346}
+  servlet:
+    context-path: /yak-ops/
+  jetty:
+    accesslog:
+      enabled: true
+      custom-format: '%{client}a - %u %t "%r" %s %O %{ms}Tms'
+
+management:
+  security:
+    enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  endpoint:
+    health:
+      enabled: true
+      show-details: always
+  health:
+    db:
+      enabled: true
+    defaults:
+      enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+registry:
+  type: ${REGISTRY_TYPE:jdbc}
+  jdbc:
+    enabled: true
+  zookeeper:
+    namespace: ${REGISTRY_ZOOKEEPER_NAMESPACE:yak-ops}
+    connect-string: ${REGISTRY_ZOOKEEPER_CONNECT_STRING:localhost:2181}
+    retry-policy:
+      base-sleep-time: 1s
+      max-sleep: 3s
+      max-retries: 5
+    session-timeout: 60s
+    connection-timeout: 15s
+    block-until-connected: 15s
+    digest: ~
+
+data-service:
+  rpc-port: ${DATA_SERVICE_RPC_PORT:50062}
+  access:
+    trusted-proxies: ${YAK_DATA_SERVICE_TRUSTED_PROXIES:}
+  observability:
+    raw-retention-days: ${DATA_SERVICE_RAW_RETENTION_DAYS:30}
+    rollup-retention-days: ${DATA_SERVICE_ROLLUP_RETENTION_DAYS:365}
+    max-hourly-buckets-per-run: ${DATA_SERVICE_MAX_HOURLY_BUCKETS_PER_RUN:168}
+    maintenance-cron: ${DATA_SERVICE_MAINTENANCE_CRON:0 20 3 * * *}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgresql
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/yak_ops}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: mysql
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/yak_ops?useUnicode=true&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: h2
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:yak-ops;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=true
+    username: sa
+    password: ""

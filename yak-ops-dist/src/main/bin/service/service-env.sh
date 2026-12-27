@@ -9,6 +9,7 @@ case "${SERVICE_NAME}" in
   master|master-server) SERVICE_NAME="master-server"; SERVICE_MAIN_CLASS="io.yak.ops.server.master.MasterServer"; SERVICE_SERVER_PORT="5679"; SERVICE_HEALTH_PATH="/actuator/health" ;;
   worker|worker-server) SERVICE_NAME="worker-server"; SERVICE_MAIN_CLASS="io.yak.ops.server.worker.WorkerServer"; SERVICE_SERVER_PORT="1235"; SERVICE_HEALTH_PATH="/actuator/health" ;;
   alert|alert-server) SERVICE_NAME="alert-server"; SERVICE_MAIN_CLASS="io.yak.ops.alert.AlertServer"; SERVICE_SERVER_PORT="50053"; SERVICE_HEALTH_PATH="/actuator/health" ;;
+  data-service|data-service-server) SERVICE_NAME="data-service-server"; SERVICE_MAIN_CLASS="io.yak.ops.dataservice.server.DataServiceServer"; SERVICE_SERVER_PORT="12346"; SERVICE_HEALTH_PATH="/yak-ops/actuator/health" ;;
   *) echo "Unsupported Yak Ops service: ${SERVICE_NAME}" >&2; exit 2 ;;
 esac
 
@@ -29,6 +30,7 @@ case "${SERVICE_NAME}" in
   master-server) JAVA_OPTS="${MASTER_JAVA_OPTS:-${JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}}" ;;
   worker-server) JAVA_OPTS="${WORKER_JAVA_OPTS:-${JAVA_OPTS:--Xms1g -Xmx4g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}}" ;;
   alert-server) JAVA_OPTS="${ALERT_JAVA_OPTS:-${JAVA_OPTS:--Xms256m -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}}" ;;
+  data-service-server) JAVA_OPTS="${DATA_SERVICE_JAVA_OPTS:-${JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}}" ;;
 esac
 if [[ "${SERVICE_NAME}" != "worker-server" ]]; then
   SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-${DATABASE}}"

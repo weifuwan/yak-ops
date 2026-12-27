@@ -59,9 +59,10 @@ export const goLogin = () => {
   if (isLoginPath()) return;
 
   const pathname = window.location.pathname;
-  const appPath = APP_BASE_PATH && pathname.startsWith(`${APP_BASE_PATH}/`)
-    ? pathname.slice(APP_BASE_PATH.length) || "/"
-    : pathname;
+  const appPath =
+    APP_BASE_PATH && pathname.startsWith(`${APP_BASE_PATH}/`)
+      ? pathname.slice(APP_BASE_PATH.length) || "/"
+      : pathname;
   const returnTo = `${appPath}${window.location.search}${window.location.hash}`;
 
   window.location.replace(`${APP_BASE_PATH}/login?returnTo=${encodeURIComponent(returnTo)}`);
@@ -111,7 +112,7 @@ const handleBusinessError = (error: BizError, skipErrorHandler: boolean) => {
     type: "error",
     title: "操作失败",
     description: error.message || "未知错误",
-    meta: "请稍后重试",
+    meta: error.code === 10000 ? "请稍后重试" : undefined,
   });
 };
 

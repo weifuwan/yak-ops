@@ -2,6 +2,7 @@ package io.yak.ops.api.exceptions;
 
 import io.yak.ops.api.enums.Status;
 import io.yak.ops.api.utils.Result;
+import io.yak.ops.dataservice.domain.exception.DataServiceNotFoundException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,15 +29,24 @@ public class ApiExceptionHandler {
                 .body(new Result<>(e.getCode(), e.getMessage()));
     }
 
+    @ExceptionHandler(DataServiceNotFoundException.class)
+    public ResponseEntity<Result<Object>> dataServiceNotFoundExceptionHandler(
+                                                                              DataServiceNotFoundException e,
+                                                                              HandlerMethod hm) {
+        log.warn("{} Data service not found: {}", hm.getShortLogMessage(), e.getMessage());
+        return ResponseEntity.status(resolveResponseStatus(hm))
+                .body(new Result<>(Status.DATA_SERVICE_NOT_FOUND.getCode(), e.getMessage()));
+    }
+
     /**
      * Converts argument validation failures from independent business modules
-     * into the platform's standard request-parameter response.
+     * into the platform's standard request-parameter response while preserving the original message.
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Result<Object>> argumentExceptionHandler(IllegalArgumentException e, HandlerMethod hm) {
         log.warn("{} Invalid request: {}", hm.getShortLogMessage(), e.getMessage());
         return ResponseEntity.status(resolveResponseStatus(hm))
-                .body(Result.<Object>errorWithArgs(Status.REQUEST_PARAMS_NOT_VALID_ERROR, e.getMessage()));
+                .body(new Result<>(Status.REQUEST_PARAMS_NOT_VALID_ERROR.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(Throwable.class)

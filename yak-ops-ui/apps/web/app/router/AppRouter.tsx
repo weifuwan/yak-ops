@@ -35,6 +35,16 @@ import { DataSyncTaskEditorPage } from "@/app/data-sync/editor/page";
 import { scopePaths } from "@/app/data-sync/routes";
 import { DataSyncTaskDetailPage } from "@/app/data-sync/detail";
 import { DataSyncInstanceRedirect } from "./data-sync-instance-redirect";
+import { DataServiceMarketplacePage } from "@/app/data-service/page";
+import { DataServiceEditorPage } from "@/app/data-service/editor/page";
+import { DataServiceDetailPage } from "@/app/data-service/detail/page";
+import { DataServiceAccessPage } from "@/app/data-service/access/page";
+import { DataServiceConsumerDetailPage } from "@/app/data-service/access/consumer/page";
+import { DataServiceDebugPage } from "@/app/data-service/debug/page";
+import { DataServiceOverviewPage } from "@/app/data-service/overview/page";
+import { DataServiceLogsPage } from "@/app/data-service/logs/page";
+import { DataServiceAlertsPage } from "@/app/data-service/alerts/page";
+import { DataServiceMaskPoliciesPage } from "@/app/data-service/mask-policies/page";
 import { DataQualityOverviewPage } from "@/app/data-quality/overview/page";
 import { DataQualityTablesPage } from "@/app/data-quality/tables/page";
 import { DataQualityMonitorListPage } from "@/app/data-quality/monitors/list/page";
@@ -70,6 +80,8 @@ import {
   DATA_MODELING_PRODUCT_LABEL,
   DATA_QUALITY_NAVIGATION,
   DATA_QUALITY_PRODUCT_LABEL,
+  DATA_SERVICE_NAVIGATION,
+  DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   MANAGEMENT_PRODUCT_LABEL,
   OPERATIONS_NAVIGATION,
@@ -97,6 +109,13 @@ const AUTHENTICATED_PATHS = new Set([
   "/data-sync",
   "/data-sync/new",
   "/data-quality",
+  "/data-service",
+  "/data-service/access",
+  "/data-service/mask-policies",
+  "/data-service/debug",
+  "/data-service/overview",
+  "/data-service/logs",
+  "/data-service/alerts",
   "/operations",
   "/operations/offline-tasks",
   "/operations/realtime-tasks",
@@ -113,6 +132,7 @@ const isAuthenticatedPath = (pathname: string) =>
   pathname.startsWith("/kimball/") ||
   pathname.startsWith("/data-sync/") ||
   pathname.startsWith("/data-quality/") ||
+  pathname.startsWith("/data-service/") ||
   pathname.startsWith("/operations/") ||
   pathname.startsWith("/resources/");
 
@@ -200,6 +220,31 @@ export default function AppRouter() {
               <Route key={path} path={path} element={<DataSyncTaskEditorPage />} />
             ))}
             <Route path="/data-sync/:id/detail" element={<DataSyncTaskDetailPage />} />
+          </Route>
+
+          <Route
+            element={
+              <AppLayout
+                productLabel={DATA_SERVICE_PRODUCT_LABEL}
+                productPath="/data-service"
+                navigation={DATA_SERVICE_NAVIGATION}
+              />
+            }
+          >
+            <Route path="/data-service" element={<DataServiceMarketplacePage />} />
+            <Route path="/data-service/new" element={<DataServiceEditorPage />} />
+            <Route path="/data-service/access" element={<DataServiceAccessPage />} />
+            <Route
+              path="/data-service/access/:consumerId"
+              element={<DataServiceConsumerDetailPage />}
+            />
+            <Route path="/data-service/debug" element={<DataServiceDebugPage />} />
+            <Route path="/data-service/overview" element={<DataServiceOverviewPage />} />
+            <Route path="/data-service/logs" element={<DataServiceLogsPage />} />
+            <Route path="/data-service/alerts" element={<DataServiceAlertsPage />} />
+            <Route path="/data-service/mask-policies" element={<DataServiceMaskPoliciesPage />} />
+            <Route path="/data-service/:id" element={<DataServiceDetailPage />} />
+            <Route path="/data-service/:id/edit" element={<DataServiceEditorPage />} />
           </Route>
 
           <Route

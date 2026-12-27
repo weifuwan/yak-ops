@@ -92,6 +92,26 @@ services:
       retries: 5
       start_period: 90s
 
+  data-service:
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.0.2}
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      <<: *app-environment
+      YAK_OPS_SERVICE: data-service
+      DATA_SERVICE_JAVA_OPTS: ${DATA_SERVICE_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
+      SERVER_PORT: "12346"
+      DATA_SERVICE_RPC_PORT: "50062"
+      YAK_DATA_SERVICE_TRUSTED_PROXIES: ${YAK_DATA_SERVICE_TRUSTED_PROXIES:-}
+    expose: ["12346", "50062"]
+    extra_hosts: *host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:12346/yak-ops/actuator/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
   gateway:
     image: nginx:1.28-alpine
     environment:
@@ -104,6 +124,8 @@ services:
       - "${API_PORT:-12345}:8080"
     depends_on:
       api:
+        condition: service_started
+      data-service:
         condition: service_started
     restart: unless-stopped
     healthcheck:

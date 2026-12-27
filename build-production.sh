@@ -40,7 +40,7 @@ echo "Using persistent npm cache: ${NPM_CACHE_DIR}"
 )
 [[ -s "${UI_DIST}/index.html" ]] || { echo "Frontend build did not produce a valid ${UI_DIST}/index.html." >&2; exit 1; }
 
-echo "[2/4] Building API, Master, Worker, Alert and distribution tools..."
+echo "[2/4] Building API, Master, Worker, Alert, Data Service and distribution tools..."
 echo "Using Maven mirror settings: ${MAVEN_SETTINGS}"
 echo "Using persistent Maven repository: ${MAVEN_REPO_DIR}"
 (cd "${ROOT_DIR}" && "${MVN}" -s "${MAVEN_SETTINGS}" -Dmaven.repo.local="${MAVEN_REPO_DIR}" -B -Pstaging,production -Dmaven.test.skip=true -pl yak-ops-dist -am clean package)

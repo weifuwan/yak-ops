@@ -1,5 +1,6 @@
 package io.yak.ops.api.configuration;
 
+import io.yak.ops.api.controller.dataservice.DataServiceVisibilityInterceptor;
 import io.yak.ops.api.controller.modeling.ModelingProjectAccessInterceptor;
 import io.yak.ops.api.filter.SpaFallbackFilter;
 import io.yak.ops.api.interceptor.LocaleChangeInterceptor;
@@ -34,6 +35,7 @@ public class AppConfiguration implements WebMvcConfigurer {
     public static final String LOGIN_PATH_PATTERN = "/login/**";
     public static final String REGISTER_PATH_PATTERN = "/users/register";
     public static final String PATH_PATTERN = "/**";
+    public static final String DATA_SERVICE_RUNTIME_PATH_PATTERN = "/api/v1/data-service/runtime/**";
     public static final String LOCALE_LANGUAGE_COOKIE = "language";
 
     @Autowired
@@ -41,6 +43,9 @@ public class AppConfiguration implements WebMvcConfigurer {
 
     @Autowired
     private ModelingProjectAccessInterceptor modelingProjectAccessInterceptor;
+
+    @Autowired
+    private DataServiceVisibilityInterceptor dataServiceVisibilityInterceptor;
 
     @Bean
     public CorsFilter corsFilter() {
@@ -112,7 +117,9 @@ public class AppConfiguration implements WebMvcConfigurer {
                         "/doc.html", "/swagger-ui/**", "*.html", "/index.html", "/assets/**", "/icons/**",
                         "/favicon.ico", "/logo.png", "/logo1.png", "/yakable_logo.png", "/wechat_qr.png",
                         "/error", "/oauth2-provider", "/redirect/login/oauth2", "/cookies", "/oidc-providers",
-                        "/oauth2/authorization/**", "/login/oauth2/code/**");
+                        "/oauth2/authorization/**", "/login/oauth2/code/**", DATA_SERVICE_RUNTIME_PATH_PATTERN);
+        registry.addInterceptor(dataServiceVisibilityInterceptor)
+                .addPathPatterns("/projects/*/data-service/**");
         registry.addInterceptor(modelingProjectAccessInterceptor)
                 .addPathPatterns("/projects/*/modeling/**", "/projects/*/data-quality/**");
     }

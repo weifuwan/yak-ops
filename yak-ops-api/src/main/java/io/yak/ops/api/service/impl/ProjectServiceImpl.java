@@ -212,6 +212,22 @@ public class ProjectServiceImpl extends BaseServiceImpl implements ProjectServic
         }
     }
 
+    @Override
+    public boolean hasProjectWritePermission(User loginUser, long projectCode) {
+        Project project = projectDao.queryByCode(projectCode);
+        if (project == null || loginUser == null) {
+            return false;
+        }
+        if (loginUser.getUserType() == UserType.ADMIN_USER) {
+            return true;
+        }
+        if (project.getUserId().equals(loginUser.getId())) {
+            return true;
+        }
+        ProjectUser projectUser = projectUserDao.queryProjectRelation(project.getId(), loginUser.getId());
+        return projectUser != null && projectUser.getPerm() == Constants.DEFAULT_ADMIN_PERMISSION;
+    }
+
     /**
      * admin can view all projects
      *

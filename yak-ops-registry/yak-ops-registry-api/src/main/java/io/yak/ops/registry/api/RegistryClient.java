@@ -51,6 +51,9 @@ public class RegistryClient {
         if (!registry.exists(RegistryNodeType.FAILOVER_FINISH_NODES.getRegistryPath())) {
             registry.put(RegistryNodeType.FAILOVER_FINISH_NODES.getRegistryPath(), EMPTY, false);
         }
+        if (!registry.exists(RegistryNodeType.DATA_SERVICE_SERVER.getRegistryPath())) {
+            registry.put(RegistryNodeType.DATA_SERVICE_SERVER.getRegistryPath(), EMPTY, false);
+        }
     }
 
     public boolean isConnected() {
@@ -95,6 +98,16 @@ public class RegistryClient {
                     server.setId(alertServerHeartBeat.getProcessId());
                     server.setHost(alertServerHeartBeat.getHost());
                     server.setPort(alertServerHeartBeat.getPort());
+                    break;
+                case DATA_SERVICE_SERVER:
+                    io.yak.ops.common.model.DataServiceServerHeartBeat dataServiceServerHeartBeat =
+                            JSONUtils.parseObject(heartBeatJson,
+                                    io.yak.ops.common.model.DataServiceServerHeartBeat.class);
+                    server.setCreateTime(new Date(dataServiceServerHeartBeat.getStartupTime()));
+                    server.setLastHeartbeatTime(new Date(dataServiceServerHeartBeat.getReportTime()));
+                    server.setId(dataServiceServerHeartBeat.getProcessId());
+                    server.setHost(dataServiceServerHeartBeat.getHost());
+                    server.setPort(dataServiceServerHeartBeat.getPort());
                     break;
                 default:
                     log.warn("unknown registry node type: {}", registryNodeType);

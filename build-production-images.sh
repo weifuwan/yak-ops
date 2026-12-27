@@ -16,7 +16,7 @@ else
   OUTPUT_ARGS=(--load)
 fi
 docker buildx inspect --bootstrap >/dev/null
-for service in api master worker alert; do
+for service in api master worker alert data-service; do
   image="${IMAGE_PREFIX}/yak-ops-${service}:${IMAGE_TAG}"
   echo "Building ${image} for ${PLATFORMS}..."
   docker buildx build --platform "${PLATFORMS}" --build-arg "SERVICE=${service}" --tag "${image}" \

@@ -19,7 +19,9 @@ public enum RegistryNodeType {
     WORKER("Worker", "/nodes/worker"),
 
     ALERT_SERVER("AlertServer", "/nodes/alert-server"),
-    ALERT_HA_LEADER("AlertHALeader", "/nodes/alert-server-ha-leader");
+    ALERT_HA_LEADER("AlertHALeader", "/nodes/alert-server-ha-leader"),
+
+    DATA_SERVICE_SERVER("DataServiceServer", "/nodes/data-service-server");
 
     private final String name;
 
