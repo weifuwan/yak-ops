@@ -1,11 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Badge,
   Button,
+  Empty,
   Input,
   PageHeader,
-  SectionCard,
   Segmented,
   Select,
   SelectContent,
@@ -14,16 +14,29 @@ import {
   SelectItemText,
   SelectTrigger,
   SelectValue,
+  Spinner,
   Table,
   toast,
   type TableColumns,
 } from "@yak-ops/yak-ui";
-import { useEffect, useMemo, useState } from "react";
+import {
+  Braces,
+  Download,
+  FileCode2,
+  History,
+  Play,
+  Plus,
+  RotateCcw,
+  Terminal,
+} from "lucide-react";
+import { memo, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
+  getDataService,
   getDataServiceDocumentation,
   listDataServices,
   testDataService,
@@ -33,227 +46,509 @@ import {
 } from "@/service/data-service";
 
 import { CopyButton } from "../components/copy-button";
-import { buildCurlCommand, buildRuntimeUrl, formatCount, parameterOperatorLabel } from "../shared";
+import {
+  authModeLabel,
+  buildCurlCommand,
+  buildRuntimeUrl,
+  formatCount,
+  parameterOperatorLabel,
+} from "../shared";
 
+const REQUEST_VIEWS = [
+  { value: "json", label: "JSON" },
+  { value: "curl", label: "cURL" },
+] as const;
 const RESULT_VIEWS = [
   { value: "table", label: "表格" },
   { value: "json", label: "JSON" },
-];
+] as const;
+const PAGE_DEFAULTS = { pageNum: "1", pageSize: "20", returnTotalNum: "true" };
+const panelHeader =
+  "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] px-5 py-2";
+const codeStyle =
+  "min-h-0 flex-1 overflow-auto bg-[#f8f9fb] px-5 py-4 font-mono text-xs leading-6 text-slate-700";
 
 export function DataServiceDebugPage() {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { currentUser } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const scope =
     currentUser?.id && currentWorkspace?.id ? `${currentUser.id}:${currentWorkspace.id}` : "";
-  const [apiId, setApiId] = useState(search.get("apiId") ?? "");
-  const [parameters, setParameters] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<DataServiceQueryResult>();
-  const [resultView, setResultView] = useState<"table" | "json">("table");
-  const [errorMessage, setErrorMessage] = useState<string>();
-  const [running, setRunning] = useState(false);
-
   const apisQuery = useQuery({
     queryKey: ["data-service", scope, "apis", "debug"],
     queryFn: ({ signal }) => listDataServices({ pageNo: 1, pageSize: 200 }, signal),
     enabled: Boolean(scope),
   });
-  const apis = apisQuery.data?.totalList ?? [];
-  const apiItems = useMemo(
-    () => Object.fromEntries(apis.map((api) => [String(api.id), `${api.name} (${api.path})`])),
-    [apis],
-  );
-  const selected = apis.find((api) => String(api.id) === apiId);
-  const documentationQuery = useQuery({
-    queryKey: ["data-service", scope, "documentation", selected?.id],
-    queryFn: ({ signal }) => getDataServiceDocumentation(selected!.id, signal),
-    enabled: Boolean(scope && selected?.id),
+  const listedApis = apisQuery.data?.totalList ?? [];
+  const apiId = search.get("apiId");
+  const id = Number(apiId);
+  const listedApi = listedApis.find((api) => String(api.id) === apiId);
+  const needsLookup = apisQuery.isSuccess && !listedApi && Number.isSafeInteger(id) && id > 0;
+  const linkedApi = useQuery({
+    queryKey: ["data-service", scope, "api", id],
+    queryFn: ({ signal }) => getDataService(id, signal),
+    enabled: needsLookup,
   });
-  const parameterMeta = useMemo(
-    () =>
-      new Map(
-        (documentationQuery.data?.parameters ?? []).map((parameter) => [parameter.name, parameter]),
-      ),
-    [documentationQuery.data],
-  );
+  const apis = needsLookup && linkedApi.data ? [linkedApi.data, ...listedApis] : listedApis;
+  const selected = needsLookup
+    ? linkedApi.data
+    : (listedApi ?? listedApis.find((api) => api.enabled) ?? listedApis[0]);
+  const selectedId = selected && String(selected.id);
 
   useEffect(() => {
-    if (!selected) return;
-    setResult(undefined);
-    setErrorMessage(undefined);
-    setResultView("table");
-    const initial: Record<string, string> = Object.fromEntries(
-      selected.parameterNames.map((name) => [name, ""]),
-    );
-    if (selected.paginationEnabled) {
-      initial.pageNum = "1";
-      initial.pageSize = "20";
-      initial.returnTotalNum = "true";
+    if (selectedId && selectedId !== apiId) {
+      const next = new URLSearchParams(search);
+      next.set("apiId", selectedId);
+      setSearch(next, { replace: true });
     }
-    setParameters(initial);
-  }, [selected?.id]);
+  }, [apiId, selectedId, search, setSearch]);
 
-  useEffect(() => {
-    const documented = documentationQuery.data?.parameters ?? [];
-    if (!selected || documented.length === 0) return;
-    setParameters((current) => {
-      let changed = false;
-      const next = { ...current };
-      for (const parameter of documented) {
-        if ((next[parameter.name] ?? "") === "" && parameter.defaultValue) {
-          next[parameter.name] = parameter.defaultValue;
-          changed = true;
+  return (
+    <div className="flex h-full min-w-0 flex-col bg-white">
+      <PageHeader
+        title="API 调试"
+        bordered
+        className="shrink-0 items-center px-5 py-3"
+        extra={
+          selected && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => navigate(`/data-service/logs?apiId=${selected.id}`)}
+            >
+              <History size={14} />
+              调用记录
+            </Button>
+          )
         }
-      }
-      return changed ? next : current;
-    });
-  }, [documentationQuery.data, selected?.id]);
+      />
+      {apisQuery.isPending || (needsLookup && linkedApi.isPending) ? (
+        <div className="grid flex-1 place-items-center">
+          <Spinner size="xlarge" label="加载 API 列表" />
+        </div>
+      ) : apisQuery.isError ? (
+        <Empty
+          className="flex-1"
+          title="API 列表加载失败"
+          description={apisQuery.error.message}
+          action={
+            <Button size="sm" onClick={() => void apisQuery.refetch()}>
+              重新加载
+            </Button>
+          }
+        />
+      ) : needsLookup && linkedApi.isError ? (
+        <Empty
+          className="flex-1"
+          title="无法加载指定的 API"
+          description={linkedApi.error.message}
+          action={
+            <Button size="sm" onClick={() => navigate("/data-service")}>
+              返回 API 管理
+            </Button>
+          }
+        />
+      ) : (
+        <DebugWorkspace
+          key={`${scope}:${selectedId}`}
+          scope={scope}
+          apis={apis}
+          selected={selected}
+          onSelect={(id) => {
+            const next = new URLSearchParams(search);
+            next.set("apiId", id);
+            setSearch(next);
+          }}
+          onRefresh={() => void apisQuery.refetch()}
+          refreshing={apisQuery.isFetching}
+        />
+      )}
+    </div>
+  );
+}
 
-  const errorParam = useMemo(() => {
-    if (!errorMessage || !selected) return undefined;
-    const names = [
-      ...selected.parameterNames,
-      ...(selected.paginationEnabled ? ["pageNum", "pageSize", "returnTotalNum"] : []),
-    ];
-    return names.find((name) => errorMessage.includes(name));
-  }, [errorMessage, selected]);
+function DebugWorkspace({
+  scope,
+  apis,
+  selected,
+  onSelect,
+  onRefresh,
+  refreshing,
+}: {
+  scope: string;
+  apis: DataServiceApi[];
+  selected?: DataServiceApi;
+  onSelect: (id: string) => void;
+  onRefresh: () => void;
+  refreshing: boolean;
+}) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [requestView, setRequestView] = useState<"json" | "curl">("json");
+  const docKey = ["data-service", scope, "documentation", selected?.id];
+  const docs = useQuery({
+    queryKey: docKey,
+    queryFn: ({ signal }) => getDataServiceDocumentation(selected!.id, signal),
+    enabled: Boolean(selected),
+  });
+  const test = useMutation({
+    mutationFn: (payload: Record<string, string>) => testDataService(selected!.id, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: docKey });
+    },
+  });
 
-  const selectApi = (value: string) => {
-    setApiId(value);
-    setSearch((current) => {
-      const next = new URLSearchParams(current);
-      if (value) next.set("apiId", value);
-      else next.delete("apiId");
-      return next;
-    });
+  const meta = new Map(docs.data?.parameters.map((item) => [item.name, item]));
+  const pageDefaults: Record<string, string> = selected?.paginationEnabled ? PAGE_DEFAULTS : {};
+  const names = [...new Set([...(selected?.parameterNames ?? []), ...Object.keys(pageDefaults)])];
+  const parameters = Object.fromEntries(
+    names.map((name) => [
+      name,
+      values[name] ?? pageDefaults[name] ?? meta.get(name)?.defaultValue ?? "",
+    ]),
+  );
+  const payload = Object.fromEntries(
+    Object.entries(parameters).filter(([, value]) => value !== ""),
+  );
+  const query = new URLSearchParams(payload).toString();
+  const endpoint = selected ? buildRuntimeUrl(selected.runtimePath) : "";
+  const requestUrl = query ? `${endpoint}?${query}` : endpoint;
+  const preview =
+    selected &&
+    (requestView === "curl"
+      ? buildCurlCommand(requestUrl, [], selected.authMode)
+      : JSON.stringify(
+          { method: "GET", endpoint, auth: authModeLabel(selected.authMode), parameters: payload },
+          null,
+          2,
+        ));
+  const errorParam = names.find((name) => test.error?.message.includes(name));
+
+  return (
+    <div className="grid min-w-0 flex-1 grid-cols-1 lg:min-h-[520px] lg:grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <section className="flex min-h-0 min-w-0 flex-col border-black/10 max-lg:border-b lg:border-r">
+        <div className={panelHeader}>
+          <h2 className="text-sm font-semibold">请求配置</h2>
+          {selected && (
+            <Badge
+              tone={
+                selected.enabled ? "success" : selected.publishedVersionNo ? "warning" : "neutral"
+              }
+            >
+              {selected.enabled ? "运行中" : selected.publishedVersionNo ? "已下线" : "草稿未发布"}
+            </Badge>
+          )}
+        </div>
+        {selected ? (
+          <>
+            <div className="min-h-0 flex-1 space-y-5 p-5 lg:overflow-y-auto">
+              <div className="space-y-2.5">
+                <DataSyncSearchableSelect
+                  value={String(selected.id)}
+                  options={apis.map((api) => ({
+                    value: String(api.id),
+                    label: api.name,
+                    searchText: api.runtimePath,
+                    status: api.path,
+                  }))}
+                  showStatusInValue={false}
+                  ariaLabel="选择 API"
+                  placeholder="请选择 API"
+                  searchPlaceholder="搜索 API 名称或路径"
+                  emptyText="未找到匹配的 API"
+                  triggerClassName="h-9"
+                  onRefresh={onRefresh}
+                  refreshing={refreshing}
+                  onValueChange={onSelect}
+                />
+                <div className="flex items-center gap-2 font-mono text-xs">
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">
+                    GET
+                  </span>
+                  <span className="min-w-0 flex-1 break-all text-slate-600">
+                    {selected.runtimePath}
+                  </span>
+                  <CopyButton
+                    text={requestUrl}
+                    label="复制地址"
+                    successMessage="调用地址已复制"
+                    variant="ghost"
+                    isIconOnly
+                  />
+                </div>
+                {selected.authMode === "API_KEY" && (
+                  <p className="text-xs leading-5 text-slate-500">
+                    控制台调试会跳过 API Key 和 IP 访问限制。
+                  </p>
+                )}
+              </div>
+              <div className="space-y-4 border-t border-black/[0.07] pt-4">
+                <h3 className="text-[13px] font-semibold">请求参数</h3>
+                {docs.isError && (
+                  <Alert>
+                    参数文档加载失败，仍可手动填写参数。
+                    <Button size="sm" variant="ghost" onClick={() => void docs.refetch()}>
+                      重试
+                    </Button>
+                  </Alert>
+                )}
+                {docs.isPending ? (
+                  <Spinner label="加载请求参数" />
+                ) : names.length ? (
+                  names.map((name) => (
+                    <ParameterField
+                      key={name}
+                      name={name}
+                      meta={meta.get(name)}
+                      value={parameters[name]}
+                      pageDefault={pageDefaults[name]}
+                      invalid={name === errorParam}
+                      onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
+                    />
+                  ))
+                ) : (
+                  <p className="text-xs text-slate-500">当前 API 无需填写参数，可直接开始测试。</p>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 border-t border-black/[0.07] px-5 py-4">
+              <Button
+                isPending={test.isPending}
+                isDisabled={docs.isPending}
+                onClick={() => test.mutate(payload, { onSuccess: () => toast.success("测试成功") })}
+              >
+                <Play size={14} />
+                开始测试
+              </Button>
+              <Button
+                variant="ghost"
+                isDisabled={test.isPending}
+                onClick={() => {
+                  setValues({});
+                  test.reset();
+                }}
+              >
+                <RotateCcw size={14} />
+                重置
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Empty
+            className="flex-1"
+            icon={<FileCode2 size={36} strokeWidth={1.4} />}
+            title="暂无可调试的 API"
+            description="新建 API 后，即可在这里配置参数并测试查询。"
+            action={
+              <Button onClick={() => navigate("/data-service/new")}>
+                <Plus size={15} />
+                新建 API
+              </Button>
+            }
+          />
+        )}
+      </section>
+      <div className="grid min-h-0 min-w-0 grid-cols-1 max-lg:grid-rows-[minmax(220px,auto)_minmax(280px,auto)] lg:grid-rows-[minmax(0,42fr)_minmax(0,58fr)]">
+        <section className="flex min-h-0 min-w-0 flex-col border-b border-black/10">
+          <div className={panelHeader}>
+            <h2 className="text-sm font-semibold">请求详情</h2>
+            {preview && (
+              <div className="flex items-center gap-2">
+                <Segmented
+                  aria-label="请求格式"
+                  options={REQUEST_VIEWS}
+                  value={requestView}
+                  onValueChange={setRequestView}
+                />
+                <CopyButton
+                  text={preview}
+                  label={requestView === "curl" ? "复制 cURL" : "复制请求 JSON"}
+                  isIconOnly
+                  variant="ghost"
+                />
+              </div>
+            )}
+          </div>
+          {preview ? (
+            <pre className={`${codeStyle} max-lg:max-h-80 whitespace-pre-wrap break-all`}>
+              {preview}
+            </pre>
+          ) : (
+            <Empty
+              className="flex-1 bg-[#f8f9fb]"
+              icon={<Braces size={26} />}
+              description="选择 API 后可预览请求详情"
+            />
+          )}
+        </section>
+        <ResponsePanel
+          result={test.data}
+          running={test.isPending}
+          error={test.error?.message}
+          errorParam={errorParam}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ParameterField({
+  name,
+  value,
+  meta,
+  pageDefault,
+  invalid,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  meta?: DataServiceParameterDoc;
+  pageDefault?: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+}) {
+  const defaultValue = pageDefault ?? meta?.defaultValue;
+  const ariaProps = {
+    "aria-label": name,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": invalid ? "ds-debug-error-message" : undefined,
   };
-
-  const requestQuery = useMemo(() => {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(parameters)) {
-      if (value !== "") query.set(key, value);
-    }
-    return query.toString();
-  }, [parameters]);
-
-  const runtimeUrl = selected ? buildRuntimeUrl(selected.runtimePath) : "";
-  const requestUrl = runtimeUrl
-    ? requestQuery
-      ? `${runtimeUrl}?${requestQuery}`
-      : runtimeUrl
-    : "";
-  const curlCommand = selected
-    ? `${buildCurlCommand(requestUrl, [], selected.authMode, false)}`
-    : "";
-
-  const downloadResult = () => {
-    if (!result) return;
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `data-service-result-${result.requestId || "test"}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+  const options = {
+    __EMPTY__: defaultValue ? `不传（默认 ${defaultValue}）` : "不传（使用默认）",
+    true: "true",
+    false: "false",
   };
-
-  const renderParameterInput = (
-    name: string,
-    meta: DataServiceParameterDoc | undefined,
-    invalid: boolean,
-  ) => {
-    const ariaProps = {
-      "aria-invalid": invalid || undefined,
-      "aria-describedby": invalid ? "ds-debug-error-message" : undefined,
-    };
-    if (meta?.type === "BOOLEAN") {
-      return (
+  return (
+    <div className="space-y-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={
+            invalid ? "break-all font-mono text-red-600" : "break-all font-mono font-medium"
+          }
+        >
+          {name}
+        </span>
+        {meta?.required && <span className="text-red-500">必填</span>}
+        {meta?.type && <span className="text-slate-500">{meta.type}</span>}
+        {meta?.operator && meta.operator !== "EQ" && (
+          <span className="text-slate-500">{parameterOperatorLabel(meta.operator)}</span>
+        )}
+        {meta?.location === "BODY" && <span className="text-slate-500">Body</span>}
+      </div>
+      {meta?.type === "BOOLEAN" || (pageDefault && name === "returnTotalNum") ? (
         <Select
           size="small"
-          items={{ __EMPTY__: "不传（使用默认）", true: "true", false: "false" }}
-          value={(parameters[name] ?? "") === "" ? "__EMPTY__" : parameters[name]}
-          onValueChange={(value) =>
-            setParameters((current) => ({
-              ...current,
-              [name]: value === "__EMPTY__" ? "" : String(value),
-            }))
-          }
+          items={options}
+          value={value || "__EMPTY__"}
+          onValueChange={(next) => onChange(next === "__EMPTY__" ? "" : String(next))}
         >
           <SelectTrigger
             variant="outlined"
-            className={invalid ? "border-[var(--yak-components-input-border-danger)]" : undefined}
             {...ariaProps}
+            className={invalid ? "border-[var(--yak-components-input-border-danger)]" : undefined}
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__EMPTY__">
-              <SelectItemText>不传（使用默认）</SelectItemText>
-              <SelectItemIndicator />
-            </SelectItem>
-            <SelectItem value="true">
-              <SelectItemText>true</SelectItemText>
-              <SelectItemIndicator />
-            </SelectItem>
-            <SelectItem value="false">
-              <SelectItemText>false</SelectItemText>
-              <SelectItemIndicator />
-            </SelectItem>
+            {Object.entries(options).map(([key, label]) => (
+              <SelectItem key={key} value={key}>
+                <SelectItemText>{label}</SelectItemText>
+                <SelectItemIndicator />
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
-      );
-    }
-    return (
-      <Input
-        size="small"
-        variant="outlined"
-        value={parameters[name] ?? ""}
-        placeholder={
-          meta?.defaultValue
-            ? `默认 ${meta.defaultValue}`
-            : meta?.example
-              ? `示例 ${meta.example}`
-              : undefined
-        }
-        {...ariaProps}
-        onChange={(event) =>
-          setParameters((current) => ({ ...current, [name]: event.target.value }))
-        }
-      />
-    );
-  };
+      ) : (
+        <Input
+          size="small"
+          variant="outlined"
+          {...ariaProps}
+          value={value}
+          placeholder={
+            defaultValue
+              ? `默认 ${defaultValue}`
+              : meta?.example
+                ? `示例 ${meta.example}`
+                : `请输入 ${name}`
+          }
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      {meta?.description && (
+        <p className="break-words leading-5 text-slate-500">{meta.description}</p>
+      )}
+    </div>
+  );
+}
 
-  const run = async () => {
-    if (!selected) {
-      toast.error("请先选择 API");
-      return;
-    }
-    const payload: Record<string, string> = {};
-    for (const [key, value] of Object.entries(parameters)) {
-      if (value !== "") payload[key] = value;
-    }
-    setRunning(true);
-    setErrorMessage(undefined);
-    try {
-      setResult(await testDataService(selected.id, payload));
-      setResultView("table");
-      await queryClient.invalidateQueries({
-        queryKey: ["data-service", scope, "documentation", selected.id],
-      });
-      toast.success("测试成功，已同步响应字段文档");
-    } catch (error) {
-      setResult(undefined);
-      setErrorMessage((error as Error)?.message || "测试调用失败");
-    } finally {
-      setRunning(false);
-    }
-  };
+function ResponsePanel({
+  result,
+  running,
+  error,
+  errorParam,
+}: {
+  result?: DataServiceQueryResult;
+  running: boolean;
+  error?: string;
+  errorParam?: string;
+}) {
+  return (
+    <section className="flex min-h-0 min-w-0 flex-col" aria-busy={running}>
+      {result ? (
+        <ResponseResult result={result} />
+      ) : (
+        <>
+          <div className={panelHeader}>
+            <h2 className="text-sm font-semibold">返回内容</h2>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            {running ? (
+              <Empty
+                className="flex-1"
+                icon={<Spinner size="xlarge" label="正在执行测试" />}
+                description="正在执行测试…"
+              />
+            ) : error ? (
+              <div className="p-5">
+                <Alert id="ds-debug-error-message">
+                  <div className="space-y-1">
+                    <p>测试失败，{error}</p>
+                    {errorParam && <p>请检查参数 {errorParam}</p>}
+                  </div>
+                </Alert>
+              </div>
+            ) : (
+              <Empty
+                className="flex-1"
+                icon={<Terminal size={26} />}
+                description="测试结果将在这里显示"
+              />
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 
-  const columns: TableColumns<Record<string, unknown>> = (result?.columns ?? []).map((column) => ({
+const ResponseResult = memo(function ResponseResult({
+  result,
+}: {
+  result: DataServiceQueryResult;
+}) {
+  const [view, setView] = useState<"table" | "json">("table");
+  const json = JSON.stringify(result, null, 2);
+  const downloadResult = () => {
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `data-service-result-${result.requestId || "test"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+  const columns: TableColumns<Record<string, unknown>> = result.columns.map((column) => ({
     key: column,
     title: column,
     minWidth: 120,
@@ -266,316 +561,83 @@ export function DataServiceDebugPage() {
           : String(value);
     },
   }));
-
   return (
-    <div className="flex min-h-full flex-col bg-white">
-      <PageHeader
-        title="API 调试"
-        description="测试已启用 API 的真实查询并记录调用日志"
-        bordered
-        className="px-6 max-md:px-4"
-      />
-      <div className="flex flex-col gap-4 p-6 max-md:p-4">
-        <SectionCard title="请求">
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <span className="w-24 text-xs text-black/60">选择 API</span>
-              <div className="w-[420px] max-w-full">
-                <Select
-                  size="small"
-                  items={apiItems}
-                  value={apiId}
-                  onValueChange={(value) => selectApi(String(value ?? ""))}
-                >
-                  <SelectTrigger variant="outlined">
-                    <SelectValue placeholder="选择 API" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {apis.map((api: DataServiceApi) => (
-                      <SelectItem key={api.id} value={String(api.id)}>
-                        <SelectItemText>{`${api.name} (${api.path})`}</SelectItemText>
-                        <SelectItemIndicator />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {selected ? (
-                <Badge
-                  tone={
-                    selected.enabled
-                      ? "success"
-                      : selected.publishedVersionNo
-                        ? "warning"
-                        : "neutral"
-                  }
-                >
-                  {selected.enabled
-                    ? "运行中"
-                    : selected.publishedVersionNo
-                      ? "已下线"
-                      : "草稿未发布"}
-                </Badge>
-              ) : null}
-            </div>
-            {selected ? (
-              <>
-                {selected.authMode === "API_KEY" ? (
-                  <Alert>
-                    <span>管理员调试会跳过 API Key 与 IP 访问限制，以控制台身份执行。</span>
-                  </Alert>
-                ) : null}
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  {selected.parameterNames.map((name) => {
-                    const meta = parameterMeta.get(name);
-                    return (
-                      <label key={name} className="flex flex-col gap-1 text-xs">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={errorParam === name ? "font-mono text-red-600" : "font-mono"}
-                          >
-                            {name}
-                          </span>
-                          {meta?.required ? <span className="text-red-500">*</span> : null}
-                          {meta?.type ? <Badge tone="neutral">{meta.type}</Badge> : null}
-                          {meta?.operator && meta.operator !== "EQ" ? (
-                            <span className="text-[10px] text-black/45">
-                              {parameterOperatorLabel(meta.operator)}
-                            </span>
-                          ) : null}
-                          {meta?.location === "BODY" ? (
-                            <span className="text-[10px] text-black/45">Body</span>
-                          ) : null}
-                        </span>
-                        {renderParameterInput(name, meta, errorParam === name)}
-                      </label>
-                    );
-                  })}
-                  {selected.paginationEnabled ? (
-                    <>
-                      <label className="flex flex-col gap-1 text-xs">
-                        <span
-                          className={
-                            errorParam === "pageNum" ? "font-mono text-red-600" : "font-mono"
-                          }
-                        >
-                          pageNum
-                        </span>
-                        <Input
-                          size="small"
-                          variant="outlined"
-                          value={parameters.pageNum ?? ""}
-                          placeholder="默认 1"
-                          aria-invalid={errorParam === "pageNum" || undefined}
-                          aria-describedby={
-                            errorParam === "pageNum" ? "ds-debug-error-message" : undefined
-                          }
-                          onChange={(event) =>
-                            setParameters((current) => ({
-                              ...current,
-                              pageNum: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1 text-xs">
-                        <span
-                          className={
-                            errorParam === "pageSize" ? "font-mono text-red-600" : "font-mono"
-                          }
-                        >
-                          pageSize
-                        </span>
-                        <Input
-                          size="small"
-                          variant="outlined"
-                          value={parameters.pageSize ?? ""}
-                          placeholder="默认 20"
-                          aria-invalid={errorParam === "pageSize" || undefined}
-                          aria-describedby={
-                            errorParam === "pageSize" ? "ds-debug-error-message" : undefined
-                          }
-                          onChange={(event) =>
-                            setParameters((current) => ({
-                              ...current,
-                              pageSize: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1 text-xs">
-                        <span
-                          className={
-                            errorParam === "returnTotalNum" ? "font-mono text-red-600" : "font-mono"
-                          }
-                        >
-                          returnTotalNum
-                        </span>
-                        <Select
-                          size="small"
-                          items={{ __EMPTY__: "不传（默认 true）", true: "true", false: "false" }}
-                          value={
-                            (parameters.returnTotalNum ?? "") === ""
-                              ? "__EMPTY__"
-                              : parameters.returnTotalNum
-                          }
-                          onValueChange={(value) =>
-                            setParameters((current) => ({
-                              ...current,
-                              returnTotalNum: value === "__EMPTY__" ? "" : String(value),
-                            }))
-                          }
-                        >
-                          <SelectTrigger
-                            variant="outlined"
-                            className={
-                              errorParam === "returnTotalNum"
-                                ? "border-[var(--yak-components-input-border-danger)]"
-                                : undefined
-                            }
-                            aria-invalid={errorParam === "returnTotalNum" || undefined}
-                            aria-describedby={
-                              errorParam === "returnTotalNum" ? "ds-debug-error-message" : undefined
-                            }
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__EMPTY__">
-                              <SelectItemText>不传（默认 true）</SelectItemText>
-                              <SelectItemIndicator />
-                            </SelectItem>
-                            <SelectItem value="true">
-                              <SelectItemText>true</SelectItemText>
-                              <SelectItemIndicator />
-                            </SelectItem>
-                            <SelectItem value="false">
-                              <SelectItemText>false</SelectItemText>
-                              <SelectItemIndicator />
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </label>
-                    </>
-                  ) : null}
-                </div>
-                <div className="rounded border border-black/5 bg-black/[0.02] p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium">调用预览</span>
-                    <div className="flex gap-1.5">
-                      <CopyButton
-                        text={requestUrl}
-                        label="复制地址"
-                        successMessage="调用地址已复制"
-                      />
-                      <CopyButton
-                        text={curlCommand}
-                        label="复制 cURL"
-                        successMessage="cURL 已复制"
-                      />
-                    </div>
-                  </div>
-                  <pre className="overflow-auto whitespace-pre-wrap break-all text-xs">
-                    {curlCommand}
-                  </pre>
-                </div>
-                <div>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    isPending={running}
-                    onClick={() => void run()}
-                  >
-                    执行测试
-                  </Button>
-                </div>
-              </>
-            ) : !apisQuery.isPending && apis.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-black/5 bg-black/[0.02] px-3 py-2">
-                <span className="text-xs text-black/55">还没有可调试的 API</span>
-                <Button size="sm" variant="secondary" onClick={() => navigate("/data-service/new")}>
-                  新建 API
-                </Button>
-              </div>
-            ) : (
-              <div className="text-xs text-black/45">请选择一个已创建的 API</div>
-            )}
-          </div>
-        </SectionCard>
-        {errorMessage ? (
-          <Alert>
-            <div id="ds-debug-error-message" className="flex flex-col gap-1">
-              <span>测试调用失败：{errorMessage}</span>
-              {errorParam ? <span>请检查参数：{errorParam}</span> : null}
-            </div>
-          </Alert>
-        ) : null}
-        {result ? (
-          <SectionCard title="响应结果">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge tone="success">HTTP 200</Badge>
-                <Badge tone="neutral">{formatCount(result.rowCount)} 行</Badge>
-                <Badge tone="neutral">{formatCount(result.durationMs)} ms</Badge>
-                {result.pageNum != null ? (
-                  <Badge tone="neutral">第 {result.pageNum} 页</Badge>
-                ) : null}
-                {result.totalNum != null ? (
-                  <Badge tone="neutral">
-                    {result.totalNumCapped ? "上限内共 " : "共 "}
-                    {formatCount(result.totalNum)} 行
-                  </Badge>
-                ) : null}
-                {result.truncated ? (
-                  <Badge tone="warning">
-                    {result.totalNumCapped ? "已按最大返回行数截断" : "结果已截断"}
-                  </Badge>
-                ) : null}
-                {result.requestId ? (
-                  <span className="flex items-center gap-1">
-                    <Badge tone="neutral">Request ID {result.requestId}</Badge>
-                    <CopyButton
-                      text={result.requestId}
-                      label="复制 ID"
-                      title="复制 Request ID"
-                      successMessage="Request ID 已复制"
-                    />
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <CopyButton
-                  text={JSON.stringify(result, null, 2)}
-                  label="复制 JSON"
-                  successMessage="响应 JSON 已复制"
-                />
-                <Button size="sm" variant="secondary" onClick={downloadResult}>
-                  下载 JSON
-                </Button>
-                <Segmented
-                  value={resultView}
-                  options={RESULT_VIEWS}
-                  onValueChange={(value) => setResultView(value as "table" | "json")}
-                />
-              </div>
-            </div>
-            {resultView === "json" ? (
-              <pre className="max-h-[480px] overflow-auto rounded bg-black/5 p-3 text-xs">
-                {JSON.stringify(result, null, 2)}
-              </pre>
-            ) : (
-              <Table
-                columns={columns}
-                dataSource={result.rows.map((row, index) => ({ ...row, __rowKey: index }))}
-                rowKey="__rowKey"
-                bordered
-                pagination={false}
-                emptyText="查询成功，但未返回数据"
-              />
-            )}
-          </SectionCard>
-        ) : null}
+    <>
+      <div className={panelHeader}>
+        <h2 className="text-sm font-semibold">返回内容</h2>
+        <div className="flex items-center gap-1">
+          <Segmented
+            aria-label="响应格式"
+            value={view}
+            options={RESULT_VIEWS}
+            onValueChange={setView}
+          />
+          <CopyButton
+            text={json}
+            label="复制 JSON"
+            successMessage="响应 JSON 已复制"
+            isIconOnly
+            variant="ghost"
+          />
+          <Button
+            size="sm"
+            isIconOnly
+            variant="ghost"
+            title="下载 JSON"
+            aria-label="下载 JSON"
+            onClick={downloadResult}
+          >
+            <Download size={14} />
+          </Button>
+        </div>
       </div>
-    </div>
+      <div className="min-h-0 flex-1 overflow-auto max-lg:max-h-[480px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-xs text-slate-600">
+          <span className="font-medium text-emerald-700">200 OK</span>
+          <span>{formatCount(result.durationMs)} ms</span>
+          <span>{formatCount(result.rowCount)} 行</span>
+          {result.pageNum != null && <span>第 {result.pageNum} 页</span>}
+          {result.totalNum != null && (
+            <span>
+              {result.totalNumCapped ? "上限内共 " : "共 "}
+              {formatCount(result.totalNum)} 行
+            </span>
+          )}
+          {result.truncated && (
+            <Badge tone="warning">
+              {result.totalNumCapped ? "已按最大返回行数截断" : "结果已截断"}
+            </Badge>
+          )}
+          {result.requestId && (
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="truncate" title={result.requestId}>
+                Request ID {result.requestId}
+              </span>
+              <CopyButton
+                text={result.requestId}
+                label="复制 Request ID"
+                successMessage="Request ID 已复制"
+                isIconOnly
+                variant="ghost"
+              />
+            </span>
+          )}
+        </div>
+        {view === "json" ? (
+          <pre className={codeStyle}>{json}</pre>
+        ) : (
+          <div className="px-5 pb-4">
+            <Table
+              columns={columns}
+              dataSource={result.rows.map((row, index) => ({ ...row, __rowKey: index }))}
+              rowKey="__rowKey"
+              bordered
+              pagination={false}
+              emptyText="查询成功，但未返回数据"
+            />
+          </div>
+        )}
+      </div>
+    </>
   );
-}
+});
