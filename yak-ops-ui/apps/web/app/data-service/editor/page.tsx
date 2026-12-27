@@ -21,7 +21,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { SqlCodeEditor } from "@/app/data-development/task-editor/sql/sql-code-editor";
+import { SqlCodeEditor } from "@/app/components/sql-code-editor";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useWorkspace } from "@/hooks/use-workspace";
