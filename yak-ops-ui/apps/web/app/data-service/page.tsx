@@ -82,7 +82,7 @@ export function DataServiceMarketplacePage() {
   });
   const directories = directoriesQuery.data ?? [];
   const directoryItems = {
-    ALL: "全部目录",
+    ALL: "全部分类",
     ...Object.fromEntries(directories.map((directory) => [directory, directory])),
   };
 
@@ -182,9 +182,10 @@ export function DataServiceMarketplacePage() {
     );
 
   const columns: TableColumns<DataServiceApi> = [
+    { key: "id", title: "API ID", width: 86, render: (_value, record) => record.id },
     {
       key: "name",
-      title: "API",
+      title: "API 名称 / 路径",
       minWidth: 220,
       render: (_value, record) => (
         <div className="min-w-0">
@@ -198,7 +199,7 @@ export function DataServiceMarketplacePage() {
             {record.path}
           </div>
           {record.directory ? (
-            <div className="truncate text-[11px] text-black/40">目录：{record.directory}</div>
+            <div className="truncate text-[11px] text-black/40">分类：{record.directory}</div>
           ) : null}
         </div>
       ),
@@ -286,6 +287,7 @@ export function DataServiceMarketplacePage() {
       key: "actions",
       title: "操作",
       width: 230,
+      fixed: "right",
       align: "center",
       render: (_value, record) => (
         <div className="flex items-center justify-center gap-0.5 whitespace-nowrap">
@@ -351,7 +353,6 @@ export function DataServiceMarketplacePage() {
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
         title="API 管理"
-        description="将只读 SQL 发布为受控的数据服务 API"
         bordered
         className="px-6 max-md:px-4"
         extra={
@@ -436,7 +437,7 @@ export function DataServiceMarketplacePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">
-                  <SelectItemText>全部目录</SelectItemText>
+                  <SelectItemText>全部分类</SelectItemText>
                   <SelectItemIndicator />
                 </SelectItem>
                 {directories.map((directory) => (
@@ -468,6 +469,7 @@ export function DataServiceMarketplacePage() {
         ) : null}
         <Table
           columns={columns}
+          scroll={{ x: 1360 }}
           dataSource={query.data?.totalList ?? []}
           rowKey="id"
           loading={query.isPending}

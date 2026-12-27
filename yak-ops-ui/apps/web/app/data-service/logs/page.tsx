@@ -4,7 +4,6 @@ import {
   Button,
   Input,
   Modal,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -19,6 +18,7 @@ import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { TestHeader } from "../components/test-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
@@ -253,12 +253,9 @@ export function DataServiceLogsPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white">
-      <PageHeader
-        title="调用记录"
-        description="支持按 Request ID、API、调用方、结果与日期筛选的脱敏调用审计记录（异步落库，约 1 秒延迟）"
-        bordered
-        className="px-6 max-md:px-4"
-        extra={
+      <TestHeader />
+      <div className="flex flex-col gap-3 p-6 max-md:p-4">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -268,10 +265,6 @@ export function DataServiceLogsPage() {
             <RefreshCw size={14} />
             刷新
           </Button>
-        }
-      />
-      <div className="flex flex-col gap-3 p-6 max-md:p-4">
-        <div className="flex flex-wrap items-center gap-2">
           <div className="w-64 max-w-full">
             <Input
               size="small"

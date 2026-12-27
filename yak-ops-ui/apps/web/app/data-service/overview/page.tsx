@@ -272,7 +272,7 @@ export function DataServiceOverviewPage() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
-        title="运行概览"
+        title="API 计量"
         description="数据服务调用指标、趋势、热点 API 与近期失败（调用日志异步落库，统计约 1 秒延迟）"
         bordered
         className="px-6 max-md:px-4"

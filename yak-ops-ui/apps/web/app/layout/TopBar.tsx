@@ -65,7 +65,7 @@ export default function TopBar({
 
       {moduleNavigation?.length ? (
         <nav
-          aria-label="数据建模模块"
+          aria-label={productLabel + "模块"}
           className="flex h-full min-w-0 flex-1 items-center gap-0 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {moduleNavigation.map((item) => {
@@ -74,10 +74,10 @@ export default function TopBar({
               <Link
                 key={item.id}
                 to={item.path}
-                target="_blank"
+                target={item.sameWindow ? undefined : "_blank"}
                 rel="noopener noreferrer"
                 aria-current={active ? "page" : undefined}
-                className="flex h-full shrink-0 items-center px-3 text-xs font-medium text-white/65 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/25"
+                className="flex h-full shrink-0 items-center px-3 text-xs font-medium text-white/65 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:text-white aria-[current=page]:shadow-[inset_0_-2px_0_#648aff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/25"
               >
                 {item.label}
               </Link>

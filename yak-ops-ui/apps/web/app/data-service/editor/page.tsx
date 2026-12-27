@@ -3,10 +3,9 @@ import {
   Alert,
   Badge,
   Button,
+  Empty,
   Input,
   Modal,
-  PageHeader,
-  SectionCard,
   Segmented,
   Select,
   SelectContent,
@@ -15,16 +14,15 @@ import {
   SelectItemText,
   SelectTrigger,
   SelectValue,
+  Spinner,
   Switch,
   toast,
+  type TreeSelectOption,
 } from "@yak-ops/yak-ui";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-
+import { CheckCircle2, FileText, Play, Save, Send, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { SqlCodeEditor } from "@/app/components/sql-code-editor";
-import { useAuth } from "@/hooks/use-auth";
-import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { useWorkspace } from "@/hooks/use-workspace";
 import {
   createDataService,
   getDataService,
@@ -34,353 +32,190 @@ import {
   publishDataService,
   setDataServiceEnabled,
   updateDataService,
+  type DataServiceApi,
   type DataServiceApiPayload,
-  type DataServiceFilterConfig,
-  type DataServiceMaskPolicy,
 } from "@/service/data-service";
 import { testSavedDataSourceConnection } from "@/service/datasource";
-
-import { FieldMultiSelect } from "../components/field-multi-select";
 import {
-  FILTER_ENGINE_LABELS,
-  FILTER_FUNCTION_DETAILS,
-  FILTER_FUNCTION_HELP,
-  VISIBILITY_LABELS,
-  extractNamedParameters,
-  extractSelectFields,
-  isDynamicSql,
-  maskPolicyLabel,
-  validateFilterExpression,
-} from "../shared";
+  PropertyFields,
+  parseTags,
+  propertyErrors,
+  type ApiDraft,
+  type ApiProperties,
+  type EditorMode,
+} from "../development/api-properties";
+import { extractNamedParameters, extractSelectFields, isDynamicSql } from "../shared";
 import { useDataSources } from "../use-data-sources";
 import { DataServiceWizard } from "./DataServiceWizard";
+import { FilterPanel } from "./filter-panel";
+import { buildFilterPayload, loadFilters, validateFilterDraft } from "./filters";
+import { PrecheckResult, type PrecheckState } from "./precheck";
 
-const PAGINATION_PARAMETER_NAMES = new Set(["pageNum", "pageSize", "returnTotalNum"]);
-const EDITOR_MODES = [
+const modes = [
   { value: "script", label: "脚本模式" },
   { value: "wizard", label: "向导模式" },
-];
+] as const;
+const panels = ["属性", "请求参数", "返回参数", "过滤器", "版本"] as const;
+type Panel = (typeof panels)[number];
+const paging = ["pageNum", "pageSize", "returnTotalNum"];
+type Props = {
+  scope: string;
+  tabKey: string;
+  editId?: number;
+  draft?: ApiDraft;
+  folders: TreeSelectOption[];
+  onStatus: (key: string, title: string, dirty: boolean, busy: boolean) => void;
+  onSaved: (key: string, api: DataServiceApi) => void;
+};
 
-interface PrecheckState {
-  valid: boolean;
-  message: string;
-  dynamic?: boolean;
-  parameterNames?: string[];
-  previewSql?: string | null;
-  existenceChecked?: boolean;
-  existenceMessage?: string | null;
-  technicalDetail?: string | null;
-  connectionOk?: boolean;
-  connectionMessage?: string;
+export function DataServiceEditor(props: Props) {
+  const { scope, editId, draft } = props;
+  const detail = useQuery({
+    queryKey: ["data-service", scope, "api", editId],
+    queryFn: ({ signal }) => getDataService(editId!, signal),
+    enabled: Boolean(editId),
+  });
+  if (editId && detail.isPending)
+    return (
+      <div className="grid h-full place-items-center">
+        <Spinner label="加载 API" />
+      </div>
+    );
+  if (!draft && !detail.data)
+    return (
+      <Empty
+        className="h-full"
+        title="无法加载 API"
+        description={detail.error?.message}
+        action={<Button onClick={() => void detail.refetch()}>重试</Button>}
+      />
+    );
+  return <Editor {...props} api={detail.data} />;
 }
 
-interface FilterRequestDraft {
-  target: string;
-  engine: "FUNCTION" | "SPEL";
-  expression: string;
-}
-
-interface FilterMaskDraft {
-  field: string;
-  policyId: string;
-  type: string;
-  pattern: string;
-  replacement: string;
-}
-
-interface FilterDraftState {
-  request: FilterRequestDraft[];
-  excludeFields: string[];
-  masks: FilterMaskDraft[];
-}
-
-function emptyFilterDraft(): FilterDraftState {
-  return { request: [], excludeFields: [], masks: [] };
-}
-
-interface EditorSnapshotValues {
-  name: string;
-  path: string;
-  dataSourceId: string;
-  sql: string;
-  maxRows: string;
-  timeoutSeconds: string;
-  paginationEnabled: boolean;
-  description: string;
-  directory: string;
-  tagsInput: string;
-  owner: string;
-  visibility: "PROJECT" | "PRIVATE";
-  filterDraft: FilterDraftState;
-}
-
-function editorSnapshot(values: EditorSnapshotValues): string {
-  return JSON.stringify(values);
-}
-
-export function DataServiceEditorPage() {
-  const params = useParams<{ id?: string }>();
-  const editId = params.id ? Number(params.id) : undefined;
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { currentUser } = useAuth();
-  const { currentWorkspace } = useWorkspace();
-  const scope =
-    currentUser?.id && currentWorkspace?.id ? `${currentUser.id}:${currentWorkspace.id}` : "";
-  const { datasources } = useDataSources(scope);
-
-  const [name, setName] = useState("");
-  const [path, setPath] = useState("");
-  const [dataSourceId, setDataSourceId] = useState("");
-  const [sql, setSql] = useState("");
-  const [maxRows, setMaxRows] = useState("1000");
-  const [timeoutSeconds, setTimeoutSeconds] = useState("30");
-  const [paginationEnabled, setPaginationEnabled] = useState(false);
-  const [description, setDescription] = useState("");
-  const [directory, setDirectory] = useState("");
-  const [tagsInput, setTagsInput] = useState("");
-  const [owner, setOwner] = useState("");
-  const [visibility, setVisibility] = useState<"PROJECT" | "PRIVATE">("PROJECT");
-  const [filterDraft, setFilterDraft] = useState<FilterDraftState>(() => emptyFilterDraft());
-  const [saving, setSaving] = useState<"draft" | "publish">();
-  const [offlining, setOfflining] = useState(false);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [mode, setMode] = useState<"script" | "wizard">("script");
-  const [prechecking, setPrechecking] = useState(false);
-  const [precheck, setPrecheck] = useState<PrecheckState>();
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-  const skipLeaveGuard = useRef(false);
-  const [baselineSnapshot, setBaselineSnapshot] = useState<string>(() =>
-    editorSnapshot({
-      name: "",
-      path: "",
-      dataSourceId: "",
-      sql: "",
-      maxRows: "1000",
-      timeoutSeconds: "30",
-      paginationEnabled: false,
-      description: "",
-      directory: "",
-      tagsInput: "",
-      owner: "",
-      visibility: "PROJECT",
-      filterDraft: emptyFilterDraft(),
-    }),
+function Editor({
+  scope,
+  tabKey,
+  editId,
+  draft,
+  folders,
+  onStatus,
+  onSaved,
+  api,
+}: Props & { api?: DataServiceApi }) {
+  const client = useQueryClient();
+  const { datasources, query: sourceQuery } = useDataSources(scope);
+  const [properties, setProperties] = useState<ApiProperties>(
+    () =>
+      draft?.properties ?? {
+        name: api!.name,
+        path: api!.path,
+        description: api!.description ?? "",
+        directory: api!.directory ?? "",
+        tagsInput: (api!.tags ?? []).join(", "),
+        owner: api!.owner ?? "",
+        visibility: api!.visibility ?? "PROJECT",
+      },
   );
-
-  const currentSnapshot = editorSnapshot({
-    name,
-    path,
+  const [mode, setMode] = useState<EditorMode>(draft?.mode ?? "script");
+  const [sql, setSql] = useState(api?.sql ?? "");
+  const [dataSourceId, setDataSourceId] = useState(api ? String(api.dataSourceId) : "");
+  const [sourceType, setSourceType] = useState("");
+  const [rawFilters, setFilterDraft] = useState(() => loadFilters(api?.filterConfig));
+  const [maxRows, setMaxRows] = useState(String(api?.maxRows ?? 1000));
+  const [timeoutSeconds, setTimeoutSeconds] = useState(String(api?.timeoutSeconds ?? 30));
+  const [paginationEnabled, setPaginationEnabled] = useState(api?.paginationEnabled ?? false);
+  const [panel, setPanel] = useState<Panel>();
+  const [saving, setSaving] = useState<"draft" | "publish" | "offline">();
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [prechecking, setPrechecking] = useState(false);
+  const [check, setPrecheck] = useState<PrecheckState & { sql: string; dataSourceId: string }>();
+  const precheck = check?.sql === sql && check.dataSourceId === dataSourceId ? check : undefined;
+  const snapshot = JSON.stringify({
+    properties,
     dataSourceId,
     sql,
     maxRows,
     timeoutSeconds,
     paginationEnabled,
-    description,
-    directory,
-    tagsInput,
-    owner,
-    visibility,
-    filterDraft,
+    rawFilters,
   });
-  const dirty = currentSnapshot !== baselineSnapshot;
-  useUnsavedChanges(() => dirty && !skipLeaveGuard.current, "当前有未保存的修改，离开后将丢失。");
-
+  const [baseline, setBaseline] = useState(editId ? snapshot : "");
+  const dirty = baseline !== snapshot;
+  const readOnly = Boolean(api?.enabled);
+  const title = properties.name.trim() || "未命名 API";
   useEffect(() => {
-    setPrecheck(undefined);
-  }, [sql, dataSourceId]);
+    onStatus(tabKey, title, dirty, Boolean(saving));
+  }, [onStatus, tabKey, title, dirty, saving]);
 
-  const detailQuery = useQuery({
-    queryKey: ["data-service", scope, "api", editId],
-    queryFn: ({ signal }) => getDataService(editId as number, signal),
-    enabled: Boolean(scope && editId),
-  });
-  const documentationQuery = useQuery({
+  const documentation = useQuery({
     queryKey: ["data-service", scope, "documentation", editId],
-    queryFn: ({ signal }) => getDataServiceDocumentation(editId as number, signal),
-    enabled: Boolean(scope && editId && detailQuery.data && !detailQuery.data.enabled),
+    queryFn: ({ signal }) => getDataServiceDocumentation(editId!, signal),
+    enabled: Boolean(editId),
   });
   const maskPoliciesQuery = useQuery({
     queryKey: ["data-service", scope, "mask-policies"],
     queryFn: ({ signal }) => listDataServiceMaskPolicies(signal),
-    enabled: Boolean(scope),
+    enabled: !readOnly,
   });
-
-  useEffect(() => {
-    const api = detailQuery.data;
-    if (!api) return;
-    setName(api.name);
-    setPath(api.path);
-    setDataSourceId(String(api.dataSourceId));
-    setSql(api.sql);
-    setMaxRows(String(api.maxRows));
-    setTimeoutSeconds(String(api.timeoutSeconds));
-    setPaginationEnabled(api.paginationEnabled);
-    setDescription(api.description ?? "");
-    setDirectory(api.directory ?? "");
-    setTagsInput((api.tags ?? []).join(", "));
-    setOwner(api.owner ?? "");
-    setVisibility(api.visibility === "PRIVATE" ? "PRIVATE" : "PROJECT");
-    const filters = api.filterConfig;
-    const loadedFilterDraft: FilterDraftState = {
-      request: (filters?.request ?? []).map((rule) => ({
-        target: rule.target ?? "",
-        engine: rule.engine === "SPEL" ? "SPEL" : "FUNCTION",
-        expression: rule.expression ?? "",
-      })),
-      excludeFields: [...(filters?.response?.excludeFields ?? [])],
-      masks: (filters?.response?.masks ?? []).map((mask) => ({
-        field: mask.field ?? "",
-        policyId: mask.policyId ? String(mask.policyId) : "",
-        type: mask.type ?? "",
-        pattern: mask.pattern ?? "",
-        replacement: mask.replacement ?? "",
-      })),
-    };
-    setFilterDraft(loadedFilterDraft);
-    setBaselineSnapshot(
-      editorSnapshot({
-        name: api.name,
-        path: api.path,
-        dataSourceId: String(api.dataSourceId),
-        sql: api.sql,
-        maxRows: String(api.maxRows),
-        timeoutSeconds: String(api.timeoutSeconds),
-        paginationEnabled: api.paginationEnabled,
-        description: api.description ?? "",
-        directory: api.directory ?? "",
-        tagsInput: (api.tags ?? []).join(", "),
-        owner: api.owner ?? "",
-        visibility: api.visibility === "PRIVATE" ? "PRIVATE" : "PROJECT",
-        filterDraft: loadedFilterDraft,
-      }),
-    );
-  }, [detailQuery.data]);
-
-  useEffect(() => {
+  const maskPolicyList = maskPoliciesQuery.data ?? [];
+  const filterDraft = useMemo(() => {
     const policies = maskPoliciesQuery.data;
-    if (!policies || policies.length === 0) return;
-    setFilterDraft((current) => {
-      let changed = false;
-      const masks = current.masks.map((mask) => {
-        if (mask.policyId) return mask;
-        const matched = policies.find((policy) => {
-          if (policy.maskType !== mask.type) return false;
-          if (mask.type !== "CUSTOM") return true;
-          return (
-            (policy.pattern ?? "") === mask.pattern &&
-            (policy.replacement || "****") === (mask.replacement || "****")
-          );
-        });
-        if (!matched) return mask;
-        changed = true;
-        return { ...mask, policyId: String(matched.id) };
+    if (!policies?.length) return rawFilters;
+
+    let changed = false;
+    const masks = rawFilters.masks.map((mask) => {
+      if (mask.policyId) return mask;
+      const matched = policies.find((policy) => {
+        if (policy.maskType !== mask.type) return false;
+        if (mask.type !== "CUSTOM") return true;
+        return (
+          (policy.pattern ?? "") === mask.pattern &&
+          (policy.replacement || "****") === (mask.replacement || "****")
+        );
       });
-      return changed ? { ...current, masks } : current;
+      if (!matched) return mask;
+      changed = true;
+      return { ...mask, policyId: String(matched.id) };
     });
-  }, [detailQuery.data, maskPoliciesQuery.data]);
+    return changed ? { ...rawFilters, masks } : rawFilters;
+  }, [rawFilters, maskPoliciesQuery.data]);
 
-  const parsedTags = useMemo(() => {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const raw of tagsInput.split(/[,，]/)) {
-      const tag = raw.trim();
-      if (!tag || seen.has(tag)) continue;
-      seen.add(tag);
-      result.push(tag);
-    }
-    return result;
-  }, [tagsInput]);
-
-  const datasourceItems = useMemo(
-    () => Object.fromEntries(datasources.map((item) => [String(item.id), item.name])),
-    [datasources],
-  );
+  const currentSource = datasources.find((item) => String(item.id) === dataSourceId);
+  const selectedType = currentSource?.dbType || sourceType;
+  const types = Array.from(new Set(datasources.map((item) => item.dbType).filter(Boolean)));
+  const sources = datasources.filter((item) => !selectedType || item.dbType === selectedType);
   const parsedParameters = useMemo(() => extractNamedParameters(sql), [sql]);
-  const dynamicSql = useMemo(() => isDynamicSql(sql), [sql]);
-  const paginationConflicts = useMemo(
-    () => parsedParameters.filter((parameter) => PAGINATION_PARAMETER_NAMES.has(parameter)),
-    [parsedParameters],
+  const resultFields = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...extractSelectFields(sql),
+          ...(documentation.data?.responseFields ?? []).map((field) => field.name),
+        ]),
+      ),
+    [sql, documentation.data],
   );
-  const currentDataSource = datasources.find((item) => String(item.id) === dataSourceId);
-  const filterTargetItems = useMemo(() => {
-    const items: Record<string, string> = {};
-    for (const parameter of parsedParameters) {
-      items[parameter] = parameter;
-    }
-    for (const rule of filterDraft.request) {
-      const target = rule.target.trim();
-      if (target && !items[target]) {
-        items[target] = `${target}（不在 SQL 参数中）`;
-      }
-    }
-    return items;
-  }, [filterDraft.request, parsedParameters]);
-  const maskPolicyList = useMemo(() => maskPoliciesQuery.data ?? [], [maskPoliciesQuery.data]);
-  const responseFieldOptions = useMemo(() => {
-    const fields = new Set<string>();
-    for (const field of documentationQuery.data?.responseFields ?? []) {
-      const name = field.name?.trim();
-      if (name) fields.add(name);
-    }
-    for (const field of extractSelectFields(sql)) {
-      fields.add(field);
-    }
-    for (const field of filterDraft.excludeFields) {
-      fields.add(field);
-    }
-    for (const mask of filterDraft.masks) {
-      const field = mask.field.trim();
-      if (field) fields.add(field);
-    }
-    return Array.from(fields);
-  }, [documentationQuery.data?.responseFields, filterDraft.excludeFields, filterDraft.masks, sql]);
-
-  const errors = useMemo(() => {
-    const result: Record<string, string> = {};
-    if (!name.trim()) result.name = "请输入名称";
-    const value = path.trim();
-    if (!value) result.path = "请输入路径";
-    else if (!value.startsWith("/")) result.path = "路径需以 / 开头";
-    else if (!/^\/[A-Za-z0-9._~/-]*$/.test(value)) {
-      result.path = "路径仅支持字母、数字、-、_、. 和 /";
-    }
-    const dataSource = Number(dataSourceId);
-    if (!Number.isSafeInteger(dataSource) || dataSource <= 0) result.dataSourceId = "请选择数据源";
-    if (!sql.trim()) result.sql = "请输入 SQL";
-    const rows = Number(maxRows);
-    if (!Number.isInteger(rows) || rows < 1 || rows > 10000) {
-      result.maxRows = "最大返回行数需在 1~10000 之间";
-    }
-    const timeout = Number(timeoutSeconds);
-    if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600) {
-      result.timeoutSeconds = "超时时间需在 1~3600 秒之间";
-    }
-    if (directory.trim().length > 128) result.directory = "目录不能超过 128 个字符";
-    if (parsedTags.length > 5) result.tags = "标签数量不能超过 5 个";
-    else if (parsedTags.some((tag) => tag.length > 20)) {
-      result.tags = "单个标签不能超过 20 个字符";
-    }
-    if (owner.trim().length > 64) result.owner = "负责人不能超过 64 个字符";
-    const filterError = validateFilterDraft(filterDraft, parsedParameters, maskPolicyList);
-    if (filterError) result.filters = filterError;
-    return result;
-  }, [
-    directory,
-    filterDraft,
-    maskPolicyList,
-    name,
-    owner,
-    parsedParameters,
-    parsedTags,
-    path,
-    dataSourceId,
-    sql,
-    maxRows,
-    timeoutSeconds,
-  ]);
-
-  const fieldError = (field: string) => (submitAttempted ? errors[field] : undefined);
+  const responseFieldOptions = Array.from(
+    new Set([
+      ...resultFields,
+      ...filterDraft.includeFields,
+      ...filterDraft.excludeFields,
+      ...filterDraft.masks.map((item) => item.field).filter(Boolean),
+    ]),
+  );
+  const conflicts = paginationEnabled
+    ? parsedParameters.filter((name) => paging.includes(name))
+    : [];
+  const errors = propertyErrors(properties);
+  const filterError = validateFilterDraft(filterDraft, parsedParameters, maskPolicyList);
+  const rows = Number(maxRows);
+  const timeout = Number(timeoutSeconds);
+  if (!Number.isInteger(rows) || rows < 1 || rows > 10000)
+    errors.maxRows = "最大返回行数需在 1~10000 之间";
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600)
+    errors.timeout = "超时时间需在 1~3600 秒之间";
 
   const runPrecheck = async () => {
     const dataSource = Number(dataSourceId);
@@ -404,9 +239,11 @@ export function DataServiceEditorPage() {
         connectionOk = false;
         connectionMessage = `连接失败：${(error as Error)?.message || "请检查数据源配置"}`;
       }
-      setPrecheck({ ...result, connectionOk, connectionMessage });
+      setPrecheck({ sql, dataSourceId, ...result, connectionOk, connectionMessage });
     } catch (error) {
       setPrecheck({
+        sql,
+        dataSourceId,
         valid: false,
         message: (error as Error)?.message || "SQL 预检失败",
       });
@@ -415,834 +252,489 @@ export function DataServiceEditorPage() {
     }
   };
 
+  const refresh = () => client.invalidateQueries({ queryKey: ["data-service", scope] });
   const save = async (publish: boolean) => {
-    setSubmitAttempted(true);
-    if (Object.keys(errors).length > 0) {
-      toast.error("请修正表单中的错误");
-      requestAnimationFrame(() => {
-        const element = document.querySelector("[data-field-error]");
-        if (element instanceof HTMLElement) {
-          element.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      });
+    setAttempted(true);
+    if (Object.keys(errors).length) {
+      setPanel("属性");
+      toast.error(Object.values(errors)[0]);
+      return;
+    }
+    if (!dataSourceId) {
+      toast.error("请选择数据源");
+      return;
+    }
+    if (!sql.trim()) {
+      toast.error("请先填写 SQL");
+      return;
+    }
+    if (conflicts.length) {
+      toast.error("请修改与分页参数重名的 SQL 参数");
+      return;
+    }
+    if (filterError) {
+      setPanel("过滤器");
+      toast.error(filterError);
       return;
     }
     const payload: DataServiceApiPayload = {
-      name: name.trim(),
-      path: path.trim(),
+      name: properties.name.trim(),
+      path: properties.path.trim(),
       dataSourceId: Number(dataSourceId),
       sql: sql.trim(),
-      maxRows: Number(maxRows),
-      timeoutSeconds: Number(timeoutSeconds),
+      maxRows: rows,
+      timeoutSeconds: timeout,
       paginationEnabled,
       enabled: !editId && publish,
-      description: description.trim() || null,
+      description: properties.description.trim() || null,
       filterConfig: buildFilterPayload(filterDraft),
-      directory: directory.trim() || null,
-      tags: parsedTags,
-      owner: owner.trim() || null,
-      visibility,
+      directory: properties.directory,
+      tags: parseTags(properties.tagsInput),
+      owner: properties.owner.trim(),
+      visibility: properties.visibility,
     };
     setSaving(publish ? "publish" : "draft");
     try {
       const saved = editId
         ? await updateDataService(editId, payload)
         : await createDataService(payload);
+      client.setQueryData(["data-service", scope, "api", saved.id], saved);
+      setBaseline(snapshot);
+      if (!editId) onSaved(tabKey, saved);
       if (editId && publish) {
-        await publishDataService(saved.id);
+        try {
+          await publishDataService(saved.id);
+        } catch {
+          toast.error("草稿已保存，发布失败，请检查后重试");
+          return;
+        }
       }
-      toast.success(
-        publish
-          ? editId
-            ? "草稿已更新并发布"
-            : "API 已创建并发布"
-          : editId
-            ? "草稿已保存"
-            : "API 已保存为草稿",
-      );
-      await queryClient.invalidateQueries({ queryKey: ["data-service", scope] });
-      skipLeaveGuard.current = true;
-      navigate(`/data-service/${saved.id}`);
+      toast.success(publish ? "API 已发布" : "草稿已保存");
+    } finally {
+      void refresh();
+      setSaving(undefined);
+    }
+  };
+  const offline = async () => {
+    if (!editId) return;
+    setSaving("offline");
+    try {
+      const saved = await setDataServiceEnabled(editId, false);
+      client.setQueryData(["data-service", scope, "api", editId], saved);
+      setOfflineOpen(false);
+      toast.success("API 已下线，可以编辑");
+      void refresh();
     } finally {
       setSaving(undefined);
     }
   };
-
-  const updateRequestRule = (index: number, patch: Partial<FilterRequestDraft>) => {
-    setFilterDraft((current) => ({
-      ...current,
-      request: current.request.map((rule, itemIndex) =>
-        itemIndex === index ? { ...rule, ...patch } : rule,
-      ),
-    }));
-  };
-
-  const updateMaskRule = (index: number, patch: Partial<FilterMaskDraft>) => {
-    setFilterDraft((current) => ({
-      ...current,
-      masks: current.masks.map((mask, itemIndex) =>
-        itemIndex === index ? { ...mask, ...patch } : mask,
-      ),
-    }));
-  };
-
-  const offlineAndEdit = async () => {
-    if (!editId) return;
-    setOfflining(true);
-    try {
-      await setDataServiceEnabled(editId, false);
-      toast.success("API 已下线，可以开始编辑");
-      await Promise.all([
-        detailQuery.refetch(),
-        queryClient.invalidateQueries({ queryKey: ["data-service", scope] }),
-      ]);
-    } finally {
-      setOfflining(false);
-    }
-  };
-
-  if (editId && detailQuery.isPending) {
-    return <div className="p-6 text-sm text-black/50">加载中...</div>;
-  }
-
-  if (editId && detailQuery.data?.enabled) {
-    return (
-      <div className="flex min-h-full flex-col bg-white">
-        <PageHeader title="编辑 API" bordered className="px-6 max-md:px-4" />
-        <div className="flex max-w-3xl flex-col gap-4 p-6 max-md:p-4">
-          <div className="text-sm">API 运行中，请先下线后编辑。</div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="primary"
-              isPending={offlining}
-              onClick={() => void offlineAndEdit()}
-            >
+  const togglePanel = (item: Panel) => setPanel((prev) => (prev === item ? undefined : item));
+  const parameterNames =
+    panel === "请求参数"
+      ? [...parsedParameters, ...(paginationEnabled ? paging : [])]
+      : resultFields;
+  const linkStyle = "inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs hover:bg-black/5";
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-col bg-white">
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-black/[0.07] px-3 py-1.5">
+        {readOnly ? (
+          <>
+            <Badge tone="success">运行中</Badge>
+            <Button variant="secondary" size="sm" onClick={() => setOfflineOpen(true)}>
               下线并编辑
             </Button>
+          </>
+        ) : (
+          <>
             <Button
               size="sm"
-              variant="secondary"
-              onClick={() => navigate(`/data-service/${editId}`)}
+              variant="ghost"
+              isPending={saving === "draft"}
+              isDisabled={Boolean(saving) || mode === "wizard"}
+              onClick={() => void save(false)}
             >
-              返回详情
+              <Save size={14} />
+              保存草稿
             </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex min-h-full flex-col bg-white">
-      <PageHeader title={editId ? "编辑 API" : "新建 API"} bordered className="px-6 max-md:px-4" />
-      <div className="flex max-w-5xl flex-col gap-4 p-6 max-md:p-4">
-        <SectionCard title="基本信息">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>名称</span>
-              <Input
-                size="small"
-                variant="outlined"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <FieldError message={fieldError("name")} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>路径</span>
-              <Input
-                size="small"
-                variant="outlined"
-                placeholder="/order/query"
-                value={path}
-                onChange={(event) => setPath(event.target.value)}
-              />
-              <FieldError message={fieldError("path")} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>目录</span>
-              <Input
-                size="small"
-                variant="outlined"
-                placeholder="/交易域/订单"
-                value={directory}
-                onChange={(event) => setDirectory(event.target.value)}
-              />
-              <FieldError message={fieldError("directory")} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>负责人</span>
-              <Input
-                size="small"
-                variant="outlined"
-                placeholder="负责人"
-                value={owner}
-                onChange={(event) => setOwner(event.target.value)}
-              />
-              <FieldError message={fieldError("owner")} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>可见范围</span>
-              <Select
-                size="small"
-                items={VISIBILITY_LABELS}
-                value={visibility}
-                onValueChange={(value) =>
-                  setVisibility(String(value) === "PRIVATE" ? "PRIVATE" : "PROJECT")
-                }
-              >
-                <SelectTrigger variant="outlined">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(VISIBILITY_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      <SelectItemText>{label}</SelectItemText>
-                      <SelectItemIndicator />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span>标签</span>
-              <Input
-                size="small"
-                variant="outlined"
-                placeholder="逗号分隔，最多 5 个"
-                value={tagsInput}
-                onChange={(event) => setTagsInput(event.target.value)}
-              />
-              <FieldError message={fieldError("tags")} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm md:col-span-2">
-              <span>说明</span>
-              <Input
-                size="small"
-                variant="outlined"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </label>
-          </div>
-        </SectionCard>
-
-        <SectionCard title="数据源与 SQL">
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5 text-sm md:w-1/2">
-              <span>数据源</span>
-              <Select
-                size="small"
-                items={datasourceItems}
-                value={dataSourceId}
-                onValueChange={(value) => setDataSourceId(String(value ?? ""))}
-              >
-                <SelectTrigger variant="outlined">
-                  <SelectValue placeholder="选择数据源" />
-                </SelectTrigger>
-                <SelectContent>
-                  {datasources.map((item) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      <SelectItemText>{item.name}</SelectItemText>
-                      <SelectItemIndicator />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError message={fieldError("dataSourceId")} />
-            </label>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm">
-                <span>编辑模式</span>
-                <Segmented
-                  value={mode}
-                  options={EDITOR_MODES}
-                  onValueChange={(value) => setMode(value as "script" | "wizard")}
-                />
-              </div>
-              {mode === "script" ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isPending={prechecking}
-                  onClick={() => void runPrecheck()}
-                >
-                  校验 SQL 与数据源
-                </Button>
-              ) : null}
-            </div>
-
-            {mode === "wizard" ? (
-              <div className="flex flex-col gap-3">
-                <DataServiceWizard
-                  dataSourceId={dataSourceId}
-                  dbType={currentDataSource?.dbType}
-                  scope={scope}
-                  onApply={(generated) => {
-                    setSql(generated);
-                    setMode("script");
-                  }}
-                />
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-col gap-1.5 text-sm">
-                  <span className="flex items-center gap-2">
-                    SQL
-                    {dynamicSql ? <Badge tone="warning">高级 SQL 动态标签</Badge> : null}
-                  </span>
-                  <div className="h-72 overflow-hidden rounded border border-[var(--yak-components-control-border)]">
-                    <SqlCodeEditor value={sql} readOnly={false} onChange={setSql} />
-                  </div>
-                  {parsedParameters.length > 0 ? (
-                    <div className="text-xs text-black/45">
-                      命名参数：{parsedParameters.join(", ")}
-                    </div>
-                  ) : null}
-                  {paginationEnabled && paginationConflicts.length > 0 ? (
-                    <Alert>
-                      <span>
-                        开启分页时，SQL 参数不能使用系统分页参数名：
-                        {paginationConflicts.join(", ")}
-                      </span>
-                    </Alert>
-                  ) : null}
-                  <FieldError message={fieldError("sql")} />
-                </div>
-
-                {precheck ? (
-                  <Alert>
-                    <div className="flex flex-col gap-1 text-xs">
-                      <span className={precheck.valid ? "text-green-700" : "text-red-700"}>
-                        {precheck.valid ? "预检通过" : "预检失败"}：{precheck.message}
-                      </span>
-                      {precheck.existenceMessage &&
-                      (precheck.valid || precheck.existenceMessage !== precheck.message) ? (
-                        <span
-                          className={
-                            precheck.valid && precheck.existenceChecked
-                              ? "text-green-700"
-                              : precheck.valid
-                                ? "text-amber-700"
-                                : "text-red-700"
-                          }
-                        >
-                          表/列校验：{precheck.existenceMessage}
-                        </span>
-                      ) : null}
-                      {precheck.connectionMessage ? (
-                        <span>
-                          数据源连接：
-                          <span
-                            className={precheck.connectionOk ? "text-green-700" : "text-red-700"}
-                          >
-                            {precheck.connectionMessage}
-                          </span>
-                        </span>
-                      ) : null}
-                      {precheck.previewSql && precheck.dynamic ? (
-                        <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-black/[0.04] p-2 font-mono text-[11px]">
-                          {precheck.previewSql}
-                        </pre>
-                      ) : null}
-                      {precheck.technicalDetail ? (
-                        <details className="mt-1">
-                          <summary className="cursor-pointer select-none text-[11px] text-black/45 hover:text-black/70">
-                            技术详情
-                          </summary>
-                          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/[0.04] p-2 font-mono text-[11px] text-black/60">
-                            {precheck.technicalDetail}
-                          </pre>
-                        </details>
-                      ) : null}
-                    </div>
-                  </Alert>
-                ) : null}
-              </>
-            )}
-          </div>
-        </SectionCard>
-
-        <SectionCard title="过滤器">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">前置请求参数转换</span>
-                  <details className="relative text-[11px] text-black/45">
-                    <summary className="cursor-pointer select-none hover:text-black/70">
-                      内置函数
-                    </summary>
-                    <div className="mt-1 max-h-56 max-w-2xl overflow-auto rounded border border-black/10 bg-white p-2 shadow-sm">
-                      <div className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
-                        {FILTER_FUNCTION_DETAILS.map((item) => (
-                          <div key={item.name} className="flex gap-2">
-                            <code className="shrink-0 font-mono text-black/70">{item.usage}</code>
-                            <span>{item.description}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </details>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={parsedParameters.length === 0 || filterDraft.request.length >= 20}
-                  title={parsedParameters.length === 0 ? "请先在 SQL 中添加 :参数名" : undefined}
-                  onClick={() =>
-                    setFilterDraft((current) => ({
-                      ...current,
-                      request: [
-                        ...current.request,
-                        {
-                          target: parsedParameters[0] ?? "",
-                          engine: "FUNCTION",
-                          expression: "",
-                        },
-                      ],
-                    }))
-                  }
-                >
-                  添加转换
-                </Button>
-              </div>
-              {filterDraft.request.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <div className="hidden gap-2 px-2 text-[11px] text-black/40 md:grid md:grid-cols-[150px_130px_minmax(0,1fr)_auto]">
-                    <span>目标参数</span>
-                    <span>引擎</span>
-                    <span>表达式（新值）</span>
-                    <span className="w-14" />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {filterDraft.request.map((rule, index) => (
-                      <div
-                        key={index}
-                        className="grid grid-cols-1 gap-2 rounded border border-black/5 p-2 md:grid-cols-[150px_130px_minmax(0,1fr)_auto]"
-                      >
-                        <Select
-                          size="small"
-                          items={filterTargetItems}
-                          value={rule.target}
-                          onValueChange={(value) =>
-                            updateRequestRule(index, { target: String(value ?? "") })
-                          }
-                        >
-                          <SelectTrigger variant="outlined">
-                            <SelectValue placeholder="目标参数" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(filterTargetItems).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>
-                                <SelectItemText>{label}</SelectItemText>
-                                <SelectItemIndicator />
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Select
-                          size="small"
-                          items={FILTER_ENGINE_LABELS}
-                          value={rule.engine}
-                          onValueChange={(value) =>
-                            updateRequestRule(index, {
-                              engine: String(value) === "SPEL" ? "SPEL" : "FUNCTION",
-                            })
-                          }
-                        >
-                          <SelectTrigger variant="outlined">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(FILTER_ENGINE_LABELS).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>
-                                <SelectItemText>{label}</SelectItemText>
-                                <SelectItemIndicator />
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          size="small"
-                          variant="outlined"
-                          title={
-                            rule.engine === "SPEL"
-                              ? "支持属性访问、比较与三元表达式，禁止方法调用与类型引用"
-                              : FILTER_FUNCTION_HELP
-                          }
-                          placeholder={
-                            rule.engine === "SPEL"
-                              ? `${rule.target || "status"} == 'paid' ? 'PAID' : ${rule.target || "status"}`
-                              : `upper(${rule.target || "name"})`
-                          }
-                          value={rule.expression}
-                          onChange={(event) =>
-                            updateRequestRule(index, { expression: event.target.value })
-                          }
-                        />
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            setFilterDraft((current) => ({
-                              ...current,
-                              request: current.request.filter((_item, i) => i !== index),
-                            }))
-                          }
-                        >
-                          删除
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-2 border-t border-black/5 pt-4">
-              <div className="text-sm font-medium">后置响应字段裁剪与脱敏</div>
-              <div className="flex flex-col gap-1.5 text-sm md:w-1/2">
-                <span>排除字段</span>
-                <FieldMultiSelect
-                  ariaLabel="排除字段"
-                  value={filterDraft.excludeFields}
-                  options={responseFieldOptions}
-                  placeholder="选择排除字段"
-                  onChange={(values) =>
-                    setFilterDraft((current) => ({
-                      ...current,
-                      excludeFields: values,
-                    }))
-                  }
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm">响应字段脱敏</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={
-                    !maskPolicyList.some((policy) => policy.enabled) ||
-                    filterDraft.masks.length >= 100
-                  }
-                  onClick={() =>
-                    setFilterDraft((current) => ({
-                      ...current,
-                      masks: [
-                        ...current.masks,
-                        {
-                          field: "",
-                          policyId: "",
-                          type: "",
-                          pattern: "",
-                          replacement: "",
-                        },
-                      ],
-                    }))
-                  }
-                >
-                  添加脱敏
-                </Button>
-              </div>
-              {filterDraft.masks.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {filterDraft.masks.map((mask, index) => {
-                    const fieldItems: Record<string, string> = {};
-                    for (const field of responseFieldOptions) {
-                      const usedByOther = filterDraft.masks.some(
-                        (other, otherIndex) => otherIndex !== index && other.field === field,
-                      );
-                      if (!usedByOther || field === mask.field) {
-                        fieldItems[field] = field;
-                      }
-                    }
-                    if (mask.field && !fieldItems[mask.field]) {
-                      fieldItems[mask.field] = mask.field;
-                    }
-                    const policyItems: Record<string, string> = {};
-                    for (const policy of maskPolicyList) {
-                      const policyValue = String(policy.id);
-                      if (!policy.enabled && policyValue !== mask.policyId) continue;
-                      policyItems[policyValue] =
-                        maskPolicyLabel(policy) + (policy.enabled ? "" : "（已禁用）");
-                    }
-                    if (mask.policyId && !policyItems[mask.policyId]) {
-                      policyItems[mask.policyId] = `策略 #${mask.policyId}（不可用）`;
-                    }
-                    return (
-                      <div
-                        key={index}
-                        className="grid grid-cols-1 gap-2 rounded border border-black/5 p-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-                      >
-                        {responseFieldOptions.length > 0 ? (
-                          <Select
-                            size="small"
-                            items={fieldItems}
-                            value={mask.field}
-                            onValueChange={(value) =>
-                              updateMaskRule(index, { field: String(value ?? "") })
-                            }
-                          >
-                            <SelectTrigger variant="outlined">
-                              <SelectValue placeholder="选择脱敏字段" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(fieldItems).map(([value, label]) => (
-                                <SelectItem key={value} value={value}>
-                                  <SelectItemText>{label}</SelectItemText>
-                                  <SelectItemIndicator />
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <Input
-                            size="small"
-                            variant="outlined"
-                            placeholder="输入脱敏字段名"
-                            value={mask.field}
-                            onChange={(event) =>
-                              updateMaskRule(index, { field: event.target.value })
-                            }
-                          />
-                        )}
-                        <Select
-                          size="small"
-                          items={policyItems}
-                          value={mask.policyId}
-                          onValueChange={(value) =>
-                            updateMaskRule(index, { policyId: String(value ?? "") })
-                          }
-                        >
-                          <SelectTrigger variant="outlined">
-                            <SelectValue placeholder="选择脱敏策略" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(policyItems).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>
-                                <SelectItemText>{label}</SelectItemText>
-                                <SelectItemIndicator />
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            setFilterDraft((current) => ({
-                              ...current,
-                              masks: current.masks.filter((_item, i) => i !== index),
-                            }))
-                          }
-                        >
-                          删除
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-            <FieldError message={fieldError("filters")} />
-          </div>
-        </SectionCard>
-
-        <SectionCard title="返回与分页设置">
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-sm">
-                <span>最大返回行数</span>
-                <Input
-                  size="small"
-                  variant="outlined"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={maxRows}
-                  onChange={(event) => setMaxRows(event.target.value)}
-                />
-                <FieldError message={fieldError("maxRows")} />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm">
-                <span>超时时间（秒）</span>
-                <Input
-                  size="small"
-                  variant="outlined"
-                  type="number"
-                  min={1}
-                  max={3600}
-                  value={timeoutSeconds}
-                  onChange={(event) => setTimeoutSeconds(event.target.value)}
-                />
-                <FieldError message={fieldError("timeoutSeconds")} />
-              </label>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Switch
-                size="small"
-                checked={paginationEnabled}
-                onCheckedChange={(checked) => setPaginationEnabled(Boolean(checked))}
-              />
-              <span>启用分页参数</span>
-            </div>
-          </div>
-        </SectionCard>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {dirty ? <Badge tone="warning">有未保存修改</Badge> : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              isPending={prechecking}
+              isDisabled={mode === "wizard"}
+              onClick={() => void runPrecheck()}
+            >
+              <CheckCircle2 size={14} />
+              校验 SQL
+            </Button>
+          </>
+        )}
+        {editId && !dirty ? (
+          <Link
+            className={linkStyle}
+            to={`/data-service/debug?apiId=${editId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Play size={14} />
+            测试
+          </Link>
+        ) : (
+          <Button size="sm" variant="ghost" title="请先保存草稿再测试" isDisabled>
+            <Play size={14} />
+            测试
+          </Button>
+        )}
+        {editId && (
+          <Link
+            className={linkStyle}
+            to={`/data-service/${editId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <FileText size={14} />
+            详情
+          </Link>
+        )}
+        {!readOnly && (
           <Button
+            className="ml-auto"
             size="sm"
             variant="primary"
             isPending={saving === "publish"}
-            isDisabled={Boolean(saving && saving !== "publish")}
+            isDisabled={Boolean(saving) || mode === "wizard"}
             onClick={() => void save(true)}
           >
-            {editId ? "保存并发布新版本" : "保存并发布 V1"}
+            <Send size={14} />
+            保存并发布
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            isPending={saving === "draft"}
-            isDisabled={Boolean(saving && saving !== "draft")}
-            onClick={() => void save(false)}
-          >
-            {editId ? "保存草稿" : "保存为草稿"}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              if (dirty) setLeaveConfirmOpen(true);
-              else navigate(-1);
-            }}
-          >
-            取消
-          </Button>
+        )}
+      </div>
+      <div
+        ref={(element) => {
+          if (element) element.inert = Boolean(saving);
+        }}
+        className="relative flex min-h-0 flex-1"
+      >
+        <div className="flex min-w-0 flex-1 flex-col overflow-auto">
+          <div className="flex min-h-full flex-col px-5 pt-4 pb-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold">选择数据源</h3>
+              {!readOnly && (
+                <Segmented
+                  aria-label="编辑模式"
+                  options={modes}
+                  value={mode}
+                  onValueChange={setMode}
+                />
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-3 text-xs">
+              <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-3">
+                <span className="text-right text-slate-600">
+                  <span className="text-red-500">*</span> 数据源类型
+                </span>
+                <Select
+                  size="small"
+                  disabled={readOnly}
+                  items={Object.fromEntries(types.map((type) => [type, type]))}
+                  value={selectedType || null}
+                  onValueChange={(next) => {
+                    if (next !== selectedType) {
+                      setSourceType(String(next ?? ""));
+                      setDataSourceId("");
+                    }
+                  }}
+                >
+                  <SelectTrigger variant="outlined" aria-label="数据源类型">
+                    <SelectValue placeholder="请选择数据源类型" />
+                  </SelectTrigger>
+                  <SelectContent emptyContent={!types.length ? "暂无可用类型" : undefined}>
+                    {types.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        <SelectItemText>{type}</SelectItemText>
+                        <SelectItemIndicator />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-3">
+                <span className="text-right text-slate-600">
+                  <span className="text-red-500">*</span> 数据源名称
+                </span>
+                <Select
+                  size="small"
+                  disabled={readOnly}
+                  items={Object.fromEntries(sources.map((item) => [String(item.id), item.name]))}
+                  value={dataSourceId || null}
+                  onValueChange={(value) => setDataSourceId(String(value ?? ""))}
+                >
+                  <SelectTrigger variant="outlined" aria-label="数据源名称">
+                    <SelectValue placeholder={sourceQuery.isPending ? "加载中…" : "请选择数据源"} />
+                  </SelectTrigger>
+                  <SelectContent emptyContent={!sources.length ? "暂无可用数据源" : undefined}>
+                    {sources.map((item) => (
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        <SelectItemText>{item.name}</SelectItemText>
+                        <SelectItemIndicator />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {sourceQuery.isError && (
+                <Alert>
+                  数据源加载失败
+                  <Button size="sm" variant="ghost" onClick={() => void sourceQuery.refetch()}>
+                    重新加载
+                  </Button>
+                </Alert>
+              )}
+            </div>
+            <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.07] pt-4">
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+                {mode === "script" ? "编写查询 SQL" : "配置查询条件"}
+                {isDynamicSql(sql) && <Badge tone="warning">动态 SQL</Badge>}
+              </h3>
+              <label className="flex items-center gap-2 text-xs text-slate-600">
+                返回结果分页
+                <Switch
+                  aria-label="返回结果分页"
+                  size="small"
+                  disabled={readOnly}
+                  checked={paginationEnabled}
+                  onCheckedChange={setPaginationEnabled}
+                />
+              </label>
+            </div>
+            {mode === "wizard" ? (
+              <DataServiceWizard
+                dataSourceId={dataSourceId}
+                dbType={currentSource?.dbType}
+                scope={scope}
+                onApply={(generated) => {
+                  setSql(generated);
+                  setMode("script");
+                }}
+              />
+            ) : (
+              <div className="min-h-[282px] flex-1 overflow-hidden rounded border border-black/10">
+                <SqlCodeEditor
+                  value={sql}
+                  readOnly={readOnly || Boolean(saving)}
+                  onChange={setSql}
+                  placeholder="输入只读查询 SQL，使用 :参数名 定义请求参数"
+                />
+              </div>
+            )}
+            {conflicts.length > 0 && <Alert>SQL 参数与分页参数重名：{conflicts.join(", ")}</Alert>}
+            {precheck && (
+              <div className="mt-2 max-h-40 overflow-auto">
+                <PrecheckResult precheck={precheck} />
+              </div>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+              <span className="max-w-full truncate font-mono" title={properties.path}>
+                GET {properties.path}
+              </span>
+              <button
+                type="button"
+                className="cursor-pointer hover:underline"
+                onClick={() => togglePanel("请求参数")}
+              >
+                请求参数 {parsedParameters.length + (paginationEnabled ? 3 : 0)}
+              </button>
+              <span>最多 {maxRows} 行</span>
+              <span>超时 {timeoutSeconds} s</span>
+            </div>
+          </div>
         </div>
+        {panel && (
+          <aside className="@container absolute inset-y-0 right-10 z-10 flex w-[min(480px,calc(100%-40px))] flex-col border-l border-black/10 bg-white shadow-[-6px_0_16px_#00000006]">
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-black/10 px-4 text-[13px] font-semibold">
+              {panel}
+              <Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                aria-label="收起面板"
+                onClick={() => setPanel(undefined)}
+              >
+                <X size={15} />
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              {panel === "属性" && (
+                <div
+                  ref={(element) => {
+                    if (element) element.inert = readOnly;
+                  }}
+                  className="space-y-4"
+                >
+                  <PropertyFields
+                    value={properties}
+                    onChange={setProperties}
+                    folders={folders}
+                    errors={attempted ? errors : {}}
+                  />
+                  <div className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3 border-t border-black/10 pt-4 text-right text-xs text-slate-600">
+                    <span>最大返回行数</span>
+                    <Input
+                      aria-label="最大返回行数"
+                      size="small"
+                      variant="outlined"
+                      type="number"
+                      min={1}
+                      max={10000}
+                      value={maxRows}
+                      onChange={(e) => setMaxRows(e.target.value)}
+                    />
+                    <span>超时时间（秒）</span>
+                    <Input
+                      aria-label="超时时间"
+                      size="small"
+                      variant="outlined"
+                      type="number"
+                      min={1}
+                      max={3600}
+                      value={timeoutSeconds}
+                      onChange={(e) => setTimeoutSeconds(e.target.value)}
+                    />
+                  </div>
+                  {attempted && (errors.maxRows || errors.timeout) && (
+                    <Alert>{errors.maxRows || errors.timeout}</Alert>
+                  )}
+                </div>
+              )}
+              {panel === "过滤器" && (
+                <div
+                  ref={(element) => {
+                    if (element) element.inert = readOnly;
+                  }}
+                >
+                  <FilterPanel
+                    filterDraft={filterDraft}
+                    setFilterDraft={setFilterDraft}
+                    parsedParameters={parsedParameters}
+                    responseFieldOptions={responseFieldOptions}
+                    maskPolicyList={maskPolicyList}
+                    error={attempted ? filterError : undefined}
+                  />
+                </div>
+              )}
+              {(panel === "请求参数" || panel === "返回参数") && (
+                <>
+                  {parameterNames.length ? (
+                    <div className="divide-y divide-black/5 text-xs">
+                      {parameterNames.map((name) => {
+                        const doc =
+                          panel === "请求参数"
+                            ? documentation.data?.parameters.find((p) => p.name === name)
+                            : documentation.data?.responseFields.find((f) => f.name === name);
+                        return (
+                          <div key={name} className="flex flex-wrap items-center gap-2 py-3">
+                            <code className="break-all">{name}</code>
+                            {doc && <Badge tone="neutral">{doc.type}</Badge>}
+                            {doc && "required" in doc && doc.required && (
+                              <span className="text-red-500">必填</span>
+                            )}
+                            {doc?.description && (
+                              <span className="text-slate-500">{doc.description}</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <Empty
+                      description={
+                        panel === "请求参数"
+                          ? "在 SQL 中使用 :参数名 定义请求参数"
+                          : "编写查询 SQL 或执行测试后查看返回字段"
+                      }
+                    />
+                  )}
+                  {editId && (
+                    <Link
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[var(--yak-color-primary)]"
+                      to={`/data-service/${editId}#ds-docs`}
+                    >
+                      查看与维护 API 文档
+                    </Link>
+                  )}
+                </>
+              )}
+              {panel === "版本" && (
+                <div className="space-y-4 text-xs">
+                  {editId ? (
+                    <>
+                      <p>
+                        {api?.publishedVersionNo
+                          ? "当前发布版本 V" + api.publishedVersionNo
+                          : "尚未发布"}
+                      </p>
+                      <Link
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[var(--yak-color-primary)]"
+                        to={`/data-service/${editId}#ds-versions`}
+                      >
+                        查看版本与发布记录
+                      </Link>
+                    </>
+                  ) : (
+                    <Empty description="保存 API 后可查看版本记录" />
+                  )}
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+        <nav
+          className="flex w-10 shrink-0 flex-col overflow-y-auto border-l border-black/10 bg-slate-50/60 py-1"
+          aria-label="API 配置"
+        >
+          {panels.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={panel === item}
+              className="flex w-full shrink-0 cursor-pointer items-center justify-center py-4 text-xs tracking-widest text-slate-600 hover:bg-black/5 aria-pressed:bg-blue-50 aria-pressed:text-[var(--yak-color-primary)]"
+              onClick={() => togglePanel(item)}
+            >
+              <span className="[writing-mode:vertical-rl]">{item}</span>
+            </button>
+          ))}
+        </nav>
       </div>
       <Modal
-        open={leaveConfirmOpen}
-        onClose={() => setLeaveConfirmOpen(false)}
-        title="放弃未保存修改"
+        open={offlineOpen}
+        centered
+        width={420}
+        title="下线并编辑"
+        onClose={() => setOfflineOpen(false)}
         footer={
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setLeaveConfirmOpen(false)}>
-              继续编辑
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setOfflineOpen(false)}>
+              取消
             </Button>
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                setLeaveConfirmOpen(false);
-                skipLeaveGuard.current = true;
-                navigate(-1);
-              }}
+              isPending={saving === "offline"}
+              onClick={() => void offline()}
             >
-              放弃并离开
+              确认下线
             </Button>
-          </div>
+          </>
         }
       >
-        <p className="text-sm">当前有未保存的修改，离开后将丢失。</p>
+        <p className="text-sm">
+          下线「{title}」会中断当前线上调用。确认后可编辑，重新发布后恢复服务。
+        </p>
       </Modal>
     </div>
   );
-}
-
-function validateFilterDraft(
-  draft: FilterDraftState,
-  parameterNames: string[],
-  maskPolicies: DataServiceMaskPolicy[],
-): string | undefined {
-  if (draft.request.length > 20) {
-    return "请求转换数量不能超过 20 个";
-  }
-  for (let index = 0; index < draft.request.length; index += 1) {
-    const rule = draft.request[index];
-    const target = rule.target.trim();
-    if (!target) {
-      return `第 ${index + 1} 条请求转换未选择目标参数`;
-    }
-    if (!parameterNames.includes(target)) {
-      return `请求转换目标参数不在 SQL 参数中：${target}`;
-    }
-    if (!rule.expression.trim()) {
-      return `第 ${index + 1} 条请求转换的表达式不能为空`;
-    }
-    if (rule.expression.trim().length > 500) {
-      return `第 ${index + 1} 条请求转换表达式不能超过 500 个字符`;
-    }
-    const expressionError = validateFilterExpression(rule.engine, rule.expression);
-    if (expressionError) {
-      return `第 ${index + 1} 条请求转换表达式无效：${expressionError}`;
-    }
-  }
-  const excludeFields = draft.excludeFields;
-  if (excludeFields.length > 100) {
-    return "排除字段数量不能超过 100 个";
-  }
-  if (excludeFields.some((field) => field.length > 128)) {
-    return "字段名不能超过 128 个字符";
-  }
-  if (draft.masks.length > 100) {
-    return "脱敏规则数量不能超过 100 个";
-  }
-  const seenFields = new Set<string>();
-  for (let index = 0; index < draft.masks.length; index += 1) {
-    const mask = draft.masks[index];
-    const field = mask.field.trim();
-    if (!field) {
-      return `第 ${index + 1} 条脱敏规则的字段不能为空`;
-    }
-    if (field.length > 128) {
-      return `脱敏字段不能超过 128 个字符：${field}`;
-    }
-    if (seenFields.has(field)) {
-      return `脱敏字段重复：${field}`;
-    }
-    seenFields.add(field);
-    if (!mask.policyId) {
-      return `第 ${index + 1} 条脱敏规则未选择脱敏策略`;
-    }
-    const policy = maskPolicies.find((item) => String(item.id) === mask.policyId);
-    if (!policy) {
-      return `第 ${index + 1} 条脱敏规则引用的策略不存在`;
-    }
-    if (!policy.enabled) {
-      return `第 ${index + 1} 条脱敏规则引用的策略已禁用：${policy.name}`;
-    }
-  }
-  return undefined;
-}
-
-function buildFilterPayload(draft: FilterDraftState): DataServiceFilterConfig {
-  return {
-    request: draft.request.map((rule) => ({
-      target: rule.target.trim(),
-      engine: rule.engine,
-      expression: rule.expression.trim(),
-    })),
-    response: {
-      includeFields: [],
-      excludeFields: draft.excludeFields,
-      masks: draft.masks.map((mask) => ({
-        field: mask.field.trim(),
-        policyId: mask.policyId ? Number(mask.policyId) : null,
-        type: null,
-        pattern: null,
-        replacement: null,
-      })),
-    },
-  };
-}
-
-function FieldError({ message }: { message?: string }) {
-  return message ? (
-    <span data-field-error="true" className="text-xs text-red-600">
-      {message}
-    </span>
-  ) : null;
 }

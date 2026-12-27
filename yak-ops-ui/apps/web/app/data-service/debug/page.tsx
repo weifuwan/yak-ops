@@ -5,7 +5,6 @@ import {
   Button,
   Empty,
   Input,
-  PageHeader,
   Segmented,
   Select,
   SelectContent,
@@ -19,20 +18,12 @@ import {
   toast,
   type TableColumns,
 } from "@yak-ops/yak-ui";
-import {
-  Braces,
-  Download,
-  FileCode2,
-  History,
-  Play,
-  Plus,
-  RotateCcw,
-  Terminal,
-} from "lucide-react";
+import { Braces, Download, FileCode2, Play, Plus, RotateCcw, Terminal } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { DataSyncSearchableSelect } from "@/app/data-sync/components/searchable-select";
+import { TestHeader } from "../components/test-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
@@ -106,23 +97,7 @@ export function DataServiceDebugPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-white">
-      <PageHeader
-        title="API 调试"
-        bordered
-        className="shrink-0 items-center px-5 py-3"
-        extra={
-          selected && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => navigate(`/data-service/logs?apiId=${selected.id}`)}
-            >
-              <History size={14} />
-              调用记录
-            </Button>
-          )
-        }
-      />
+      <TestHeader />
       {apisQuery.isPending || (needsLookup && linkedApi.isPending) ? (
         <div className="grid flex-1 place-items-center">
           <Spinner size="xlarge" label="加载 API 列表" />

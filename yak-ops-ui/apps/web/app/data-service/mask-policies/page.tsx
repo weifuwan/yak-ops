@@ -254,7 +254,7 @@ export function DataServiceMaskPoliciesPage() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
-        title="脱敏策略"
+        title="API 脱敏策略"
         bordered
         className="px-6 max-md:px-4"
         extra={

@@ -1,5 +1,13 @@
 import { useEffect } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
 import { DataAgentPage } from "@/app/data-agent/page";
 import { ParticlePreviewPage } from "@/app/data-agent/particle-preview/page";
@@ -36,7 +44,7 @@ import { scopePaths } from "@/app/data-sync/routes";
 import { DataSyncTaskDetailPage } from "@/app/data-sync/detail";
 import { DataSyncInstanceRedirect } from "./data-sync-instance-redirect";
 import { DataServiceMarketplacePage } from "@/app/data-service/page";
-import { DataServiceEditorPage } from "@/app/data-service/editor/page";
+import { DataServiceWorkbench } from "@/app/data-service/development/workbench";
 import { DataServiceDetailPage } from "@/app/data-service/detail/page";
 import { DataServiceAccessPage } from "@/app/data-service/access/page";
 import { DataServiceConsumerDetailPage } from "@/app/data-service/access/consumer/page";
@@ -80,7 +88,7 @@ import {
   DATA_MODELING_PRODUCT_LABEL,
   DATA_QUALITY_NAVIGATION,
   DATA_QUALITY_PRODUCT_LABEL,
-  DATA_SERVICE_NAVIGATION,
+  DATA_SERVICE_MODULE_NAVIGATION,
   DATA_SERVICE_PRODUCT_LABEL,
   MANAGEMENT_NAVIGATION,
   MANAGEMENT_PRODUCT_LABEL,
@@ -152,6 +160,13 @@ const resolveReturnTo = (requested: string | null) => {
     return DEFAULT_AUTHENTICATED_PATH;
   }
 };
+
+function ApiEditRedirect() {
+  const { id } = useParams();
+  return (
+    <Navigate replace to={`/data-service/development?apiId=${encodeURIComponent(id ?? "")}`} />
+  );
+}
 
 function ProtectedRoute() {
   const { currentUser, loading } = useAuth();
@@ -226,13 +241,17 @@ export default function AppRouter() {
             element={
               <AppLayout
                 productLabel={DATA_SERVICE_PRODUCT_LABEL}
-                productPath="/data-service"
-                navigation={DATA_SERVICE_NAVIGATION}
+                productPath="/data-service/development"
+                moduleNavigation={DATA_SERVICE_MODULE_NAVIGATION}
               />
             }
           >
             <Route path="/data-service" element={<DataServiceMarketplacePage />} />
-            <Route path="/data-service/new" element={<DataServiceEditorPage />} />
+            <Route path="/data-service/development" element={<DataServiceWorkbench />} />
+            <Route
+              path="/data-service/new"
+              element={<Navigate replace to="/data-service/development?new=1" />}
+            />
             <Route path="/data-service/access" element={<DataServiceAccessPage />} />
             <Route
               path="/data-service/access/:consumerId"
@@ -244,7 +263,7 @@ export default function AppRouter() {
             <Route path="/data-service/alerts" element={<DataServiceAlertsPage />} />
             <Route path="/data-service/mask-policies" element={<DataServiceMaskPoliciesPage />} />
             <Route path="/data-service/:id" element={<DataServiceDetailPage />} />
-            <Route path="/data-service/:id/edit" element={<DataServiceEditorPage />} />
+            <Route path="/data-service/:id/edit" element={<ApiEditRedirect />} />
           </Route>
 
           <Route

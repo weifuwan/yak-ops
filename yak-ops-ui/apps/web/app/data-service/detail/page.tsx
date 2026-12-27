@@ -9,8 +9,8 @@ import {
   toast,
   type TableColumns,
 } from "@yak-ops/yak-ui";
-import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkspace } from "@/hooks/use-workspace";
@@ -70,6 +70,12 @@ export function DataServiceDetailPage() {
   });
 
   const api = apiQuery.data;
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (api && (hash === "#ds-docs" || hash === "#ds-versions")) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+    }
+  }, [api?.id, hash]);
   const changeEnabled = async (enabled: boolean) => {
     if (!api) return;
     setChangingEnabled(true);
@@ -204,7 +210,7 @@ export function DataServiceDetailPage() {
             </Button>
             <Link to={`/data-service/debug?apiId=${api.id}`}>
               <Button size="sm" variant="primary">
-                API 调试
+                API 测试
               </Button>
             </Link>
           </>

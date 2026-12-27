@@ -57,6 +57,11 @@ export function resolveDocumentTitle(pathname: string, search = ""): string {
   if (/^\/data-quality\/executions\/[^/]+$/.test(path)) return "运行详情";
 
   if (path === "/data-service") return "API 管理";
+  if (path === "/data-service/development") {
+    const params = new URLSearchParams(search);
+    return params.has("new") ? "新建 API" : params.has("apiId") ? "编辑 API" : "服务开发";
+  }
+  if (path === "/data-service/logs") return "API 运行历史";
   if (path === "/data-service/new") return "新建 API";
   if (/^\/data-service\/[^/]+\/edit$/.test(path)) return "编辑 API";
   if (/^\/data-service\/\d+$/.test(path)) return "API 详情";

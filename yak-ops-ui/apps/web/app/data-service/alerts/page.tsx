@@ -210,7 +210,7 @@ export function DataServiceAlertsPage() {
       <PageHeader
         title={
           <span className="flex items-center gap-2">
-            告警事件
+            API 告警
             {unreadQuery.data ? <Badge tone="warning">{unreadQuery.data} 条未读</Badge> : null}
           </span>
         }
@@ -297,7 +297,7 @@ export function DataServiceAlertsPage() {
         </div>
         {query.isError ? (
           <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            告警事件加载失败：{(query.error as Error)?.message || "请稍后重试"}
+            API 告警加载失败：{(query.error as Error)?.message || "请稍后重试"}
           </div>
         ) : null}
         <Table

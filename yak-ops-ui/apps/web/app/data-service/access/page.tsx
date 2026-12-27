@@ -292,7 +292,7 @@ export function DataServiceAccessPage() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <PageHeader
-        title="调用方管理"
+        title="API 调用方"
         description="管理调用方、凭证、API 授权范围与来源 IP 访问策略"
         bordered
         className="px-6 max-md:px-4"
