@@ -13,7 +13,6 @@ public class AtomIndicatorPO extends ModelingBasePO {
     private String enShortName;
     private String enName;
     private String cnName;
-    private String director;
     private String remark;
     private String businessCaliber;
     private String busTypeId;

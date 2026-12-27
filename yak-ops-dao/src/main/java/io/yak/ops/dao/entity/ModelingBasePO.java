@@ -3,6 +3,7 @@ package io.yak.ops.dao.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -17,6 +18,7 @@ import lombok.Data;
  * authenticated Yak Ops workspace, never trusted from a request payload.
  */
 @Data
+@JsonIgnoreProperties({"director", "reviewer"}) // Older version snapshots include these fields.
 public class ModelingBasePO implements Serializable {
 
     private static final long serialVersionUID = 1L;

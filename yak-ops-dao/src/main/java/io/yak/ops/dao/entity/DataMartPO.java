@@ -34,11 +34,6 @@ public class DataMartPO extends ModelingBasePO {
     private String businessTypeId;
 
     /**
-     * 负责人
-     */
-    private String director;
-
-    /**
      * 备注
      */
     private String remark;

@@ -171,7 +171,7 @@ public abstract class AbstractVersionedModelingAssetService<
                     continue;
                 }
                 String name = field.getName();
-                if ("id".equals(name) || "projectCode".equals(name) || "director".equals(name)
+                if ("id".equals(name) || "projectCode".equals(name)
                         || "createBy".equals(name) || "createTime".equals(name)) {
                     continue;
                 }

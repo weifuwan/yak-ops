@@ -18545,9 +18545,6 @@
           "cnName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -18607,9 +18604,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -18734,9 +18728,6 @@
           "domainName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "dataMartId": {
             "type": "string"
           },
@@ -18793,9 +18784,6 @@
             "type": "string"
           },
           "domainName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "dataMartId": {
@@ -19033,9 +19021,6 @@
           "cnName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "businessCaliber": {
             "type": "string"
           },
@@ -19113,9 +19098,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "businessCaliber": {
@@ -19469,9 +19451,6 @@
               "APPLICATION"
             ]
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -19529,9 +19508,6 @@
               "SUMMARY",
               "APPLICATION"
             ]
-          },
-          "director": {
-            "type": "string"
           },
           "remark": {
             "type": "string"
@@ -19695,9 +19671,6 @@
             "type": "integer",
             "format": "int32"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -19723,6 +19696,9 @@
       "DimensionTableVO": {
         "type": "object",
         "properties": {
+          "published": {
+            "type": "boolean"
+          },
           "currentVersion": {
             "type": "integer",
             "format": "int32"
@@ -19812,9 +19788,6 @@
           "lifeCycle": {
             "type": "integer",
             "format": "int32"
-          },
-          "director": {
-            "type": "string"
           },
           "remark": {
             "type": "string"
@@ -20153,9 +20126,6 @@
           "cnName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -20226,9 +20196,6 @@
           "cnName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -20291,9 +20258,6 @@
             ]
           },
           "businessTypeId": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -20361,9 +20325,6 @@
           "businessTypeName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -20420,12 +20381,6 @@
           "cnName": {
             "type": "string"
           },
-          "reviewer": {
-            "type": "string"
-          },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -20462,12 +20417,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "reviewer": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -20568,9 +20517,6 @@
           "cnName": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -20642,9 +20588,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -20916,12 +20859,6 @@
           "enShortName": {
             "type": "string"
           },
-          "reviewer": {
-            "type": "string"
-          },
-          "director": {
-            "type": "string"
-          },
           "parentId": {
             "type": "string"
           },
@@ -20954,12 +20891,6 @@
             "type": "string"
           },
           "enShortName": {
-            "type": "string"
-          },
-          "reviewer": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "parentId": {
@@ -21049,9 +20980,6 @@
           "dataDomainId": {
             "type": "string"
           },
-          "director": {
-            "type": "string"
-          },
           "remark": {
             "type": "string"
           },
@@ -21094,9 +21022,6 @@
             "type": "string"
           },
           "dataDomainCnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -21157,9 +21082,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {
@@ -21231,9 +21153,6 @@
             "type": "string"
           },
           "cnName": {
-            "type": "string"
-          },
-          "director": {
             "type": "string"
           },
           "remark": {

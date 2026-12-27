@@ -36,7 +36,7 @@ class DefaultDataDomainSeedSqlTest {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute("INSERT INTO t_yak_ops_data_domain "
-                    + "(id, project_code, en_short_name, en_name, cn_name, director, flag) "
+                    + "(id, project_code, en_short_name, en_name, cn_name, create_by, flag) "
                     + "VALUES ('custom-1001', 1001, 'commerce', 'Commerce', '交易域', 'alice', 0)");
         }
 
@@ -44,7 +44,7 @@ class DefaultDataDomainSeedSqlTest {
         assertSeeded(dataSource, 1001);
         assertSeeded(dataSource, 1002);
         assertEquals(1, count(dataSource, "SELECT COUNT(*) FROM t_yak_ops_data_domain "
-                + "WHERE project_code = 1001 AND en_short_name = 'commerce' AND director = 'alice'"));
+                + "WHERE project_code = 1001 AND en_short_name = 'commerce' AND create_by = 'alice'"));
 
         // New projects receive the same seed on the next schema initialization.
         try (Connection connection = dataSource.getConnection();

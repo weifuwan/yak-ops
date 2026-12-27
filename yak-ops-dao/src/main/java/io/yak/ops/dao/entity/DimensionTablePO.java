@@ -27,7 +27,6 @@ public class DimensionTablePO extends ModelingBasePO {
     private DimensionTableTypeEnum tableType;
     private DimensionStoragePolicyEnum storagePolicy;
     private Integer lifeCycle;
-    private String director;
     private String remark;
     private Boolean submit;
 }

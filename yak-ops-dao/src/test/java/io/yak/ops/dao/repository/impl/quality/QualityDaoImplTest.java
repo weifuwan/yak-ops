@@ -67,7 +67,7 @@ class QualityDaoImplTest extends BaseDaoTest {
     void ruleMonitorRelationsAndTriggersPersistWithinProjectScope() {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, "
-                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), create_by varchar(100), director varchar(32), "
+                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), create_by varchar(100), "
                 + "submit boolean, create_time timestamp, update_time timestamp)");
         jdbcTemplate.update("INSERT INTO t_yak_ops_dimension_table "
                 + "(id, project_code, table_name, cn_name, submit, update_time) VALUES (?, ?, ?, ?, ?, ?)",

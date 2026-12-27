@@ -14,7 +14,6 @@ public class ModifierPO extends ModelingBasePO {
             private String enShortName;
             private String enName;
             private String cnName;
-            private String director;
             private String businessCaliber;
             private String remark;
             private Boolean submit;

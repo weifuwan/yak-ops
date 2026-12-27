@@ -54,5 +54,3 @@ DROP TABLE IF EXISTS t_yak_ops_indicator_modifier;
 DROP TABLE IF EXISTS t_yak_ops_time_period_category;
 DROP TABLE IF EXISTS t_yak_ops_time_period;
 DROP TABLE IF EXISTS t_yak_ops_version_management;
-DROP TABLE IF EXISTS t_yak_ops_model_editor;
-DROP TABLE IF EXISTS t_yak_ops_model_review;

@@ -210,7 +210,7 @@
                t.project_code AS project_code,
                t.table_name AS table_name,
                t.cn_name AS table_cn_name,
-               COALESCE(NULLIF(t.create_by, ''), t.director) AS table_owner,
+               t.create_by AS table_owner,
                p.datasource_id AS datasource_id,
                ds.name AS datasource_name,
                p.target_database AS database_name,

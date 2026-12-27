@@ -283,7 +283,6 @@ class DimensionModelingServiceImplTest {
         existing.setTableType(DimensionTableTypeEnum.SOURCE);
         existing.setTableName("ods_customer");
         existing.setCnName("客户源表");
-        existing.setDirector("owner");
         when(dimensionTableDao.queryById("table-id")).thenReturn(existing);
         when(dimensionTableDao.updateById(any())).thenReturn(true);
         when(dimensionTableDao.update(any(), any())).thenReturn(1);
@@ -330,7 +329,6 @@ class DimensionModelingServiceImplTest {
         existing.setTableType(DimensionTableTypeEnum.DETAIL);
         existing.setTableName("dwd_order_detail");
         existing.setCnName("订单明细");
-        existing.setDirector("owner");
         existing.setDomainId("domain-a");
         existing.setBusProcessId("process-id");
         when(dimensionTableDao.queryById("table-id")).thenReturn(existing);

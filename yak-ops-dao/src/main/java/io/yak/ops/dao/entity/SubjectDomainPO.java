@@ -22,11 +22,6 @@ public class SubjectDomainPO extends ModelingBasePO {
     private String domainName;
 
     /**
-     * 负责人
-     */
-    private String director;
-
-    /**
      * 所属数据集市ID
      */
     private String dataMartId;

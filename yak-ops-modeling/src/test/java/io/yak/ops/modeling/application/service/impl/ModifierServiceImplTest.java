@@ -129,7 +129,6 @@ class ModifierServiceImplTest {
         modifier.setEnShortName("dimension_modifier");
         modifier.setCnName("维度修饰词");
         modifier.setBusinessCaliber("维度枚举限定");
-        modifier.setDirector("owner");
         when(modelingAssetDao.queryById("modifier", "modifier-id")).thenReturn(modifier);
 
         assertThrows(IllegalArgumentException.class, () -> service.submit("modifier-id", "alice"));
@@ -144,7 +143,6 @@ class ModifierServiceImplTest {
         modifier.setEnShortName("simple_modifier");
         modifier.setCnName("普通修饰词");
         modifier.setBusinessCaliber("业务限定");
-        modifier.setDirector("owner");
         modifier.setDwType(DwTypeEnum.SOURCE_LAYER);
         when(modelingAssetDao.queryById("modifier", "modifier-id")).thenReturn(modifier);
 

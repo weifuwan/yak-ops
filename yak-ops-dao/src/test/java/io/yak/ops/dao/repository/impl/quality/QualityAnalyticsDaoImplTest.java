@@ -40,7 +40,7 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
     void prepareData() {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, "
-                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), create_by varchar(100), director varchar(32), "
+                + "table_name varchar(500), cn_name varchar(500), remark varchar(2048), create_by varchar(100), "
                 + "submit boolean, create_time timestamp, update_time timestamp)");
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS t_yak_ops_dimension_table_publish ("
                 + "id varchar(32) NOT NULL PRIMARY KEY, project_code bigint NOT NULL, table_id varchar(32) NOT NULL, "
