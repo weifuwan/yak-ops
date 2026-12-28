@@ -1,8 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { parseDateTime as parseWallTime } from "@internationalized/date";
 import {
   Alert,
   Badge,
   Button,
+  Calendar,
+  type CalendarDateTime,
+  DateField,
+  DateI18nProvider,
+  DatePicker,
   Input,
   SectionCard,
   Skeleton,
@@ -56,6 +62,15 @@ function isProblemResult(result?: string | null) {
   return result === "RED" || result === "ORANGE" || result === "CHECK_FAILED";
 }
 import { qualityKeys, useQualityScope } from "../../query-keys";
+
+function parsePickerTime(value: string): CalendarDateTime | null {
+  if (!value) return null;
+  try {
+    return parseWallTime(value);
+  } catch {
+    return null;
+  }
+}
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -691,23 +706,87 @@ export function DataQualityExecutionDetailPage() {
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--yak-components-muted-text)]">
                       <span>运行时间</span>
-                      <Input
-                        size="small"
-                        variant="outlined"
-                        type="datetime-local"
-                        className="w-[170px]"
-                        value={historyStart}
-                        onChange={(event) => setHistoryStart(event.target.value)}
-                      />
-                      <span>~</span>
-                      <Input
-                        size="small"
-                        variant="outlined"
-                        type="datetime-local"
-                        className="w-[170px]"
-                        value={historyEnd}
-                        onChange={(event) => setHistoryEnd(event.target.value)}
-                      />
+                      <DateI18nProvider locale="zh-CN">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <DatePicker<CalendarDateTime>
+                            aria-label="开始时间"
+                            granularity="minute"
+                            value={parsePickerTime(historyStart)}
+                            maxValue={parsePickerTime(historyEnd) ?? undefined}
+                            onChange={(next) =>
+                              setHistoryStart(next ? next.toString().slice(0, 16) : "")
+                            }
+                            className="w-[220px]"
+                          >
+                            <DateField.Group fullWidth variant="outlined">
+                              <DateField.Input className="min-w-0 px-2">
+                                {(segment) => <DateField.Segment segment={segment} />}
+                              </DateField.Input>
+                              <DateField.Suffix>
+                                <DatePicker.Trigger aria-label="选择开始时间">
+                                  <DatePicker.TriggerIndicator />
+                                </DatePicker.Trigger>
+                              </DateField.Suffix>
+                            </DateField.Group>
+                            <DatePicker.Popover className="w-auto">
+                              <Calendar aria-label="开始时间" firstDayOfWeek="mon">
+                                <Calendar.Header>
+                                  <Calendar.NavButton slot="previous" aria-label="上个月" />
+                                  <Calendar.Heading />
+                                  <Calendar.NavButton slot="next" aria-label="下个月" />
+                                </Calendar.Header>
+                                <Calendar.Grid>
+                                  <Calendar.GridHeader>
+                                    {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                                  </Calendar.GridHeader>
+                                  <Calendar.GridBody>
+                                    {(date) => <Calendar.Cell date={date} />}
+                                  </Calendar.GridBody>
+                                </Calendar.Grid>
+                              </Calendar>
+                            </DatePicker.Popover>
+                          </DatePicker>
+                          <span>~</span>
+                          <DatePicker<CalendarDateTime>
+                            aria-label="结束时间"
+                            granularity="minute"
+                            value={parsePickerTime(historyEnd)}
+                            minValue={parsePickerTime(historyStart) ?? undefined}
+                            onChange={(next) =>
+                              setHistoryEnd(next ? next.toString().slice(0, 16) : "")
+                            }
+                            className="w-[220px]"
+                          >
+                            <DateField.Group fullWidth variant="outlined">
+                              <DateField.Input className="min-w-0 px-2">
+                                {(segment) => <DateField.Segment segment={segment} />}
+                              </DateField.Input>
+                              <DateField.Suffix>
+                                <DatePicker.Trigger aria-label="选择结束时间">
+                                  <DatePicker.TriggerIndicator />
+                                </DatePicker.Trigger>
+                              </DateField.Suffix>
+                            </DateField.Group>
+                            <DatePicker.Popover className="w-auto">
+                              <Calendar aria-label="结束时间" firstDayOfWeek="mon">
+                                <Calendar.Header>
+                                  <Calendar.NavButton slot="previous" aria-label="上个月" />
+                                  <Calendar.Heading />
+                                  <Calendar.NavButton slot="next" aria-label="下个月" />
+                                </Calendar.Header>
+                                <Calendar.Grid>
+                                  <Calendar.GridHeader>
+                                    {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                                  </Calendar.GridHeader>
+                                  <Calendar.GridBody>
+                                    {(date) => <Calendar.Cell date={date} />}
+                                  </Calendar.GridBody>
+                                </Calendar.Grid>
+                              </Calendar>
+                            </DatePicker.Popover>
+                          </DatePicker>
+                        </div>
+                      </DateI18nProvider>
                       <Button
                         size="sm"
                         variant="secondary"
