@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Switch, Table, toast, type TableColumns } from "@yak-ops/yak-ui";
+import { Button, Skeleton, Switch, Table, toast, type TableColumns } from "@yak-ops/yak-ui";
 import { ListFilter, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -27,6 +27,7 @@ import {
   useQualityListSearch,
   useQualityPagination,
 } from "../../components/quality-list-search";
+import { ActionSkeleton, listSkeletonRows, nameSkeleton, totalSkeleton } from "./list-skeleton";
 import { QualityLoadError } from "../../components/quality-page-state";
 import { TagAssignmentModal } from "../../components/quality-tags";
 import { ThresholdSummary } from "../../components/threshold-summary";
@@ -82,11 +83,16 @@ const clearFilters = {
   tag: null,
   dimension: null,
 };
-export function RuleManagement({ table }: { table: DataQualityTable }) {
+export function RuleManagement({
+  tableId: dimensionTableId,
+  table,
+}: {
+  tableId: string;
+  table?: DataQualityTable;
+}) {
   const { search, updateSearch, pageNo } = useQualityListSearch();
   const scope = useQualityScope();
   const navigate = useNavigate();
-  const { dimensionTableId } = table;
   const monitors = useTableMonitors(dimensionTableId);
   const monitorId = Number(search.get("monitorId")) || undefined;
   const monitor = monitors.data?.find((item) => item.id === monitorId);
@@ -124,6 +130,7 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
   const rules = useQuery({
     queryKey: [...qualityKeys.rules(scope), "table", params],
     queryFn: ({ signal }) => listQualityRules(params, signal),
+    staleTime: 30000,
   });
   const pagination = useQualityPagination(rules.data?.total, pageSize);
   const clearMonitor = () => updateSearch({ monitorId: null, linked: null });
@@ -141,6 +148,7 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
   return (
     <div className="flex h-full min-h-0 @max-[760px]:flex-col">
       <RuleSidebar
+        tableId={dimensionTableId}
         table={table}
         linked={group[0]}
         monitorId={monitorId}
@@ -148,27 +156,42 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
       />
       <section className="min-h-0 min-w-0 flex-1 overflow-auto px-5 py-4">
         <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-[var(--yak-components-panel-border)] pb-3">
-          <h2 className="max-w-full truncate font-medium">
-            {monitorId ? monitor?.monitorName || "质量监控 #" + monitorId : group[1]}
-          </h2>
-          {monitor ? (
-            <MonitorActions toolbar monitor={monitor} onAction={setAction} />
-          ) : monitorId ? (
-            <Button size="sm" variant="ghost" onClick={clearMonitor}>
-              返回全部规则
-            </Button>
+          {monitorId && monitors.isPending ? (
+            <>
+              <Skeleton width={140} />
+              <Skeleton width={80} height={28} />
+              <Skeleton width={28} height={28} />
+            </>
           ) : (
             <>
-              <span className="mr-2 text-[var(--yak-components-muted-text)]">
-                启用 {table.enabledRuleCount ?? 0} / 总数 {table.ruleCount ?? 0}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate(newMonitorPath(dimensionTableId))}
-              >
-                新建质量监控
-              </Button>
+              <h2 className="max-w-full truncate font-medium">
+                {monitorId ? monitor?.monitorName || "质量监控 #" + monitorId : group[1]}
+              </h2>
+              {monitor ? (
+                <MonitorActions toolbar monitor={monitor} onAction={setAction} />
+              ) : monitorId ? (
+                <Button size="sm" variant="ghost" onClick={clearMonitor}>
+                  返回全部规则
+                </Button>
+              ) : (
+                <>
+                  {table ? (
+                    <span className="mr-2 text-[var(--yak-components-muted-text)]">
+                      启用 {table.enabledRuleCount ?? 0} / 总数 {table.ruleCount ?? 0}
+                    </span>
+                  ) : (
+                    <Skeleton width={88} height={12} />
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    isDisabled={!table}
+                    onClick={() => navigate(newMonitorPath(dimensionTableId))}
+                  >
+                    新建质量监控
+                  </Button>
+                </>
+              )}
             </>
           )}
         </div>
@@ -176,7 +199,7 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
           <Button
             size="sm"
             variant="primary"
-            isDisabled={!!monitorId && !monitor}
+            isDisabled={!table || (!!monitorId && !monitor)}
             onClick={() => updateSearch({ create: 1, page: pageNo })}
           >
             新建规则
@@ -260,12 +283,13 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
             key={JSON.stringify(params)}
             records={rules.data?.totalList ?? []}
             loading={rules.isPending}
+            ruleCount={monitorId ? monitor?.ruleCount : table?.ruleCount}
             pagination={pagination}
             tags={tags.isSuccess ? tags.data : undefined}
             onEdit={setEditing}
           />
         )}
-        {(editing || (creating && (!monitorId || monitor))) && (
+        {table && (editing || (creating && (!monitorId || monitor))) && (
           <RuleEditorModal
             open
             mode={editing ? "edit" : "create"}
@@ -287,12 +311,14 @@ export function RuleManagement({ table }: { table: DataQualityTable }) {
 function RuleTable({
   tags,
   records,
+  ruleCount,
   loading,
   pagination,
   onEdit,
 }: {
   tags?: DataQualityTag[];
   records: DataQualityRule[];
+  ruleCount?: number | null;
   loading: boolean;
   pagination: ReturnType<typeof useQualityPagination>;
   onEdit: (item: DataQualityRule) => void;
@@ -319,6 +345,7 @@ function RuleTable({
   const columns: TableColumns<DataQualityRule> = [
     {
       key: "name",
+      renderSkeleton: nameSkeleton,
       title: "ID / 规则名称",
       minWidth: 195,
       render: (_, item) => (
@@ -332,12 +359,14 @@ function RuleTable({
     },
     {
       key: "severity",
+      renderSkeleton: () => <Skeleton width={36} height={12} />,
       title: "重要程度",
       width: 96,
       render: (_, item) => SEVERITY_LABELS[item.severity],
     },
     {
       key: "scope",
+      renderSkeleton: () => <Skeleton width={48} height={12} />,
       title: "关联范围",
       width: 110,
       render: (_, item) => (
@@ -349,6 +378,7 @@ function RuleTable({
     { key: "template", title: "规则模板", width: 160, dataIndex: "templateName", ellipsis: true },
     {
       key: "threshold",
+      renderSkeleton: nameSkeleton,
       title: "监控阈值",
       minWidth: 190,
       render: (_, item) => (
@@ -361,6 +391,7 @@ function RuleTable({
     },
     {
       key: "dimension",
+      renderSkeleton: () => <Skeleton width={36} height={12} />,
       title: "维度",
       width: 80,
       render: (_, item) =>
@@ -368,6 +399,7 @@ function RuleTable({
     },
     {
       key: "enabled",
+      renderSkeleton: () => <Skeleton width={32} height={16} className="rounded-full" />,
       title: "启用状态",
       width: 90,
       render: (_, item) => (
@@ -382,6 +414,7 @@ function RuleTable({
     },
     {
       key: "actions",
+      renderSkeleton: () => <ActionSkeleton widths={[24, 24, 48, 48]} />,
       title: "操作",
       fixed: "right",
       width: 222,
@@ -429,7 +462,14 @@ function RuleTable({
         className="@container"
         emptyClassName="sticky left-0 w-[100cqw]"
         loading={loading}
-        pagination={{ ...pagination, showSizeChanger: true, pageSizeOptions: sizes }}
+        skeletonRows={listSkeletonRows(ruleCount)}
+        rowHeight={loading ? 48 : undefined}
+        pagination={{
+          ...pagination,
+          renderTotal: loading ? totalSkeleton : pagination.renderTotal,
+          showSizeChanger: true,
+          pageSizeOptions: sizes,
+        }}
         emptyText="暂无符合条件的规则"
         rowSelection={{
           selectedRowKeys: selected,

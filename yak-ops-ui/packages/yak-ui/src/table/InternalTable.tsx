@@ -120,6 +120,7 @@ export function InternalTable<RecordType extends object>({
   emptyClassName,
   footer,
   loading = false,
+  skeletonRows = 3,
   onChange,
   onRow,
   pagination,
@@ -378,7 +379,7 @@ export function InternalTable<RecordType extends object>({
               })}
 
               {data.length === 0 && loading
-                ? Array.from({ length: 3 }, (_, rowIndex) => (
+                ? Array.from({ length: skeletonRows }, (_, rowIndex) => (
                     <tr key={`skeleton-${rowIndex}`} aria-hidden="true">
                       {mergedColumns.map((column, columnIndex) => (
                         <td
@@ -395,10 +396,12 @@ export function InternalTable<RecordType extends object>({
                               "sticky z-10 bg-[var(--yak-components-table-bg)]",
                           )}
                         >
-                          <Skeleton
-                            width={columnIndex === mergedColumns.length - 1 ? "65%" : "80%"}
-                            height={12}
-                          />
+                          {column.renderSkeleton?.(rowIndex) ?? (
+                            <Skeleton
+                              width={columnIndex === mergedColumns.length - 1 ? "65%" : "80%"}
+                              height={12}
+                            />
+                          )}
                         </td>
                       ))}
                     </tr>

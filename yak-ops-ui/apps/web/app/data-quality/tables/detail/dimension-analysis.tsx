@@ -1,5 +1,5 @@
 import type { CalendarDate } from "@internationalized/date";
-import { Table, type TableColumns } from "@yak-ops/yak-ui";
+import { Skeleton, Table, type TableColumns } from "@yak-ops/yak-ui";
 import type { DataQualityOverview } from "@/service/data-quality";
 import { formatRate } from "../../components/quality-metrics";
 
@@ -74,7 +74,7 @@ export function DimensionAnalysis({
   end,
   cardClass,
 }: {
-  data: DataQualityOverview;
+  data?: DataQualityOverview;
   dimensions: readonly Dimension[];
   selected?: string;
   onSelect: (key?: string) => void;
@@ -85,8 +85,8 @@ export function DimensionAnalysis({
   const rows = shown.map(([key, label]) => ({
     key,
     label,
-    stat: data.dimensions.find((stat) => stat.qualityDimension === key),
-    points: data.dimensionTrend.filter((item) => item.qualityDimension === key),
+    stat: data?.dimensions.find((stat) => stat.qualityDimension === key),
+    points: data?.dimensionTrend.filter((item) => item.qualityDimension === key) ?? [],
   }));
   const columns: TableColumns<(typeof rows)[number]> = [
     { key: "label", title: "维度", dataIndex: "label", width: 84 },
@@ -124,7 +124,7 @@ export function DimensionAnalysis({
     },
   ];
   const byField = new Map<string, FieldRow>();
-  for (const item of data.fieldStats) {
+  for (const item of data?.fieldStats ?? []) {
     if (selected && item.qualityDimension !== selected) continue;
     const row = byField.get(item.fieldName) ?? { name: item.fieldName, stats: [] as FieldStat[] };
     row.stats.push(item);
@@ -138,7 +138,7 @@ export function DimensionAnalysis({
     { key: "name", title: "关联字段", dataIndex: "name", minWidth: 110, ellipsis: true },
     ...[
       ...shown,
-      ...(!selected && data.fieldStats.some((item) => !item.qualityDimension)
+      ...(!selected && data?.fieldStats.some((item) => !item.qualityDimension)
         ? [["", "无质量维度"]]
         : []),
     ].map(([key, label]) => ({
@@ -167,18 +167,27 @@ export function DimensionAnalysis({
           scroll={{ x: true }}
           className="@container"
           emptyClassName="sticky left-0 w-[100cqw]"
-          dataSource={rows}
+          loading={!data}
+          skeletonRows={shown.length}
+          rowHeight={!data ? 32 : undefined}
+          dataSource={data ? rows : []}
           pagination={false}
         />
       </section>
       <section className={cardClass}>
         <h2 className="mb-3 text-sm font-semibold">字段质量维度分析</h2>
         <div className="mb-2 flex flex-wrap gap-5 text-xs text-[var(--yak-components-muted-text)]">
-          <span>评估字段总数：{fields.length}</span>
-          <span>正常：{fields.length - problems}</span>
-          <span>
-            异常：<span className="text-[var(--yak-components-danger-text)]">{problems}</span>
-          </span>
+          {data ? (
+            <>
+              <span>评估字段总数：{fields.length}</span>
+              <span>正常：{fields.length - problems}</span>
+              <span>
+                异常：<span className="text-[var(--yak-components-danger-text)]">{problems}</span>
+              </span>
+            </>
+          ) : (
+            <Skeleton width="min(220px, 100%)" />
+          )}
         </div>
         <Table<FieldRow>
           key={selected}
@@ -188,6 +197,9 @@ export function DimensionAnalysis({
           scroll={{ x: true }}
           className="@container"
           emptyClassName="sticky left-0 w-[100cqw]"
+          loading={!data}
+          skeletonRows={5}
+          rowHeight={!data ? 32 : undefined}
           dataSource={fields}
           pagination={fields.length > 8 ? { pageSize: 8 } : false}
           emptyText="暂无字段级检测结果"

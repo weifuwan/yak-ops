@@ -1,4 +1,4 @@
-import { Button, Table, type TableColumns } from "@yak-ops/yak-ui";
+import { Button, Skeleton, Table, type TableColumns } from "@yak-ops/yak-ui";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import {
   useQualityListSearch,
   useQualityPagination,
 } from "../../components/quality-list-search";
+import { ActionSkeleton, listSkeletonRows, nameSkeleton, totalSkeleton } from "./list-skeleton";
 import { QualityLoadError } from "../../components/quality-page-state";
 import { formatDateTime, resultLabel, TRIGGER_TYPE_FILTER_OPTIONS } from "../../presentation";
 import {
@@ -20,7 +21,13 @@ import {
   useTableMonitors,
 } from "./monitor-actions";
 
-export function MonitorList({ tableId }: { tableId: string }) {
+export function MonitorList({
+  tableId,
+  monitorCount,
+}: {
+  tableId: string;
+  monitorCount?: number | null;
+}) {
   const query = useTableMonitors(tableId);
   const navigate = useNavigate();
   const { search, updateSearch, pageNo } = useQualityListSearch();
@@ -46,6 +53,7 @@ export function MonitorList({ tableId }: { tableId: string }) {
   const columns: TableColumns<DataQualityMonitor> = [
     {
       key: "monitor",
+      renderSkeleton: nameSkeleton,
       title: "ID / 名称 / 描述",
       minWidth: 220,
       render: (_, item) => (
@@ -68,16 +76,31 @@ export function MonitorList({ tableId }: { tableId: string }) {
         </div>
       ),
     },
-    { key: "trigger", title: "最近触发方式", width: 140, render: (_, item) => triggerLabel(item) },
+    {
+      key: "trigger",
+      renderSkeleton: () => <Skeleton width={56} height={12} />,
+      title: "最近触发方式",
+      width: 140,
+      render: (_, item) => triggerLabel(item),
+    },
     {
       key: "count",
+      renderSkeleton: () => <Skeleton width={36} height={12} />,
       title: "已启用 / 总规则数",
       width: 145,
       render: (_, item) => item.enabledRuleCount + " / " + item.ruleCount,
     },
-    { key: "owner", title: "责任人", dataIndex: "ownerName", width: 150, ellipsis: true },
+    {
+      key: "owner",
+      renderSkeleton: () => <Skeleton width={66} height={12} />,
+      title: "责任人",
+      dataIndex: "ownerName",
+      width: 150,
+      ellipsis: true,
+    },
     {
       key: "result",
+      renderSkeleton: () => <Skeleton width={40} height={12} />,
       title: "最近结果",
       width: 108,
       render: (_, item) =>
@@ -100,6 +123,7 @@ export function MonitorList({ tableId }: { tableId: string }) {
     },
     {
       key: "actions",
+      renderSkeleton: () => <ActionSkeleton widths={[24, 24, 40]} />,
       title: "操作",
       fixed: "right",
       width: 164,
@@ -147,7 +171,9 @@ export function MonitorList({ tableId }: { tableId: string }) {
           emptyClassName="sticky left-0 w-[100cqw]"
           columns={columns}
           dataSource={records}
-          pagination={pagination}
+          skeletonRows={listSkeletonRows(monitorCount)}
+          rowHeight={query.isPending ? 48 : undefined}
+          pagination={query.isPending ? { ...pagination, renderTotal: totalSkeleton } : pagination}
           emptyText={keyword || owner || trigger ? "没有符合条件的监控" : "暂无质量监控"}
           rowSelection={{
             selectedRowKeys: selected,

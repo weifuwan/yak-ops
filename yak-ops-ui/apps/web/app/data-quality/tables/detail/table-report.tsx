@@ -121,15 +121,16 @@ function FocusMetric({
   return (
     <div className="flex flex-col gap-2 rounded-sm bg-[var(--yak-color-surface)] p-3">
       <span className={muted}>{label}</span>
-      <strong className="text-2xl font-normal tabular-nums">{value}</strong>
-      <div className={muted}>{children}</div>
+      <strong className="flex min-h-8 items-center text-2xl font-normal tabular-nums">
+        {value ?? <Skeleton width={48} height={22} />}
+      </strong>
+      <div className={muted}>{children ?? <Skeleton width="60%" height={16} />}</div>
     </div>
   );
 }
-function Highlights({ table, data }: { table: DataQualityTable; data: DataQualityOverview }) {
-  const detected = data.detectedRuleCount;
-  const rate = detected ? data.passedRuleCount / detected : null;
-  const problems = detected - data.passedRuleCount;
+function Highlights({ table, data }: { table?: DataQualityTable; data?: DataQualityOverview }) {
+  const detected = data?.detectedRuleCount;
+  const rate = data && detected ? data.passedRuleCount / detected : null;
   return (
     <div className={grid}>
       <section className={card + " flex flex-col"}>
@@ -157,12 +158,24 @@ function Highlights({ table, data }: { table: DataQualityTable; data: DataQualit
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-              <strong className="text-3xl font-normal">{formatRate(rate)}</strong>
+              <strong className="flex h-9 items-center text-3xl font-normal">
+                {data ? formatRate(rate) : <Skeleton width={78} height={26} />}
+              </strong>
               <span className={muted}>表内规则通过率</span>
             </div>
           </div>
           <div className="w-full max-w-[58%] space-y-2 @max-[560px]:max-w-none">
             {QUALITY_DIMENSION_OPTIONS.map(([key, label]) => {
+              if (!data)
+                return key === "CUSTOM" ? null : (
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      {label}
+                      <Skeleton width={72} height={12} />
+                    </div>
+                    <Skeleton height={8} className="rounded-full" />
+                  </div>
+                );
               const item = data.dimensions.find((d) => d.qualityDimension === key);
               return key === "CUSTOM" && !item ? null : (
                 <DimensionBar
@@ -180,30 +193,39 @@ function Highlights({ table, data }: { table: DataQualityTable; data: DataQualit
       <section className={card}>
         <h2 className="mb-3 text-sm font-semibold">重点关注</h2>
         <div className="grid grid-cols-2 gap-2 @max-[420px]:grid-cols-1">
-          <FocusMetric label="总质量规则数" value={table.ruleCount ?? 0}>
-            已启用规则数：{table.enabledRuleCount ?? 0}
+          <FocusMetric label="总质量规则数" value={table && (table.ruleCount ?? 0)}>
+            {table && <>已启用规则数：{table.enabledRuleCount ?? 0}</>}
           </FocusMetric>
-          <FocusMetric label="问题质量规则数" value={detected ? problems : "—"}>
-            已检测 {detected} 条 · 通过 {data.passedRuleCount} 条
+          <FocusMetric
+            label="问题质量规则数"
+            value={data && (detected ? detected - data.passedRuleCount : "—")}
+          >
+            {data && (
+              <>
+                已检测 {detected} 条 · 通过 {data.passedRuleCount} 条
+              </>
+            )}
           </FocusMetric>
           {(["strong", "weak"] as const).map((key) => (
             <FocusMetric
               key={key}
               label={key === "strong" ? "问题强规则数" : "问题弱规则数"}
-              value={detected ? data[`${key}ProblemCount`] : "—"}
+              value={data && (detected ? data[`${key}ProblemCount`] : "—")}
             >
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                <span>
-                  红色异常{" "}
-                  <b className="text-[var(--yak-components-danger-text)]">
-                    {data[`${key}RedRuleCount`]}
-                  </b>
-                </span>
-                <span>
-                  橙色异常 <b className="text-amber-600">{data[`${key}OrangeRuleCount`]}</b>
-                </span>
-                <span>校验失败 {data[`${key}CheckFailedRuleCount`]}</span>
-              </div>
+              {data && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <span>
+                    红色异常{" "}
+                    <b className="text-[var(--yak-components-danger-text)]">
+                      {data[`${key}RedRuleCount`]}
+                    </b>
+                  </span>
+                  <span>
+                    橙色异常 <b className="text-amber-600">{data[`${key}OrangeRuleCount`]}</b>
+                  </span>
+                  <span>校验失败 {data[`${key}CheckFailedRuleCount`]}</span>
+                </div>
+              )}
             </FocusMetric>
           ))}
         </div>
@@ -282,18 +304,19 @@ const reportProblemColumns: TableColumns<DataQualityOverviewProblemRule> = [
   },
 ];
 
-export function TableReport({ table }: { table: DataQualityTable }) {
+export function TableReport({ tableId, table }: { tableId: string; table?: DataQualityTable }) {
   const scope = useQualityScope();
   const [search, setSearch] = useSearchParams();
   const { start, end, range } = reportDates(search);
   const params = {
-    dimensionTableId: table.dimensionTableId,
+    dimensionTableId: tableId,
     startDate: start.toString(),
     endDate: end.toString(),
   };
   const query = useQuery({
     queryKey: [...qualityKeys.overview(scope), "table", params],
     queryFn: ({ signal }) => getQualityOverview(params, signal),
+    staleTime: 30000,
   });
   const data = query.data;
   function setDate(range: string, date?: string) {
@@ -342,14 +365,8 @@ export function TableReport({ table }: { table: DataQualityTable }) {
       </div>
       {query.isError ? (
         <QualityLoadError message={query.error.message} onRetry={() => void query.refetch()} />
-      ) : !data ? (
-        <div className={grid}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-72" />
-          ))}
-        </div>
       ) : (
-        <>
+        <div className="space-y-2" aria-busy={query.isPending}>
           <Highlights table={table} data={data} />
           <div className="overflow-x-auto">
             <div className={group + " whitespace-nowrap"}>
@@ -388,7 +405,8 @@ export function TableReport({ table }: { table: DataQualityTable }) {
             <h2 className="mb-3 text-sm font-semibold">问题规则（近期）</h2>
             <Table<DataQualityOverviewProblemRule>
               columns={reportProblemColumns}
-              dataSource={data.problemRules.filter(
+              loading={query.isPending}
+              dataSource={data?.problemRules.filter(
                 (item) => !dimension || item.qualityDimension === dimension,
               )}
               rowKey={(item) => item.ruleId ?? item.ruleName ?? ""}
@@ -402,9 +420,9 @@ export function TableReport({ table }: { table: DataQualityTable }) {
           </section>
           <section className={card}>
             <h2 className="mb-3 text-sm font-semibold">规则结果趋势</h2>
-            <QualityTrendChart points={data.trend} />
+            {data ? <QualityTrendChart points={data.trend} /> : <Skeleton height={240} />}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

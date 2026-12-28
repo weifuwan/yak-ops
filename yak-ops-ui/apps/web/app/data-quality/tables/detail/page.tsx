@@ -68,46 +68,61 @@ export function DataQualityTableDetailPage({ reports = false }: { reports?: bool
             message={query.error?.message || "模型编号无效"}
             onRetry={() => void query.refetch()}
           />
-        ) : table ? (
+        ) : (
           <div className="mt-1 flex items-center gap-3">
             <div className="flex size-[60px] shrink-0 items-center justify-center rounded-sm bg-[color-mix(in_srgb,var(--yak-color-primary)_12%,transparent)] text-[var(--yak-color-primary)] @max-[560px]:hidden">
               <Table2 size={19} />
             </div>
-            <div className="min-w-0 space-y-1">
-              <h1 className="truncate text-sm font-semibold">
-                {table.dimensionTableName || table.targetTable}
-              </h1>
-              <div className="truncate text-[var(--yak-components-muted-text)]">
-                {table.tableCnName || table.remark || "—"}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
-                <span className="inline-flex min-w-0 max-w-full items-center gap-1">
-                  路径{" "}
-                  <Database
-                    size={12}
-                    className="shrink-0 text-[var(--yak-components-muted-text)]"
-                  />
-                  <span className="truncate">
-                    {table.datasourceName || "数据源 #" + table.datasourceId}
+            {table ? (
+              <div className="min-w-0 space-y-1">
+                <h1 className="truncate text-sm font-semibold">
+                  {table.dimensionTableName || table.targetTable}
+                </h1>
+                <div className="truncate text-[var(--yak-components-muted-text)]">
+                  {table.tableCnName || table.remark || "—"}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
+                  <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+                    路径{" "}
+                    <Database
+                      size={12}
+                      className="shrink-0 text-[var(--yak-components-muted-text)]"
+                    />
+                    <span className="truncate">
+                      {table.datasourceName || "数据源 #" + table.datasourceId}
+                    </span>
+                    <ChevronRight size={12} className="shrink-0" />
+                    <span className="truncate">
+                      {[table.databaseName, table.targetTable].filter(Boolean).join(".")}
+                    </span>
                   </span>
-                  <ChevronRight size={12} className="shrink-0" />
-                  <span className="truncate">
-                    {[table.databaseName, table.targetTable].filter(Boolean).join(".")}
+                  <span>表责任人：{table.tableOwner || "—"}</span>
+                  <span>字段数：{table.fieldCount ?? "—"}</span>
+                  <span className="@max-[900px]:hidden">
+                    最近发布：{formatDateTime(table.publishTime)}
                   </span>
-                </span>
-                <span>表责任人：{table.tableOwner || "—"}</span>
-                <span>字段数：{table.fieldCount ?? "—"}</span>
-                <span className="@max-[900px]:hidden">
-                  最近发布：{formatDateTime(table.publishTime)}
-                </span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex h-5 items-center">
+                  <Skeleton width="min(180px, 65%)" height={14} />
+                </div>
+                <div className="flex h-4 items-center">
+                  <Skeleton width="min(136px, 50%)" height={12} />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
+                  <Skeleton width="min(320px, 100%)" />
+                  <Skeleton width={128} />
+                  <Skeleton width={64} />
+                  <Skeleton width={176} className="@max-[900px]:hidden" />
+                </div>
+              </div>
+            )}
           </div>
-        ) : (
-          <Skeleton className="h-16 w-1/2" />
         )}
       </header>
-      {table && !query.isError ? (
+      {scope && id && !query.isError && (
         <Tabs
           key={scope + ":" + id}
           className="flex min-h-0 flex-1 flex-col"
@@ -127,28 +142,21 @@ export function DataQualityTableDetailPage({ reports = false }: { reports?: bool
             ))}
           </TabsList>
           <TabsPanel value="rules" className="min-h-0 flex-1">
-            <RuleManagement table={table} />
+            <RuleManagement tableId={id} table={table} />
           </TabsPanel>
           <TabsPanel
             value="monitors"
             className="min-h-0 flex-1 overflow-auto px-6 py-4 @max-[760px]:px-4"
           >
-            <MonitorList tableId={id} />
+            <MonitorList tableId={id} monitorCount={table?.monitorCount} />
           </TabsPanel>
           <TabsPanel
             value="report"
             className="min-h-0 flex-1 overflow-auto bg-[var(--yak-color-surface)] p-4"
           >
-            <TableReport table={table} />
+            <TableReport tableId={id} table={table} />
           </TabsPanel>
         </Tabs>
-      ) : (
-        query.isPending && (
-          <div className="flex gap-6 border-t border-[var(--yak-components-panel-border)] p-5">
-            <Skeleton className="h-72 w-64" />
-            <Skeleton className="h-48 flex-1" />
-          </div>
-        )
       )}
     </div>
   );

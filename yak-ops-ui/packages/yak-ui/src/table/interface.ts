@@ -66,6 +66,7 @@ export interface TableColumn<RecordType extends object> {
   defaultFilteredValue?: readonly Key[];
   filterMultiple?: boolean;
   onFilter?: (value: Key, record: RecordType) => boolean;
+  renderSkeleton?: (rowIndex: number) => ReactNode;
   render?: (value: unknown, record: RecordType, index: number) => ReactNode;
 }
 
@@ -109,6 +110,7 @@ export interface TableProps<RecordType extends object> {
   dataSource?: readonly RecordType[];
   rowKey?: keyof RecordType | ((record: RecordType) => Key);
   loading?: boolean;
+  skeletonRows?: number;
   /** Exact body row height in pixels. Long cell content is clipped. */
   rowHeight?: number;
   pagination?: false | TablePaginationConfig;

@@ -16,26 +16,28 @@ export const groups = [
 const muted = "text-[var(--yak-components-muted-text)]";
 
 export function RuleSidebar({
+  tableId,
   table,
   monitorId,
   linked,
   onTags,
 }: {
-  table: DataQualityTable;
+  tableId: string;
+  table?: DataQualityTable;
   monitorId?: number;
   linked: string;
   onTags: (monitor: DataQualityMonitor) => void;
 }) {
   const { updateSearch } = useQualityListSearch();
-  const query = useTableMonitors(table.dimensionTableId);
+  const query = useTableMonitors(tableId);
   const [keyword, setKeyword] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [width, setWidth] = useState(300);
   const drag = useRef<{ x: number; width: number }>();
   const resize = (value: number) => setWidth(Math.min(420, Math.max(220, value)));
-  const total = table.ruleCount ?? 0;
-  const count = table.linkedRuleCount ?? 0;
+  const total = table?.ruleCount ?? 0;
+  const count = table?.linkedRuleCount ?? 0;
   const items = query.data?.filter((item) =>
     [item.id, item.monitorName, item.description]
       .join(" ")
@@ -69,7 +71,11 @@ export function RuleSidebar({
           >
             {label}
             <span className="rounded bg-[var(--yak-color-surface)] px-1 font-semibold tabular-nums">
-              {[total, count, Math.max(0, total - count)][index]}
+              {table ? (
+                [total, count, Math.max(0, total - count)][index]
+              ) : (
+                <Skeleton width={12} height={12} />
+              )}
             </span>
           </button>
         ))}
@@ -78,7 +84,7 @@ export function RuleSidebar({
           <Link
             aria-label="新建质量监控"
             title="新建质量监控"
-            to={newMonitorPath(table.dimensionTableId)}
+            to={newMonitorPath(tableId)}
             className="hover:text-[var(--yak-color-primary)]"
           >
             <Plus size={16} />
@@ -107,7 +113,18 @@ export function RuleSidebar({
           {query.isError ? (
             <QualityLoadError message={query.error.message} onRetry={() => void query.refetch()} />
           ) : query.isPending ? (
-            <Skeleton className="h-32" />
+            <div
+              aria-busy="true"
+              className="space-y-2 rounded-sm border border-[var(--yak-components-panel-border)] px-2 py-3"
+            >
+              <div className="flex justify-between">
+                <Skeleton width="32%" height={12} />
+                <Skeleton width={48} height={12} />
+              </div>
+              {["72%", "46%", "62%", "58%", "48%", "34%"].map((width) => (
+                <Skeleton key={width} width={width} height={12} />
+              ))}
+            </div>
           ) : items?.length ? (
             items.map((item) => (
               <div
