@@ -3,15 +3,15 @@ set -Eeuo pipefail
 
 # Push already-built Yak Ops Docker images.
 # Usage: ./push-images.sh <version>
-# Example: ./push-images.sh 2.0.2
+# Example: ./push-images.sh 2.1.0
 #
 # Optional:
-#   IMAGE_PREFIX=weifuwan ./push-images.sh 2.0.2
+#   IMAGE_PREFIX=weifuwan ./push-images.sh 2.1.0
 
 VERSION="${1:-}"
 if [[ -z "${VERSION}" ]]; then
   echo "Usage: $0 <version>" >&2
-  echo "Example: $0 2.0.2" >&2
+  echo "Example: $0 2.1.0" >&2
   exit 2
 fi
 
@@ -23,7 +23,7 @@ if [[ -z "${IMAGE_PREFIX}" ]]; then
   exit 2
 fi
 
-SERVICES=(api master worker alert agent)
+SERVICES=(api master worker alert data-service agent)
 
 echo "Yak Ops Docker image push"
 echo "Registry: ${IMAGE_PREFIX}"

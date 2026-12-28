@@ -40,7 +40,7 @@ Shade 从 `target/debezium-classes.jar` 读取剩下的原始类，从 CDC 源�
 已有分发包可单独执行以下命令，参数为该服务的 libs 目录。
 
 ```bash
-bash deploy/standalone/verify-cdc-packaging.sh yak-ops-dist/target/yak-ops-2.0.2-bin/worker-server/libs
+bash deploy/standalone/verify-cdc-packaging.sh yak-ops-dist/target/yak-ops-2.1.0-bin/worker-server/libs
 ```
 
 API 使用 `--static-only`。静态检查覆盖 SPI、关键构造方法、类来源索引、宿主泄漏、

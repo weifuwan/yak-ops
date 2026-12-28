@@ -1010,7 +1010,7 @@ public class DataServiceInvocationController {
      `for service in api master worker alert data-service; do ...`；
    - `deploy/production/compose.yaml`：
      - 新增 `data-service` service：
-       - image `${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.0.2}`；
+       - image `${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.1.0}`；
        - env：`YAK_OPS_SERVICE: data-service`，`SERVER_PORT: "12346"`，`DATA_SERVICE_RPC_PORT: "50062"`，
          `DATA_SERVICE_JAVA_OPTS`、公共 DB/Registry 环境；
        - `expose: ["12346", "50062"]`（不发布宿主机端口；仅 gateway 访问 12346）；

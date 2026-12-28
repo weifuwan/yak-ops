@@ -17,7 +17,7 @@ fail() {
   exit 1
 }
 
-[[ "${VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || fail "Invalid version '${VERSION}'. Expected a numeric version such as 2.0.2."
+[[ "${VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || fail "Invalid version '${VERSION}'. Expected a numeric version such as 2.1.0."
 [[ "${KEEP_VERSIONS}" =~ ^[1-9][0-9]*$ ]] || fail "YAK_OPS_RELEASE_KEEP_VERSIONS must be a positive integer."
 [[ -f "${ARCHIVE}" && -s "${ARCHIVE}" ]] || fail "Release archive not found: ${ARCHIVE}"
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."

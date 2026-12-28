@@ -19,7 +19,7 @@ x-host-gateway: &host-gateway
 
 services:
   api:
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-api:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-api:${IMAGE_TAG:-2.1.0}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -38,7 +38,7 @@ services:
       start_period: 90s
 
   master:
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-master:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-master:${IMAGE_TAG:-2.1.0}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -56,7 +56,7 @@ services:
       start_period: 90s
 
   worker:
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-worker:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-worker:${IMAGE_TAG:-2.1.0}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -75,7 +75,7 @@ services:
       start_period: 90s
 
   alert:
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-alert:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-alert:${IMAGE_TAG:-2.1.0}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -93,7 +93,7 @@ services:
       start_period: 90s
 
   data-service:
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.1.0}
     restart: unless-stopped
     env_file: [../.env]
     environment:
@@ -136,7 +136,7 @@ services:
 
   agent:
     profiles: ["agent"]
-    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-agent:${IMAGE_TAG:-2.0.2}
+    image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-agent:${IMAGE_TAG:-2.1.0}
     env_file:
       - path: ../.env.agent
         required: false
