@@ -44,19 +44,22 @@ export function useQualityListSearch() {
   return { search, setSearch, updateSearch, pageNo, datasourceId };
 }
 
-export function useQualityPagination(total: number | undefined) {
+export function useQualityPagination(total: number | undefined, pageSize = PAGE_SIZE) {
   const { pageNo, updateSearch } = useQualityListSearch();
   useEffect(() => {
     if (total == null) return;
-    const last = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const last = Math.max(1, Math.ceil(total / pageSize));
     if (pageNo > last) updateSearch({ page: last });
-  }, [pageNo, total, updateSearch]);
+  }, [pageNo, pageSize, total, updateSearch]);
   return {
     current: pageNo,
-    pageSize: PAGE_SIZE,
+    pageSize,
     total: total ?? 0,
     renderTotal: (count: number) => `共 ${count} 条`,
-    onChange: (page: number) => updateSearch({ page }),
+    onChange: (page: number, size = pageSize) =>
+      updateSearch(
+        size === pageSize ? { page } : { page: 1, pageSize: size === PAGE_SIZE ? null : size },
+      ),
   };
 }
 

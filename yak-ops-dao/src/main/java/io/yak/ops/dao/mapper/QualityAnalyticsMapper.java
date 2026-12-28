@@ -26,11 +26,23 @@ public interface QualityAnalyticsMapper {
                                                    @Param("startDate") LocalDate startDate,
                                                    @Param("endDate") LocalDate endDate);
 
+    List<QualityDimensionStatRow> queryFieldStats(@Param("projectCode") long projectCode,
+                                                  @Param("datasourceId") Integer datasourceId,
+                                                  @Param("dimensionTableId") String dimensionTableId,
+                                                  @Param("startDate") LocalDate startDate,
+                                                  @Param("endDate") LocalDate endDate);
+
     List<QualityDimensionStatRow> queryDimensionStats(@Param("projectCode") long projectCode,
                                                       @Param("datasourceId") Integer datasourceId,
                                                       @Param("dimensionTableId") String dimensionTableId,
                                                       @Param("startDate") LocalDate startDate,
                                                       @Param("endDate") LocalDate endDate);
+
+    List<QualityTrendRow> queryDimensionTrend(@Param("projectCode") long projectCode,
+                                              @Param("datasourceId") Integer datasourceId,
+                                              @Param("dimensionTableId") String dimensionTableId,
+                                              @Param("startDate") LocalDate startDate,
+                                              @Param("endDate") LocalDate endDate);
 
     List<QualityTrendRow> queryTrendStats(@Param("projectCode") long projectCode,
                                           @Param("datasourceId") Integer datasourceId,

@@ -85,8 +85,8 @@
         ) lr
     </select>
 
-    <select id="queryDimensionStats" resultType="io.yak.ops.dao.model.QualityDimensionStatRow">
-        SELECT lr.quality_dimension AS quality_dimension,
+    <sql id="dimensionResultCounts">
+        lr.quality_dimension AS quality_dimension,
                COUNT(*) AS detected_count,
                COALESCE(SUM(CASE WHEN lr.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_count,
                COALESCE(SUM(CASE WHEN lr.check_result IN ('ORANGE', 'RED', 'CHECK_FAILED')
@@ -94,6 +94,17 @@
         FROM (
             <include refid="latestRuleResults"/>
         ) lr
+    </sql>
+
+    <select id="queryFieldStats" resultType="io.yak.ops.dao.model.QualityDimensionStatRow">
+        SELECT lr.field_name, <include refid="dimensionResultCounts"/>
+        WHERE lr.rule_scope = 'COLUMN' AND lr.field_name IS NOT NULL AND lr.field_name &lt;&gt; ''
+        GROUP BY lr.field_name, lr.quality_dimension
+        ORDER BY lr.field_name, lr.quality_dimension
+    </select>
+
+    <select id="queryDimensionStats" resultType="io.yak.ops.dao.model.QualityDimensionStatRow">
+        SELECT <include refid="dimensionResultCounts"/>
         WHERE lr.quality_dimension IS NOT NULL AND lr.quality_dimension &lt;&gt; ''
         GROUP BY lr.quality_dimension
         ORDER BY lr.quality_dimension
@@ -114,8 +125,8 @@
         ORDER BY e.business_date, e.execution_status
     </select>
 
-    <select id="queryTrendStats" resultType="io.yak.ops.dao.model.QualityTrendRow">
-        SELECT e.business_date AS business_date,
+    <sql id="dailyResultCounts">
+        e.business_date AS business_date,
                COUNT(*) AS total_count,
                COALESCE(SUM(CASE WHEN re.check_result = 'PASSED' THEN 1 ELSE 0 END), 0) AS passed_count,
                COALESCE(SUM(CASE WHEN re.check_result = 'ORANGE' THEN 1 ELSE 0 END), 0) AS orange_count,
@@ -136,6 +147,16 @@
           <if test="dimensionTableId != null and dimensionTableId != ''">
               AND e.dimension_table_id = #{dimensionTableId}
           </if>
+    </sql>
+
+    <select id="queryDimensionTrend" resultType="io.yak.ops.dao.model.QualityTrendRow">
+        SELECT re.quality_dimension, <include refid="dailyResultCounts"/>
+        GROUP BY re.quality_dimension, e.business_date
+        ORDER BY e.business_date, re.quality_dimension
+    </select>
+
+    <select id="queryTrendStats" resultType="io.yak.ops.dao.model.QualityTrendRow">
+        SELECT <include refid="dailyResultCounts"/>
         GROUP BY e.business_date
         ORDER BY e.business_date
     </select>

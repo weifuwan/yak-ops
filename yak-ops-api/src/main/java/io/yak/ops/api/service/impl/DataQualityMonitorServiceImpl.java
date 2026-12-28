@@ -761,6 +761,7 @@ public class DataQualityMonitorServiceImpl implements DataQualityMonitorService 
         vo.setWorkflowDefinitionCode(monitor.getWorkflowDefinitionCode());
         vo.setRevision(monitor.getRevision());
         vo.setLastCheckResult(monitor.getLastCheckResult());
+        vo.setLastTriggerType(monitor.getLastTriggerType());
         vo.setLastExecutionNo(monitor.getLastExecutionNo());
         vo.setLastRunTime(monitor.getLastRunTime());
         vo.setCreateTime(monitor.getCreateTime());

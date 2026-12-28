@@ -20,7 +20,7 @@ export function MetricCard({
       : tone === "warning"
         ? "text-amber-600"
         : tone === "success"
-          ? "text-[var(--yak-color-success)]"
+          ? "text-[var(--yak-components-toast-success)]"
           : "text-[var(--yak-components-panel-text)]";
   return (
     <div className="rounded-md border border-[var(--yak-components-panel-border)] px-4 py-3">
@@ -59,7 +59,7 @@ export function DimensionBar({
             detected === 0
               ? "bg-transparent"
               : percent >= 90
-                ? "bg-[var(--yak-color-success)]"
+                ? "bg-[var(--yak-components-toast-success)]"
                 : percent >= 60
                   ? "bg-amber-500"
                   : "bg-[var(--yak-components-danger-text)]"

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@yak-ops/yak-ui";
 import { useMemo, useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   createQualityMonitor,
@@ -88,9 +88,16 @@ export function MonitorEditorForm({
       (publishedTablesQuery.data ?? []).filter((item) => item.datasourceId === table.datasourceId),
     [publishedTablesQuery.data, table.datasourceId],
   );
-  const backPath = monitor
-    ? "/data-quality/monitors"
-    : `/data-quality/tables/${encodeURIComponent(table.dimensionTableId)}?tab=monitors`;
+  const [search] = useSearchParams();
+  const fromRules = search.get("from") === "rules";
+  const fromTable = fromRules || search.get("from") === "table";
+  const tablePath = "/data-quality/tables/" + encodeURIComponent(table.dimensionTableId);
+  const backPath =
+    monitor && !fromTable
+      ? "/data-quality/monitors"
+      : fromRules && monitor
+        ? tablePath + "?tab=rules&monitorId=" + monitor.id
+        : tablePath + "?tab=monitors";
 
   function invalid(section: SectionKey, message: string) {
     setError(message);
@@ -155,9 +162,16 @@ export function MonitorEditorForm({
       } else {
         toast.success(monitor ? "质量监控已保存" : "质量监控已创建");
       }
-      navigate(workflow && !tagsFailed ? "/data-development" : "/data-quality/monitors", {
-        replace: true,
-      });
+      navigate(
+        workflow && !tagsFailed
+          ? "/data-development"
+          : fromTable
+            ? backPath
+            : "/data-quality/monitors",
+        {
+          replace: true,
+        },
+      );
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "保存质量监控失败");
     } finally {
@@ -170,6 +184,7 @@ export function MonitorEditorForm({
       <EditorLayout
         navigation={navigation}
         editing={!!monitor}
+        fromTable={fromTable}
         backPath={backPath}
         saving={saving}
         onSave={() => void save()}

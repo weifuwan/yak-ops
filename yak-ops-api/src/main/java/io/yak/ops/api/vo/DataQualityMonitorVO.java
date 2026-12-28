@@ -1,6 +1,7 @@
 package io.yak.ops.api.vo;
 
 import io.yak.ops.common.enums.DataQualityCheckResult;
+import io.yak.ops.common.enums.DataQualityTriggerType;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -36,6 +37,7 @@ public class DataQualityMonitorVO {
     private Long workflowDefinitionCode;
     private Integer revision;
     private DataQualityCheckResult lastCheckResult;
+    private DataQualityTriggerType lastTriggerType;
     private String lastExecutionNo;
     private Date lastRunTime;
     private Date createTime;

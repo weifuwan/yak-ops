@@ -54,6 +54,7 @@ function RuleEditorForm({
   mode,
   dimensionTableId,
   rule,
+  createInMonitor,
   templates,
   table,
   onClose,
@@ -62,6 +63,7 @@ function RuleEditorForm({
   mode: "create" | "edit";
   dimensionTableId: string;
   rule?: DataQualityRule;
+  createInMonitor?: (payload: DataQualityRulePayload) => Promise<void>;
   templates: DataQualityRuleTemplate[];
   table?: DataQualityTable;
   onClose: () => void;
@@ -198,11 +200,13 @@ function RuleEditorForm({
       const saved =
         mode === "edit" && rule
           ? await updateQualityRule(rule.id, payload)
-          : await createQualityRule(payload);
+          : createInMonitor
+            ? await createInMonitor(payload)
+            : await createQualityRule(payload);
       toast.success(mode === "edit" ? "规则已保存" : "规则已创建");
       await queryClient.invalidateQueries({ queryKey: qualityKeys.all(scope) });
-      onSaved(saved);
-      onClose();
+      if (saved) onSaved(saved);
+      else onClose();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "保存规则失败");
     } finally {
@@ -447,6 +451,7 @@ export function RuleEditorModal({
   mode,
   dimensionTableId,
   rule,
+  createInMonitor,
   onClose,
   onSaved,
 }: {
@@ -454,6 +459,7 @@ export function RuleEditorModal({
   mode: "create" | "edit";
   dimensionTableId: string;
   rule?: DataQualityRule;
+  createInMonitor?: (payload: DataQualityRulePayload) => Promise<void>;
   onClose: () => void;
   onSaved: (rule: DataQualityRule) => void;
 }) {
@@ -478,7 +484,7 @@ export function RuleEditorModal({
         if (!open) return;
         onClose();
       }}
-      title={mode === "edit" ? "修改规则" : "新建规则"}
+      title={mode === "edit" ? "修改规则" : createInMonitor ? "新建规则并关联当前监控" : "新建规则"}
       width={1040}
     >
       {templatesQuery.isError || tableQuery.isError ? (
@@ -500,6 +506,7 @@ export function RuleEditorModal({
         <div className="flex max-h-[70vh] min-h-[420px] min-w-0 flex-col">
           <RuleEditorForm
             mode={mode}
+            createInMonitor={createInMonitor}
             dimensionTableId={dimensionTableId}
             rule={rule}
             templates={templatesQuery.data ?? []}

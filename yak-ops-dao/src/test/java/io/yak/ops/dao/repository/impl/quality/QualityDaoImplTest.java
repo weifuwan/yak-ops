@@ -229,6 +229,12 @@ class QualityDaoImplTest extends BaseDaoTest {
         execution.setCreateTime(now);
         execution.setUpdateTime(now);
         qualityExecutionDao.insert(execution);
+        qualityMonitorDao.updateLastResult(monitor.getId(), 1001L, execution.getExecutionNo(),
+                execution.getCheckResult(), now, now);
+        IPage<QualityMonitorPO> monitors = qualityMonitorDao.queryMonitorPage(
+                new Page<QualityMonitorPO>(1, 20), 1001L, null, null, null, null, "table-exec", null);
+        assertEquals(1, monitors.getTotal());
+        assertEquals(DataQualityTriggerType.MANUAL, monitors.getRecords().get(0).getLastTriggerType());
 
         assertNotNull(qualityExecutionDao.queryByExecutionNoAndProjectCode("dq-exec-1", 1001L));
         assertNotNull(qualityExecutionDao.queryBySourceTaskInstanceId(monitor.getId(), 9001, 1001L));

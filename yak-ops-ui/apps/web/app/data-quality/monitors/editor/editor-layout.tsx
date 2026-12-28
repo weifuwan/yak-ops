@@ -37,6 +37,7 @@ export function useSectionNavigation() {
   useEffect(() => {
     const container = root.current;
     if (!container) return;
+    if (window.location.hash === "#notification-settings") locate("notification-settings");
     const elements = sections.map(([id]) => container.querySelector<HTMLElement>(`#${id}`));
     let frame = 0;
     function sync() {
@@ -90,6 +91,7 @@ export function useSectionNavigation() {
 export function EditorLayout({
   navigation,
   editing,
+  fromTable,
   backPath,
   saving,
   onSave,
@@ -99,6 +101,7 @@ export function EditorLayout({
 }: {
   navigation: ReturnType<typeof useSectionNavigation>;
   editing: boolean;
+  fromTable: boolean;
   backPath: string;
   saving: boolean;
   onSave: () => void;
@@ -119,7 +122,7 @@ export function EditorLayout({
               数据质量
             </Link>
             /
-            {editing ? (
+            {editing && !fromTable ? (
               <>
                 质量运维 /{" "}
                 <Link to={backPath} className="hover:underline">

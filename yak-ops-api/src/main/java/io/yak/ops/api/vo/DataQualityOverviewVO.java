@@ -55,12 +55,32 @@ public class DataQualityOverviewVO {
     private List<DataQualityExecutionVO> recentExecutions = new ArrayList<>();
     private List<DataQualityExecutionVO> recentProblems = new ArrayList<>();
     private List<DimensionStat> dimensions = new ArrayList<>();
+    private List<FieldStat> fieldStats = new ArrayList<>();
+    private List<DimensionTrendPoint> dimensionTrend = new ArrayList<>();
     private List<TrendPoint> trend = new ArrayList<>();
     private List<ExecutionTrendPoint> executionTrend = new ArrayList<>();
     private List<TopProblemTable> topProblemTables = new ArrayList<>();
     private List<TopProblemOwner> topProblemOwners = new ArrayList<>();
     private List<ProblemRule> problemRules = new ArrayList<>();
     private List<ConfigGap> configGaps = new ArrayList<>();
+
+    @Data
+    public static class FieldStat {
+
+        private String fieldName;
+        private String qualityDimension;
+        private Long detectedCount;
+        private Long passedCount;
+    }
+
+    @Data
+    public static class DimensionTrendPoint {
+
+        private String qualityDimension;
+        private String businessDate;
+        private Long totalCount;
+        private Long passedCount;
+    }
 
     @Data
     public static class DimensionStat {

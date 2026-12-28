@@ -164,6 +164,29 @@ class QualityAnalyticsDaoImplTest extends BaseDaoTest {
     }
 
     @Test
+    void tableReportUsesLatestFieldResultAndPreservesDailyDimensionHistory() {
+        LocalDate start = LocalDate.of(2026, 12, 20);
+        LocalDate end = start.plusDays(1);
+        jdbcTemplate.update("UPDATE t_yak_ops_quality_rule_execution SET rule_scope = 'COLUMN', "
+                + "field_name = 'order_id' WHERE project_code = ? AND quality_dimension != 'UNIQUENESS'",
+                PROJECT_CODE);
+        List<QualityDimensionStatRow> fields = qualityAnalyticsDao.queryFieldStats(
+                PROJECT_CODE, null, "a-table", start, end);
+        assertEquals(1, fields.size());
+        assertEquals("order_id", fields.get(0).getFieldName());
+        assertEquals("COMPLETENESS", fields.get(0).getQualityDimension());
+        assertEquals(1L, fields.get(0).getDetectedCount());
+        assertEquals(1L, fields.get(0).getPassedCount());
+        List<QualityTrendRow> trend = qualityAnalyticsDao.queryDimensionTrend(
+                PROJECT_CODE, null, "a-table", start, end);
+        assertEquals(4, trend.size());
+        assertEquals("COMPLETENESS", trend.get(0).getQualityDimension());
+        assertEquals(0L, trend.get(0).getPassedCount());
+        assertEquals(1L, trend.get(2).getPassedCount());
+        assertTrue(qualityAnalyticsDao.queryFieldStats(PROJECT_CODE, 999, "a-table", start, end).isEmpty());
+    }
+
+    @Test
     void aggregatesTopProblemTablesAndOwners() {
         LocalDate start = LocalDate.of(2026, 12, 20);
         LocalDate end = LocalDate.of(2026, 12, 21);

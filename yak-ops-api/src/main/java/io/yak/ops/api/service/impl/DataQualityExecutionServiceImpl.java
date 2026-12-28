@@ -339,6 +339,26 @@ public class DataQualityExecutionServiceImpl implements DataQualityExecutionServ
             stat.setPassRate(ratio(longValue(row.getPassedCount()), longValue(row.getDetectedCount())));
             overview.getDimensions().add(stat);
         }
+        if (normalizedDimensionTableId != null) {
+            for (QualityDimensionStatRow row : qualityAnalyticsDao.queryFieldStats(
+                    projectCode, datasourceId, normalizedDimensionTableId, start, end)) {
+                DataQualityOverviewVO.FieldStat field = new DataQualityOverviewVO.FieldStat();
+                field.setFieldName(row.getFieldName());
+                field.setQualityDimension(row.getQualityDimension());
+                field.setDetectedCount(longValue(row.getDetectedCount()));
+                field.setPassedCount(longValue(row.getPassedCount()));
+                overview.getFieldStats().add(field);
+            }
+            for (QualityTrendRow row : qualityAnalyticsDao.queryDimensionTrend(
+                    projectCode, datasourceId, normalizedDimensionTableId, end.minusDays(6), end)) {
+                DataQualityOverviewVO.DimensionTrendPoint point = new DataQualityOverviewVO.DimensionTrendPoint();
+                point.setQualityDimension(row.getQualityDimension());
+                point.setBusinessDate(formatBusinessDate(row.getBusinessDate()));
+                point.setTotalCount(longValue(row.getTotalCount()));
+                point.setPassedCount(longValue(row.getPassedCount()));
+                overview.getDimensionTrend().add(point);
+            }
+        }
         for (QualityExecutionTrendRow row : qualityAnalyticsDao.queryExecutionTrendStats(
                 projectCode, datasourceId, normalizedDimensionTableId, start, end)) {
             DataQualityOverviewVO.ExecutionTrendPoint point = new DataQualityOverviewVO.ExecutionTrendPoint();

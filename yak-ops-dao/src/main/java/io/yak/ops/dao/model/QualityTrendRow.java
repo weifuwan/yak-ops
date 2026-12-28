@@ -8,6 +8,7 @@ import lombok.Data;
 @Data
 public class QualityTrendRow {
 
+    private String qualityDimension;
     private Date businessDate;
     private Long totalCount;
     private Long passedCount;

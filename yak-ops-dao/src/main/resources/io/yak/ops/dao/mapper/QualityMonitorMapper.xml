@@ -4,8 +4,10 @@
 <mapper namespace="io.yak.ops.dao.mapper.QualityMonitorMapper">
 
     <select id="queryMonitorPage" resultType="io.yak.ops.dao.entity.QualityMonitorPO">
-        SELECT m.*
+        SELECT m.*, e.trigger_type AS last_trigger_type
         FROM t_yak_ops_quality_monitor m
+        LEFT JOIN t_yak_ops_quality_execution e
+          ON e.project_code = m.project_code AND e.monitor_id = m.id AND e.execution_no = m.last_execution_no
         WHERE m.project_code = #{projectCode}
         <if test="keywordLike != null and keywordLike != ''">
             AND (LOWER(m.monitor_name) LIKE #{keywordLike}

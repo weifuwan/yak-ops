@@ -20,9 +20,17 @@ public interface QualityAnalyticsDao {
                                                    String dimensionTableId, LocalDate startDate,
                                                    LocalDate endDate);
 
+    List<QualityDimensionStatRow> queryFieldStats(long projectCode, Integer datasourceId,
+                                                  String dimensionTableId, LocalDate startDate,
+                                                  LocalDate endDate);
+
     List<QualityDimensionStatRow> queryDimensionStats(long projectCode, Integer datasourceId,
                                                       String dimensionTableId, LocalDate startDate,
                                                       LocalDate endDate);
+
+    List<QualityTrendRow> queryDimensionTrend(long projectCode, Integer datasourceId,
+                                              String dimensionTableId, LocalDate startDate,
+                                              LocalDate endDate);
 
     List<QualityTrendRow> queryTrendStats(long projectCode, Integer datasourceId,
                                           String dimensionTableId, LocalDate startDate,

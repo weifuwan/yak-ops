@@ -237,6 +237,7 @@ export interface DataQualityMonitor {
   workflowDefinitionCode: number;
   revision: number;
   lastCheckResult: DataQualityCheckResult;
+  lastTriggerType?: DataQualityTriggerType | null;
   lastExecutionNo?: string | null;
   lastRunTime?: DateValue | null;
   createTime?: DateValue | null;
@@ -580,6 +581,18 @@ export interface DataQualityOverview {
   recentExecutions: DataQualityExecution[];
   recentProblems: DataQualityExecution[];
   dimensions: DataQualityOverviewDimensionStat[];
+  fieldStats: {
+    fieldName: string;
+    qualityDimension?: string | null;
+    detectedCount: number;
+    passedCount: number;
+  }[];
+  dimensionTrend: {
+    qualityDimension?: string | null;
+    businessDate: string;
+    totalCount: number;
+    passedCount: number;
+  }[];
   trend: DataQualityOverviewTrendPoint[];
   executionTrend: {
     businessDate: string;

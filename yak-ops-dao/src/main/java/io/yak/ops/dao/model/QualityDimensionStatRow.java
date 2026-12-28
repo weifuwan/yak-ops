@@ -6,6 +6,7 @@ import lombok.Data;
 @Data
 public class QualityDimensionStatRow {
 
+    private String fieldName;
     private String qualityDimension;
     private Long detectedCount;
     private Long passedCount;

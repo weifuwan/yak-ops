@@ -1,6 +1,7 @@
 package io.yak.ops.dao.entity;
 
 import io.yak.ops.common.enums.DataQualityCheckResult;
+import io.yak.ops.common.enums.DataQualityTriggerType;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -41,6 +42,8 @@ public class QualityMonitorPO implements Serializable {
     private Long workflowDefinitionCode;
     private Integer revision;
     private DataQualityCheckResult lastCheckResult;
+    @TableField(exist = false)
+    private DataQualityTriggerType lastTriggerType;
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String lastExecutionNo;
     @TableField(updateStrategy = FieldStrategy.IGNORED)

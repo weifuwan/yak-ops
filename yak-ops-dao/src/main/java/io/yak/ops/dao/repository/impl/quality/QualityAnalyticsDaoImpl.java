@@ -37,10 +37,26 @@ public class QualityAnalyticsDaoImpl implements QualityAnalyticsDao {
     }
 
     @Override
+    public List<QualityDimensionStatRow> queryFieldStats(long projectCode, Integer datasourceId,
+                                                         String dimensionTableId, LocalDate startDate,
+                                                         LocalDate endDate) {
+        return mybatisMapper.queryFieldStats(projectCode, datasourceId, dimensionTableId,
+                startDate, endDate);
+    }
+
+    @Override
     public List<QualityDimensionStatRow> queryDimensionStats(long projectCode, Integer datasourceId,
                                                              String dimensionTableId, LocalDate startDate,
                                                              LocalDate endDate) {
         return mybatisMapper.queryDimensionStats(projectCode, datasourceId, dimensionTableId,
+                startDate, endDate);
+    }
+
+    @Override
+    public List<QualityTrendRow> queryDimensionTrend(long projectCode, Integer datasourceId,
+                                                     String dimensionTableId, LocalDate startDate,
+                                                     LocalDate endDate) {
+        return mybatisMapper.queryDimensionTrend(projectCode, datasourceId, dimensionTableId,
                 startDate, endDate);
     }
 

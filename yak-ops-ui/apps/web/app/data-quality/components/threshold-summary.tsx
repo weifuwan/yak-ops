@@ -6,7 +6,7 @@ import type { DataQualityRuleThreshold } from "@/service/data-quality";
 function dotClass(level: string) {
   if (level === "RED") return "bg-[var(--yak-components-danger-text)]";
   if (level === "ORANGE") return "bg-amber-500";
-  return "bg-[var(--yak-color-success)]";
+  return "bg-[var(--yak-components-toast-success)]";
 }
 
 export function ThresholdSummary({
