@@ -48,7 +48,10 @@ done
 [[ -x "${DIST_DIR}/tools/bin/init-schema.sh" ]] || fail "tools/bin/init-schema.sh is missing"
 [[ -d "${DIST_DIR}/tools/sql" ]] || fail "tools/sql is missing"
 [[ -f "${DIST_DIR}/docker/Dockerfile" ]] || fail "Dockerfile is missing"
-[[ -f "${DIST_DIR}/docker/compose.yaml" ]] || fail "Docker Compose file is missing"
+for config in compose.yaml nginx.conf.template; do
+  cmp -s "${DEPLOY_DIR}/production/${config}" "${DIST_DIR}/docker/${config}" \
+    || fail "docker/${config} is missing or differs from deploy/production/${config}"
+done
 [[ -f "${DIST_DIR}/.env.example" ]] || fail ".env.example is missing"
 [[ -f "${DIST_DIR}/LICENSE" ]] || fail "LICENSE is missing"
 [[ -f "${DIST_DIR}/NOTICE" ]] || fail "NOTICE is missing"
@@ -69,4 +72,4 @@ for directory in api-server worker-server; do
     -cp "${service_dir}/libs/*" "${DEPLOY_DIR}/production/VerifyConnectorOptions.java" \
     || fail "${directory} cannot load the packaged Data Sync connector options"
 done
-echo "Production packaging verified: API, Master, Worker, Alert, UI, tools, licenses, Flink runtime and isolated CDC plugins."
+echo "Production packaging verified: API, Master, Worker, Alert, Data Service, Docker configuration, UI, tools, licenses, Flink runtime and isolated CDC plugins."

@@ -14,14 +14,22 @@ x-app-environment: &app-environment
   DOCKER: "true"
   LOG_BASE: /var/log/yak-ops
 
-x-host-gateway: &host-gateway
-  - "host.docker.internal:host-gateway"
+x-java-service: &java-service
+  restart: unless-stopped
+  env_file: [../.env]
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-java-healthcheck: &java-healthcheck
+  interval: 30s
+  timeout: 5s
+  retries: 5
+  start_period: 90s
 
 services:
   api:
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-api:${IMAGE_TAG:-2.1.0}
-    restart: unless-stopped
-    env_file: [../.env]
+    <<: *java-service
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: api
@@ -29,36 +37,26 @@ services:
       API_JAVA_OPTS: ${API_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "12345"
     expose: ["12345"]
-    extra_hosts: *host-gateway
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:12345/yak-ops/actuator/health >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl --fail --silent --show-error http://127.0.0.1:12345/yak-ops/actuator/health >/dev/null"]
 
   master:
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-master:${IMAGE_TAG:-2.1.0}
-    restart: unless-stopped
-    env_file: [../.env]
+    <<: *java-service
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: master
       MASTER_JAVA_OPTS: ${MASTER_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "5679"
     expose: ["5678", "5679"]
-    extra_hosts: *host-gateway
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:5679/actuator/health >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl --fail --silent --show-error http://127.0.0.1:5679/actuator/health >/dev/null"]
 
   worker:
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-worker:${IMAGE_TAG:-2.1.0}
-    restart: unless-stopped
-    env_file: [../.env]
+    <<: *java-service
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: worker
@@ -66,51 +64,37 @@ services:
       WORKER_JAVA_OPTS: ${WORKER_JAVA_OPTS:--Xms1g -Xmx4g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "1235"
     expose: ["1234", "1235"]
-    extra_hosts: *host-gateway
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:1235/actuator/health >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl --fail --silent --show-error http://127.0.0.1:1235/actuator/health >/dev/null"]
 
   alert:
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-alert:${IMAGE_TAG:-2.1.0}
-    restart: unless-stopped
-    env_file: [../.env]
+    <<: *java-service
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: alert
       ALERT_JAVA_OPTS: ${ALERT_JAVA_OPTS:--Xms256m -Xmx1g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "50053"
     expose: ["50052", "50053"]
-    extra_hosts: *host-gateway
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:50053/actuator/health >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl --fail --silent --show-error http://127.0.0.1:50053/actuator/health >/dev/null"]
 
   data-service:
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-data-service:${IMAGE_TAG:-2.1.0}
-    restart: unless-stopped
-    env_file: [../.env]
+    <<: *java-service
     environment:
       <<: *app-environment
       YAK_OPS_SERVICE: data-service
       DATA_SERVICE_JAVA_OPTS: ${DATA_SERVICE_JAVA_OPTS:--Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:+ExitOnOutOfMemoryError}
       SERVER_PORT: "12346"
-      DATA_SERVICE_RPC_PORT: "50062"
+      DATA_SERVICE_RPC_PORT: "${DATA_SERVICE_RPC_PORT:-50062}"
       YAK_DATA_SERVICE_TRUSTED_PROXIES: ${YAK_DATA_SERVICE_TRUSTED_PROXIES:-}
-    expose: ["12346", "50062"]
-    extra_hosts: *host-gateway
+    expose: ["12346", "${DATA_SERVICE_RPC_PORT:-50062}"]
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:12346/yak-ops/actuator/health >/dev/null"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl --fail --silent --show-error http://127.0.0.1:12346/yak-ops/actuator/health >/dev/null"]
 
   gateway:
     image: nginx:1.28-alpine
@@ -119,23 +103,43 @@ services:
       YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:-}
       NGINX_ENVSUBST_FILTER: "^(YAK_AGENT_SERVICE_TOKEN)$"
     volumes:
-      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: ./nginx.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${API_PORT:-12345}:8080"
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+      # Keep the UI available for troubleshooting if Data Service fails its health check.
       data-service:
         condition: service_started
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-health"]
+      test:
+        - CMD-SHELL
+        - |
+          grep -qF 'data-service:12346' /etc/nginx/conf.d/default.conf || {
+            echo 'Missing data-service route. Update docker/nginx.conf.template and recreate gateway.' >&2
+            exit 1
+          }
+          wget -q -O /dev/null http://127.0.0.1:8080/gateway-health
       interval: 10s
       timeout: 5s
       retries: 5
 
   agent:
     profiles: ["agent"]
+    # Compose interpolates variables even in disabled profiles. Check the token inside the container.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${YAK_AGENT_SERVICE_TOKEN:?Set YAK_AGENT_SERVICE_TOKEN in the production .env file}"
+        exec python -m yak_agent.server
     image: ${IMAGE_PREFIX:-weifuwan}/yak-ops-agent:${IMAGE_TAG:-2.1.0}
     env_file:
       - path: ../.env.agent
@@ -144,7 +148,7 @@ services:
       YAK_AGENT_HOST: 0.0.0.0
       YAK_AGENT_PORT: "8090"
       YAK_OPS_BASE_URL: http://api:12345/yak-ops
-      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:?Set YAK_AGENT_SERVICE_TOKEN in the production .env file}
+      YAK_AGENT_SERVICE_TOKEN: ${YAK_AGENT_SERVICE_TOKEN:-}
       YAK_AGENT_SESSION_DIR: /data/sessions
       YAK_AGENT_MEMORY_DIR: /data/memory
       YAK_AGENT_AUDIT_DIR: /data/audit

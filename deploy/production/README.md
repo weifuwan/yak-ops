@@ -161,7 +161,9 @@ plugins/cdc/
 
 生产 Compose 默认使用 JDBC Registry，与 Yak Ops 业务服务共用同一套数据库，不要求额外部署 ZooKeeper。JDBC Registry 的四张表已包含在 MySQL/PostgreSQL 初始化 SQL 中；首次部署先执行数据库初始化，再启动服务。
 
-准备环境配置：
+### 首次部署
+
+以下步骤只用于新环境。已有部署请保留原有 `.env`，直接查看下方的「升级已有部署」。
 
 ~~~bash
 cp .env.example .env
@@ -187,16 +189,40 @@ vi conf/yak-ops_env.sh
 
 Compose 文件位于 `docker/` 子目录，而公共 `.env` 放在发行目录根目录。上面的软链接让直接执行 `docker compose -f docker/compose.yaml ...` 也能自动读取根目录配置，不需要每次额外传入 `--env-file`。
 
-升级到包含数据服务的版本时：data-service 启动阶段会自动检测并补充缺失的增量列（日志输出 `[Data Service]` 警告，可用 `data-service.schema.auto-migrate=false` 关闭）；缺失的数据服务表仍需先执行基线 SQL 的 Data Service 段落。详细 DDL 见 `docs/data-service/migration.md`。
+### 升级已有部署
 
-先检查 Compose 配置并启动五个 Java 服务及 Nginx Gateway：
+`IMAGE_TAG` 只选择镜像版本。升级到 2.1.0 时，需要同时更新 `docker/compose.yaml` 和 `docker/nginx.conf.template`，才能创建 `data-service` 并转发运行时请求。请保留原来的 `.env`、`.env.agent` 和 `docker/data/`。如有自定义网关规则，请先合并差异。以下示例假设新版发行包已解压到 `/tmp`，当前部署目录是 `/opt/yak-ops`。
 
 ~~~bash
-docker compose -f docker/compose.yaml config
-docker compose -f docker/compose.yaml up -d
+(
+  set -e
+  cd /opt/yak-ops
+  backup=$(mktemp -d ./docker-backup.XXXXXX)
+  cp -p docker/compose.yaml docker/nginx.conf.template "$backup/"
+  cp /tmp/yak-ops-2.1.0-bin/docker/{compose.yaml,nginx.conf.template} docker/
+)
 ~~~
 
-浏览器仍通过 API_PORT（默认 12345）访问。Gateway 将普通请求转发给 API，并将 /yak-ops/agent-api/ 的 SSE 请求转发给 Data Agent。Master、Worker、Alert 的 RPC 和管理端口不发布到宿主机。
+确认 `.env` 中的 `IMAGE_TAG=2.1.0`。旧数据库如缺少数据服务表，请先备份数据库并补齐对应基线 SQL 的 Data Service 段落，避免在存量库上执行完整初始化脚本。启动时默认自动补齐支持的增量列，可用 `data-service.schema.auto-migrate=false` 关闭，详见 [迁移说明](https://github.com/weifuwan/yak-ops/blob/main/docs/data-service/migration.md)。
+
+### 检查并启动
+
+在发行目录执行以下命令。先确认服务列表包含 `api`、`master`、`worker`、`alert`、`data-service` 和 `gateway`。如果缺少 `data-service`，先检查 Compose 文件路径和版本。`up` 会创建新增服务，仅执行 `restart` 无法应用新版配置。
+
+~~~bash
+docker compose --env-file .env -f docker/compose.yaml config --services
+docker compose --env-file .env -f docker/compose.yaml up -d --wait --wait-timeout 300
+docker compose --env-file .env -f docker/compose.yaml ps -a
+~~~
+
+Gateway 等待 API 健康后开放入口（默认 `12345`）。数据服务独立检查健康状态，异常时仍可通过 API 使用管理界面。网关将 `/yak-ops/api/v1/data-service/runtime/` 转发到 `data-service:12346`，将 `/yak-ops/agent-api/` 转发到可选的 Agent。内部服务端口无需映射到宿主机。
+
+若启动检查失败，查看数据服务日志和网关健康检查输出。若只更新了 Nginx 模板，请运行 `docker compose --env-file .env -f docker/compose.yaml up -d --no-deps --force-recreate gateway` 重新加载。
+
+~~~bash
+docker compose --env-file .env -f docker/compose.yaml logs --tail=100 data-service
+docker inspect --format '{{range .State.Health.Log}}{{println .Output}}{{end}}' "$(docker compose --env-file .env -f docker/compose.yaml ps -q gateway)"
+~~~
 
 ### 启用 Data Agent
 
