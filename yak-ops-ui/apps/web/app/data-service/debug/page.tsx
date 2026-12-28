@@ -523,19 +523,24 @@ const ResponseResult = memo(function ResponseResult({
     anchor.click();
     URL.revokeObjectURL(url);
   };
-  const columns: TableColumns<Record<string, unknown>> = result.columns.map((column) => ({
-    key: column,
-    title: column,
-    minWidth: 120,
-    render: (_value, record) => {
-      const value = record[column];
-      return value == null
-        ? "-"
-        : typeof value === "object"
-          ? JSON.stringify(value)
-          : String(value);
-    },
-  }));
+  const columns: TableColumns<Record<string, unknown>> = result.columns.map((column) => {
+    const columnType = result.columnTypes?.[column];
+    const minWidth = columnType === "DATE" || columnType === "DATETIME" ? 170 : 140;
+    return {
+      key: column,
+      title: <span title={column}>{column}</span>,
+      minWidth,
+      ellipsis: true,
+      render: (_value, record) => {
+        const value = record[column];
+        return value == null
+          ? "-"
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value);
+      },
+    };
+  });
   return (
     <>
       <div className={panelHeader}>
