@@ -1,5 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, Input, Table } from "@yak-ops/yak-ui";
+import { parseDateTime as parseWallTime } from "@internationalized/date";
+import {
+  Button,
+  Calendar,
+  type CalendarDateTime,
+  DateField,
+  DateI18nProvider,
+  DatePicker,
+  Table,
+} from "@yak-ops/yak-ui";
 import { useSearchParams } from "react-router-dom";
 
 import {
@@ -45,6 +54,15 @@ const results = Object.entries(CHECK_RESULT_LABELS).filter(([value]) => value !=
 function toApiTime(value: string | null) {
   if (!value) return undefined;
   return value.length === 16 ? `${value}:00` : value;
+}
+
+function parsePickerTime(value: string): CalendarDateTime | null {
+  if (!value) return null;
+  try {
+    return parseWallTime(value);
+  } catch {
+    return null;
+  }
 }
 
 function positiveId(value: string | null) {
@@ -119,30 +137,84 @@ function ExecutionFilters({ rule }: { rule: boolean }) {
         ) : (
           <QualitySearch name="keyword" placeholder="监控名称 / 表名 / 执行编号" className="w-64" />
         )}
-        <div className="flex flex-wrap items-center gap-1 text-xs text-[var(--yak-components-muted-text)]">
-          运行时间
-          <Input
-            size="small"
-            variant="outlined"
-            type="datetime-local"
-            aria-label="开始时间"
-            className="w-44"
-            value={startTime}
-            max={endTime || undefined}
-            onChange={(event) => updateSearch({ startTime: event.target.value })}
-          />
-          <span>~</span>
-          <Input
-            size="small"
-            variant="outlined"
-            type="datetime-local"
-            aria-label="结束时间"
-            className="w-44"
-            value={endTime}
-            min={startTime || undefined}
-            onChange={(event) => updateSearch({ endTime: event.target.value })}
-          />
-        </div>
+        <DateI18nProvider locale="zh-CN">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--yak-components-muted-text)]">
+            <span>运行时间</span>
+            <DatePicker<CalendarDateTime>
+              aria-label="开始时间"
+              granularity="minute"
+              value={parsePickerTime(startTime)}
+              maxValue={parsePickerTime(endTime) ?? undefined}
+              onChange={(next) =>
+                updateSearch({ startTime: next ? next.toString().slice(0, 16) : undefined })
+              }
+              className="w-[220px]"
+            >
+              <DateField.Group fullWidth variant="outlined">
+                <DateField.Input className="min-w-0 px-2">
+                  {(segment) => <DateField.Segment segment={segment} />}
+                </DateField.Input>
+                <DateField.Suffix>
+                  <DatePicker.Trigger aria-label="选择开始时间">
+                    <DatePicker.TriggerIndicator />
+                  </DatePicker.Trigger>
+                </DateField.Suffix>
+              </DateField.Group>
+              <DatePicker.Popover className="w-auto">
+                <Calendar aria-label="开始时间" firstDayOfWeek="mon">
+                  <Calendar.Header>
+                    <Calendar.NavButton slot="previous" aria-label="上个月" />
+                    <Calendar.Heading />
+                    <Calendar.NavButton slot="next" aria-label="下个月" />
+                  </Calendar.Header>
+                  <Calendar.Grid>
+                    <Calendar.GridHeader>
+                      {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                    </Calendar.GridHeader>
+                    <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
+                  </Calendar.Grid>
+                </Calendar>
+              </DatePicker.Popover>
+            </DatePicker>
+            <span>~</span>
+            <DatePicker<CalendarDateTime>
+              aria-label="结束时间"
+              granularity="minute"
+              value={parsePickerTime(endTime)}
+              minValue={parsePickerTime(startTime) ?? undefined}
+              onChange={(next) =>
+                updateSearch({ endTime: next ? next.toString().slice(0, 16) : undefined })
+              }
+              className="w-[220px]"
+            >
+              <DateField.Group fullWidth variant="outlined">
+                <DateField.Input className="min-w-0 px-2">
+                  {(segment) => <DateField.Segment segment={segment} />}
+                </DateField.Input>
+                <DateField.Suffix>
+                  <DatePicker.Trigger aria-label="选择结束时间">
+                    <DatePicker.TriggerIndicator />
+                  </DatePicker.Trigger>
+                </DateField.Suffix>
+              </DateField.Group>
+              <DatePicker.Popover className="w-auto">
+                <Calendar aria-label="结束时间" firstDayOfWeek="mon">
+                  <Calendar.Header>
+                    <Calendar.NavButton slot="previous" aria-label="上个月" />
+                    <Calendar.Heading />
+                    <Calendar.NavButton slot="next" aria-label="下个月" />
+                  </Calendar.Header>
+                  <Calendar.Grid>
+                    <Calendar.GridHeader>
+                      {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                    </Calendar.GridHeader>
+                    <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
+                  </Calendar.Grid>
+                </Calendar>
+              </DatePicker.Popover>
+            </DatePicker>
+          </div>
+        </DateI18nProvider>
         {rule && (
           <QualityFilter
             name="dimension"
