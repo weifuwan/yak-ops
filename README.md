@@ -14,7 +14,8 @@
 <p align="center">
   Unify data integration, development, workflow orchestration, data modeling, and operations in one platform.
 </p>
-<img width="1920" height="945" alt="image" src="https://github.com/user-attachments/assets/5580047e-b49f-4340-803f-e45059a0c9e5" />
+
+<img width="1920" height="945" alt="image" src="https://github.com/user-attachments/assets/77139aa1-2eb5-427e-b3e3-114ee2eb3f41" />
 <p align="center">
   <a href="#quick-start">Quick Start</a> ·
   <a href="#key-features">Key Features</a> ·
