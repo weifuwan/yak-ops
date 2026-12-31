@@ -1,15 +1,16 @@
 package io.yak.ops.datasource2.core.meta;
 
-import lombok.Builder;
-
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import lombok.Builder;
+import lombok.Getter;
+
 /**
  * 数据源实体。
  */
-@Builder
+@Getter
 public final class DataSourceEntity {
 
     /**
@@ -47,6 +48,7 @@ public final class DataSourceEntity {
      */
     private final AuditInfo auditInfo;
 
+    @Builder
     public DataSourceEntity(
             Long id,
             Long projectCode,
@@ -61,37 +63,9 @@ public final class DataSourceEntity {
         this.name = name;
         this.comment = comment;
         this.provider = provider;
-        this.properties = Collections.unmodifiableMap(
-                new HashMap<>(properties)
-        );
+        this.properties = properties == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new HashMap<>(properties));
         this.auditInfo = auditInfo;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public Long getProjectCode() {
-        return projectCode;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getComment() {
-        return comment;
-    }
-
-    public String getProvider() {
-        return provider;
-    }
-
-    public Map<String, String> getProperties() {
-        return properties;
-    }
-
-    public AuditInfo getAuditInfo() {
-        return auditInfo;
     }
 }
