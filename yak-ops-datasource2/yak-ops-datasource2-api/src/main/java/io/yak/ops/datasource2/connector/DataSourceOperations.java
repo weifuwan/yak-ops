@@ -10,7 +10,17 @@ public interface DataSourceOperations extends AutoCloseable {
 
     void testConnection();
 
-    <S extends DataSourceSession> S openSession(Class<S> sessionType);
+    default void validateOnCreate() {
+        testConnection();
+    }
+
+    default <S extends DataSourceSession> S openSession(Class<S> sessionType) {
+        return openSession(sessionType, () -> {
+        });
+    }
+
+    /** A successful open transfers the release action to the session. */
+    <S extends DataSourceSession> S openSession(Class<S> sessionType, Runnable release);
 
     @Override
     void close();
