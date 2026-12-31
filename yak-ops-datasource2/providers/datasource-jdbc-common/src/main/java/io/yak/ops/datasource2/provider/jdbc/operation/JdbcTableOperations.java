@@ -4,6 +4,7 @@ import io.yak.ops.meta.api.NameIdentifier;
 import io.yak.ops.meta.api.Namespace;
 import io.yak.ops.meta.api.rel.Column;
 import io.yak.ops.meta.api.rel.Table;
+import io.yak.ops.meta.api.rel.TableLayout;
 import io.yak.ops.meta.api.rel.Type;
 import io.yak.ops.meta.api.rel.TypeConverter;
 
@@ -34,7 +35,10 @@ public class JdbcTableOperations {
 
     private final TypeConverter converter;
 
-    public JdbcTableOperations(TypeConverter converter) {
+    private final JdbcDialect dialect;
+
+    public JdbcTableOperations(TypeConverter converter, JdbcDialect dialect) {
+        this.dialect = dialect;
         this.converter = converter;
     }
 
@@ -74,7 +78,9 @@ public class JdbcTableOperations {
         if (columns.isEmpty()) {
             throw new NoSuchElementException("表已变更或没有可见字段: " + table.getName());
         }
-        return new Table(table, tableType, engine, comment, columns);
+        TableLayout layout = "BASE TABLE".equalsIgnoreCase(tableType)
+                ? dialect.layout(connection, table, engine) : TableLayout.EMPTY;
+        return new Table(table, tableType, engine, comment, columns, layout);
     }
 
     private List<Column> loadColumns(Connection connection, NameIdentifier table) throws SQLException {

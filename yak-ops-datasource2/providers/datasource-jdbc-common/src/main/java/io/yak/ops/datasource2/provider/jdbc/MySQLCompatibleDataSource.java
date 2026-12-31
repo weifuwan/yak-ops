@@ -2,6 +2,7 @@ package io.yak.ops.datasource2.provider.jdbc;
 
 import io.yak.ops.datasource2.provider.jdbc.config.JdbcConfig;
 import io.yak.ops.datasource2.provider.jdbc.operation.JdbcDatabaseOperations;
+import io.yak.ops.datasource2.provider.jdbc.operation.JdbcDialect;
 import io.yak.ops.datasource2.provider.jdbc.operation.JdbcTableOperations;
 import io.yak.ops.meta.api.rel.TypeConverter;
 
@@ -47,9 +48,12 @@ public abstract class MySQLCompatibleDataSource extends JdbcDataSource {
 
     protected abstract TypeConverter newTypeConverter();
 
+    protected abstract JdbcDialect newDialect();
+
     @Override
     protected JdbcDataSourceOperations newOps() {
-        return new JdbcDataSourceOperations(this::createPool,
-                new JdbcDatabaseOperations(), new JdbcTableOperations(newTypeConverter()));
+        JdbcDialect dialect = newDialect();
+        return new JdbcDataSourceOperations(this::createPool, new JdbcDatabaseOperations(),
+                new JdbcTableOperations(newTypeConverter(), dialect), dialect);
     }
 }

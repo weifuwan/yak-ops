@@ -48,7 +48,15 @@ public final class DataSourceEntity {
      */
     private final AuditInfo auditInfo;
 
-    @Builder
+    private final boolean enabled;
+    private final long version;
+
+    public DataSourceEntity(Long id, Long projectCode, String name, String comment, String provider,
+                            Map<String, String> properties, AuditInfo auditInfo) {
+        this(id, projectCode, name, comment, provider, properties, auditInfo, true, 1L);
+    }
+
+    @Builder(toBuilder = true)
     public DataSourceEntity(
             Long id,
             Long projectCode,
@@ -56,7 +64,7 @@ public final class DataSourceEntity {
             String comment,
             String provider,
             Map<String, String> properties,
-            AuditInfo auditInfo) {
+            AuditInfo auditInfo, Boolean enabled, Long version) {
 
         this.id = id;
         this.projectCode = projectCode;
@@ -67,5 +75,7 @@ public final class DataSourceEntity {
                 ? Collections.emptyMap()
                 : Collections.unmodifiableMap(new HashMap<>(properties));
         this.auditInfo = auditInfo;
+        this.enabled = enabled == null || enabled;
+        this.version = version == null ? 1L : version;
     }
 }

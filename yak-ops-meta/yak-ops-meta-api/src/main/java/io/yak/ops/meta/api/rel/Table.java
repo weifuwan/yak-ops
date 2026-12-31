@@ -16,8 +16,15 @@ public class Table {
     String engine;
     String comment;
     List<Column> columns;
+    TableLayout layout;
 
     public Table(NameIdentifier identifier, String tableType, String engine, String comment, List<Column> columns) {
+        this(identifier, tableType, engine, comment, columns, TableLayout.EMPTY);
+    }
+
+    public Table(NameIdentifier identifier, String tableType, String engine, String comment,
+                 List<Column> columns, TableLayout layout) {
+        this.layout = layout;
         this.identifier = identifier;
         this.tableType = tableType;
         this.engine = engine;

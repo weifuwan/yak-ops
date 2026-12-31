@@ -35,6 +35,10 @@ public abstract class BaseDataSource
 
     protected abstract DataSourceOperations newOps();
 
+    protected boolean verifyOnCreate(Map<String, String> properties) {
+        return false;
+    }
+
     /** 只有初始化成功的实例才能被后续请求复用。 */
     final synchronized DataSourceOperations ops() {
         if (closed) {

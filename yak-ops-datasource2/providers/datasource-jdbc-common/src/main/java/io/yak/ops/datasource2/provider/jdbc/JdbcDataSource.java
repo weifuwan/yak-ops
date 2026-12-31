@@ -65,6 +65,11 @@ public abstract class JdbcDataSource extends BaseDataSource {
         }
     }
 
+    @Override
+    protected final boolean verifyOnCreate(Map<String, String> properties) {
+        return new JdbcConfig(propertiesMetadata().transformProperties(properties)).getVerifyOnCreate();
+    }
+
     protected abstract Driver newDriver() throws SQLException;
 
     protected abstract String connectionUrl(JdbcConfig config);
@@ -96,8 +101,8 @@ public abstract class JdbcDataSource extends BaseDataSource {
         pool.setMaxIdle(config.getPoolMaxIdle());
         pool.setMinIdle(config.getPoolMinSize());
         pool.setInitialSize(config.getPoolMinSize());
-        pool.setDurationBetweenEvictionRuns(Duration.ofMinutes(1));
-        pool.setMaxWait(Duration.ofMillis(config.getMaxWaitMs()));
+        pool.setTimeBetweenEvictionRunsMillis(Duration.ofMinutes(1).toMillis());
+        pool.setMaxWaitMillis(config.getMaxWaitMs());
         pool.setTestOnBorrow(config.getTestOnBorrow());
         return pool;
     }
