@@ -1,5 +1,7 @@
 package io.yak.ops.datasource2.core.meta;
 
+import lombok.Builder;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -7,6 +9,7 @@ import java.util.Map;
 /**
  * 数据源实体。
  */
+@Builder
 public final class DataSourceEntity {
 
     /**
