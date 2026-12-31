@@ -1,6 +1,5 @@
 package io.yak.ops.datasource2.core.connector;
 
-
 import io.yak.ops.datasource2.api.DataSource;
 import io.yak.ops.datasource2.api.DataSourceProvider;
 import io.yak.ops.datasource2.core.meta.DataSourceEntity;
@@ -15,7 +14,6 @@ import java.util.ServiceLoader;
  * 并为具体的数据源实体创建独立实例。
  */
 public final class DataSourceLoader {
-
 
     /**
      * 根据 Provider 获取数据源属性元数据。
@@ -98,6 +96,10 @@ public final class DataSourceLoader {
      * @return 数据源实例
      */
     public static DataSource load(DataSourceEntity entity) {
+        return loadRuntime(entity);
+    }
+
+    static BaseDataSource loadRuntime(DataSourceEntity entity) {
 
         BaseDataSource instance =
                 instantiate(entity.getProvider());

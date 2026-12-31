@@ -3,9 +3,14 @@ package io.yak.ops.datasource2.provider.jdbc;
 import io.yak.ops.datasource2.core.connector.BaseDataSource;
 import io.yak.ops.datasource2.provider.jdbc.config.JdbcConfig;
 
+import org.apache.commons.dbcp2.BasicDataSource;
+
 import java.sql.Connection;
+import java.sql.Driver;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Map;
+import java.util.Properties;
 
 /**
  * JDBC 数据源公共抽象类。
@@ -60,17 +65,42 @@ public abstract class JdbcDataSource extends BaseDataSource {
         }
     }
 
-    /**
-     * 创建用于连接测试的临时 JDBC 连接。
-     *
-     * <p>连接由父类统一负责关闭。
-     *
-     * @param config JDBC 配置
-     * @return JDBC 连接
-     * @throws SQLException 连接创建失败
-     */
-    protected abstract Connection openTestConnection(
-            JdbcConfig config) throws SQLException;
+    protected abstract Driver newDriver() throws SQLException;
+
+    protected abstract String connectionUrl(JdbcConfig config);
+
+    protected abstract Properties connectionOptions(JdbcConfig config);
+
+    private Connection openTestConnection(JdbcConfig config) throws SQLException {
+        Properties options = connectionOptions(config);
+        options.setProperty("user", config.getUsername());
+        options.setProperty("password", config.getPassword());
+        return newDriver().connect(connectionUrl(config), options);
+    }
+
+    /** 与连接探测共享驱动、地址解析和超时配置，池由运行时独占。 */
+    protected final BasicDataSource createPool(Map<String, String> properties) {
+        JdbcConfig config = new JdbcConfig(propertiesMetadata().transformProperties(properties));
+        BasicDataSource pool = new BasicDataSource();
+        try {
+            pool.setDriver(newDriver());
+        } catch (SQLException e) {
+            throw new IllegalStateException("初始化 JDBC 驱动失败，SQLState=" + e.getSQLState());
+        }
+        pool.setUrl(connectionUrl(config));
+        pool.setUsername(config.getUsername());
+        pool.setPassword(config.getPassword());
+        connectionOptions(config).forEach((key, value) ->
+                pool.addConnectionProperty((String) key, (String) value));
+        pool.setMaxTotal(config.getPoolMaxSize());
+        pool.setMaxIdle(config.getPoolMaxIdle());
+        pool.setMinIdle(config.getPoolMinSize());
+        pool.setInitialSize(config.getPoolMinSize());
+        pool.setDurationBetweenEvictionRuns(Duration.ofMinutes(1));
+        pool.setMaxWait(Duration.ofMillis(config.getMaxWaitMs()));
+        pool.setTestOnBorrow(config.getTestOnBorrow());
+        return pool;
+    }
 
     /**
      * 校验 JDBC 数据源配置。
@@ -86,9 +116,7 @@ public abstract class JdbcDataSource extends BaseDataSource {
         );
 
         // 2. 校验基础连接参数
-        config.getJdbcUrl();
-        config.getJdbcDriver();
-        config.getJdbcDatabase();
+        connectionUrl(config);
         config.getUsername();
         config.getPassword();
 
@@ -96,7 +124,7 @@ public abstract class JdbcDataSource extends BaseDataSource {
         int min = config.getPoolMinSize();
         int max = config.getPoolMaxSize();
 
-        config.getPoolMaxIdle();
+        int maxIdle = config.getPoolMaxIdle();
         config.getMaxWaitMs();
         config.getConnectTimeoutMs();
         config.getTestOnBorrow();
@@ -107,6 +135,9 @@ public abstract class JdbcDataSource extends BaseDataSource {
             throw new IllegalArgumentException(
                     "jdbc.pool.min-size 不能大于 jdbc.pool.max-size"
             );
+        }
+        if (min > maxIdle) {
+            throw new IllegalArgumentException("jdbc.pool.min-size 不能大于 jdbc.pool.max-idle");
         }
     }
 }

@@ -1,6 +1,5 @@
 package io.yak.ops.datasource2.core.connector;
 
-
 import io.yak.ops.datasource2.api.DataSource;
 import io.yak.ops.datasource2.api.DataSourceProvider;
 import io.yak.ops.datasource2.core.meta.DataSourceEntity;
@@ -15,7 +14,7 @@ import java.util.Map;
  * <p>负责数据源实体绑定及公共属性访问。
  */
 public abstract class BaseDataSource
-        implements DataSource, DataSourceProvider {
+        implements DataSource, DataSourceProvider, AutoCloseable {
 
     /**
      * 获取当前数据源支持的属性元数据。
@@ -31,6 +30,46 @@ public abstract class BaseDataSource
      * 当前数据源绑定的实体信息。
      */
     private DataSourceEntity entity;
+    private DataSourceOperations operations;
+    private boolean closed;
+
+    protected abstract DataSourceOperations newOps();
+
+    /** 只有初始化成功的实例才能被后续请求复用。 */
+    final synchronized DataSourceOperations ops() {
+        if (closed) {
+            throw new IllegalStateException("数据源已关闭");
+        }
+        if (operations == null) {
+            Map<String, String> config = validateForCreate(entity().getProperties());
+            DataSourceOperations candidate = newOps();
+            try {
+                candidate.initialize(config);
+                operations = candidate;
+            } catch (RuntimeException | Error failure) {
+                try {
+                    candidate.close();
+                } catch (RuntimeException closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+                throw failure;
+            }
+        }
+        return operations;
+    }
+
+    @Override
+    public final synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (operations != null) {
+            DataSourceOperations current = operations;
+            operations = null;
+            current.close();
+        }
+    }
 
     /**
      * 绑定数据源实体。
@@ -53,7 +92,6 @@ public abstract class BaseDataSource
 
         this.entity = source;
     }
-
 
     /**
      * 校验创建数据源时提交的配置。

@@ -18,7 +18,7 @@
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
-            <artifactId>yak-ops-datasource2-core</artifactId>
+            <artifactId>yak-ops-meta-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
