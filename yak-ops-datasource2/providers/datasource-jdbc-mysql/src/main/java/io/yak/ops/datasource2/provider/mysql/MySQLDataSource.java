@@ -1,4 +1,4 @@
-package io.yak.ops.datasource2.mysql;
+package io.yak.ops.datasource2.provider.mysql;
 
 import io.yak.ops.datasource2.core.connector.BaseDataSource;
 
