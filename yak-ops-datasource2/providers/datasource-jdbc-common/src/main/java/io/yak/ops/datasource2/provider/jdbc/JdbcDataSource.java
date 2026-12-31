@@ -3,6 +3,8 @@ package io.yak.ops.datasource2.provider.jdbc;
 import io.yak.ops.datasource2.core.connector.BaseDataSource;
 import io.yak.ops.datasource2.provider.jdbc.config.JdbcConfig;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.Map;
 
 /**
@@ -23,6 +25,52 @@ public abstract class JdbcDataSource extends BaseDataSource {
     public JdbcDataSourcePropertiesMetadata propertiesMetadata() {
         return METADATA;
     }
+
+    /**
+     * 执行 JDBC 数据源连接测试。
+     */
+    @Override
+    protected final void doTestConnection(
+            Map<String, String> properties) {
+
+        JdbcConfig config = new JdbcConfig(
+                propertiesMetadata()
+                        .transformProperties(properties));
+
+        // JDBC isValid 的超时时间单位为秒
+        int seconds = (int) (
+                (config.getConnectTimeoutMs() + 999L) / 1000L);
+
+        try (Connection connection = openTestConnection(config)) {
+
+            if (connection == null
+                    || !connection.isValid(seconds)) {
+
+                throw new IllegalStateException(
+                        "数据库连接不可用");
+            }
+
+        } catch (SQLException e) {
+
+            throw new IllegalStateException(
+                    "数据库连接测试失败，SQLState="
+                            + e.getSQLState()
+                            + "，错误码="
+                            + e.getErrorCode());
+        }
+    }
+
+    /**
+     * 创建用于连接测试的临时 JDBC 连接。
+     *
+     * <p>连接由父类统一负责关闭。
+     *
+     * @param config JDBC 配置
+     * @return JDBC 连接
+     * @throws SQLException 连接创建失败
+     */
+    protected abstract Connection openTestConnection(
+            JdbcConfig config) throws SQLException;
 
     /**
      * 校验 JDBC 数据源配置。

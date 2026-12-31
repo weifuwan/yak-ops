@@ -58,6 +58,27 @@ public final class DataSourceLoader {
     }
 
     /**
+     * 测试数据源连接。
+     *
+     * @param provider 数据源实现标识
+     * @param properties 数据源配置
+     */
+    public static void testConnection(
+            String provider,
+            Map<String, String> properties) {
+
+        // 1. 实例化数据源插件
+        BaseDataSource instance = instantiate(provider);
+
+        // 2. 执行配置校验
+        Map<String, String> checked =
+                instance.validateForCreate(properties);
+
+        // 3. 执行连接测试
+        instance.doTestConnection(checked);
+    }
+
+    /**
      * 校验创建数据源时提交的配置。
      *
      * @param provider 数据源实现标识

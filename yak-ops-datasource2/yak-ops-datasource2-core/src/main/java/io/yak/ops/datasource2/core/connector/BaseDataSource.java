@@ -54,14 +54,15 @@ public abstract class BaseDataSource
         this.entity = source;
     }
 
+
     /**
      * 校验创建数据源时提交的配置。
      *
-     * <p>统一执行通用属性校验和插件专属配置校验。
-     *
      * @param properties 用户提交的数据源配置
+     * @return 已通过校验的不可修改配置快照
      */
-    final void validateForCreate(Map<String, String> properties) {
+    final Map<String, String> validateForCreate(
+            Map<String, String> properties) {
 
         Map<String, String> values = properties == null
                 ? Collections.emptyMap()
@@ -76,7 +77,19 @@ public abstract class BaseDataSource
 
         // 2. 插件专属配置校验
         validateConfiguration(values);
+
+        return values;
     }
+
+    /**
+     * 执行数据源连接测试。
+     *
+     * <p>由具体的数据源插件实现。
+     *
+     * @param properties 已通过配置校验的数据源属性
+     */
+    protected abstract void doTestConnection(
+            Map<String, String> properties);
 
     /**
      * 校验数据源插件特有的配置规则。
