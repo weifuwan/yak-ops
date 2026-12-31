@@ -1,10 +1,13 @@
 package io.yak.ops.datasource2.core.meta;
 
+import lombok.Value;
+
 import java.time.Instant;
 
 /**
  * 审计信息。
  */
+@Value
 public final class AuditInfo {
 
     /**
