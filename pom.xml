@@ -28,7 +28,6 @@
         <module>yak-ops-standalone-server</module>
         <module>yak-ops-datasource-plugin</module>
         <module>yak-ops-meta</module>
-        <module>yak-ops-datasource2</module>
         <module>yak-ops-meter</module>
         <module>yak-ops-master</module>
         <module>yak-ops-worker</module>

@@ -10,9 +10,5 @@
     </parent>
     <artifactId>yak-ops-meta</artifactId>
     <name>${project.artifactId}</name>
-    <packaging>pom</packaging>
-    <modules>
-        <module>yak-ops-meta-api</module>
-        <module>yak-ops-meta-core</module>
-    </modules>
+    <packaging>jar</packaging>
 </project>
