@@ -5,6 +5,8 @@ import io.yak.ops.datasource2.api.DataSource;
 import io.yak.ops.datasource2.api.DataSourceProvider;
 import io.yak.ops.datasource2.core.meta.DataSourceEntity;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -50,6 +52,46 @@ public abstract class BaseDataSource
         }
 
         this.entity = source;
+    }
+
+    /**
+     * 校验创建数据源时提交的配置。
+     *
+     * <p>统一执行通用属性校验和插件专属配置校验。
+     *
+     * @param properties 用户提交的数据源配置
+     */
+    final void validateForCreate(Map<String, String> properties) {
+
+        Map<String, String> values = properties == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(
+                new LinkedHashMap<>(properties));
+
+        // 1. 通用属性校验
+        PropertiesMetadataHelpers.validatePropertyForCreate(
+                propertiesMetadata(),
+                values
+        );
+
+        // 2. 插件专属配置校验
+        validateConfiguration(values);
+    }
+
+    /**
+     * 校验数据源插件特有的配置规则。
+     *
+     * <p>子类可以根据自身需求重写该方法。
+     *
+     * <p>该方法只负责配置合法性校验，
+     * 不应建立数据库连接或初始化外部资源。
+     *
+     * @param properties 数据源配置
+     */
+    protected void validateConfiguration(
+            Map<String, String> properties) {
+
+        // 默认无需额外校验
     }
 
     /**

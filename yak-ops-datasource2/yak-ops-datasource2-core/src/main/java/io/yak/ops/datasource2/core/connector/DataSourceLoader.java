@@ -5,6 +5,7 @@ import io.yak.ops.datasource2.api.DataSource;
 import io.yak.ops.datasource2.api.DataSourceProvider;
 import io.yak.ops.datasource2.core.meta.DataSourceEntity;
 
+import java.util.Map;
 import java.util.ServiceLoader;
 
 /**
@@ -54,6 +55,19 @@ public final class DataSourceLoader {
                     e
             );
         }
+    }
+
+    /**
+     * 校验创建数据源时提交的配置。
+     *
+     * @param provider 数据源实现标识
+     * @param properties 数据源配置
+     */
+    public static void validateForCreate(
+            String provider,
+            Map<String, String> properties) {
+
+        instantiate(provider).validateForCreate(properties);
     }
 
     /**
