@@ -15,29 +15,37 @@ import java.util.ServiceLoader;
  */
 public final class DataSourceLoader {
 
+
+    /**
+     * 根据 Provider 获取数据源属性元数据。
+     *
+     * <p>无需绑定数据源实体。
+     *
+     * @param provider 数据源实现标识
+     * @return 数据源属性元数据
+     */
+    public static PropertiesMetadata propertiesMetadata(
+            String provider) {
+
+        return instantiate(provider).propertiesMetadata();
+    }
+
     private DataSourceLoader() {
     }
 
     /**
-     * 加载数据源。
+     * 根据 Provider 创建未绑定的数据源实例。
      *
-     * @param entity 数据源实体
-     * @return 数据源实例
+     * @param provider 数据源实现标识
+     * @return 未绑定的数据源实例
      */
-    public static DataSource load(DataSourceEntity entity) {
-
-        String provider = entity.getProvider();
+    private static BaseDataSource instantiate(String provider) {
 
         Class<? extends BaseDataSource> type = lookup(provider);
 
         try {
 
-            BaseDataSource instance =
-                    type.getConstructor().newInstance();
-
-            instance.bind(entity);
-
-            return instance;
+            return type.getConstructor().newInstance();
 
         } catch (ReflectiveOperationException e) {
 
@@ -46,6 +54,22 @@ public final class DataSourceLoader {
                     e
             );
         }
+    }
+
+    /**
+     * 加载并绑定数据源实例。
+     *
+     * @param entity 数据源实体
+     * @return 数据源实例
+     */
+    public static DataSource load(DataSourceEntity entity) {
+
+        BaseDataSource instance =
+                instantiate(entity.getProvider());
+
+        instance.bind(entity);
+
+        return instance;
     }
 
     /**

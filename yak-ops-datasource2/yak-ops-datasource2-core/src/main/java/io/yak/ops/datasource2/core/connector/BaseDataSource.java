@@ -16,6 +16,16 @@ public abstract class BaseDataSource
         implements DataSource, DataSourceProvider {
 
     /**
+     * 获取当前数据源支持的属性元数据。
+     *
+     * <p>该方法允许在数据源实体绑定之前调用，
+     * 实现类不应依赖具体的数据源实例配置。
+     *
+     * @return 数据源属性元数据
+     */
+    public abstract PropertiesMetadata propertiesMetadata();
+
+    /**
      * 当前数据源绑定的实体信息。
      */
     private DataSourceEntity entity;

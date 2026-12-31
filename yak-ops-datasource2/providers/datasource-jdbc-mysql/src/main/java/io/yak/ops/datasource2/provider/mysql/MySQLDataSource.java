@@ -1,11 +1,12 @@
 package io.yak.ops.datasource2.provider.mysql;
 
-import io.yak.ops.datasource2.core.connector.BaseDataSource;
+
+import io.yak.ops.datasource2.provider.jdbc.JdbcDataSource;
 
 /**
- * MySQL data source provider.
+ * MySQL 数据源实现。
  */
-public class MySQLDataSource extends BaseDataSource {
+public class MySQLDataSource extends JdbcDataSource {
 
     @Override
     public String shortName() {
