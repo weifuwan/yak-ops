@@ -1,7 +1,9 @@
-package io.yak.ops.datasource2;
+package io.yak.ops.datasource2.api;
 
 /**
- * A provider that identifies a concrete data source implementation.
+ * 数据源插件提供者。
+ *
+ * <p>通过 Java SPI 机制发现具体的数据源实现。
  */
 public interface DataSourceProvider {
 

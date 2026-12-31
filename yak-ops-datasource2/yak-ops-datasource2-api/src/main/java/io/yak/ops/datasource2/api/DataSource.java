@@ -1,4 +1,4 @@
-package io.yak.ops.datasource2;
+package io.yak.ops.datasource2.api;
 
 import java.util.Map;
 

@@ -1,8 +1,9 @@
-package io.yak.ops.datasource2.connector;
+package io.yak.ops.datasource2.core.connector;
 
-import io.yak.ops.datasource2.DataSource;
-import io.yak.ops.datasource2.DataSourceProvider;
-import io.yak.ops.datasource2.meta.DataSourceEntity;
+
+import io.yak.ops.datasource2.api.DataSource;
+import io.yak.ops.datasource2.api.DataSourceProvider;
+import io.yak.ops.datasource2.core.meta.DataSourceEntity;
 
 import java.util.ServiceLoader;
 

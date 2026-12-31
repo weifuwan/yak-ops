@@ -1,4 +1,4 @@
-package io.yak.ops.datasource2.meta;
+package io.yak.ops.datasource2.core.meta;
 
 import java.util.Collections;
 import java.util.HashMap;

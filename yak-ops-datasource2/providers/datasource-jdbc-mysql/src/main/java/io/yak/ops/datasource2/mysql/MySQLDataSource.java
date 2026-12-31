@@ -1,11 +1,11 @@
 package io.yak.ops.datasource2.mysql;
 
-import io.yak.ops.datasource2.DataSourceProvider;
+import io.yak.ops.datasource2.core.connector.BaseDataSource;
 
 /**
  * MySQL data source provider.
  */
-public class MySQLDataSource implements DataSourceProvider {
+public class MySQLDataSource extends BaseDataSource {
 
     @Override
     public String shortName() {
